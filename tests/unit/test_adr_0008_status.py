@@ -20,7 +20,7 @@ def test_qa_006_adr_0008_accepted() -> None:
     assert "Accepted" in row
     flat = " ".join(text.split())
     assert "`Citation` is a value object" in flat
-    assert "Persistence is deferred" in flat
+    assert "Persistence of answers and citations is delivered" in flat
     assert "0.4 and 0.6 are provisional" in flat
 
 

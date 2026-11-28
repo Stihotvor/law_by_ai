@@ -23,8 +23,9 @@ The following are **MUST be in the MVP**:
 
 - **Citations**: every search/analysis result includes exact law article
   citations, a confidence score, and a direct source link. `Citation` is a
-  value object (law, article, paragraph, quote, confidence, source_url), not a
-  table. Persistence is deferred until answers are stored.
+  value object (law, article, paragraph, quote, confidence, source_url). It is
+  stored as rows in the `citation` table, a child of `answer`. Persistence of
+  answers and citations is delivered.
 - **Confidence scoring rule**: a hit with no rerank score gets confidence =
   retrieval score. A hit with both scores gets confidence =
   0.4 * retrieval + 0.6 * rerank. The weights 0.4 and 0.6 are provisional

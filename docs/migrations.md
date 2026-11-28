@@ -246,3 +246,31 @@ COMMIT;
 ```
 
 Then run the downgrade again.
+
+## Answer and citation tables
+
+Revision `e5a3c91d7b24` adds the tables `answer` and `citation`, with forced
+row level security, and the function `purge_expired_answers`. It follows
+revision `11728fef4f4a`.
+
+Prerequisite check. The upgrade runs this check first. If a check fails, it
+raises an error that names each problem and changes nothing. It needs:
+
+- the roles `lawbyai_app` and `lawbyai_auth`. `lawbyai_auth` has `BYPASSRLS`
+  and no login.
+- the tables `users` and `tenants`, owned by the migration role.
+- row level security enabled and forced on both tables.
+
+On an old volume, do the steps in "Upgrade an old volume" first.
+
+Lock on `users`. The upgrade adds a unique key on `users (tenant_id, id)`. This
+takes an ACCESS EXCLUSIVE lock on `users`. Logins wait while it runs. The
+migration sets `lock_timeout` to 5 s. It fails fast and changes nothing if it
+cannot get the lock. The table is small, so the build takes milliseconds.
+Run the upgrade at a quiet time and retry if it times out.
+
+Downgrade guard. The downgrade stops, and changes nothing, while `answer` holds
+rows. It reports the row count. Export the rows, erase them, then run the
+downgrade again. Row level security is forced, so the owner sees no rows
+without `app.current_tenant`. Use the same single-transaction method as for
+the admin audit table above.
