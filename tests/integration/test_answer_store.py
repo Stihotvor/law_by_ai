@@ -33,7 +33,8 @@ FOREIGN_KEY_VIOLATION = "23503"
 SECRET_QUESTION = "secret-question-text-7f3a"  # noqa: S105
 SECRET_QUOTE = "secret-quote-text-9c1d"  # noqa: S105
 NOTICE = "This is not legal advice."
-SAVE_BOUND_SECONDS = 0.1
+# Loose on purpose: it catches a hang or a retry loop, not slowness, on a shared CI host.
+SAVE_BOUND_SECONDS = 1.0
 
 INSERT_TENANT = "INSERT INTO tenants (id, name) VALUES (:id, 'answer store test')"
 INSERT_USER = (
@@ -224,6 +225,8 @@ def test_5_save_for_a_user_of_another_tenant_fails_without_leaking_text(
 ) -> None:
     tenant_a, _ = world.tenant()
     tenant_b, (user_b,) = world.tenant()
+    # Engine logging (echo, SQL parameters) must not hide or cause a leak in this test.
+    caplog.set_level(logging.WARNING, logger="sqlalchemy")
     with (
         caplog.at_level(logging.DEBUG),
         tenant_context(tenant_a),

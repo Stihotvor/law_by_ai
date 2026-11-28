@@ -51,6 +51,8 @@ OWNERS_SQL = """
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
       AND c.relname IN ('users', 'tenants')
 """
+MEMBERSHIP_SQL = "SELECT pg_has_role(current_user, 'lawbyai_auth', 'MEMBER')"
+AUTH_SCHEMA_CREATE_SQL = "SELECT has_schema_privilege('lawbyai_auth', 'public', 'CREATE')"
 ANSWER_ROWS_SQL = "SELECT count(*) FROM public.answer"
 
 ANSWER_SQL = """
@@ -165,6 +167,8 @@ def downgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '5s'")
     # With FORCE on, the owner sees 0 rows and the guard would pass on a full table.
     op.execute("ALTER TABLE public.answer NO FORCE ROW LEVEL SECURITY")
+    # Block new answer rows between the count and the drop.
+    op.execute("LOCK TABLE public.answer IN ACCESS EXCLUSIVE MODE")
     rows = op.get_bind().execute(sa.text(ANSWER_ROWS_SQL)).scalar_one()
     if rows:
         raise RuntimeError(f"answer holds {rows} rows: export them, then erase, then retry")
@@ -184,11 +188,23 @@ def _check_prerequisites() -> None:
     problems = [f"role {r} does not exist" for r in (APP_ROLE, AUTH_ROLE) if r not in roles]
     if AUTH_ROLE in roles and roles[AUTH_ROLE] != (True, False):
         problems.append(f"role {AUTH_ROLE} must have rolbypassrls true and rolcanlogin false")
+    if {APP_ROLE, AUTH_ROLE} <= roles.keys():
+        problems += _auth_role_problems(bind)
     tables = {row[0]: row[1:] for row in bind.execute(sa.text(OWNERS_SQL))}
     for name in ("users", "tenants"):
         problems += _table_problems(name, tables.get(name))
     if problems:
         raise RuntimeError("answer-persistence prerequisites not met: " + "; ".join(problems))
+
+
+def _auth_role_problems(bind: sa.Connection) -> list[str]:
+    """Return problems that stop ALTER FUNCTION ... OWNER TO lawbyai_auth."""
+    found = []
+    if not bind.execute(sa.text(MEMBERSHIP_SQL)).scalar_one():
+        found.append(f"migration role must be a member of {AUTH_ROLE}")
+    if not bind.execute(sa.text(AUTH_SCHEMA_CREATE_SQL)).scalar_one():
+        found.append(f"role {AUTH_ROLE} needs CREATE on schema public")
+    return found
 
 
 def _table_problems(name: str, state: Sequence[bool] | None) -> list[str]:
