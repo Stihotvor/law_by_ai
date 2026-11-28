@@ -374,7 +374,7 @@ def test_new_key_takes_environment_value(
     assert getattr(Settings(), prop) == expected
 
 
-@pytest.mark.parametrize("value", ["abc", "-0.1", "1.1", "nan", "inf", "   "])
+@pytest.mark.parametrize("value", ["abc", "-0.1", "0", "0.09", "1.1", "nan", "inf", "   "])
 def test_min_confidence_rejects_bad_value(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     _isolate_env(monkeypatch)
     monkeypatch.setenv(_MIN_CONF, value)
@@ -383,7 +383,7 @@ def test_min_confidence_rejects_bad_value(monkeypatch: pytest.MonkeyPatch, value
         _ = Settings().min_confidence
 
 
-@pytest.mark.parametrize(("value", "expected"), [("0", 0.0), ("1", 1.0), (" 0.5 ", 0.5)])
+@pytest.mark.parametrize(("value", "expected"), [("0.1", 0.1), ("1", 1.0), (" 0.5 ", 0.5)])
 def test_min_confidence_accepts_valid_value(
     monkeypatch: pytest.MonkeyPatch, value: str, expected: float
 ) -> None:

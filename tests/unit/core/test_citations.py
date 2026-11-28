@@ -19,6 +19,7 @@ import pytest
 import core.citations as citations_module
 import core.notices as notices_module
 from core.citations import (
+    MIN_CONFIDENCE_FLOOR,
     RERANK_WEIGHT,
     RETRIEVAL_WEIGHT,
     Answer,
@@ -212,10 +213,16 @@ def test_qa_020_negative_threshold() -> None:
 
 
 def test_qa_021_threshold_range_limits() -> None:
-    hits = [_hit(retrieval=0.0)]
-    assert _answer(decide(hits, 0.0)).confidence == 0.0
+    hits = [_hit(retrieval=0.1)]
+    assert _answer(decide(hits, MIN_CONFIDENCE_FLOOR)).confidence == 0.1
     _refusal(decide(hits, 1.0))
     assert _answer(decide([_hit(retrieval=1.0)], 1.0)).confidence == 1.0
+
+
+@pytest.mark.parametrize("value", [0, 0.0, 0.05, 0.0999])
+def test_threshold_below_floor_raises(value: float) -> None:
+    with pytest.raises(ValueError, match=r"min_confidence must be at least 0\.1"):
+        decide([_hit(retrieval=HIGH)], value)
 
 
 def test_qa_022_empty_url_dropped() -> None:
@@ -431,7 +438,7 @@ BAD_URLS: list[str] = [
 
 
 @pytest.mark.parametrize("url", BAD_URLS)
-@pytest.mark.parametrize("threshold", [0.0, 1.0])
+@pytest.mark.parametrize("threshold", [MIN_CONFIDENCE_FLOOR, 1.0])
 def test_url_filter_drops_bad_urls(url: str, threshold: float) -> None:
     result = decide([_hit(url, 1.0, quote="bad"), _hit(BASE + "ok", HIGH, quote="good")], threshold)
     assert [c.quote for c in _shown(result)] == ["good"]
@@ -450,10 +457,10 @@ def test_url_filter_keeps_good_urls(url: str) -> None:
     assert [c.source_url for c in answer.citations] == [url]
 
 
-@pytest.mark.parametrize("value", [0, 1])
-def test_integer_unit_bounds_valid(value: int) -> None:
-    result = decide([_hit(retrieval=value, rerank=value)], value)
-    assert _answer(result).confidence == float(value)
+def test_integer_unit_bounds_valid() -> None:
+    result = decide([_hit(retrieval=1, rerank=1)], 1)
+    assert _answer(result).confidence == 1.0
+    _refusal(decide([_hit(retrieval=0, rerank=0)], MIN_CONFIDENCE_FLOOR))
 
 
 def test_url_at_length_limit_kept() -> None:
