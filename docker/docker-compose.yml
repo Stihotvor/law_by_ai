@@ -246,6 +246,7 @@ services:
       - worker
       - --loglevel=info
       - --concurrency=2
+      - --beat
     environment:
       <<: [*app-env, *s3-env]
       OCR_ENABLED: ${OCR_ENABLED:-false}
@@ -254,6 +255,7 @@ services:
       MISTRAL_OCR_MODEL:
       OCR_TIMEOUT:
       OCR_MAX_BYTES:
+      ANSWER_RETENTION_DAYS:
       FETCH_HTTP_TIMEOUT:
       FETCH_TOTAL_TIMEOUT:
       FETCH_MAX_BYTES:
