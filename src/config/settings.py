@@ -51,7 +51,7 @@ Variable                          Purpose                             Default
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
 ``QDRANT_API_KEY``                Qdrant API key                      *(empty)*
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
-``MIN_CONFIDENCE``                minimum confidence (0..1)           ``0.5``
+``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
 ``OCR_ENABLED``                   send documents to the OCR provider  ``false``
