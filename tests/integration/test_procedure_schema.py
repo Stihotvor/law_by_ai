@@ -25,6 +25,7 @@ pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PREVIOUS_REVISION = "c4a91e7f2b58"
+PROCEDURE_REVISION = "11728fef4f4a"
 TABLES = ("procedure", "procedure_step", "procedure_revision")
 CHECK_VIOLATION = "23514"
 RESTRICT_VIOLATION = "23001"
@@ -339,7 +340,7 @@ def test_migration_round_trip(scratch: ScratchDb) -> None:
     assert _tables(scratch.app_url) == 0
     command.upgrade(cfg, "head")
     assert _tables(scratch.app_url) == len(TABLES)
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, PREVIOUS_REVISION)
     assert _tables(scratch.app_url) == 0
     assert _scalar(scratch.app_url, CURRENT_REVISION) == PREVIOUS_REVISION
 
@@ -348,9 +349,10 @@ def test_downgrade_guards_history(scratch: ScratchDb) -> None:
     """Scenario: downgrade guards history."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    head = _scalar(scratch.app_url, CURRENT_REVISION)
     _insert_revision(scratch.owner_url, _insert_procedure(scratch.owner_url, _slug()))
+    # The answer tables are empty, so stepping down to the procedure revision passes.
+    command.downgrade(cfg, PROCEDURE_REVISION)
     with pytest.raises(RuntimeError, match="procedure_revision holds 1 rows"):
-        command.downgrade(cfg, "-1")
+        command.downgrade(cfg, PREVIOUS_REVISION)
     assert _tables(scratch.app_url) == len(TABLES)
-    assert _scalar(scratch.app_url, CURRENT_REVISION) == head
+    assert _scalar(scratch.app_url, CURRENT_REVISION) == PROCEDURE_REVISION
