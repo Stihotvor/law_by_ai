@@ -4,7 +4,8 @@ Input contract: ``retrieval_score`` and ``rerank_score`` are already in
 [0, 1]. The search adapter normalizes raw scores (cosine, logits). A bool,
 NaN, infinity, non-number or out-of-range value (including a huge int)
 raises ``ValueError`` naming the field; nothing is clipped. Integers 0 and 1
-are valid. ``min_confidence`` must be in [0, 1] too.
+are valid. ``min_confidence`` must be in [``MIN_CONFIDENCE_FLOOR``, 1]: a lower
+value would turn the "no reliable answer" rule off.
 
 Scoring rule (deterministic; weights provisional until an evaluation runs):
 
@@ -35,6 +36,8 @@ from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
 RETRIEVAL_WEIGHT: float = 0.4
 RERANK_WEIGHT: float = 0.6
+# Lowest allowed threshold. 0.0 would make every hit an answer.
+MIN_CONFIDENCE_FLOOR: float = 0.1
 CLOSEST_SOURCES_LIMIT: int = 3
 ALLOWED_SCHEMES: frozenset[str] = frozenset({"http", "https"})
 MAX_URL_LENGTH: int = 1024
@@ -104,6 +107,15 @@ def _check_unit(value: object, field: str) -> float:
     return float(value)
 
 
+def _check_threshold(value: object) -> float:
+    threshold = _check_unit(value, "min_confidence")
+    if threshold < MIN_CONFIDENCE_FLOOR:
+        raise ValueError(
+            f"min_confidence must be at least {MIN_CONFIDENCE_FLOOR}, got {_shown(value)}"
+        )
+    return threshold
+
+
 def _confidence(hit: ScoredHit) -> float:
     retrieval = _check_unit(hit.retrieval_score, "retrieval_score")
     if hit.rerank_score is None:
@@ -143,7 +155,7 @@ def _to_citation(hit: ScoredHit, confidence: float) -> Citation:
 
 def decide(hits: Sequence[ScoredHit], min_confidence: float) -> Answer | NoReliableAnswer:
     """Score ``hits`` and return an ``Answer`` or a ``NoReliableAnswer``."""
-    threshold = _check_unit(min_confidence, "min_confidence")
+    threshold = _check_threshold(min_confidence)
     scored = [_to_citation(hit, _confidence(hit)) for hit in hits]
     ranked = sorted(
         (c for c in scored if _valid_url(c.source_url)),

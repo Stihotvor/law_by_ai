@@ -29,6 +29,10 @@ The following are **MUST be in the MVP**:
   retrieval score. A hit with both scores gets confidence =
   0.4 * retrieval + 0.6 * rerank. The weights 0.4 and 0.6 are provisional
   until the evaluation runs.
+- **Confidence floor**: the answer threshold `min_confidence` must be at
+  least 0.1 (`MIN_CONFIDENCE_FLOOR`). The core rule and the settings both
+  enforce it, so a threshold of 0 cannot switch off "no reliable answer".
+  The floor is provisional until the evaluation runs.
 - **Faceted filters**: search supports filters for document type, dates,
   jurisdiction, court, etc.
 - **Bureaucracy assistant**: a dedicated agent (`BureaucracyAssistantAgent`)

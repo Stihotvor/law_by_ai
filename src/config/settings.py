@@ -51,7 +51,7 @@ Variable                          Purpose                             Default
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
 ``QDRANT_API_KEY``                Qdrant API key                      *(empty)*
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
-``MIN_CONFIDENCE``                minimum confidence (0..1)           ``0.5``
+``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
 ``OCR_ENABLED``                   send documents to the OCR provider  ``false``
@@ -119,6 +119,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from dotenv import load_dotenv
+
+from core.citations import MIN_CONFIDENCE_FLOOR
 
 # Repository root: <repo>/src/config/settings.py -> <repo>/
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -521,8 +523,8 @@ class Settings:
 
     @property
     def min_confidence(self) -> float:
-        """Minimum answer confidence (``MIN_CONFIDENCE``, 0.0 to 1.0)."""
-        return _float_in_range("MIN_CONFIDENCE", 0.5, 0.0, 1.0)
+        """Minimum answer confidence (``MIN_CONFIDENCE``, floor to 1.0)."""
+        return _float_in_range("MIN_CONFIDENCE", 0.5, MIN_CONFIDENCE_FLOOR, 1.0)
 
     # --- Observability (OpenTelemetry) ---------------------------------------
     @property
