@@ -1,8 +1,9 @@
 """PostgreSQL adapter of the ``AnswerStore`` port.
 
 A direct integration beside ``PostgreSQLStore`` (ADR-0014). Each call reads the
-tenant from the tenant context once and opens its own READ COMMITTED session.
-Writes set ``lock_timeout`` to ``LOCK_TIMEOUT``. The RLS hook
+tenant from the tenant context once and opens its own session: READ COMMITTED
+for writes, REPEATABLE READ for ``get`` and ``list_for_user`` (answer rows and
+citations from one snapshot). Writes set ``lock_timeout`` to ``LOCK_TIMEOUT``. The RLS hook
 (``apply_tenant_rls``) sets ``app.current_tenant`` at transaction begin from the
 same context; the constructor registers it if the engine does not have it yet.
 
@@ -38,6 +39,7 @@ from plugins.relational_db.tenant_models import AnswerRow, CitationRow
 __all__ = ["PostgresAnswerStore"]
 
 ISOLATION = {"isolation_level": "READ COMMITTED"}
+READ_ISOLATION = {"isolation_level": "REPEATABLE READ"}
 LOCK_TIMEOUT = "5s"
 KIND_ANSWER = "answer"
 KIND_NO_ANSWER = "no_reliable_answer"
@@ -167,7 +169,7 @@ class PostgresAnswerStore:
 
     @staticmethod
     def _begin(session: Session, *, write: bool) -> None:
-        session.connection(execution_options=ISOLATION)
+        session.connection(execution_options=ISOLATION if write else READ_ISOLATION)
         if write:
             session.execute(_SET_LOCK_TIMEOUT)
 

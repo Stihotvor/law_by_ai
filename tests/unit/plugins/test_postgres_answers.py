@@ -133,6 +133,7 @@ def test_save_answer_writes_in_one_transaction(monkeypatch: pytest.MonkeyPatch) 
     assert s.committed
     assert s.kwargs == {"expire_on_commit": False}
     assert s.connection_options == {"execution_options": answers.ISOLATION}
+    assert answers.ISOLATION == {"isolation_level": "READ COMMITTED"}
     assert "lock_timeout = '5s'" in str(s.of("SET LOCAL")[0][1])
     values = _params(s.of("INSERT")[0][1])
     assert values["tenant_id"] == "T"
@@ -218,7 +219,8 @@ def test_get_returns_answer_with_citations(monkeypatch: pytest.MonkeyPatch) -> N
     assert got.result.citations[1] == Citation(
         "https://x/1", "q1", 0.5, law="L", article="A", paragraph="P", document_id="D"
     )
-    assert s.connection_options == {"execution_options": answers.ISOLATION}
+    assert s.connection_options == {"execution_options": answers.READ_ISOLATION}
+    assert answers.READ_ISOLATION == {"isolation_level": "REPEATABLE READ"}
     assert s.of("SET LOCAL") == []
     assert not s.committed
     params = _params(s.of("SELECT:answer")[0][1])
@@ -258,6 +260,9 @@ def test_list_for_user_groups_citations_and_filters(monkeypatch: pytest.MonkeyPa
     assert out[0].result.citations == ()
     assert isinstance(out[1].result, Answer)
     assert len(out[1].result.citations) == 1
+    assert FakeSession.instances[0].connection_options == {
+        "execution_options": answers.READ_ISOLATION
+    }
     sql = str(FakeSession.instances[0].of("SELECT:answer")[0][1].compile()).lower()
     assert "created_at <" in sql
     assert "limit" in sql

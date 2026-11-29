@@ -103,7 +103,7 @@ class AnswerRow(Base):
             "btrim(notice) <> '' AND char_length(notice) <= 2000", name=conv("ck_answer_notice")
         ),
         CheckConstraint(
-            "(kind = 'answer' AND confidence BETWEEN 0 AND 1) "
+            "(kind = 'answer' AND confidence IS NOT NULL AND confidence BETWEEN 0 AND 1) "
             "OR (kind = 'no_reliable_answer' AND confidence IS NULL)",
             name=conv("ck_answer_confidence"),
         ),

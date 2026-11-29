@@ -79,6 +79,7 @@ def scratch() -> Iterator[ScratchDb]:
     with scratch_database("ansprg") as db, pytest.MonkeyPatch.context() as mp:
         mp.setenv("POSTGRES_URL", db.app_url)
         mp.setenv("POSTGRES_OWNER_URL", db.owner_url)
+        mp.setenv("ANSWER_RETENTION_DAYS", "90")
         command.upgrade(_alembic_config(), "head")
         yield db
 

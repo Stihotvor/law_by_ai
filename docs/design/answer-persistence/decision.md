@@ -47,11 +47,11 @@ flowchart LR
 - `src/plugins/relational_db/answers.py`: `PostgresAnswerStore(engine: Engine)`.
   - The engine must have the `apply_tenant_rls` hook registered. The constructor gets an engine from `PostgreSQLStore.initialize()` or calls `apply_tenant_rls(engine)` itself. A test proves that a store built from a fresh engine sets `app.current_tenant`.
   - Each method reads `get_current_tenant()` once and uses that value for the answer row and every citation row. The hook reads the same context value at transaction begin.
-  - Each method opens its own `Session`, READ COMMITTED, with `SET LOCAL lock_timeout = '5s'` on writes.
+  - Each method opens its own `Session`. Writes use READ COMMITTED with `SET LOCAL lock_timeout = '5s'`. `get` and `list_for_user` use REPEATABLE READ, so the answer rows and their citations come from one snapshot.
   - Error mapping: `SQLAlchemyError` becomes `AnswerStoreError(operation, sqlstate) from None`. The DB error is not chained and not logged, because its DETAIL can hold a question or a quote. The adapter logs only the operation name and the SQLSTATE.
 - `src/data/models.py`: ORM `AnswerRow` and `CitationRow` on the shared `Base`. They declare the same names as the DDL: PKs, `uq_` unique keys, `ck_` CHECKs, the composite FKs, the indexes (with `created_at DESC, id DESC`) and `uq_users_tenant_id_id` on `User`. `compare_metadata` in `tests/integration/test_document_status_migration.py` must report no difference.
 - `src/tasks/`: Celery task `purge_expired_answers` and one daily beat entry. The task calls `AnswerService.purge_expired` in a loop, one transaction per call, and stops when a call deletes fewer rows than the batch. A hard cap of 1000 calls ends the loop. At the cap the task logs a warning, and the next daily run deletes the rest. The task logs the total count.
-- `docker/docker-compose.yml`: the `celery-worker` command gets `--beat`, so no new container is added.
+- `docker/docker-compose.yml`: the `celery-worker` command gets `--beat --schedule=/tmp/celerybeat-schedule`, so no new container is added. The container is read-only, and `/tmp` is the writable tmpfs, so the beat schedule file goes there.
 - Settings: `answer_retention_days` from `ANSWER_RETENTION_DAYS`, int, 30 to 3650, default 90.
 
 ### Contract
@@ -69,7 +69,7 @@ No method takes a tenant argument. The tenant comes from `get_current_tenant()` 
 Rules:
 - `save` writes the answer and all citations in one transaction (one INSERT for the answer, one multi-row INSERT for the citations). `position` is the index in `Answer.citations` or `NoReliableAnswer.closest_sources`.
 - `get` and `list_for_user` filter by `user_id` in SQL. A user sees only the answers of that user. RLS adds the tenant. The user filter is code only (see Open items).
-- `list_for_user` runs two queries: the answers, then their citations with `answer_id = ANY(:ids)`. No N+1.
+- `list_for_user` runs two queries: the answers, then their citations with `answer_id = ANY(:ids)`. No N+1. Both queries run in one REPEATABLE READ transaction, as do the two reads of `get`, so a concurrent purge or erase cannot leave an answer without its citations.
 - `purge_expired` needs no tenant. It is the only cross-tenant call. One call is one transaction and deletes at most `batch` answers.
 
 ### DDL (one migration after `11728fef4f4a`)
@@ -110,7 +110,7 @@ CREATE TABLE public.answer (
   CONSTRAINT ck_answer_notice
     CHECK (btrim(notice) <> '' AND char_length(notice) <= 2000),
   CONSTRAINT ck_answer_confidence CHECK (
-    (kind = 'answer' AND confidence BETWEEN 0 AND 1)
+    (kind = 'answer' AND confidence IS NOT NULL AND confidence BETWEEN 0 AND 1)
     OR (kind = 'no_reliable_answer' AND confidence IS NULL))
 );
 

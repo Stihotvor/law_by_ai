@@ -33,6 +33,7 @@ PREVIOUS_REVISION = "11728fef4f4a"
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 INVALID_PARAMETER = "22023"
+CHECK_VIOLATION = "23514"
 
 INSERT_TENANT = "INSERT INTO tenants (id, name) VALUES (:id, 'answer test')"
 INSERT_USER = (
@@ -46,6 +47,10 @@ INSERT_ANSWER = (
 INSERT_CITATION = (
     "INSERT INTO citation (answer_id, tenant_id, position, source_url, quote, confidence) "
     "VALUES (:aid, :tid, 0, 'https://example.gov.pl/', 'quote', 0.5)"
+)
+INSERT_ANSWER_NULL_CONFIDENCE = (
+    "INSERT INTO answer (id, tenant_id, user_id, question, kind, confidence, notice) "
+    "VALUES (:id, :tid, :uid, 'q?', 'answer', NULL, 'notice')"
 )
 COUNT = "SELECT count(*) FROM {table}"
 CATALOG_TABLES = """
@@ -169,6 +174,21 @@ def test_4_composite_fk_rejects_citation_on_another_tenants_answer(
         tenant_sql(scratch.app_url, b.id, INSERT_CITATION, aid=aid, tid=b.id)
     assert _sqlstate(info.value) == FOREIGN_KEY_VIOLATION
     assert a.count("citation") == 0
+
+
+def test_answer_kind_requires_confidence(scratch: ScratchDb, pair: tuple[Tenant, Tenant]) -> None:
+    a, _ = pair
+    with pytest.raises(DBAPIError) as info:
+        tenant_sql(
+            scratch.app_url,
+            a.id,
+            INSERT_ANSWER_NULL_CONFIDENCE,
+            id=uuid.uuid4(),
+            tid=a.id,
+            uid=a.user,
+        )
+    assert _sqlstate(info.value) == CHECK_VIOLATION
+    assert a.count("answer") == 0
 
 
 # --- leak test 9: no UPDATE, TRUNCATE or citation DELETE -----------------------------

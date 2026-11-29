@@ -1,5 +1,7 @@
 # Path 1: normalized relational (parent `answer`, child `citation`)
 
+> Note: the selected contract is in `../decision.md`. This sketch is superseded: its `save` return and `get(answer_id)` signatures are stale.
+
 Core idea: one `answer` row per saved result and one `citation` row per cited source, written in one transaction. Both tables carry `tenant_id`, with FORCE RLS. A composite foreign key makes the database prove that the child tenant equals the parent tenant.
 
 ## Structure

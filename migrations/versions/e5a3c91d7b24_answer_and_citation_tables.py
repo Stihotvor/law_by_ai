@@ -78,7 +78,7 @@ CREATE TABLE public.answer (
   CONSTRAINT ck_answer_notice
     CHECK (btrim(notice) <> '' AND char_length(notice) <= 2000),
   CONSTRAINT ck_answer_confidence CHECK (
-    (kind = 'answer' AND confidence BETWEEN 0 AND 1)
+    (kind = 'answer' AND confidence IS NOT NULL AND confidence BETWEEN 0 AND 1)
     OR (kind = 'no_reliable_answer' AND confidence IS NULL))
 )
 """

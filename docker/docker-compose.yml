@@ -247,6 +247,7 @@ services:
       - --loglevel=info
       - --concurrency=2
       - --beat
+      - --schedule=/tmp/celerybeat-schedule
     environment:
       <<: [*app-env, *s3-env]
       OCR_ENABLED: ${OCR_ENABLED:-false}
