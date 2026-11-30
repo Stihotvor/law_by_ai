@@ -232,8 +232,10 @@ def test_5_save_for_a_user_of_another_tenant_fails_without_leaking_text(
 
 
 def test_a_failed_citation_insert_rolls_back_the_answer(
-    store: PostgresAnswerStore, world: World
+    store: PostgresAnswerStore, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The validator would reject this input first. Skip it to reach the database CHECK.
+    monkeypatch.setattr("plugins.relational_db.answers.validate_answer", lambda *_: None)
     tenant, (user,) = world.tenant()
     bad = Answer(citations=(_citation(0, law="x" * 201),), confidence=0.9, notice=NOTICE)
     with tenant_context(tenant), pytest.raises(AnswerStoreError) as info:
