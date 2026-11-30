@@ -16,8 +16,8 @@ Scoring rule (deterministic; weights provisional until an evaluation runs):
 Decision: every hit is validated first. Hits whose URL is empty, not
 http(s), holds credentials, a bad port (not a number or above 65535), any
 Unicode whitespace or control/format character (categories C* and Z*) or a
-backslash, a host that is internal (loopback, private, link-local, metadata
-or other non-global IP literal, numeric IPv4 forms, ``localhost``, ``.local``,
+backslash, a host that is internal (loopback, private, link-local, metadata,
+multicast or other non-global IP literal, numeric IPv4 forms, ``localhost``, ``.local``,
 ``.internal``, a name with no dot, a percent-encoded or non-ASCII host), or
 is longer than ``MAX_URL_LENGTH`` (the ``source_url`` column) are dropped.
 Other non-ASCII text in the path (e.g. Polish letters) is kept.
@@ -154,7 +154,8 @@ def _is_public_host(host: str) -> bool:
         pass
     else:
         mapped = getattr(ip, "ipv4_mapped", None)
-        return (mapped or ip).is_global
+        effective = mapped or ip
+        return effective.is_global and not effective.is_multicast
     last_label = host.rsplit(".", 1)[-1]
     if last_label.isdigit() or last_label.startswith("0x"):
         return False
