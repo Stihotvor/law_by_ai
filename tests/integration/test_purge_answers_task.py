@@ -1,14 +1,12 @@
 """Celery purge task against the real store and PostgreSQL (answer-persistence T4).
 
 Leak test 11 of the decision: 2500 expired answers across two tenants are deleted
-in 3 calls; with the call cap set to 2 the task stops after 2000 rows and logs a
-warning. A scratch database at head holds the data: the owner seeds the rows, the
+in one call. A scratch database at head holds the data: the owner seeds the rows, the
 task runs as ``lawbyai_app``. Skipped if PostgreSQL is unreachable.
 """
 
 from __future__ import annotations
 
-import logging
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -96,7 +94,7 @@ def _counts(pair: tuple[Tenant, Tenant], table: str) -> tuple[int, int]:
     return pair[0].count(table), pair[1].count(table)
 
 
-def test_11_task_deletes_all_expired_answers_in_three_calls(
+def test_11_task_deletes_all_expired_answers_in_one_call(
     pair: tuple[Tenant, Tenant], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[int] = []
@@ -111,8 +109,8 @@ def test_11_task_deletes_all_expired_answers_in_three_calls(
 
     result = app.tasks[PURGE_EXPIRED_ANSWERS].delay().get()
 
-    assert result == {"deleted": 2 * EXPIRED_PER_TENANT}
-    assert calls == [1000, 1000, 500]
+    assert result == 2 * EXPIRED_PER_TENANT
+    assert calls == [2 * EXPIRED_PER_TENANT]
     assert _counts(pair, "answer") == (0, 0)
     assert _counts(pair, "citation") == (0, 0)
 
@@ -123,21 +121,6 @@ def test_11_task_keeps_fresh_answers(pair: tuple[Tenant, Tenant]) -> None:
 
     result = app.tasks[PURGE_EXPIRED_ANSWERS].delay().get()
 
-    assert result == {"deleted": 2 * EXPIRED_PER_TENANT}
+    assert result == 2 * EXPIRED_PER_TENANT
     assert _counts(pair, "answer") == (3, 2)
     assert _counts(pair, "citation") == (3, 2)
-
-
-def test_11_call_cap_stops_after_two_calls_with_a_warning(
-    pair: tuple[Tenant, Tenant],
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setattr(purge, "MAX_CALLS", 2)
-
-    with caplog.at_level(logging.WARNING, logger=purge.__name__):
-        result = app.tasks[PURGE_EXPIRED_ANSWERS].delay().get()
-
-    assert result == {"deleted": 2000}
-    assert sum(_counts(pair, "answer")) == 500
-    assert "call cap" in caplog.text

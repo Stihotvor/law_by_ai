@@ -170,19 +170,17 @@ def test_save_no_answer_stores_closest_sources(monkeypatch: pytest.MonkeyPatch) 
     assert len(FakeSession.instances[0].of("INSERT INTO CITATION")[0][2]) == 1
 
 
-@pytest.mark.parametrize("method", ["save", "erase_user", "erase_tenant"])
-def test_writes_without_tenant_raise(monkeypatch: pytest.MonkeyPatch, method: str) -> None:
+def test_save_without_tenant_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     store = _store(monkeypatch)
-    args = {"save": ("u", "q", NoReliableAnswer((), "n")), "erase_user": ("u",), "erase_tenant": ()}
     with pytest.raises(PrincipalRequiredError):
-        getattr(store, method)(*args[method])
+        store.save("u", "q", NoReliableAnswer((), "n"))
     assert FakeSession.instances == []
 
 
 def test_reads_without_tenant_return_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     store = _store(monkeypatch)
     assert store.get(uuid4(), "u") is None
-    assert store.list_for_user("u", 10, None) == []
+    assert store.list_for_user("u", 10) == []
     assert FakeSession.instances == []
 
 
@@ -254,7 +252,7 @@ def test_list_for_user_groups_citations_and_filters(monkeypatch: pytest.MonkeyPa
     FakeSession.script["SELECT:answer"] = FakeResult(rows=[_answer_row(a1), _answer_row(a2)])
     FakeSession.script["SELECT:citation"] = FakeResult(rows=[_citation_row(a2, 0)])
     with tenant_context("T"):
-        out = store.list_for_user("u", 5, NOW)
+        out = store.list_for_user("u", 5)
     assert [o.id for o in out] == [a1, a2]
     assert isinstance(out[0].result, Answer)
     assert out[0].result.citations == ()
@@ -264,39 +262,8 @@ def test_list_for_user_groups_citations_and_filters(monkeypatch: pytest.MonkeyPa
         "execution_options": answers.READ_ISOLATION
     }
     sql = str(FakeSession.instances[0].of("SELECT:answer")[0][1].compile()).lower()
-    assert "created_at <" in sql
     assert "limit" in sql
     assert "desc" in sql
-
-
-def test_list_without_before_has_no_cursor_filter(monkeypatch: pytest.MonkeyPatch) -> None:
-    store = _store(monkeypatch)
-    with tenant_context("T"):
-        assert store.list_for_user("u", 5, None) == []
-    s = FakeSession.instances[0]
-    assert "created_at <" not in str(s.of("SELECT:answer")[0][1].compile()).lower()
-    assert s.of("SELECT:citation") == []
-
-
-def test_erase_user_returns_count(monkeypatch: pytest.MonkeyPatch) -> None:
-    store = _store(monkeypatch)
-    FakeSession.script["DELETE"] = FakeResult(rowcount=3)
-    with tenant_context("T"):
-        assert store.erase_user("u") == 3
-    s = FakeSession.instances[0]
-    assert s.committed
-    assert len(s.of("SET LOCAL")) == 1
-    assert sorted(_params(s.of("DELETE")[0][1]).values()) == ["T", "u"]
-
-
-def test_erase_tenant_returns_count(monkeypatch: pytest.MonkeyPatch) -> None:
-    store = _store(monkeypatch)
-    FakeSession.script["DELETE"] = FakeResult(rowcount=7)
-    with tenant_context("T"):
-        assert store.erase_tenant() == 7
-    s = FakeSession.instances[0]
-    assert s.committed
-    assert list(_params(s.of("DELETE")[0][1]).values()) == ["T"]
 
 
 def test_purge_expired_calls_function(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -323,16 +290,12 @@ def _calls(store: PostgresAnswerStore) -> dict[str, Any]:
     return {
         "save": lambda: store.save("u", SECRET, result),
         "get": lambda: store.get(uuid4(), "u"),
-        "list_for_user": lambda: store.list_for_user("u", 1, None),
-        "erase_user": lambda: store.erase_user("u"),
-        "erase_tenant": store.erase_tenant,
+        "list_for_user": lambda: store.list_for_user("u", 1),
         "purge_expired": lambda: store.purge_expired(90, 10),
     }
 
 
-@pytest.mark.parametrize(
-    "operation", ["save", "get", "list_for_user", "erase_user", "erase_tenant", "purge_expired"]
-)
+@pytest.mark.parametrize("operation", ["save", "get", "list_for_user", "purge_expired"])
 def test_database_error_maps_without_data(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, operation: str
 ) -> None:
@@ -358,3 +321,84 @@ def test_sqlstate_prefers_sqlstate_then_pgcode_then_none() -> None:
     assert answers._sqlstate(_db_error()) is None
     assert answers._sqlstate(_db_error(sqlstate=5)) is None  # type: ignore[arg-type]
     assert answers._sqlstate(SQLAlchemyError("x")) is None
+
+
+def _answer_of(n: int, **kw: Any) -> Answer:
+    return Answer(tuple(_citation(i, **kw) for i in range(n)), 0.9, "notice")
+
+
+def _saved(store: PostgresAnswerStore, question: str, result: Answer | NoReliableAnswer) -> None:
+    FakeSession.script["INSERT"] = FakeResult(SimpleNamespace(id=uuid4(), created_at=NOW))
+    with tenant_context("T"):
+        store.save("u", question, result)
+
+
+@pytest.mark.parametrize("question", ["", "   \n", "x" * 4001])
+def test_save_bad_question(monkeypatch: pytest.MonkeyPatch, question: str) -> None:
+    store = _store(monkeypatch)
+    with tenant_context("T"), pytest.raises(ValueError, match="question"):
+        store.save("u", question, _answer_of(1))
+    assert FakeSession.instances == []
+
+
+def test_save_text_caps_are_inclusive(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(monkeypatch)
+    _saved(store, "x" * 4000, _answer_of(1, law="l" * 200, article="a" * 200, paragraph="p" * 200))
+    _saved(store, "q", Answer(_answer_of(1).citations, 0.9, "n" * 2000))
+    _saved(store, "q", _answer_of(100))
+
+
+@pytest.mark.parametrize(
+    ("kw", "field"),
+    [
+        ({"quote": "x" * 4001}, "quote"),
+        ({"quote": " "}, "quote"),
+        ({"source_url": ""}, "source_url"),
+        ({"source_url": "https://x.pl/" + "a" * 1024}, "source_url"),
+        ({"law": "x" * 201}, "law"),
+        ({"article": "x" * 201}, "article"),
+        ({"paragraph": "x" * 201}, "paragraph"),
+    ],
+)
+def test_save_bad_citation_field(
+    monkeypatch: pytest.MonkeyPatch, kw: dict[str, str], field: str
+) -> None:
+    store = _store(monkeypatch)
+    citation = Citation(**{"source_url": "https://x.pl/a", "quote": "q", "confidence": 0.9, **kw})
+    with tenant_context("T"), pytest.raises(ValueError, match=field):
+        store.save("u", "q", Answer((citation,), 0.9, "n"))
+    assert FakeSession.instances == []
+
+
+@pytest.mark.parametrize(
+    ("result", "match"),
+    [
+        (Answer((), 0.9, "n"), "at least one"),
+        (Answer(_answer_of(1).citations, 0.9, "n" * 2001), "notice"),
+        (NoReliableAnswer((), " "), "notice"),
+        (_answer_of(101), "100"),
+        (NoReliableAnswer(_answer_of(101).citations, "n"), "100"),
+    ],
+)
+def test_save_bad_result(
+    monkeypatch: pytest.MonkeyPatch, result: Answer | NoReliableAnswer, match: str
+) -> None:
+    store = _store(monkeypatch)
+    with tenant_context("T"), pytest.raises(ValueError, match=match):
+        store.save("u", "q", result)
+    assert FakeSession.instances == []
+
+
+@pytest.mark.parametrize("limit", [0, -1, 101])
+def test_list_limit_out_of_range(monkeypatch: pytest.MonkeyPatch, limit: int) -> None:
+    store = _store(monkeypatch)
+    with tenant_context("T"), pytest.raises(ValueError, match="limit"):
+        store.list_for_user("u", limit)
+    assert FakeSession.instances == []
+
+
+def test_list_limit_bounds_and_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(monkeypatch)
+    with tenant_context("T"):
+        for args in [("u",), ("u", 1), ("u", 100)]:
+            assert store.list_for_user(*args) == []

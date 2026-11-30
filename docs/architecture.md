@@ -577,8 +577,8 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   value.
 - **Purge**: a daily Celery beat task calls the SECURITY DEFINER function
   `purge_expired_answers`. It is the only cross-tenant path. One call deletes
-  at most one batch (1000 rows). The task repeats calls until a short batch or
-  a call cap. The next run continues.
+  at most one batch. The task makes one call with a batch of 10000 rows. The
+  next daily run continues if more rows are left.
 
 ---
 

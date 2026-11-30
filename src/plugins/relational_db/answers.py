@@ -22,15 +22,19 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CursorResult, Delete, Engine, delete, event, insert, select, text
+from sqlalchemy import Engine, event, insert, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from core.answers import AnswerStoreError, StoredAnswer
+from core.answers import (
+    AnswerStoreError,
+    StoredAnswer,
+    validate_answer,
+    validate_list_limit,
+)
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.security import PrincipalRequiredError, get_current_tenant
 from plugins.relational_db.postgres import _set_tenant_setting, apply_tenant_rls
@@ -176,6 +180,7 @@ class PostgresAnswerStore:
     def save(self, user_id: str, question: str, result: Answer | NoReliableAnswer) -> StoredAnswer:
         """Store the answer and its citations in one transaction."""
         tenant = _require_tenant()
+        validate_answer(question, result)
         values = _answer_values(tenant, user_id, question, result)
         citations = _citations_of(result)
         with _store_errors("save"), self._write_session() as session:
@@ -206,40 +211,18 @@ class PostgresAnswerStore:
                 return None
             return _stored([row], _load_citations(session, [row.id]))[0]
 
-    def list_for_user(
-        self, user_id: str, limit: int, before: datetime | None
-    ) -> list[StoredAnswer]:
+    def list_for_user(self, user_id: str, limit: int = 20) -> list[StoredAnswer]:
         """Return answers of this user, newest first, citations in position order."""
+        validate_list_limit(limit)
         tenant = get_current_tenant()
         if not tenant:
             return []
         stmt = select(AnswerRow).where(AnswerRow.user_id == user_id, AnswerRow.tenant_id == tenant)
-        if before is not None:
-            stmt = stmt.where(AnswerRow.created_at < before)
         stmt = stmt.order_by(AnswerRow.created_at.desc(), AnswerRow.id.desc()).limit(limit)
         with _store_errors("list_for_user"), Session(self._engine) as session:
             self._begin(session, write=False)
             rows = list(session.execute(stmt).scalars())
             return _stored(rows, _load_citations(session, [row.id for row in rows]))
-
-    def erase_user(self, user_id: str) -> int:
-        """Delete the answers of one user of the current tenant; return the count."""
-        tenant = _require_tenant()
-        stmt = delete(AnswerRow).where(AnswerRow.user_id == user_id, AnswerRow.tenant_id == tenant)
-        return self._delete("erase_user", stmt)
-
-    def erase_tenant(self) -> int:
-        """Delete all answers of the current tenant; return the count."""
-        tenant = _require_tenant()
-        return self._delete("erase_tenant", delete(AnswerRow).where(AnswerRow.tenant_id == tenant))
-
-    def _delete(self, operation: str, stmt: Delete) -> int:
-        with _store_errors(operation), self._write_session() as session:
-            self._begin(session, write=True)
-            result: CursorResult[Any] = session.execute(stmt)  # type: ignore[assignment]
-            count = result.rowcount
-            session.commit()
-        return int(count)
 
     def purge_expired(self, retention_days: int, batch: int) -> int:
         """Delete at most ``batch`` expired answers of all tenants (one transaction)."""

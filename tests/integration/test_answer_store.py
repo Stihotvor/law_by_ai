@@ -12,7 +12,6 @@ import logging
 import time
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -136,7 +135,7 @@ def test_save_get_list_round_trip_in_position_order(
     saved = _save(store, tenant, user, _answer(10))
     with tenant_context(tenant):
         got = store.get(saved.id, user)
-        listed = store.list_for_user(user, 20, None)
+        listed = store.list_for_user(user)
     assert got is not None
     assert got.result == saved.result
     assert (got.id, got.user_id, got.question) == (saved.id, user, SECRET_QUESTION)
@@ -154,20 +153,14 @@ def test_no_reliable_answer_round_trip(store: PostgresAnswerStore, world: World)
     assert got.result == refusal
 
 
-def test_list_is_newest_first_and_honors_limit_and_before(
-    store: PostgresAnswerStore, world: World
-) -> None:
+def test_list_is_newest_first_and_honors_limit(store: PostgresAnswerStore, world: World) -> None:
     tenant, (user,) = world.tenant()
     ids = [_save(store, tenant, user, _answer(1)).id for _ in range(3)]
     with tenant_context(tenant):
-        everything = store.list_for_user(user, 20, None)
-        one = store.list_for_user(user, 1, None)
-        older = store.list_for_user(user, 20, everything[0].created_at)
-        future = store.list_for_user(user, 20, datetime.now(UTC) + timedelta(days=1))
+        everything = store.list_for_user(user)
+        one = store.list_for_user(user, 1)
     assert [item.id for item in everything] == ids[::-1]
     assert [item.id for item in one] == [ids[-1]]
-    assert all(item.created_at < everything[0].created_at for item in older)
-    assert len(future) == 3
 
 
 def test_save_and_get_of_ten_citations_are_fast(store: PostgresAnswerStore, world: World) -> None:
@@ -183,18 +176,14 @@ def test_save_and_get_of_ten_citations_are_fast(store: PostgresAnswerStore, worl
 # --- leak test 1 ------------------------------------------------------------------------
 
 
-def test_1_other_tenant_sees_nothing_and_erases_nothing(
-    store: PostgresAnswerStore, world: World
-) -> None:
+def test_1_other_tenant_sees_nothing(store: PostgresAnswerStore, world: World) -> None:
     tenant_a, (user_a,) = world.tenant()
     tenant_b, (user_b,) = world.tenant()
     saved = _save(store, tenant_a, user_a, _answer(3))
     with tenant_context(tenant_b):
         assert store.get(saved.id, user_a) is None
         assert store.get(saved.id, user_b) is None
-        assert store.list_for_user(user_a, 20, None) == []
-        assert store.erase_tenant() == 0
-        assert store.erase_user(user_a) == 0
+        assert store.list_for_user(user_a) == []
     with tenant_context(tenant_a):
         got = store.get(saved.id, user_a)
     assert got is not None
@@ -209,11 +198,7 @@ def test_get_and_list_without_a_tenant_return_nothing(
     saved = _save(store, tenant, user)
     with tenant_context(None):
         assert store.get(saved.id, user) is None
-        assert store.list_for_user(user, 20, None) == []
-        with pytest.raises(PrincipalRequiredError):
-            store.erase_tenant()
-        with pytest.raises(PrincipalRequiredError):
-            store.erase_user(user)
+        assert store.list_for_user(user) == []
     assert world.count(tenant, "answer") == 1
 
 
@@ -281,46 +266,8 @@ def test_7_get_with_the_id_of_another_user_of_the_tenant_is_none(
     saved = _save(store, tenant, user_1)
     with tenant_context(tenant):
         assert store.get(saved.id, user_2) is None
-        assert store.list_for_user(user_2, 20, None) == []
+        assert store.list_for_user(user_2) == []
         assert store.get(saved.id, user_1) is not None
-
-
-# --- leak test 8 ------------------------------------------------------------------------
-
-
-def test_8_erase_user_deletes_only_that_users_answers_and_citations(
-    store: PostgresAnswerStore, world: World
-) -> None:
-    tenant_a, (user_1, user_2) = world.tenant(users=2)
-    tenant_b, (user_b,) = world.tenant()
-    _save(store, tenant_a, user_1, _answer(2))
-    _save(store, tenant_a, user_1, _answer(2))
-    kept_a = _save(store, tenant_a, user_2, _answer(3))
-    kept_b = _save(store, tenant_b, user_b, _answer(4))
-    with tenant_context(tenant_a):
-        assert store.erase_user(user_1) == 2
-        assert store.list_for_user(user_1, 20, None) == []
-        assert store.get(kept_a.id, user_2) is not None
-    assert world.count(tenant_a, "answer") == 1
-    assert world.count(tenant_a, "citation") == 3
-    assert world.count(tenant_b, "answer") == 1
-    assert world.count(tenant_b, "citation") == 4
-    with tenant_context(tenant_b):
-        assert store.get(kept_b.id, user_b) is not None
-
-
-def test_erase_tenant_deletes_every_answer_of_the_tenant_only(
-    store: PostgresAnswerStore, world: World
-) -> None:
-    tenant_a, (user_1, user_2) = world.tenant(users=2)
-    tenant_b, (user_b,) = world.tenant()
-    _save(store, tenant_a, user_1)
-    _save(store, tenant_a, user_2)
-    _save(store, tenant_b, user_b)
-    with tenant_context(tenant_a):
-        assert store.erase_tenant() == 2
-    assert (world.count(tenant_a, "answer"), world.count(tenant_a, "citation")) == (0, 0)
-    assert (world.count(tenant_b, "answer"), world.count(tenant_b, "citation")) == (1, 2)
 
 
 def test_purge_expired_runs_through_the_function(store: PostgresAnswerStore, world: World) -> None:

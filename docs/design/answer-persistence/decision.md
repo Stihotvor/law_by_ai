@@ -29,28 +29,27 @@ Given up: about one task of effort, and a single-INSERT save.
 
 ```mermaid
 flowchart LR
-  UI[Streamlit page or agent] -->|save, get, list_for_user, erase| SVC[core AnswerService]
-  SVC -->|port AnswerStore| ADP[PostgresAnswerStore]
+  UI[Streamlit page or agent] -->|save, get, list_for_user| ADP[PostgresAnswerStore<br/>port AnswerStore in core]
   ADP -->|app.current_tenant from context| PG[(answer 1..n citation<br/>RLS tenant-only, FORCE)]
-  BEAT[Celery daily purge task<br/>loop of batches] --> SVC
-  SVC -->|purge_expired| FN[public.purge_expired_answers<br/>SECURITY DEFINER, owner lawbyai_auth]
+  BEAT[Celery daily purge task<br/>one call, batch 10000] -->|purge_expired| ADP
+  ADP --> FN[public.purge_expired_answers<br/>SECURITY DEFINER, owner lawbyai_auth]
   FN -->|cross-tenant batch DELETE, cascade| PG
 ```
 
 ### Module
 - `src/core/answers.py` (imports only `core.citations` and `core.security`):
   - `StoredAnswer`: frozen dataclass with `id: UUID`, `user_id: str`, `question: str`, `result: Answer | NoReliableAnswer`, `created_at: datetime`.
-  - `AnswerStore`: Protocol, the repository port, with the same method names as the service.
+  - `AnswerStore`: Protocol, the repository port (`save`, `get`, `list_for_user`, `purge_expired`).
   - `AnswerStoreError(Exception)`: it has `operation: str` and `sqlstate: str | None`. The message holds the operation name and the SQLSTATE only.
   - Length caps as module constants: question 4000, quote 4000, `law`, `article` and `paragraph` 200, notice 2000, citations per result 100. The migration CHECKs use the same numbers.
-  - `AnswerService(store)`: it checks the rules below, then calls the port.
+  - `validate_answer` and `validate_list_limit`: plain functions with the input rules below. The store calls them. There is no service class, because no caller needs one yet.
 - `src/plugins/relational_db/answers.py`: `PostgresAnswerStore(engine: Engine)`.
   - The engine must have the `apply_tenant_rls` hook registered. The constructor gets an engine from `PostgreSQLStore.initialize()` or calls `apply_tenant_rls(engine)` itself. A test proves that a store built from a fresh engine sets `app.current_tenant`.
   - Each method reads `get_current_tenant()` once and uses that value for the answer row and every citation row. The hook reads the same context value at transaction begin.
   - Each method opens its own `Session`. Writes use READ COMMITTED with `SET LOCAL lock_timeout = '5s'`. `get` and `list_for_user` use REPEATABLE READ, so the answer rows and their citations come from one snapshot.
   - Error mapping: `SQLAlchemyError` becomes `AnswerStoreError(operation, sqlstate) from None`. The DB error is not chained and not logged, because its DETAIL can hold a question or a quote. The adapter logs only the operation name and the SQLSTATE.
 - `src/data/models.py`: ORM `AnswerRow` and `CitationRow` on the shared `Base`. They declare the same names as the DDL: PKs, `uq_` unique keys, `ck_` CHECKs, the composite FKs, the indexes (with `created_at DESC, id DESC`) and `uq_users_tenant_id_id` on `User`. `compare_metadata` in `tests/integration/test_document_status_migration.py` must report no difference.
-- `src/tasks/`: Celery task `purge_expired_answers` and one daily beat entry. The task calls `AnswerService.purge_expired` in a loop, one transaction per call, and stops when a call deletes fewer rows than the batch. A hard cap of 1000 calls ends the loop. At the cap the task logs a warning, and the next daily run deletes the rest. The task logs the total count.
+- `src/tasks/`: Celery task `purge_expired_answers` and one daily beat entry. The task makes one `purge_expired` call with a batch of 10000, in one transaction, and logs the deleted count. A backlog above 10000 rows is cleared by the next daily runs.
 - `docker/docker-compose.yml`: the `celery-worker` command gets `--beat --schedule=/tmp/celerybeat-schedule`, so no new container is added. The container is read-only, and `/tmp` is the writable tmpfs, so the beat schedule file goes there.
 - Settings: `answer_retention_days` from `ANSWER_RETENTION_DAYS`, int, 30 to 3650, default 90.
 
@@ -61,15 +60,15 @@ No method takes a tenant argument. The tenant comes from `get_current_tenant()` 
 |---|---|---|---|
 | `save` | `user_id: str`, `question: str`, `result: Answer \| NoReliableAnswer` | `StoredAnswer` | No tenant: `PrincipalRequiredError`. Blank question, a text over its cap, `Answer` with 0 citations, or more than 100 citations: `ValueError`. `user_id` not in the tenant, or DB error: `AnswerStoreError`. |
 | `get` | `answer_id: UUID`, `user_id: str` | `StoredAnswer \| None` | Missing id, id of another user or another tenant: `None`. No tenant: `None` (RLS). DB error: `AnswerStoreError`. |
-| `list_for_user` | `user_id: str`, `limit: int = 20` (1 to 100), `before: datetime \| None` | `list[StoredAnswer]`, newest first, citations in position order | `limit` out of range: `ValueError`. DB error: `AnswerStoreError`. |
-| `erase_user` | `user_id: str` | `int` (answers deleted) | Not admin, or no tenant: `PrincipalRequiredError`. DB error: `AnswerStoreError`. |
-| `erase_tenant` | none | `int` | Not admin, or no tenant: `PrincipalRequiredError`. DB error: `AnswerStoreError`. |
-| `purge_expired` | `retention_days: int` (30 to 3650), `batch: int = 1000` (1 to 10000) | `int` (answers deleted in this call) | Out of range: `ValueError` (the function also raises SQLSTATE 22023). DB error: `AnswerStoreError`. |
+| `list_for_user` | `user_id: str`, `limit: int = 20` (1 to 100) | `list[StoredAnswer]`, newest first, citations in position order | `limit` out of range: `ValueError`. DB error: `AnswerStoreError`. |
+| `purge_expired` | `retention_days: int`, `batch: int = 1000` | `int` (answers deleted in this call) | Retention below 30 or batch outside 1 to 10000: `AnswerStoreError` with SQLSTATE 22023 (the database function checks the range). DB error: `AnswerStoreError`. |
+
+Erasure of one user or one tenant (`erase_user`, `erase_tenant`) is not built. The RODO rule is still open, so it comes with that rule. The `DELETE` grant on `answer` stays for it.
 
 Rules:
 - `save` writes the answer and all citations in one transaction (one INSERT for the answer, one multi-row INSERT for the citations). `position` is the index in `Answer.citations` or `NoReliableAnswer.closest_sources`.
 - `get` and `list_for_user` filter by `user_id` in SQL. A user sees only the answers of that user. RLS adds the tenant. The user filter is code only (see Open items).
-- `list_for_user` runs two queries: the answers, then their citations with `answer_id = ANY(:ids)`. No N+1. Both queries run in one REPEATABLE READ transaction, as do the two reads of `get`, so a concurrent purge or erase cannot leave an answer without its citations.
+- `list_for_user` runs two queries: the answers, then their citations with `answer_id = ANY(:ids)`. No N+1. Both queries run in one REPEATABLE READ transaction, as do the two reads of `get`, so a concurrent purge cannot leave an answer without its citations.
 - `purge_expired` needs no tenant. It is the only cross-tenant call. One call is one transaction and deletes at most `batch` answers.
 
 ### DDL (one migration after `11728fef4f4a`)
@@ -197,15 +196,15 @@ ALTER FUNCTION public.purge_expired_answers(integer, integer) OWNER TO lawbyai_a
 ```
 
 Notes for the DBA:
-- B1 is fixed. The purge deletes at most `p_batch` rows per call, oldest first, in the transaction of the caller. The subquery has no `FOR UPDATE`, because `lawbyai_auth` has no UPDATE privilege. Two parallel purges can pick the same rows. The second DELETE then skips the rows that are gone, and the count is lower. The task loop handles that.
+- B1 is fixed. The purge deletes at most `p_batch` rows per call, oldest first, in the transaction of the caller. The subquery has no `FOR UPDATE`, because `lawbyai_auth` has no UPDATE privilege. Two parallel purges can pick the same rows. The second DELETE then skips the rows that are gone, and the count is lower. The next daily run handles that.
 - Retention floor: any app code path can call the purge, because `lawbyai_app` has EXECUTE. The function refuses less than 30 days. So a bug or a compromised app path can delete only answers older than 30 days, and it cannot delete fresh answers of any tenant. The setting range (30 to 3650) matches the floor.
-- `lawbyai_app` has DELETE on `answer` only, for GDPR erasure under tenant RLS. It has no DELETE on `citation`: the FK cascade removes the child rows. Referential actions run as the table owner and bypass RLS. A test as `lawbyai_app` must prove that the cascade works for `erase_*` and for the purge.
+- `lawbyai_app` has DELETE on `answer` only, kept for a later GDPR erasure under tenant RLS. No code uses it yet. It has no DELETE on `citation`: the FK cascade removes the child rows. Referential actions run as the table owner and bypass RLS. A test must prove that the cascade works for the purge.
 - No UPDATE and no TRUNCATE for `lawbyai_app` on either table. A stored answer never changes.
 - `answer_tenant_fk` and `answer_user_fk` are NO ACTION. No app code hard-deletes a user or a tenant today (users are deactivated). A future hard delete must erase the answers of that user or tenant first, or the delete fails.
 - The uuid PK needs no sequence grant, and it does not show answer counts across tenants. uuidv7 is not used.
 - `document_id` has no FK to `legal_document`. The citation keeps its copy when a document is rejected or deleted.
 - `source_url` has a length cap of 1024 (`MAX_URL_LENGTH`). The scheme rule stays in `decide()` (see Open items).
-- `position` is capped at 99, and the service caps a result at 100 citations, so the two limits agree.
+- `position` is capped at 99, and the validator caps a result at 100 citations, so the two limits agree.
 - `ix_answer_created_at` serves the purge subquery. The PK prefix `answer_id` of `citation` serves the cascade lookup on `(tenant_id, answer_id)`.
 - `lawbyai_auth` is reused as the BYPASSRLS owner, because a migration cannot create a role (`lawbyai_owner` is NOCREATEROLE, roles come from `docker/initdb/00-roles.sh`). This widens the role from "auth" to "auth and purge".
 
@@ -218,17 +217,17 @@ Notes for the DBA:
 6. `ALTER TABLE public.users DROP CONSTRAINT uq_users_tenant_id_id`.
 
 ### Tenant leak tests (integration, real PostgreSQL in docker, connected as `lawbyai_app`)
-1. Tenant A saves an answer. In tenant B, `get` returns `None`, `list_for_user` returns `[]`, and `erase_tenant` returns 0. In tenant A the answer is still there with all citations.
+1. Tenant A saves an answer. In tenant B, `get` returns `None`, and `list_for_user` returns `[]`. In tenant A the answer is still there with all citations.
 2. With `app.current_tenant = ''`, a raw `SELECT count(*)` on `answer` and `citation` returns 0 while rows exist. A raw INSERT fails with an RLS error.
 3. With the setting A, a raw INSERT of an `answer` row with `tenant_id = B` fails with an RLS error. The same holds for `citation`.
 4. With the setting B, a raw INSERT of a `citation` row with `tenant_id = B` and the `answer_id` of an A answer fails with an FK error (composite FK).
 5. With the setting A, `save` with the `user_id` of a B user raises `AnswerStoreError`. Nothing is written. The error message and the log lines hold no question text.
 6. `save` with no tenant raises `PrincipalRequiredError`. Row counts do not change.
 7. In tenant A, `get` with the id of another user of A returns `None`.
-8. `erase_user(u1)` in tenant A deletes only the answers of `u1` and their citations. Answers of `u2` in A and all answers in B stay.
+8. (Removed with the erase methods.)
 9. UPDATE and TRUNCATE on both tables, and DELETE on `citation`, fail with a permission error.
 10. `purge_expired_answers(30)` deletes answers older than 30 days in A and in B, with their citations, and keeps newer rows. `purge_expired_answers(29)`, `purge_expired_answers(30, 0)` and `purge_expired_answers(30, 10001)` raise SQLSTATE 22023 and delete nothing.
-11. Batch: with 2500 expired answers across A and B, `purge_expired_answers(30, 1000)` deletes exactly 1000 rows (the oldest). The Celery task with batch 1000 deletes all 2500 in 3 calls and stops. With the call cap set to 2 in the test, the task stops after 2000 rows and logs a warning.
+11. Batch: with 2500 expired answers across A and B, `purge_expired_answers(30, 1000)` deletes exactly 1000 rows (the oldest). The Celery task (one call, batch 10000) deletes all 2500 and returns the count.
 12. Catalog: both tables have `relrowsecurity` and `relforcerowsecurity` true and exactly one policy with the exact expression. The ACL (`proacl`) of `purge_expired_answers(integer, integer)` is exactly `{lawbyai_auth=X/lawbyai_auth,lawbyai_app=X/lawbyai_auth}`. The function is SECURITY DEFINER, owned by `lawbyai_auth`, with `search_path=pg_catalog, pg_temp` and `lock_timeout=5s` in `proconfig`.
 13. Migration: upgrade, downgrade and upgrade again on an empty database pass. The downgrade with one stored answer raises and leaves both tables in place. `compare_metadata` reports no difference.
 14. Hook: a `PostgresAnswerStore` built on a fresh engine saves and reads in tenant A. This proves that the RLS hook is registered.
@@ -240,7 +239,6 @@ To create old rows, a test inserts as the owner with `created_at` in the past. A
 - Retention is 90 days by default, through `ANSWER_RETENTION_DAYS` (30 to 3650). The function floor is 30 days.
 - Length caps: quote 4000, `law`, `article` and `paragraph` 200, notice 2000, 100 citations per result. `Citation` has no length rule today, so these caps are new. The current notice is about 150 characters.
 - A user reads only the answers of that user. Admins do not read the answers of other users in the MVP.
-- Only an admin calls `erase_user` and `erase_tenant` (RBAC: `admin` manages data).
 - The purge runs once a day as a beat entry inside the existing worker (`celery worker --beat`).
 - The stored notice is a copy of the text that the user saw.
 
@@ -250,7 +248,8 @@ To create old rows, a test inserts as the owner with `created_at` in the past. A
 - OPEN: the confidence weights are provisional (ADR-0008). Stored scores do not say which weights made them. A `scoring_version` column is a cheap follow-up, if the owner wants it now.
 - OPEN: `citation.source_url` has no scheme CHECK. The build task must read `_valid_url` in `citations.py` and add the same rule as a CHECK if it is a plain prefix rule.
 - OPEN: the user filter in `get` and `list_for_user` is code only. RLS per user needs an `app.current_user` setting, which does not exist.
-- OPEN: `--beat` on the worker is safe only while one worker process runs. A second worker would run a second beat. The batched purge stays correct with two beats, but it does the work twice.
+- OPEN: `--beat` on the worker is safe only while one worker process runs. A second worker would run a second beat. The purge stays correct with two beats, but it does the work twice.
+- OPEN: erasure of one user or one tenant is not built. It comes with the RODO rule.
 - OPEN: the owner must confirm that `lawbyai_auth` may own the purge function.
 
 ## Consequences
