@@ -17,6 +17,7 @@ MAX_QUESTION_LENGTH: int = 4000
 MAX_QUOTE_LENGTH: int = 4000
 MAX_LABEL_LENGTH: int = 200  # law, article, paragraph
 MAX_NOTICE_LENGTH: int = 2000
+MAX_DOCUMENT_ID_LENGTH: int = 64
 MAX_CITATIONS: int = 100
 MIN_LIST_LIMIT: int = 1
 MAX_LIST_LIMIT: int = 100
@@ -77,6 +78,7 @@ def _check_citation(citation: Citation) -> None:
     _check_text(citation.law, "law", MAX_LABEL_LENGTH, required=False)
     _check_text(citation.article, "article", MAX_LABEL_LENGTH, required=False)
     _check_text(citation.paragraph, "paragraph", MAX_LABEL_LENGTH, required=False)
+    _check_text(citation.document_id, "document_id", MAX_DOCUMENT_ID_LENGTH, required=False)
 
 
 def _check_result(result: Answer | NoReliableAnswer) -> None:

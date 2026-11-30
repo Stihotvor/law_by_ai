@@ -40,9 +40,13 @@ FUNCTION_SQL = """
     FROM pg_proc p WHERE p.oid = 'public.auth_lookup_user(text)'::regprocedure
 """
 AUTH_OWNED_SQL = """
-    SELECT 'public.' || proname FROM pg_proc WHERE proowner = 'lawbyai_auth'::regrole
+    SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE p.proowner = 'lawbyai_auth'::regrole
     UNION ALL
-    SELECT 'public.' || relname FROM pg_class WHERE relowner = 'lawbyai_auth'::regrole
+    SELECT n.nspname || '.' || c.relname
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relowner = 'lawbyai_auth'::regrole
 """
 COUNT_SQL = ["SELECT count(*) FROM users", "SELECT count(*) FROM tenants"]
 FORCE_SQL = """
@@ -232,8 +236,11 @@ def test_app_cannot_set_role_auth(postgres_url: str) -> None:
 
 def test_auth_role_owns_exactly_two_objects(postgres_url: str) -> None:
     """lawbyai_auth owns auth_lookup_user and purge_expired_answers, nothing else."""
-    owned = {row[0] for row in _app_tuples(postgres_url, AUTH_OWNED_SQL)}
-    assert owned == {"public.auth_lookup_user", "public.purge_expired_answers"}
+    owned = sorted(row[0] for row in _app_tuples(postgres_url, AUTH_OWNED_SQL))
+    assert owned == [
+        "public.auth_lookup_user(p_email text)",
+        "public.purge_expired_answers(p_retention_days integer, p_batch integer)",
+    ]
 
 
 def _rls_state(url: str) -> dict[str, tuple[bool, bool]]:

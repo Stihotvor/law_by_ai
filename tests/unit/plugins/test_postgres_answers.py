@@ -343,7 +343,11 @@ def test_save_bad_question(monkeypatch: pytest.MonkeyPatch, question: str) -> No
 
 def test_save_text_caps_are_inclusive(monkeypatch: pytest.MonkeyPatch) -> None:
     store = _store(monkeypatch)
-    _saved(store, "x" * 4000, _answer_of(1, law="l" * 200, article="a" * 200, paragraph="p" * 200))
+    _saved(
+        store,
+        "x" * 4000,
+        _answer_of(1, law="l" * 200, article="a" * 200, paragraph="p" * 200, document_id="d" * 64),
+    )
     _saved(store, "q", Answer(_answer_of(1).citations, 0.9, "n" * 2000))
     _saved(store, "q", _answer_of(100))
 
@@ -358,6 +362,7 @@ def test_save_text_caps_are_inclusive(monkeypatch: pytest.MonkeyPatch) -> None:
         ({"law": "x" * 201}, "law"),
         ({"article": "x" * 201}, "article"),
         ({"paragraph": "x" * 201}, "paragraph"),
+        ({"document_id": "d" * 65}, "document_id"),
     ],
 )
 def test_save_bad_citation_field(

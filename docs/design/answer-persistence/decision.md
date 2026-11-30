@@ -41,7 +41,7 @@ flowchart LR
   - `StoredAnswer`: frozen dataclass with `id: UUID`, `user_id: str`, `question: str`, `result: Answer | NoReliableAnswer`, `created_at: datetime`.
   - `AnswerStore`: Protocol, the repository port (`save`, `get`, `list_for_user`, `purge_expired`).
   - `AnswerStoreError(Exception)`: it has `operation: str` and `sqlstate: str | None`. The message holds the operation name and the SQLSTATE only.
-  - Length caps as module constants: question 4000, quote 4000, `law`, `article` and `paragraph` 200, notice 2000, citations per result 100. The migration CHECKs use the same numbers.
+  - Length caps as module constants: question 4000, quote 4000, `law`, `article` and `paragraph` 200, notice 2000, `document_id` 64, citations per result 100. The migration CHECKs use the same numbers.
   - `validate_answer` and `validate_list_limit`: plain functions with the input rules below. The store calls them. There is no service class, because no caller needs one yet.
 - `src/plugins/relational_db/answers.py`: `PostgresAnswerStore(engine: Engine)`.
   - The engine must have the `apply_tenant_rls` hook registered. The constructor gets an engine from `PostgreSQLStore.initialize()` or calls `apply_tenant_rls(engine)` itself. A test proves that a store built from a fresh engine sets `app.current_tenant`.
