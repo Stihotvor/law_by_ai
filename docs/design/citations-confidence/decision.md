@@ -19,6 +19,7 @@ Path 1, with the review changes (owner choice at G1, 2026-11-27):
 - Rule: no rerank score gives confidence = retrieval score. Both scores give `RETRIEVAL_WEIGHT * retrieval + RERANK_WEIGHT * rerank` with named constants 0.4 and 0.6. A test checks that they sum to 1.0. The weights are provisional until the evaluation runs.
 - `Answer.citations` holds only valid hits with confidence `>= min_confidence`, sorted by confidence descending, stable on ties. `Answer.confidence` is the maximum. `NoReliableAnswer.closest_sources` holds at most 3 valid hits by confidence descending.
 - A hit with an empty, non-http(s) or credential-bearing URL is dropped.
+- Floor (owner choice, 2026-11-28): `MIN_CONFIDENCE_FLOOR = 0.1` in `core.citations`. `decide` raises `ValueError` for `min_confidence` below it, and `Settings.min_confidence` imports the constant and rejects lower `MIN_CONFIDENCE` values. Value 0.0 would make every hit an answer. The floor 0.1 is provisional until the evaluation runs.
 - The caller passes `Settings.min_confidence`. The module never reads the environment.
 - ADR-0008 becomes `accepted` (front matter and index row). Its text says: `Citation` value object (law, article, paragraph, quote, confidence, source_url). Persistence is deferred until answers are stored. The change goes in this PR, because the issue requires it.
 - Issue 122 text gets a Contract section and the fix of the importer: issue 111 imports `NOT_LEGAL_ADVICE_NOTICE`, and issue 121 renders citations (the issue names only 121).
