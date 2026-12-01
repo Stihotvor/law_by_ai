@@ -299,6 +299,8 @@ classDiagram
 - **Schema**: managed by **Alembic migrations** — see
   [Migrations](migrations.md).
 - **Accessed via**: `PostgreSQLStore` directly.
+- **Answers**: tables `answer` (parent) and `citation` (child). See
+  "Answer and citation tables" below.
 
 ### 5. Qdrant
 
@@ -559,6 +561,25 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   `tenant_id` field and enforced by middleware.
 - **Leak tests** (ADR-0003): automated tests assert no cross-tenant read/write.
 
+## Answer and citation tables
+
+- `answer` holds one stored answer: question, kind, confidence, notice and
+  creation time. It belongs to a tenant and a user.
+- `citation` holds the citations of one answer, in order. Each row carries
+  `tenant_id` and a composite foreign key to `answer (tenant_id, id)`.
+  Deleting an answer deletes its citations.
+- Both tables have forced row level security. A row is visible only when
+  `tenant_id` equals `app.current_tenant`.
+- `lawbyai_app` can read, insert and delete answers. It can read and insert
+  citations. It cannot update either table.
+- **Retention**: a stored answer is kept for `ANSWER_RETENTION_DAYS`
+  (default 90). The floor is 30 days. The database function refuses a lower
+  value.
+- **Purge**: a daily Celery beat task calls the SECURITY DEFINER function
+  `purge_expired_answers`. It is the only cross-tenant path. One call deletes
+  at most one batch. The task makes one call with a batch of 10000 rows. The
+  next daily run continues if more rows are left.
+
 ---
 
 ## Data Model (Conceptual)
@@ -575,7 +596,8 @@ Tenant
   │     └── GraphNode (→ Neo4j)
   │            ├── article_id
   │            └── relationships: amends, refers-to, depends-on, cited-by
-  ├── Citation (law, article, paragraph, confidence, source_url)
+  ├── Answer                           [per-tenant, per-user, purged after retention]
+  │     └── Citation[] (law, article, paragraph, confidence, source_url)
   ├── Note / Chat / State              [per-tenant]
   ├── FailedTask                       [re-run registry]
   └── Query / Session log

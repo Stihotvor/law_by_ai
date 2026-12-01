@@ -83,6 +83,8 @@ Variable                          Purpose                             Default
                                   chars)
 ``AUTH_COOKIE_NAME``              auth cookie name                    ``law_by_ai_auth``
 ``AUTH_COOKIE_EXPIRY_DAYS``       auth cookie lifetime in days        ``30``
+``ANSWER_RETENTION_DAYS``         days a stored answer is kept        ``90``
+                                  (30 to 3650)
 ``LOGIN_MAX_FAILURES``            failed logins that lock further     ``5``
                                   logins
 ``LOGIN_WINDOW_SECONDS``          seconds in which failures are       ``900``
@@ -675,6 +677,21 @@ class Settings:
     def auth_cookie_expiry_days(self) -> int:
         """Days before the auth cookie expires."""
         return _positive("AUTH_COOKIE_EXPIRY_DAYS", "30", int)
+
+    # --- Answer retention --------------------------------------------------------
+    @property
+    def answer_retention_days(self) -> int:
+        """Days a stored answer is kept (30 to 3650); the purge deletes older ones."""
+        raw = os.getenv("ANSWER_RETENTION_DAYS", "")
+        if raw == "":
+            return 90
+        try:
+            value = int(raw)
+        except ValueError:
+            raise ValueError(f"ANSWER_RETENTION_DAYS must be an integer, got {raw!r}") from None
+        if not 30 <= value <= 3650:
+            raise ValueError(f"ANSWER_RETENTION_DAYS must be 30 to 3650, got {raw!r}")
+        return value
 
     # --- Login throttle ----------------------------------------------------------
     @property
