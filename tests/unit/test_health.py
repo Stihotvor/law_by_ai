@@ -81,8 +81,8 @@ class _Engine:
 @pytest.fixture
 def settings(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = SimpleNamespace(
-        postgres_url=f"postgresql+psycopg://u:{SECRET}@db/app",
-        redis_url=f"redis://:{SECRET}@cache:6379/0",
+        postgres_url=f"postgresql+psycopg://admin:{SECRET}@db.internal:5432/law",
+        redis_url=f"redis://admin:{SECRET}@cache.internal:6379/0",
     )
     monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
 
@@ -173,11 +173,19 @@ def test_no_secret_leaks(
     with caplog.at_level(logging.DEBUG):
         result = health()
     assert result == {"postgres": "down", "redis": "down", "status": "degraded"}
-    assert SECRET not in str(result)
-    assert SECRET not in caplog.text
+    for leaked in (SECRET, "admin", "db.internal", "cache.internal"):
+        assert leaked not in str(result)
+        assert leaked not in repr(result)
+        assert leaked not in caplog.text
     for record in caplog.records:
         assert record.exc_info is None
         assert record.getMessage() in {
             "health probe failed: postgres RuntimeError",
             "health probe failed: redis RuntimeError",
         }
+
+
+def test_malformed_urls_are_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = SimpleNamespace(postgres_url="not-a-url", redis_url="")
+    monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
+    assert health() == {"postgres": "down", "redis": "down", "status": "degraded"}

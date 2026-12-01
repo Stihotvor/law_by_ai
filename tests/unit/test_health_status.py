@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
+import streamlit as st
+from streamlit.runtime.caching import cache_utils
 from streamlit.testing.v1 import AppTest
 
 from ui.components import health_status
@@ -78,3 +80,24 @@ def test_reruns_use_the_cache() -> None:
 def test_ok_status_lists_no_service() -> None:
     mock = MagicMock(return_value={"postgres": "up", "redis": "up", "status": "ok"})
     assert _text(_run("admin", mock)) == "Health: ok"
+
+
+def test_cache_expires_after_ttl() -> None:
+    now = [1000.0]
+    mock = MagicMock(return_value=DEGRADED)
+    # Streamlit builds its TTL cache with this timer, so a fake clock avoids a real sleep.
+    with patch.object(cache_utils, "TTLCACHE_TIMER", lambda: now[0]):
+        st.cache_data.clear()  # rebuild the TTL cache with the fake timer
+        at = AppTest.from_function(_script)
+        at.session_state["role"] = "admin"
+        with patch.object(health_status, "health", mock):
+            at.run()
+            now[0] += 11
+            at.run()
+    assert mock.call_count == 2
+
+
+def test_both_down_shows_names_only() -> None:
+    down = {"postgres": "down", "redis": "down", "status": "degraded"}
+    at = _run("admin", MagicMock(return_value=down))
+    assert _text(at) == "Health: degraded (postgres, redis down)"
