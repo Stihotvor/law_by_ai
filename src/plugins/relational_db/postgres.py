@@ -46,6 +46,8 @@ from plugins.relational_db.schema_check import check_schema_head as _check_schem
 from plugins.relational_db.tenant_models import Tenant, User
 from plugins.relational_db.user_store import UserStoreMixin
 
+_log = logging.getLogger(__name__)
+
 # ``Base`` and ``LegalDocument`` live in ``data.models`` (issue #16); re-exported
 # here so existing imports (e.g. ``migrations/env.py``) keep working.
 __all__ = [
@@ -64,7 +66,6 @@ __all__ = [
 TENANT_SETTING = "app.current_tenant"
 # Seconds a caller waits for a free pool connection before the pool raises.
 POOL_TIMEOUT_SECONDS = 30
-_log = logging.getLogger(__name__)
 
 
 class StoreDocumentNotFoundError(KeyError):

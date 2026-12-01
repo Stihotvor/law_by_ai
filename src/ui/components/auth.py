@@ -23,7 +23,7 @@ from core.security.rbac import is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
 
-logger = logging.getLogger(__name__)
+_log = logging.getLogger(__name__)
 
 # Session key that holds the signed-in user dict. Only login_form and require_auth
 # write it, and only from the database row. Role and tenant never come from form
@@ -141,18 +141,16 @@ def _rejected(email: str) -> bool:
     """Return True when this session or the email is locked; checked before any lookup."""
     locked = len(_session_failures()) >= get_settings().login_max_failures
     if locked or _throttle_call(_throttle().is_locked, email):
-        logger.warning(
-            "login_rejected_locked email=%s", _safe(email), extra={"email": _safe(email)}
-        )
+        _log.warning("login_rejected_locked email=%s", _safe(email), extra={"email": _safe(email)})
         return True
     return False
 
 
 def _record_failure(email: str) -> None:
     _session_failures().append(time.time())
-    logger.warning("login_failed email=%s", _safe(email), extra={"email": _safe(email)})
+    _log.warning("login_failed email=%s", _safe(email), extra={"email": _safe(email)})
     if _throttle_call(_throttle().record_failure, email):
-        logger.warning("login_locked email=%s", _safe(email), extra={"email": _safe(email)})
+        _log.warning("login_locked email=%s", _safe(email), extra={"email": _safe(email)})
 
 
 def _attempt(email: str, password: str) -> dict[str, Any] | None:

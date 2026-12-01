@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-logger = logging.getLogger(__name__)
+_log = logging.getLogger(__name__)
 
 DEFAULT_POLL_S = 1.0
 
@@ -81,7 +81,7 @@ def _acquire(
         if remaining <= 0:
             raise AdvisoryLockTimeout(key, timeout_s, _holder_pid(connection, key))
         if not waited:
-            logger.info("Waiting for advisory lock 0x%X (deadline %g s)", key, timeout_s)
+            _log.info("Waiting for advisory lock 0x%X (deadline %g s)", key, timeout_s)
             waited = True
         sleep(min(poll_s, remaining))
 
@@ -95,7 +95,7 @@ def _release(connection: Connection, key: int) -> None:
         connection.execute(_UNLOCK, {"key": key})
         connection.commit()
     except Exception:
-        logger.exception("Could not release advisory lock 0x%X", key)
+        _log.exception("Could not release advisory lock 0x%X", key)
 
 
 @contextmanager
