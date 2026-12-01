@@ -135,7 +135,7 @@ def test_redis_client_has_no_retry(settings: None, monkeypatch: pytest.MonkeyPat
         return client
 
     monkeypatch.setattr(health_mod.redis.Redis, "from_url", from_url)
-    result = health()
+    result = health({"redis": health_mod.probe_redis})
     assert result["redis"] == "up"
     assert captured["retry"] == Retry(NoBackoff(), 0)
     assert captured["socket_connect_timeout"] == PROBE_TIMEOUT_S
