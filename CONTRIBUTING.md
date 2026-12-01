@@ -43,6 +43,17 @@ uv run mkdocs build --strict -f docs/mkdocs.yml  # docs build
 Run `uv run ruff format .` and `uv run ruff check . --fix` to auto-fix
 formatting and lint issues.
 
+### Code style
+
+Ruff has no rule for these two points, so this text is the enforcement.
+
+- **Module logger.** Define it directly after the import block, before
+  `__all__` and any constant. Always name it `_log`:
+  `_log = logging.getLogger(__name__)`.
+- **Limit constants.** Give each limit constant a one-line comment. The comment
+  says what the constant limits and why. If a database `CHECK` or column
+  must match the value, the comment names that `CHECK` or column.
+
 ## Testing
 
 - The suite is organised by scope: `tests/unit/` (no external services),
