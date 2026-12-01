@@ -248,11 +248,23 @@ def test_store_error_shows_generic_message(
     assert "secret_sql" not in logged
 
 
-def test_wiring_error_shows_generic_message(service: FakeService, store: FakeStore) -> None:
-    store.error = SchemaNotAtHeadError("abc", "def")
+@pytest.mark.parametrize(
+    "error", [SchemaNotAtHeadError("abc", "def"), RuntimeError("abc"), OSError("abc")]
+)
+def test_wiring_error_shows_generic_message(
+    service: FakeService,
+    store: FakeStore,
+    error: Exception,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    store.error = error
     at = _upload(_page())
     assert [e.value for e in at.error] == [STORE_ERROR]
     assert "abc" not in _all_text(at)
+    assert service.imported == []
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert type(error).__name__ in logged
+    assert "abc" not in logged
 
 
 def test_session_lost_shows_sign_in_and_stops(service: FakeService) -> None:
@@ -260,6 +272,14 @@ def test_session_lost_shows_sign_in_and_stops(service: FakeService) -> None:
     at = _upload(_page())
     assert [e.value for e in at.error] == [SIGN_IN]
     assert service.history_calls == []
+
+
+def test_session_lost_in_history_shows_sign_in_and_stops(service: FakeService) -> None:
+    service.history_error = PrincipalRequiredError("no admin")
+    at = _upload(_page())
+    assert service.imported == [(b"slug: pesel\n", "pesel.yaml")]
+    assert [e.value for e in at.error] == [SIGN_IN]
+    assert len(at.dataframe) == 0
 
 
 def test_history_failure_keeps_the_result(service: FakeService) -> None:

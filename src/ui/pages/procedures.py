@@ -24,7 +24,6 @@ from core.procedures import (
     ProcedureValidationError,
 )
 from core.security import PrincipalRequiredError
-from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from ui.components.auth import get_store, require_admin
 
 _log = logging.getLogger(__name__)
@@ -33,12 +32,21 @@ _STORE_ERROR = "Procedure store error. Try again later."
 _HISTORY_ERROR = "Could not load the revision history."
 _SIGN_IN = "Session expired. Sign in again."
 _TOO_LARGE = f"File is too large. The limit is {MAX_YAML_BYTES // 1024} KiB."
-_STORE_ERRORS = (ProcedureStoreError, SchemaNotAtHeadError, ValueError, SQLAlchemyError)
+_STORE_ERRORS = (ProcedureStoreError, ValueError, SQLAlchemyError)
 
 
-def _service() -> ProcedureService:
-    """Build the service on each rerun: ``close()`` resets the engine, so never cache it."""
-    return ProcedureService(get_store().procedure_repository())
+def _service() -> ProcedureService | None:
+    """Build the service on each rerun: ``close()`` resets the engine, so never cache it.
+
+    Any failure of the wiring step shows the fixed store message and returns None.
+    Only the class name is logged.
+    """
+    try:
+        return ProcedureService(get_store().procedure_repository())
+    except Exception as exc:
+        _log.error("procedure wiring failed: %s", type(exc).__name__)
+        st.error(_STORE_ERROR)
+        return None
 
 
 def validation_text(exc: ProcedureValidationError) -> str:
@@ -70,8 +78,11 @@ def _show_result(result: ImportResult) -> None:
 
 
 def _show_history(slug: str) -> None:
+    service = _service()
+    if service is None:
+        return
     try:
-        revisions = _service().list_revisions(slug)
+        revisions = service.list_revisions(slug)
     except PrincipalRequiredError:
         st.error(_SIGN_IN)
         st.stop()
@@ -101,8 +112,11 @@ def _upload_form() -> None:
     if file.size > MAX_YAML_BYTES:
         st.error(_TOO_LARGE)
         return
+    service = _service()
+    if service is None:
+        return
     try:
-        result = _service().import_procedure_bytes(file.getvalue(), source=file.name)
+        result = service.import_procedure_bytes(file.getvalue(), source=file.name)
     except (ProcedureValidationError, PrincipalRequiredError, *_STORE_ERRORS) as exc:
         _show_error(exc)
         return

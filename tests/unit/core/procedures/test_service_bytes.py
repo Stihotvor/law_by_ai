@@ -113,6 +113,24 @@ def test_bytes_over_the_limit() -> None:
     assert repo.calls == 0
 
 
+def test_oversize_without_admin_is_refused_by_principal_first() -> None:
+    repo = FakeRepository()
+    with pytest.raises(PrincipalRequiredError):
+        _service(repo).import_procedure_bytes(b"x" * (MAX_YAML_BYTES + 1))
+    user = RequestPrincipal(email="u@x.org", role=USER)
+    with principal_context(user), pytest.raises(PrincipalRequiredError):
+        _service(repo).import_procedure_bytes(b"x" * (MAX_YAML_BYTES + 1))
+    assert repo.calls == 0
+
+
+def test_oversize_non_utf8_reports_size_before_decode() -> None:
+    repo = FakeRepository()
+    with principal_context(_admin()), pytest.raises(ProcedureValidationError) as exc:
+        _service(repo).import_procedure_bytes(b"\xff" * (MAX_YAML_BYTES + 1))
+    assert "too large" in exc.value.reason
+    assert repo.calls == 0
+
+
 def test_non_utf8_bytes() -> None:
     repo = FakeRepository()
     with principal_context(_admin()), pytest.raises(ProcedureValidationError) as exc:

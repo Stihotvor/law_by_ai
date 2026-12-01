@@ -37,8 +37,13 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from core.procedures import ImportResult, Procedure, ProcedureStoreError, ProcedureSummary
-from core.procedures.models import RevisionInfo
+from core.procedures import (
+    ImportResult,
+    Procedure,
+    ProcedureStoreError,
+    ProcedureSummary,
+    RevisionInfo,
+)
 from data.models import Procedure as ProcedureRow
 from data.models import ProcedureRevision, ProcedureStep
 

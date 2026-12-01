@@ -64,5 +64,13 @@ def test_initialization_error_passes_through(monkeypatch: pytest.MonkeyPatch) ->
         store.procedure_repository()
 
 
+def test_uninitialized_engine_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "initialize", lambda: None)
+    assert store._engine is None
+    with pytest.raises(RuntimeError, match="not initialized"):
+        store.procedure_repository()
+
+
 def test_module_imports_adapter() -> None:
     assert postgres.PostgresProcedureRepository is PostgresProcedureRepository
