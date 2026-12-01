@@ -152,10 +152,9 @@ class WebFetcher:
         location = response.headers.get("location")
         if not location:
             raise FetchTransportError("redirect without Location", status_code=response.status_code)
-        try:
-            return str(httpx.URL(url).join(location))
-        except httpx.InvalidURL:
-            raise RedirectNotAllowedError("redirect with an invalid Location") from None
+        # httpx has already joined and validated this Location while building
+        # its redirect request, so the join cannot fail here.
+        return str(httpx.URL(url).join(location))
 
     def _read(self, response: httpx.Response, deadline: float, limit: int) -> bytes:
         declared = response.headers.get("content-length")

@@ -272,3 +272,53 @@ def test_context_manager_closes_client() -> None:
     with fetcher as inner:
         assert inner is fetcher
     assert fetcher._client.is_closed
+
+
+class _Chunks(httpx.SyncByteStream):
+    def __iter__(self) -> Iterator[bytes]:
+        yield b"a" * 60
+        yield b"a" * 60
+
+
+def test_oversize_chunked_body_without_length(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FETCH_MAX_BYTES", "100")
+    site = Site(lambda request: httpx.Response(200, headers=HTML, stream=_Chunks()))
+    with pytest.raises(ResponseTooLargeError):
+        _build(site).fetch("https://a.pl/x")
+
+
+def test_unparsable_location_refused() -> None:
+    site = Site(lambda request: _redirect("//[::1"))
+    with pytest.raises(RedirectNotAllowedError):
+        _build(site).fetch("https://a.pl/x")
+
+
+def test_protocol_error_is_transport_error() -> None:
+    def boom(request: httpx.Request) -> httpx.Response:
+        raise httpx.RemoteProtocolError("peer closed connection")
+
+    with pytest.raises(FetchTransportError, match="RemoteProtocolError"):
+        _build(Site(boom)).fetch("https://a.pl/x")
+
+
+class _SlowThrottles(HostThrottles):
+    def __init__(self, fake: Fake) -> None:
+        super().__init__(clock=fake.clock, sleep=fake.sleep)
+        self._fake = fake
+
+    def wait(self, host: str, deadline: float | None = None) -> None:
+        self._fake.now += 10
+
+
+def test_deadline_spent_before_page_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "5")
+    fake = Fake()
+    site = Site(_ok)
+    client = httpx.Client(transport=httpx.MockTransport(site), follow_redirects=False)
+    robots = RobotsPolicy(client, check_host=lambda host: None, clock=fake.clock)
+    fetcher = WebFetcher(
+        robots, _SlowThrottles(fake), client, check_host=lambda host: None, clock=fake.clock
+    )
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        fetcher.fetch("https://a.pl/x")
+    assert all(r.url.path == "/robots.txt" for r in site.requests)
