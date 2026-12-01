@@ -12,7 +12,7 @@ Source: the issue "Normalize source URLs for the rejection check".
 
 - Stack: Python 3.13, SQLAlchemy, PostgreSQL, Alembic. Head revision is `e5a3c91d7b24`.
 - One pure function normalizes a URL. It lives in `src/core/`, has no I/O and is reused by write and lookup.
-- Rules: lower-case scheme and host, drop the fragment, drop one trailing slash on the path (the root path becomes empty, so `https://x` and `https://x/` match), drop the default port, strip a fixed tracking list (`utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid`; `ref` is not stripped because some sources use it as a document id), keep other query parameters and sort them. Path case is kept.
+- Rules: lower-case scheme and host, drop the fragment, drop all trailing slashes on the path (the root path becomes empty, so `https://x` and `https://x/` match), drop the default port, strip a fixed tracking list (`utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid`; `ref` is not stripped because some sources use it as a document id), keep other query parameters and sort them. Path case is kept.
 - The audit table is append-only for `lawbyai_app` (no UPDATE, DELETE). Only the owner role changes old rows. The retention rule keeps them forever.
 - Old audit rows must still match. Either the lookup also matches old raw rows, or an owner-run migration normalizes them.
 - `rejected_document.source_url` is `String(1024)` with a plain index. The normalized value must fit 1024 characters.

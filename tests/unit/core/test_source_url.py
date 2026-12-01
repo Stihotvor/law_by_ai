@@ -1,0 +1,57 @@
+"""Unit tests for ``core.source_url.normalize_source_url``."""
+
+import pytest
+from tests.unit.core.source_url_corpus import CORPUS
+
+from core.source_url import normalize_source_url
+
+EQUAL_PAIRS: list[tuple[str, str]] = [
+    ("https://x/a", "https://x/a/"),
+    ("HTTPS://X.Example/a", "https://x.example/a"),
+    ("https://x/a#s1", "https://x/a"),
+    ("https://x/a?utm_source=m&id=3", "https://x/a?id=3"),
+    ("https://x/a?b=1&a=2", "https://x/a?a=2&b=1"),
+    ("https://x", "https://x/"),
+    ("https://x/a%2fb", "https://x/a%2Fb"),
+    ("", "   "),
+    ("https://x/a?q=1", "  https://x/a?q=1#f "),
+]
+
+
+@pytest.mark.parametrize(("left", "right"), EQUAL_PAIRS)
+def test_equal_urls_get_one_form(left: str, right: str) -> None:
+    assert normalize_source_url(left) == normalize_source_url(right)
+
+
+def test_different_documents_stay_distinct() -> None:
+    assert normalize_source_url("https://x/a?id=3") != normalize_source_url("https://x/a?id=4")
+
+
+def test_ref_is_kept_and_tracking_is_stripped() -> None:
+    url = "https://x/a?ref=7&utm_source=m&fbclid=1&gclid=2&mc_cid=3&mc_eid=4"
+    assert normalize_source_url(url) == "https://x/a?ref=7"
+
+
+def test_host_percent_encoding_is_not_uppercased() -> None:
+    assert normalize_source_url("https://x%2fy.com/a%2f") == "https://x%2fy.com/a%2F"
+
+
+@pytest.mark.parametrize("url", ["http://[::1", "http://x:99999/a", "", "  no-scheme  "])
+def test_invalid_input_returns_trimmed_input(url: str) -> None:
+    assert normalize_source_url(url) == url.strip()
+
+
+@pytest.mark.parametrize(("raw", "expected"), CORPUS)
+def test_corpus_expected_values(raw: str, expected: str) -> None:
+    assert normalize_source_url(raw) == expected
+
+
+@pytest.mark.parametrize(("raw", "_expected"), CORPUS)
+def test_idempotent(raw: str, _expected: str) -> None:
+    once = normalize_source_url(raw)
+    assert normalize_source_url(once) == once
+
+
+@pytest.mark.parametrize(("raw", "_expected"), CORPUS)
+def test_output_is_not_longer_than_trimmed_input(raw: str, _expected: str) -> None:
+    assert len(normalize_source_url(raw)) <= len(raw.strip())

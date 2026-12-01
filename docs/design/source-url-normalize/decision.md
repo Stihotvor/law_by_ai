@@ -24,7 +24,7 @@ Path 2-lite, chosen by the owner at G1. The owner also decided: `ref` is not str
   - Lower-case the scheme and the host.
   - Drop the fragment.
   - Drop the default port: 80 for http, 443 for https.
-  - Drop one trailing slash of the path. The root path becomes empty, so `https://x` and `https://x/` both give `https://x`.
+  - Drop all trailing slashes of the path (one pass is enough, so the function stays idempotent). The root path becomes empty, so `https://x` and `https://x/` both give `https://x`.
   - Drop an empty query (`?`).
   - Uppercase `%xx` triplets in the path and the query, never in the host.
   - Strip the parameters `utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid`. Keep `ref` and all others.
