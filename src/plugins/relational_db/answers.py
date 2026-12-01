@@ -40,6 +40,8 @@ from core.security import PrincipalRequiredError, get_current_tenant
 from plugins.relational_db.postgres import _set_tenant_setting, apply_tenant_rls
 from plugins.relational_db.tenant_models import AnswerRow, CitationRow
 
+_log = logging.getLogger(__name__)
+
 __all__ = ["PostgresAnswerStore"]
 
 ISOLATION = {"isolation_level": "READ COMMITTED"}
@@ -49,7 +51,6 @@ KIND_ANSWER = "answer"
 KIND_NO_ANSWER = "no_reliable_answer"
 _SET_LOCK_TIMEOUT = text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
 _PURGE = text("SELECT public.purge_expired_answers(:days, :batch)")
-_log = logging.getLogger(__name__)
 
 
 def _sqlstate(error: SQLAlchemyError) -> str | None:

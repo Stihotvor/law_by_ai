@@ -17,10 +17,11 @@ from config.settings import get_settings
 from plugins.relational_db.answers import PostgresAnswerStore
 from tasks.celery_app import PURGE_EXPIRED_ANSWERS, app
 
+_log = logging.getLogger(__name__)
+
 __all__ = ["BATCH", "purge_expired_answers"]
 
 BATCH = 10000
-_log = logging.getLogger(__name__)
 
 
 def _make_engine() -> Engine:
