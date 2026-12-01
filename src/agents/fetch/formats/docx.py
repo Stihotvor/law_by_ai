@@ -23,7 +23,7 @@ from agents.fetch.formats._safety import (
     NoTextLayerError,
 )
 from agents.fetch.formats.base import FORMATS, FormatError, TextLimitError, UnsupportedFormatError
-from agents.fetch.formats.text import clean_text
+from agents.fetch.shared import clean_text
 
 __all__ = [
     "CorruptDocumentError",
