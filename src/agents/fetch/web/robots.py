@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from enum import StrEnum
 from urllib.parse import SplitResult, urljoin, urlsplit
@@ -9,8 +10,9 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
-from agents.fetch.errors import FetchError
+from agents.fetch.errors import FetchError, FetchTransportError
 from agents.fetch.strategies._hosts import check_public_host
+from config.settings import get_settings
 
 USER_AGENT = "LawByAIBot/1.0"
 MAX_ROBOTS_BYTES = 512 * 1024
@@ -34,7 +36,14 @@ class _Unavailable(Exception):
     """robots.txt could not be read."""
 
 
-def _public_only(host: str) -> None:
+class _Expired(FetchTransportError):
+    """The total deadline ran out while robots.txt was being read."""
+
+    def __init__(self) -> None:
+        super().__init__("total timeout")
+
+
+def public_only(host: str) -> None:
     check_public_host(host, allow_private=False)
 
 
@@ -48,8 +57,22 @@ _ALLOW_ALL = _parser([])
 _DENY_ALL = _parser(["User-agent: *", "Disallow: /"])
 
 
+_DEFAULT_PORTS = {"https": 443, "http": 80}
+
+
 def _host_key(parts: SplitResult) -> tuple[str, str, int | None]:
-    return (parts.scheme, (parts.hostname or "").lower(), parts.port)
+    port = parts.port or _DEFAULT_PORTS.get(parts.scheme)
+    return (parts.scheme, (parts.hostname or "").lower(), port)
+
+
+def _robots_url(parts: SplitResult) -> str:
+    """Build the robots.txt URL from scheme, host and a non-default port only."""
+    host = (parts.hostname or "").lower()
+    if ":" in host:
+        host = f"[{host}]"
+    port = parts.port
+    suffix = f":{port}" if port and port != _DEFAULT_PORTS.get(parts.scheme) else ""
+    return f"{parts.scheme}://{host}{suffix}/robots.txt"
 
 
 class RobotsPolicy:
@@ -59,24 +82,31 @@ class RobotsPolicy:
         self,
         client: httpx.Client,
         *,
-        check_host: Callable[[str], None] = _public_only,
+        check_host: Callable[[str], None] = public_only,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._client = client
         self._check_host = check_host
+        self._clock = clock
         self._cache: dict[tuple[str, str, int | None], RobotFileParser] = {}
         self._lock = threading.Lock()
 
-    def check(self, url: str) -> RobotsDecision:
+    def check(self, url: str, deadline: float | None = None) -> RobotsDecision:
+        """Decide for ``url``; ``deadline`` is on the policy clock and caps each request.
+
+        Raises ``FetchTransportError("total timeout")`` when the deadline has passed.
+        """
         parts = urlsplit(url)
         key = _host_key(parts)
         # The lock is held across the fetch on purpose: it guarantees one
         # robots.txt request per new host, and the fetch is bounded by the
-        # client timeout, size cap and redirect limit. Failures are not cached.
+        # client timeout, size cap, redirect limit and the deadline. Failures
+        # are not cached.
         with self._lock:
             parser = self._cache.get(key)
             if parser is None:
                 try:
-                    parser = self._load(f"{parts.scheme}://{parts.netloc}/robots.txt")
+                    parser = self._load(_robots_url(parts), deadline)
                 except _Unavailable:
                     return RobotsDecision.UNAVAILABLE
                 self._cache[key] = parser
@@ -88,24 +118,36 @@ class RobotsPolicy:
             return RobotsDecision.ALLOW
         return RobotsDecision.DISALLOW
 
-    def _load(self, robots_url: str) -> RobotFileParser:
+    def _load(self, robots_url: str, deadline: float | None) -> RobotFileParser:
         try:
-            return self._load_following(robots_url)
+            return self._load_following(robots_url, deadline)
+        except _Expired:
+            raise
         except httpx.HTTPError as exc:
             _log.warning("robots.txt request failed: %s", type(exc).__name__)
         except FetchError as exc:
             _log.warning("robots.txt address check failed: %s", type(exc).__name__)
         raise _Unavailable
 
-    def _load_following(self, robots_url: str) -> RobotFileParser:
+    def _timeout(self, deadline: float | None) -> httpx.Timeout:
+        if deadline is None:
+            return self._client.timeout
+        left = deadline - self._clock()
+        if left <= 0:
+            raise _Expired
+        return httpx.Timeout(min(get_settings().fetch_http_timeout, left))
+
+    def _load_following(self, robots_url: str, deadline: float | None) -> RobotFileParser:
         url = robots_url
         for _ in range(MAX_REDIRECTS + 1):
             self._check_host(urlsplit(url).hostname or "")
+            timeout = self._timeout(deadline)
             with self._client.stream(
                 "GET",
                 url,
                 headers={"User-Agent": USER_AGENT},
                 follow_redirects=False,
+                timeout=timeout,
             ) as response:
                 if response.status_code not in _REDIRECT_CODES:
                     return self._parse(response)

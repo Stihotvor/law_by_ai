@@ -154,3 +154,50 @@ def test_two_threads_fetch_robots_once_per_host() -> None:
         t.join()
     assert count == 1
     assert results == [RobotsDecision.ALLOW, RobotsDecision.ALLOW]
+
+
+def test_default_port_and_host_case_share_one_cache_entry() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(404)
+
+    policy = _policy(handler)
+    policy.check("https://a.pl/x")
+    policy.check("https://A.pl:443/x")
+    assert seen == ["https://a.pl/robots.txt"]
+
+
+def test_robots_url_drops_userinfo() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(404)
+
+    _policy(handler).check("https://user:pw@a.pl:8443/x")
+    assert seen == ["https://a.pl:8443/robots.txt"]
+
+
+def test_robots_request_timeout_is_capped_by_deadline() -> None:
+    timeouts: list[float | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        timeouts.append(request.extensions["timeout"]["read"])
+        return httpx.Response(404)
+
+    clock = lambda: 10.0  # noqa: E731
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    policy = RobotsPolicy(client, check_host=lambda host: None, clock=clock)
+    policy.check("https://a.pl/x", deadline=12.0)
+    assert timeouts == [2.0]
+
+
+def test_expired_deadline_raises_total_timeout() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    client = httpx.Client(transport=httpx.MockTransport(_status(404)))
+    policy = RobotsPolicy(client, check_host=lambda host: None, clock=lambda: 10.0)
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x", deadline=9.0)
