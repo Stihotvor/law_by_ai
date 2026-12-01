@@ -73,6 +73,7 @@ Variable                          Purpose                             Default
 ``TAVILY_TIMEOUT``                seconds per Tavily request          ``60.0``
 ``TAVILY_MAX_PAGES``              pages per Tavily map call           ``20``
 ``SEJM_MIN_INTERVAL``             seconds between Sejm requests       ``0.5``
+``WEB_MIN_INTERVAL``              seconds between web requests        ``1.0``
 ``INIT_TENANT_ID``                first tenant id (init program)      ``platform``
 ``INIT_TENANT_NAME``              first tenant name (init program)    ``Platform``
 ``INIT_ADMIN_EMAIL``              first admin email (init program)    *(empty)*
@@ -631,6 +632,11 @@ class Settings:
     def sejm_min_interval(self) -> float:
         """Minimum seconds between two outbound Sejm requests."""
         return _positive("SEJM_MIN_INTERVAL", "0.5", float)
+
+    @property
+    def web_min_interval(self) -> float:
+        """Minimum seconds between two outbound requests to the same web host."""
+        return _positive("WEB_MIN_INTERVAL", "1.0", float)
 
     # --- Init program (first tenant and admin) -------------------------------
     @property
