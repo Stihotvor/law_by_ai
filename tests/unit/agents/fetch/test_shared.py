@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+
 import pytest
 
 from agents.fetch.errors import FetchTransportError
@@ -80,3 +84,29 @@ def test_title_hook_holds_first_title() -> None:
     extractor = TextExtractor()
     extractor.feed("<title>First</title><p>x</p><title>Second</title>")
     assert extractor.title == "First"
+
+
+@pytest.mark.parametrize("module", ["agents.fetch.shared", "agents.fetch.web.throttle"])
+def test_module_imports_first_in_a_fresh_process(module: str) -> None:
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", f"import {module}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_one_patch_changes_the_limit_for_formats_and_web_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agents.fetch import text_limits
+    from agents.fetch.formats.base import TextLimitError
+    from agents.fetch.web.extractor import extract
+
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 5)
+    with pytest.raises(TextLimitError):
+        HtmlParser().parse(b"<p>0123456789</p>")
+    with pytest.raises(TextLimitError):
+        extract(b"<p>0123456789</p>", None)

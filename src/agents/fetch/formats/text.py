@@ -9,7 +9,7 @@ import re
 from typing import ClassVar
 
 from agents.fetch.formats.base import FORMATS
-from agents.fetch.shared import TextExtractor, check_size, clean_text, decode
+from agents.fetch.shared import TextExtractor, check_size, clean_text, decode, normalise
 
 _BLANKS_RE = re.compile(r"\n{3,}")
 _HSPACE_RE = re.compile(r"[^\S\n]+")
@@ -34,11 +34,6 @@ class PlainTextParser:
         return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _normalise(text: str) -> str:
-    lines = (_HSPACE_RE.sub(" ", line).strip() for line in text.split("\n"))
-    return "\n".join(line for line in lines if line)
-
-
 @FORMATS.register("html")
 class HtmlParser:
     suffixes: ClassVar[tuple[str, ...]] = (".html", ".htm")
@@ -48,4 +43,4 @@ class HtmlParser:
         extractor = TextExtractor()
         extractor.feed(decode(data, charset, sniff_meta=True))
         extractor.close()
-        return _normalise("".join(extractor.pieces).replace("\r", "\n"))
+        return normalise("".join(extractor.pieces).replace("\r", "\n"))

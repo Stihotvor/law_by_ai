@@ -14,8 +14,7 @@ from collections.abc import Callable, Iterable
 from html.parser import HTMLParser
 
 from agents.fetch.errors import FetchTransportError
-from agents.fetch.formats import base
-from agents.fetch.formats.base import BinaryContentError, TextLimitError
+from agents.fetch.text_limits import BinaryContentError, check_size
 
 _MAX_INTERVAL = 60.0
 _META_RE = re.compile(rb'<meta\b[^>]*?charset\s*=\s*["\']?([A-Za-z0-9._:-]+)', re.I)
@@ -27,6 +26,7 @@ _BLOCK_TAGS = frozenset(
     }
 )
 _SKIP_TAGS = frozenset({"script", "style", "noscript", "template", "svg"})
+_HSPACE_RE = re.compile(r"[^\S\n]+")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
@@ -65,11 +65,6 @@ class Throttle:
                         raise FetchTransportError("total timeout")
                     self._sleep(remaining)
             self._last = self._clock()
-
-
-def check_size(size: int) -> None:
-    if size > base.MAX_TEXT_CHARS:
-        raise TextLimitError(f"text exceeds {base.MAX_TEXT_CHARS} characters")
 
 
 def clean_text(text: str) -> str:
@@ -160,3 +155,9 @@ class TextExtractor(HTMLParser):
             self._size += len(data)
             check_size(self._size)
             self.pieces.append(data)
+
+
+def normalise(text: str) -> str:
+    """Collapse horizontal whitespace and drop blank lines."""
+    lines = (_HSPACE_RE.sub(" ", line).strip() for line in text.split("\n"))
+    return "\n".join(line for line in lines if line)

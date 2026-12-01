@@ -10,7 +10,7 @@ from docx.document import Document as DocumentType
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from agents.fetch.formats import base
+from agents.fetch import text_limits
 from agents.fetch.formats._safety import (
     MAX_BODY_BYTES,
     MAX_COMPRESSION_RATIO,
@@ -99,7 +99,7 @@ def _collect(document: DocumentType) -> list[str]:
         if not line:
             continue
         total += len(line)
-        if total > base.MAX_TEXT_CHARS:
+        if total > text_limits.MAX_TEXT_CHARS:
             raise TextLimitError("docx text is too large")
         lines.append(line)
     return lines

@@ -10,7 +10,7 @@ from typing import ClassVar
 from pypdf import PasswordType, PdfReader
 from pypdf.errors import DependencyError
 
-from agents.fetch.formats import base
+from agents.fetch import text_limits
 from agents.fetch.formats._safety import (
     MAX_PDF_PAGES,
     CorruptDocumentError,
@@ -60,7 +60,7 @@ def _page_texts(reader: PdfReader) -> list[str]:
     for page in reader.pages:
         raw = page.extract_text()
         total += len(raw)
-        if total > base.MAX_TEXT_CHARS:
+        if total > text_limits.MAX_TEXT_CHARS:
             raise TextLimitError("pdf text is too large")
         texts.append(raw)
     return texts
