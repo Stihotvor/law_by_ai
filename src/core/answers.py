@@ -13,6 +13,10 @@ from uuid import UUID
 
 from core.citations import MAX_URL_LENGTH, Answer, Citation, NoReliableAnswer
 
+# Input caps. The store checks them before it writes, so a bad value gives
+# ValueError and not a database error. The migration repeats the same numbers
+# as CHECK constraints for writers that skip the store. Change both together.
+# MAX_DOCUMENT_ID_LENGTH is the width of the citation.document_id column.
 MAX_QUESTION_LENGTH: int = 4000
 MAX_QUOTE_LENGTH: int = 4000
 MAX_LABEL_LENGTH: int = 200  # law, article, paragraph
