@@ -1,11 +1,14 @@
 {
   "T1": {
-    "state": "doing"
+    "state": "done"
   },
   "T3": {
-    "state": "doing"
+    "state": "done"
   },
   "T5": {
+    "state": "done"
+  },
+  "T2": {
     "state": "doing"
   }
 }
