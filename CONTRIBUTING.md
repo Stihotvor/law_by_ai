@@ -81,14 +81,16 @@ uv run python scripts/mutation_score.py
 - `src/agents` has its own floor of 100% (CI runs `coverage report --include='src/agents/*' --fail-under=100`).
 - New and changed lines need at least 90% coverage (`diff-cover`, pull requests only).
 - Mutation testing (`mutmut`) is scoped by `[tool.mutmut]` in `pyproject.toml` to
-  `src/agents/fetch` with tests in `tests/unit/agents/fetch`. The CI job is
+  `src/agents/fetch` and `src/agents/bureaucracy_assistant`, with tests in
+  `tests/unit/agents/fetch` and `tests/unit/agents/bureaucracy_assistant`. The CI job is
   blocking: after the run, `scripts/mutation_score.py` fails it when the killed
   percentage is below `MIN_KILLED_PERCENT` (the one place the threshold lives; raise
   it as the score grows, never lower it). The job runs in CI only and uploads a
   results summary. To change the
   scope, edit `source_paths` and `pytest_add_cli_args_test_selection` in
   `pyproject.toml` (mutmut 3.8.1 reads its scope only from that file). The CI
-  job fails (it does not skip) when `src/agents/fetch` does not exist.
+  job fails (it does not skip) when either `src/agents/fetch` or
+  `src/agents/bureaucracy_assistant` does not exist.
 - Each Celery task has at least one integration test with production
   collaborators. Mock only the network edge.
 - Fetch smoke test: the real broker and worker, with the Sejm ELI API served

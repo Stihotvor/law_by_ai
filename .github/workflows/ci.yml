@@ -75,7 +75,7 @@ jobs:
         run: uv sync --locked --extra dev
       - name: Check mutation target
         run: |
-          for d in src/agents/fetch tests/unit/agents/fetch; do
+          for d in src/agents/fetch tests/unit/agents/fetch src/agents/bureaucracy_assistant tests/unit/agents/bureaucracy_assistant; do
             if [ ! -d "$d" ]; then
               echo "::error::Mutation target $d is missing; the gate must not pass vacuously."
               exit 1
