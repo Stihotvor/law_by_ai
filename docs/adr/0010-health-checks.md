@@ -37,3 +37,4 @@ detection, each service must expose liveness/health.
 
 - [Architecture](../architecture.md) — Technology Stack, docker-compose
 - [Intention](../intention.md) #26, #54
+- Implementation: `src/core/health.py`
