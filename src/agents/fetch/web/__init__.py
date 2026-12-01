@@ -1,6 +1,6 @@
 """Web source fetcher."""
 
 from agents.fetch.web.fetcher import WebFetcher, build_web_fetcher
-from agents.fetch.web.models import SkipResult, WebPage
+from agents.fetch.web.models import WebPage, WebSkip
 
-__all__ = ["SkipResult", "WebFetcher", "WebPage", "build_web_fetcher"]
+__all__ = ["WebFetcher", "WebPage", "WebSkip", "build_web_fetcher"]

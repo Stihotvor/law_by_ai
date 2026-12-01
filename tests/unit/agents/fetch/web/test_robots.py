@@ -201,3 +201,145 @@ def test_expired_deadline_raises_total_timeout() -> None:
     policy = RobotsPolicy(client, check_host=lambda host: None, clock=lambda: 10.0)
     with pytest.raises(FetchTransportError, match="total timeout"):
         policy.check("https://a.pl/x", deadline=9.0)
+
+
+def _rules(body: str) -> RobotsPolicy:
+    return _policy(lambda request: httpx.Response(200, content=body.encode()))
+
+
+@pytest.mark.parametrize(
+    ("body", "path", "expected"),
+    [
+        ("User-agent: *\nDisallow: /*.pdf$\n", "/doc/x.pdf", RobotsDecision.DISALLOW),
+        ("User-agent: *\nDisallow: /*.pdf$\n", "/doc/x.pdf?a=1", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /*.pdf$\n", "/doc/x.pdfx", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /*?session=\n", "/p?session=1", RobotsDecision.DISALLOW),
+        ("User-agent: *\nDisallow: /*?session=\n", "/p?other=1", RobotsDecision.ALLOW),
+        ("User-agent: *\nAllow: /\nDisallow: /private\n", "/private/x", RobotsDecision.DISALLOW),
+        ("User-agent: *\nAllow: /\nDisallow: /private\n", "/open", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /a\nAllow: /a/b\n", "/a/b/c", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /a\nAllow: /a\n", "/a", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /a*b*c$\n", "/axbxc", RobotsDecision.DISALLOW),
+        ("User-agent: *\nDisallow: /a*b*c$\n", "/axbxcd", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /a*b*c\n", "/axc", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /a*b\n", "/a", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /a*b\n", "/azzb", RobotsDecision.DISALLOW),
+        ("User-agent: *\nDisallow: /*b$\n", "/ab", RobotsDecision.DISALLOW),
+        ("User-agent: *\nDisallow: /ab*b$\n", "/ab", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow:\n", "/x", RobotsDecision.ALLOW),
+        ("User-agent: *\nDisallow: /$\n", "/", RobotsDecision.DISALLOW),
+        ("User-agent: *\nDisallow: /$\n", "/x", RobotsDecision.ALLOW),
+    ],
+)
+def test_rfc9309_matching(body: str, path: str, expected: RobotsDecision) -> None:
+    assert _rules(body).check(f"https://a.pl{path}") is expected
+
+
+def test_empty_path_is_the_root() -> None:
+    assert _rules("User-agent: *\nDisallow: /$\n").check("https://a.pl") is RobotsDecision.DISALLOW
+
+
+def test_own_group_beats_the_wildcard_group() -> None:
+    body = "User-agent: *\nDisallow: /\n\nUser-agent: LawByAIBot\nDisallow: /x\n"
+    policy = _rules(body)
+    assert policy.check("https://a.pl/y") is RobotsDecision.ALLOW
+    assert policy.check("https://a.pl/x") is RobotsDecision.DISALLOW
+
+
+def test_agent_match_is_case_insensitive_and_groups_with_many_agents() -> None:
+    body = "User-agent: Other\nUser-agent: LAWBYAIBOT\nDisallow: /x\n"
+    assert _rules(body).check("https://a.pl/x") is RobotsDecision.DISALLOW
+
+
+def test_groups_for_our_agent_are_merged() -> None:
+    body = "User-agent: lawbyaibot\nDisallow: /a\nUser-agent: lawbyaibot\nDisallow: /b\n"
+    policy = _rules(body)
+    assert policy.check("https://a.pl/a") is RobotsDecision.DISALLOW
+    assert policy.check("https://a.pl/b") is RobotsDecision.DISALLOW
+
+
+def test_other_agent_only_and_stray_lines_allow() -> None:
+    body = "Disallow: /x\nnonsense\nSitemap: https://a.pl/s.xml\nUser-agent: Other\nDisallow: /\n"
+    assert _rules(body).check("https://a.pl/x") is RobotsDecision.ALLOW
+
+
+def test_comments_and_spacing_are_ignored() -> None:
+    body = "User-agent : * # all\nDisallow : /x # no\n"
+    assert _rules(body).check("https://a.pl/x") is RobotsDecision.DISALLOW
+
+
+def test_bom_does_not_hide_the_first_rule() -> None:
+    body = b"\xef\xbb\xbfUser-agent: *\nDisallow: /x\n"
+    policy = _policy(lambda request: httpx.Response(200, content=body))
+    assert policy.check("https://a.pl/x") is RobotsDecision.DISALLOW
+
+
+def test_slow_host_does_not_block_another_host() -> None:
+    import threading
+
+    release = threading.Event()
+    started = threading.Event()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "a.pl":
+            started.set()
+            release.wait(5)
+        return httpx.Response(404)
+
+    policy = _policy(handler)
+    slow = threading.Thread(target=lambda: policy.check("https://a.pl/x"))
+    slow.start()
+    assert started.wait(5)
+    try:
+        assert policy.check("https://b.pl/x") is RobotsDecision.ALLOW
+    finally:
+        release.set()
+        slow.join()
+
+
+def test_waits_on_the_host_throttle_before_every_robots_request() -> None:
+    events: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        events.append(f"get {request.url.host}")
+        return httpx.Response(500)
+
+    def wait(host: str, deadline: float | None) -> None:
+        events.append(f"wait {host} {deadline}")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    policy = RobotsPolicy(client, check_host=lambda host: None, wait=wait, clock=lambda: 1.0)
+    policy.check("https://a.pl/x", deadline=9.0)
+    policy.check("https://a.pl/x", deadline=9.0)
+    assert events == ["wait a.pl 9.0", "get a.pl"] * 2
+
+
+def test_throttle_timeout_is_a_total_timeout_not_unavailable() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    def wait(host: str, deadline: float | None) -> None:
+        raise FetchTransportError("total timeout")
+
+    client = httpx.Client(transport=httpx.MockTransport(_status(404)))
+    policy = RobotsPolicy(client, check_host=lambda host: None, wait=wait)
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x")
+
+
+def test_deadline_is_checked_on_every_body_chunk() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    now = [0.0]
+
+    class Slow(httpx.SyncByteStream):
+        def __iter__(self):  # type: ignore[no-untyped-def]
+            yield b"User-agent: *\n"
+            now[0] = 10.0
+            yield b"Disallow: /x\n"
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, stream=Slow()))
+    )
+    policy = RobotsPolicy(client, check_host=lambda host: None, clock=lambda: now[0])
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x", deadline=5.0)

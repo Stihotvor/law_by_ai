@@ -14,7 +14,7 @@ from agents.fetch.errors import (
     ResponseTooLargeError,
     SourceConfigError,
 )
-from agents.fetch.web import SkipResult, WebFetcher, WebPage
+from agents.fetch.web import WebFetcher, WebPage, WebSkip, build_web_fetcher
 from agents.fetch.web.robots import RobotsPolicy
 from agents.fetch.web.throttle import HostThrottles
 
@@ -152,20 +152,20 @@ def test_cross_host_redirect_uses_own_robots_and_throttle() -> None:
 def test_non_html_is_skipped() -> None:
     site = Site(lambda request: httpx.Response(200, headers={"content-type": "application/pdf"}))
     result = _build(site).fetch("https://a.pl/x")
-    assert result == SkipResult(reason="unsupported_content_type", url="https://a.pl/x")
+    assert result == WebSkip(reason="unsupported_content_type", url="https://a.pl/x")
 
 
 def test_robots_disallow() -> None:
     site = Site(_ok, robots=b"User-agent: *\nDisallow: /x\n")
     result = _build(site).fetch("https://a.pl/x")
-    assert result == SkipResult(reason="robots_disallowed", url="https://a.pl/x")
+    assert result == WebSkip(reason="robots_disallowed", url="https://a.pl/x")
     assert site.page_requests() == []
 
 
 def test_robots_unavailable() -> None:
     site = Site(_ok, robots=500)
     result = _build(site).fetch("https://a.pl/x")
-    assert isinstance(result, SkipResult)
+    assert isinstance(result, WebSkip)
     assert result.reason == "robots_unavailable"
     assert site.page_requests() == []
 
@@ -322,3 +322,15 @@ def test_deadline_spent_before_page_request(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(FetchTransportError, match="total timeout"):
         fetcher.fetch("https://a.pl/x")
     assert all(r.url.path == "/robots.txt" for r in site.requests)
+
+
+def test_built_fetcher_spaces_robots_requests_by_the_host_interval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[tuple[str, float | None]] = []
+    monkeypatch.setattr(
+        HostThrottles, "wait", lambda self, host, deadline=None: waits.append((host, deadline))
+    )
+    site = Site(_ok)
+    build_web_fetcher(httpx.MockTransport(site))._robots.check("https://a.pl/x", None)
+    assert waits == [("a.pl", None)]

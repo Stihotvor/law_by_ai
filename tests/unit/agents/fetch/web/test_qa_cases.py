@@ -14,7 +14,7 @@ from agents.fetch.errors import (
     RedirectNotAllowedError,
     ResponseTooLargeError,
 )
-from agents.fetch.web import SkipResult, WebFetcher, WebPage
+from agents.fetch.web import WebFetcher, WebPage, WebSkip
 from agents.fetch.web.robots import RobotsPolicy, public_only
 from agents.fetch.web.throttle import HostThrottles
 
@@ -194,7 +194,7 @@ def test_qa_015_robots_once_per_host() -> None:
     site = Site(_ok)
     fetcher = _build(site)
     for url in ("https://example.pl/a", "https://example.pl/b", "https://other.pl/a"):
-        assert not isinstance(fetcher.fetch(url), SkipResult)
+        assert not isinstance(fetcher.fetch(url), WebSkip)
     assert sorted(site.robots_hosts()) == ["example.pl", "other.pl"]
 
 
@@ -241,7 +241,7 @@ def test_qa_006_cp1250_title_and_text() -> None:
 def test_qa_011_robots_503_unavailable() -> None:
     site = Site(_ok, robots=503)
     result = _build(site).fetch("https://example.pl/a")
-    assert isinstance(result, SkipResult)
+    assert isinstance(result, WebSkip)
     assert result.reason == "robots_unavailable"
     assert site.page_requests() == []
 
@@ -264,7 +264,7 @@ def test_qa_026_image_content_type_skipped() -> None:
     headers = {"content-type": "image/png"}
     site = Site(lambda request: httpx.Response(200, headers=headers, content=b"\x89PNG"))
     result = _build(site).fetch("https://example.pl/i.png")
-    assert isinstance(result, SkipResult)
+    assert isinstance(result, WebSkip)
     assert result.reason == "unsupported_content_type"
 
 

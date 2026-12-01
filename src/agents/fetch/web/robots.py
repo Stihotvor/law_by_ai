@@ -1,4 +1,10 @@
-"""Robots policy: one robots.txt per host, with size cap and redirect limit."""
+"""Robots policy: one robots.txt per host, read with an RFC 9309 matcher.
+
+The file is size-capped, redirects are limited and every request waits on the
+per-host interval. Addresses are checked before each request; the connection is
+not pinned to the checked address (accepted gap of ADR-0016, as for the REST
+strategy).
+"""
 
 import logging
 import threading
@@ -6,7 +12,6 @@ import time
 from collections.abc import Callable
 from enum import StrEnum
 from urllib.parse import SplitResult, urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 
 import httpx
 
@@ -47,14 +52,84 @@ def public_only(host: str) -> None:
     check_public_host(host, allow_private=False)
 
 
-def _parser(lines: list[str]) -> RobotFileParser:
-    parser = RobotFileParser()
-    parser.parse(lines)
-    return parser
+_AGENT_TOKEN = USER_AGENT.partition("/")[0].lower()
 
 
-_ALLOW_ALL = _parser([])
-_DENY_ALL = _parser(["User-agent: *", "Disallow: /"])
+def _matches(pattern: str, path: str) -> bool:
+    """Match a robots path pattern (``*`` wildcard, trailing ``$`` anchor) at the path start."""
+    anchored = pattern.endswith("$")
+    parts = (pattern[:-1] if anchored else pattern).split("*")
+    if not path.startswith(parts[0]):
+        return False
+    pos = len(parts[0])
+    if len(parts) == 1:
+        return not anchored or pos == len(path)
+    for middle in parts[1:-1]:
+        index = path.find(middle, pos)
+        if index < 0:
+            return False
+        pos = index + len(middle)
+    last = parts[-1]
+    if anchored:
+        return path.endswith(last) and len(path) - len(last) >= pos
+    return path.find(last, pos) >= 0
+
+
+class _Group:
+    def __init__(self) -> None:
+        self.agents: list[str] = []
+        self.rules: list[tuple[bool, str]] = []
+
+
+class _Rules:
+    """Allow and disallow rules for our agent, chosen by RFC 9309 group selection."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self._rules = self._select(self._groups(lines))
+
+    @staticmethod
+    def _groups(lines: list[str]) -> list[_Group]:
+        groups: list[_Group] = []
+        current: _Group | None = None
+        for raw in lines:
+            field, sep, value = raw.partition("#")[0].partition(":")
+            field = field.strip().lower()
+            value = value.strip()
+            if not sep:
+                continue
+            if field == "user-agent":
+                if current is None or current.rules:
+                    current = _Group()
+                    groups.append(current)
+                current.agents.append(value.lower())
+            elif field in ("allow", "disallow") and current is not None:
+                current.rules.append((field == "allow", value))
+        return groups
+
+    @staticmethod
+    def _select(groups: list[_Group]) -> list[tuple[bool, str]]:
+        for agent in (_AGENT_TOKEN, "*"):
+            chosen = [g for g in groups if agent in g.agents]
+            if chosen:
+                return [rule for group in chosen for rule in group.rules if rule[1]]
+        return []
+
+    def allows(self, path: str) -> bool:
+        """The longest matching pattern wins; Allow wins a tie; no match allows."""
+        best = (-1, True)
+        for allow, pattern in self._rules:
+            if _matches(pattern, path):
+                best = max(best, (len(pattern), allow))
+        return best[1]
+
+
+_ALLOW_ALL = _Rules([])
+_DENY_ALL = _Rules(["User-agent: *", "Disallow: /"])
+
+
+def _target(parts: SplitResult) -> str:
+    path = parts.path or "/"
+    return f"{path}?{parts.query}" if parts.query else path
 
 
 _DEFAULT_PORTS = {"https": 443, "http": 80}
@@ -84,12 +159,15 @@ class RobotsPolicy:
         *,
         check_host: Callable[[str], None] = public_only,
         clock: Callable[[], float] = time.monotonic,
+        wait: Callable[[str, float | None], None] = lambda host, deadline: None,
     ) -> None:
         self._client = client
+        self._wait = wait
         self._check_host = check_host
         self._clock = clock
-        self._cache: dict[tuple[str, str, int | None], RobotFileParser] = {}
-        self._lock = threading.Lock()
+        self._cache: dict[tuple[str, str, int | None], _Rules] = {}
+        self._guard = threading.Lock()
+        self._locks: dict[tuple[str, str, int | None], threading.Lock] = {}
 
     def check(self, url: str, deadline: float | None = None) -> RobotsDecision:
         """Decide for ``url``; ``deadline`` is on the policy clock and caps each request.
@@ -98,27 +176,31 @@ class RobotsPolicy:
         """
         parts = urlsplit(url)
         key = _host_key(parts)
-        # The lock is held across the fetch on purpose: it guarantees one
-        # robots.txt request per new host, and the fetch is bounded by the
-        # client timeout, size cap, redirect limit and the deadline. Failures
-        # are not cached.
-        with self._lock:
-            parser = self._cache.get(key)
-            if parser is None:
-                try:
-                    parser = self._load(_robots_url(parts), deadline)
-                except _Unavailable:
-                    return RobotsDecision.UNAVAILABLE
-                self._cache[key] = parser
-        return self._decide(parser, url)
+        parser = self._cache.get(key)
+        if parser is None:
+            # One lock per host: exactly one robots.txt request per new host, and a
+            # slow host never blocks another. Failures are not cached.
+            with self._host_lock(key):
+                parser = self._cache.get(key)
+                if parser is None:
+                    try:
+                        parser = self._load(_robots_url(parts), deadline)
+                    except _Unavailable:
+                        return RobotsDecision.UNAVAILABLE
+                    self._cache[key] = parser
+        return self._decide(parser, parts)
+
+    def _host_lock(self, key: tuple[str, str, int | None]) -> threading.Lock:
+        with self._guard:
+            return self._locks.setdefault(key, threading.Lock())
 
     @staticmethod
-    def _decide(parser: RobotFileParser, url: str) -> RobotsDecision:
-        if parser.can_fetch(USER_AGENT, url):
+    def _decide(parser: _Rules, parts: SplitResult) -> RobotsDecision:
+        if parser.allows(_target(parts)):
             return RobotsDecision.ALLOW
         return RobotsDecision.DISALLOW
 
-    def _load(self, robots_url: str, deadline: float | None) -> RobotFileParser:
+    def _load(self, robots_url: str, deadline: float | None) -> _Rules:
         try:
             return self._load_following(robots_url, deadline)
         except _Expired:
@@ -129,6 +211,12 @@ class RobotsPolicy:
             _log.warning("robots.txt address check failed: %s", type(exc).__name__)
         raise _Unavailable
 
+    def _wait_turn(self, host: str, deadline: float | None) -> None:
+        try:
+            self._wait(host, deadline)
+        except FetchTransportError:
+            raise _Expired from None
+
     def _timeout(self, deadline: float | None) -> httpx.Timeout:
         if deadline is None:
             return self._client.timeout
@@ -137,10 +225,12 @@ class RobotsPolicy:
             raise _Expired
         return httpx.Timeout(min(get_settings().fetch_http_timeout, left))
 
-    def _load_following(self, robots_url: str, deadline: float | None) -> RobotFileParser:
+    def _load_following(self, robots_url: str, deadline: float | None) -> _Rules:
         url = robots_url
         for _ in range(MAX_REDIRECTS + 1):
-            self._check_host(urlsplit(url).hostname or "")
+            host = urlsplit(url).hostname or ""
+            self._check_host(host)
+            self._wait_turn(host, deadline)
             timeout = self._timeout(deadline)
             with self._client.stream(
                 "GET",
@@ -150,7 +240,7 @@ class RobotsPolicy:
                 timeout=timeout,
             ) as response:
                 if response.status_code not in _REDIRECT_CODES:
-                    return self._parse(response)
+                    return self._parse(response, deadline)
                 url = self._next_url(url, response)
         _log.warning("robots.txt redirected more than %d times", MAX_REDIRECTS)
         raise _Unavailable
@@ -164,8 +254,7 @@ class RobotsPolicy:
             raise _Unavailable
         return target
 
-    @staticmethod
-    def _parse(response: httpx.Response) -> RobotFileParser:
+    def _parse(self, response: httpx.Response, deadline: float | None) -> _Rules:
         status = response.status_code
         if status == _NOT_FOUND:
             return _ALLOW_ALL
@@ -176,8 +265,10 @@ class RobotsPolicy:
             raise _Unavailable
         body = bytearray()
         for chunk in response.iter_bytes(_CHUNK):
+            if deadline is not None and self._clock() > deadline:
+                raise _Expired
             body.extend(chunk)
             if len(body) > MAX_ROBOTS_BYTES:
                 _log.warning("robots.txt is over %d bytes", MAX_ROBOTS_BYTES)
                 raise _Unavailable
-        return _parser(body.decode("utf-8", errors="replace").splitlines())
+        return _Rules(body.decode("utf-8-sig", errors="replace").splitlines())

@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from html.parser import HTMLParser
+from typing import Any
 
 from agents.fetch.errors import FetchTransportError
 from agents.fetch.text_limits import BinaryContentError, check_size
@@ -26,6 +27,7 @@ _BLOCK_TAGS = frozenset(
     }
 )
 _SKIP_TAGS = frozenset({"script", "style", "noscript", "template", "svg"})
+_TITLE_MAX = 1024
 _HSPACE_RE = re.compile(r"[^\S\n]+")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
@@ -56,15 +58,27 @@ class Throttle:
         Raises ``FetchTransportError("total timeout")`` before sleeping when the
         sleep would end after ``deadline``.
         """
-        with self._lock:
-            if self._last is not None:
-                gap = min(_MAX_INTERVAL, max(0.0, self._min_interval()))
-                remaining = self._last + gap - self._clock()
-                if remaining > 0:
-                    if deadline is not None and self._clock() + remaining > deadline:
-                        raise FetchTransportError("total timeout")
-                    self._sleep(remaining)
-            self._last = self._clock()
+        if not self._acquire(deadline):
+            raise FetchTransportError("total timeout")
+        try:
+            self._space(deadline)
+        finally:
+            self._lock.release()
+
+    def _acquire(self, deadline: float | None) -> bool:
+        if deadline is None:
+            return self._lock.acquire()
+        return self._lock.acquire(timeout=max(0.0, deadline - self._clock()))
+
+    def _space(self, deadline: float | None) -> None:
+        if self._last is not None:
+            gap = min(_MAX_INTERVAL, max(0.0, self._min_interval()))
+            remaining = self._last + gap - self._clock()
+            if remaining > 0:
+                if deadline is not None and self._clock() + remaining > deadline:
+                    raise FetchTransportError("total timeout")
+                self._sleep(remaining)
+        self._last = self._clock()
 
 
 def clean_text(text: str) -> str:
@@ -113,7 +127,13 @@ def _decode_raw(data: bytes, charset: str | None, sniff_meta: bool) -> str:
 
 
 class TextExtractor(HTMLParser):
-    """Collect visible text into ``pieces``; ``title`` holds the first ``<title>`` text."""
+    """Collect visible text into ``pieces``; ``title`` holds the first ``<title>`` text.
+
+    A title ends at ``</title>``, at the first block start tag, at ``<body>`` or at
+    ``</head>``, and is cut to 1 KiB of characters, so a missing ``</title>`` cannot
+    swallow the page. A ``<title>`` inside a skipped subtree (svg) is ignored.
+    ``skip_open`` is true when a skipped tag was never closed.
+    """
 
     def __init__(self, skip_tags: Iterable[str] = ()) -> None:
         super().__init__(convert_charrefs=True)
@@ -124,9 +144,17 @@ class TextExtractor(HTMLParser):
         self._size = 0
         self._title_state = 0  # 0 not seen, 1 inside, 2 done
 
+    def set_cdata_mode(self, elem: str, *args: Any, **kwargs: Any) -> None:
+        # Newer Pythons read <title> as raw text up to </title>; a missing end tag
+        # would then turn the whole page into title text. Parse it as markup instead.
+        if elem.lower() != "title":
+            super().set_cdata_mode(elem, *args, **kwargs)  # type: ignore[misc]
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "title" and self._title_state == 0:
+        if tag == "title" and self._title_state == 0 and self._skip_depth == 0:
             self._title_state = 1
+        elif tag in _BLOCK_TAGS or tag == "body":
+            self._end_title()
         if tag in self._skip:
             self._skip_depth += 1
         elif tag in _BLOCK_TAGS:
@@ -139,10 +167,18 @@ class TextExtractor(HTMLParser):
         check_size(self._size)
         self.pieces.append("\n")
 
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "title" and self._title_state == 1:
+    def _end_title(self) -> None:
+        if self._title_state == 1:
             self._title_state = 2
             self.title = self.title.strip()
+
+    @property
+    def skip_open(self) -> bool:
+        return self._skip_depth > 0
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("title", "head"):
+            self._end_title()
         if tag in self._skip:
             self._skip_depth = max(0, self._skip_depth - 1)
         elif tag in _BLOCK_TAGS:
@@ -150,7 +186,7 @@ class TextExtractor(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if self._title_state == 1:
-            self.title += data
+            self.title = (self.title + data)[:_TITLE_MAX]
         if self._skip_depth == 0:
             self._size += len(data)
             check_size(self._size)

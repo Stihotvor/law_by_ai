@@ -1,10 +1,13 @@
 """Result models of the web fetcher: a fetched page or a skip result."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agents.fetch.contracts import require_aware
+
+SkipReason = Literal["robots_disallowed", "robots_unavailable", "unsupported_content_type"]
 
 
 class _Model(BaseModel):
@@ -23,6 +26,6 @@ class WebPage(_Model):
         return require_aware(value)
 
 
-class SkipResult(_Model):
-    reason: str = Field(min_length=1)
+class WebSkip(_Model):
+    reason: SkipReason
     url: str

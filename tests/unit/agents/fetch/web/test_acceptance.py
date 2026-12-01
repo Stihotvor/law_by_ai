@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agents.fetch.web import SkipResult, WebFetcher, WebPage, build_web_fetcher
+from agents.fetch.web import WebFetcher, WebPage, WebSkip, build_web_fetcher
 from agents.fetch.web.robots import RobotsPolicy
 from agents.fetch.web.throttle import HostThrottles
 
@@ -64,7 +64,7 @@ def test_utf8_fixture_title_and_text() -> None:
 def test_robots_disallow_skips_without_page_request() -> None:
     site = Site(b"<p>x</p>", "text/html", robots=DENY)
     result = build_web_fetcher(httpx.MockTransport(site)).fetch("https://a.pl/secret")
-    assert isinstance(result, SkipResult)
+    assert isinstance(result, WebSkip)
     assert result.reason == "robots_disallowed"
     assert site.paths() == ["/robots.txt"]
 

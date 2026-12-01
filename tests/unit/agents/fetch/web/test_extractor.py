@@ -58,3 +58,17 @@ def test_large_page_is_fast() -> None:
 
 def test_demo_parser_untouched() -> None:
     assert "Menu" in HtmlParser().parse(b"<nav>Menu</nav>")
+
+
+def test_unclosed_nav_keeps_the_text() -> None:
+    assert extract(b"<nav>menu<p>body", "utf-8")[1] == "menu\nbody"
+
+
+def test_closed_nav_is_still_dropped_after_fallback_logic() -> None:
+    assert extract(b"<nav>menu</nav><p>body", "utf-8")[1] == "body"
+
+
+def test_svg_title_does_not_become_the_page_title() -> None:
+    title, text = extract(b"<svg><title>icon</title></svg><p>body</p>", "utf-8")
+    assert title == ""
+    assert text == "body"

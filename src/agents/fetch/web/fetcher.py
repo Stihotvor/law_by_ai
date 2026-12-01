@@ -14,7 +14,7 @@ from agents.fetch.errors import (
     ResponseTooLargeError,
 )
 from agents.fetch.web.extractor import extract
-from agents.fetch.web.models import SkipResult, WebPage
+from agents.fetch.web.models import SkipReason, WebPage, WebSkip
 from agents.fetch.web.robots import (
     MAX_REDIRECTS,
     USER_AGENT,
@@ -31,7 +31,7 @@ _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 _HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 _NOT_FOUND = 404
 _ERROR_FLOOR = 300
-_ROBOTS_REASONS = {
+_ROBOTS_REASONS: dict[RobotsDecision, SkipReason] = {
     RobotsDecision.DISALLOW: "robots_disallowed",
     RobotsDecision.UNAVAILABLE: "robots_unavailable",
 }
@@ -79,7 +79,7 @@ class WebFetcher:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def fetch(self, url: str) -> WebPage | SkipResult:
+    def fetch(self, url: str) -> WebPage | WebSkip:
         settings = get_settings()
         deadline = self._clock() + settings.fetch_total_timeout
         try:
@@ -97,7 +97,7 @@ class WebFetcher:
             return outcome
         raise RedirectNotAllowedError(f"more than {MAX_REDIRECTS} redirects")
 
-    def _hop(self, url: str, deadline: float, limit: int) -> WebPage | SkipResult | str:
+    def _hop(self, url: str, deadline: float, limit: int) -> WebPage | WebSkip | str:
         """Fetch one hop; return a result, or the next URL for a redirect."""
         parsed = httpx.URL(url)  # already validated: first URL or a joined target
         if parsed.scheme != "https":
@@ -106,7 +106,7 @@ class WebFetcher:
         self._check_host(host)
         decision = self._robots.check(url, deadline)
         if decision is not RobotsDecision.ALLOW:
-            return SkipResult(reason=_ROBOTS_REASONS[decision], url=url)
+            return WebSkip(reason=_ROBOTS_REASONS[decision], url=url)
         self._throttles.wait(host, deadline)
         try:
             with self._client.stream(
@@ -132,7 +132,7 @@ class WebFetcher:
 
     def _handle(
         self, response: httpx.Response, url: str, deadline: float, limit: int
-    ) -> WebPage | SkipResult | str:
+    ) -> WebPage | WebSkip | str:
         status = response.status_code
         if status in _REDIRECT_CODES:
             return self._redirect_target(response, url)
@@ -142,7 +142,7 @@ class WebFetcher:
             raise FetchTransportError(f"page: HTTP {status}", status_code=status)
         media, charset = _charset(response)
         if media not in _HTML_TYPES:
-            return SkipResult(reason="unsupported_content_type", url=url)
+            return WebSkip(reason="unsupported_content_type", url=url)
         data = self._read(response, deadline, limit)
         title, text = extract(data, charset)
         return WebPage(title=title, text=text, url=url, fetched_at=datetime.now(UTC))
@@ -183,4 +183,5 @@ def build_web_fetcher(transport: httpx.BaseTransport | None = None) -> WebFetche
         timeout=httpx.Timeout(get_settings().fetch_http_timeout),
         transport=transport,
     )
-    return WebFetcher(RobotsPolicy(client), HostThrottles(), client)
+    throttles = HostThrottles()
+    return WebFetcher(RobotsPolicy(client, wait=throttles.wait), throttles, client)
