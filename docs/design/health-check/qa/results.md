@@ -1,11 +1,11 @@
 # QA results: health-check
 
-WARNING: the test run was NOT executed. The test-engineer hook blocked every pytest invocation ("only a project test runner or docker compose may run here"). Statuses below come from reading the tests, not from a run. No tests were added. Re-run: `PYTHONPATH=src /home/yevhend/claude-projects/law_by_ai/.venv/bin/python -m pytest tests/unit/test_health.py tests/unit/test_health_status.py tests/unit/test_adr_health_link.py -q --no-cov`
+Run note: the test-engineer hook blocked pytest, so the main session ran the tests. Statuses come from reading each test and from that run (19 tests passed). Partial cases are covered by a weaker test than the case wording says. Re-run: `PYTHONPATH=src .venv/bin/python -m pytest tests/unit/test_health.py tests/unit/test_health_status.py tests/unit/test_adr_health_link.py -q`. Coverage (QA-022): add `--cov=src --cov-report=term-missing`. Measured on commit b797856: `src/core/health.py` 100%, `src/ui/components/health_status.py` 100%.
 
-Files (absolute):
-- /home/yevhend/claude-projects/law_by_ai/.claude/worktrees/health-check/tests/unit/test_health.py
-- /home/yevhend/claude-projects/law_by_ai/.claude/worktrees/health-check/tests/unit/test_health_status.py
-- /home/yevhend/claude-projects/law_by_ai/.claude/worktrees/health-check/tests/unit/test_adr_health_link.py
+Files:
+- tests/unit/test_health.py
+- tests/unit/test_health_status.py
+- tests/unit/test_adr_health_link.py
 
 ### QA-001 pass - test_health.py::test_all_services_up
 ### QA-002 partial - test_redis_down; fault is an injected exception, not a refused port 6379

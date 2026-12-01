@@ -85,6 +85,9 @@ def health(probes: Mapping[str, Probe] | None = None) -> dict[str, str]:
         futures = {name: executor.submit(probe) for name, probe in active.items()}
         done, _ = wait(futures.values(), timeout=PROBE_TIMEOUT_S)
         result = {name: _outcome(name, fut, done) for name, fut in futures.items()}
+    except Exception as exc:
+        _log.warning("health probe failed: orchestration %s", type(exc).__name__)
+        result = dict.fromkeys(active, "down")
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
     result["status"] = "ok" if all(v == "up" for v in result.values()) else "degraded"

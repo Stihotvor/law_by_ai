@@ -23,6 +23,7 @@ The UI adapter is `src/ui/components/health_status.py`. It checks the admin role
 ## Consequences
 - Each check opens a new connection (one handshake every 10 s per process). Accepted.
 - A probe thread can stay alive after a DNS hang until the OS call returns. Bounded by the OS timeout. Accepted.
+- A debug log record from a dependency (psycopg) can hold the host or error text when an operator sets that logger to DEBUG. The module sets no logger levels. This stays an operator setting. Accepted.
 - The 2 s value is set in the library options and in the `wait` deadline. One shared constant keeps both equal.
 - Adding a service later means adding one `Probe`.
 - Follow-up: extend the mutmut scope to `src/core` (separate task).

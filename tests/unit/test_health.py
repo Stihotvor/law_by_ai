@@ -189,3 +189,20 @@ def test_malformed_urls_are_down(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = SimpleNamespace(postgres_url="not-a-url", redis_url="")
     monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
     assert health() == {"postgres": "down", "redis": "down", "status": "degraded"}
+
+
+def test_submit_failure_is_down(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def submit(self: Any, *args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("boom-secret")
+
+    monkeypatch.setattr(health_mod.ThreadPoolExecutor, "submit", submit)
+    with caplog.at_level(logging.DEBUG):
+        result = health(_probes(_up, _up))
+    assert result == {"postgres": "down", "redis": "down", "status": "degraded"}
+    assert "boom-secret" not in str(result)
+    assert "boom-secret" not in caplog.text
+    for record in caplog.records:
+        assert record.exc_info is None
+        assert record.getMessage() == "health probe failed: orchestration RuntimeError"
