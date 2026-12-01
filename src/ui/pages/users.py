@@ -32,7 +32,7 @@ from core.users import (
 )
 from ui.components.auth import get_redis, get_store, require_admin
 
-logger = logging.getLogger(__name__)
+_log = logging.getLogger(__name__)
 
 EMAIL_KEY = "new_user_email"
 NAME_KEY = "new_user_name"
@@ -72,12 +72,12 @@ def _service() -> UserService:
 def _message(exc: Exception) -> str:
     """Return the fixed message for *exc*; any other error logs only its class name."""
     if isinstance(exc, RedisError):
-        logger.error("user create throttle unavailable: %s", type(exc).__name__)
+        _log.error("user create throttle unavailable: %s", type(exc).__name__)
         return _LIMIT_DOWN
     for kind, text in _MESSAGES.items():
         if isinstance(exc, kind):
             return text
-    logger.error("user admin action failed: %s", type(exc).__name__)
+    _log.error("user admin action failed: %s", type(exc).__name__)
     return _DB_ERROR
 
 
