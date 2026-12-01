@@ -1,7 +1,7 @@
 """Frozen procedure models (schema version pinned by a unit test)."""
 
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal, cast
 from urllib.parse import urlsplit
 
@@ -112,6 +112,16 @@ class ProcedureSummary(BaseModel):
 
     slug: str
     title: str
+
+
+class RevisionInfo(BaseModel):
+    """One revision of a procedure: who saved it and when. It holds no content."""
+
+    model_config = _FROZEN
+
+    revision: int
+    actor: str
+    created_at: datetime
 
 
 class ImportResult(BaseModel):

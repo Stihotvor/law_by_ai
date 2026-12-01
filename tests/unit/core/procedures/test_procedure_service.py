@@ -13,6 +13,7 @@ from core.procedures import (
     ProcedureSummary,
     ProcedureValidationError,
 )
+from core.procedures.models import RevisionInfo
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
 
 TODAY = date(2026, 11, 27)
@@ -48,6 +49,9 @@ class FakeRepository:
         self.saved.append((procedure, actor))
         self.items[procedure.slug] = procedure
         return ImportResult(slug=procedure.slug, revision=len(self.saved), changed=self.changed)
+
+    def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
+        return []
 
     def get(self, slug: str) -> Procedure | None:
         self.get_calls.append(slug)

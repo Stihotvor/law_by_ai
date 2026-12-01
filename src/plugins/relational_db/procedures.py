@@ -38,6 +38,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from core.procedures import ImportResult, Procedure, ProcedureStoreError, ProcedureSummary
+from core.procedures.models import RevisionInfo
 from data.models import Procedure as ProcedureRow
 from data.models import ProcedureRevision, ProcedureStep
 
@@ -45,6 +46,7 @@ __all__ = ["PostgresProcedureRepository"]
 
 ISOLATION = {"isolation_level": "READ COMMITTED"}
 LOCK_TIMEOUT = "5s"
+MAX_REVISION_LIMIT = 100
 _SET_LOCK_TIMEOUT = text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
 _STEP_FIELDS = ("key", "text", "source_url", "last_checked", "verify_with_office")
 
@@ -215,3 +217,27 @@ class PostgresProcedureRepository:
         with _store_errors("list"), Session(self._engine) as session:
             rows = session.execute(stmt).all()
         return [ProcedureSummary(slug=row.slug, title=row.title) for row in rows]
+
+    def list_revisions(self, slug: str, limit: int) -> builtins.list[RevisionInfo]:
+        """Return up to *limit* revisions of *slug*, newest first; ``[]`` if unknown.
+
+        Raises ``ValueError`` if *limit* is outside 1..100 (a programming error) and
+        ``ProcedureStoreError`` on a database failure (cause chained, no slug in the message).
+        """
+        if not 1 <= limit <= MAX_REVISION_LIMIT:
+            raise ValueError(f"limit must be in 1..{MAX_REVISION_LIMIT}")
+        stmt = (
+            select(
+                ProcedureRevision.revision, ProcedureRevision.actor, ProcedureRevision.created_at
+            )
+            .join(ProcedureRow, ProcedureRevision.procedure_id == ProcedureRow.id)
+            .where(ProcedureRow.slug == slug)
+            .order_by(ProcedureRevision.revision.desc())
+            .limit(limit)
+        )
+        with _store_errors("list_revisions"), Session(self._engine) as session:
+            rows = session.execute(stmt).all()
+        return [
+            RevisionInfo(revision=row.revision, actor=row.actor, created_at=row.created_at)
+            for row in rows
+        ]
