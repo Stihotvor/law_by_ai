@@ -167,7 +167,14 @@ def _robots_url(parts: SplitResult) -> str:
 
 
 class RobotsPolicy:
-    """Answer whether a URL may be fetched, caching one verdict per host."""
+    """Answer whether a URL may be fetched, caching one verdict per host.
+
+    ``wait`` is called before every robots request. It must be the ``wait`` of the
+    same ``HostThrottles`` instance the ``WebFetcher`` uses, so that robots and
+    page requests of one host share one interval counter (``build_web_fetcher``
+    wires it so). Responses with a content encoding are refused, so every network
+    read passes the deadline check.
+    """
 
     def __init__(
         self,
@@ -192,13 +199,18 @@ class RobotsPolicy:
         """
         parts = urlsplit(url)
         key = _host_key(parts)
-        parser = self._cache.get(key) or self._load_once(key, parts, deadline)
+        left = self._remaining(deadline)
+        parser = self._cache.get(key) or self._load_once(key, parts, deadline, left)
         if parser is None:
             return RobotsDecision.UNAVAILABLE
         return self._decide(parser, parts)
 
     def _load_once(
-        self, key: tuple[str, str, int | None], parts: SplitResult, deadline: float | None
+        self,
+        key: tuple[str, str, int | None],
+        parts: SplitResult,
+        deadline: float | None,
+        left: float | None,
     ) -> _Rules | None:
         """Load robots.txt under the host lock; ``None`` when it is unavailable.
 
@@ -207,10 +219,10 @@ class RobotsPolicy:
         not cached.
         """
         lock = self._host_lock(key)
-        timeout = -1.0 if deadline is None else max(0.0, deadline - self._clock())
-        if not lock.acquire(timeout=timeout):
+        if not lock.acquire(timeout=-1.0 if left is None else left):
             raise _Expired
         try:
+            self._remaining(deadline)
             parser = self._cache.get(key)
             if parser is None:
                 try:
@@ -221,6 +233,15 @@ class RobotsPolicy:
             return parser
         finally:
             lock.release()
+
+    def _remaining(self, deadline: float | None) -> float | None:
+        """Seconds left until ``deadline`` (``None`` without one); raise when none are."""
+        if deadline is None:
+            return None
+        left = deadline - self._clock()
+        if left <= 0:
+            raise _Expired
+        return left
 
     def _host_lock(self, key: tuple[str, str, int | None]) -> threading.Lock:
         with self._guard:
@@ -267,7 +288,7 @@ class RobotsPolicy:
             with self._client.stream(
                 "GET",
                 url,
-                headers={"User-Agent": USER_AGENT},
+                headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
                 follow_redirects=False,
                 timeout=timeout,
             ) as response:
@@ -294,6 +315,11 @@ class RobotsPolicy:
             return _DENY_ALL
         if status != _OK:
             _log.warning("robots.txt answered HTTP %d", status)
+            raise _Unavailable
+        encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
+        if encoding not in ("", "identity"):
+            # Never decode: every network read must pass the deadline check.
+            _log.warning("robots.txt has a content encoding")
             raise _Unavailable
         body = bytearray()
         for chunk in response.iter_bytes():

@@ -296,11 +296,21 @@ def test_slow_host_does_not_block_another_host() -> None:
     slow = threading.Thread(target=lambda: policy.check("https://a.pl/x"))
     slow.start()
     assert started.wait(5)
-    try:
-        assert policy.check("https://b.pl/x") is RobotsDecision.ALLOW
-    finally:
-        release.set()
-        slow.join()
+    other_done = threading.Event()
+    results: list[RobotsDecision] = []
+
+    def other() -> None:
+        results.append(policy.check("https://b.pl/x"))
+        other_done.set()
+
+    thread = threading.Thread(target=other)
+    thread.start()
+    finished_before_release = other_done.wait(2)  # a shared global lock would fail here
+    release.set()
+    slow.join()
+    thread.join()
+    assert finished_before_release
+    assert results == [RobotsDecision.ALLOW]
 
 
 def test_waits_on_the_host_throttle_before_every_robots_request() -> None:
@@ -429,3 +439,77 @@ def test_same_host_waiter_gives_up_at_the_deadline() -> None:
         release.set()
         first.join()
     assert requests == ["a.pl"]
+
+
+def test_robots_request_asks_for_identity_encoding() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["Accept-Encoding"])
+        return httpx.Response(404)
+
+    _policy(handler).check("https://a.pl/x")
+    assert seen == ["identity"]
+
+
+@pytest.mark.parametrize("encoding", ["gzip", "br", " GZIP "])
+def test_encoded_robots_body_is_unavailable_and_never_read(encoding: str) -> None:
+    import gzip
+
+    read = [0]
+    payload = gzip.compress(b"User-agent: *\nDisallow: /\n")
+
+    class Trickle(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            for byte in payload:
+                read[0] += 1
+                yield bytes([byte])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"Content-Encoding": encoding}, stream=Trickle())
+
+    assert _policy(handler).check("https://a.pl/x") is RobotsDecision.UNAVAILABLE
+    assert read[0] == 0
+
+
+def test_identity_encoding_is_accepted() -> None:
+    headers = {"Content-Encoding": "identity"}
+    policy = _policy(lambda r: httpx.Response(200, headers=headers, content=b"Disallow: /\n"))
+    assert policy.check("https://a.pl/x") is RobotsDecision.ALLOW
+
+
+def test_cached_path_still_checks_the_deadline() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    policy = RobotsPolicy(
+        httpx.Client(transport=httpx.MockTransport(_status(404))),
+        check_host=lambda host: None,
+        clock=lambda: 5.0,
+        wait=lambda h, d: None,
+    )
+    assert policy.check("https://a.pl/x") is RobotsDecision.ALLOW
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x", deadline=5.0)
+
+
+def test_deadline_is_rechecked_after_taking_the_lock() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    times = iter([0.0, 5.0])
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(str(request.url))
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    policy = RobotsPolicy(
+        client,
+        check_host=lambda host: None,
+        clock=lambda: next(times, 5.0),
+        wait=lambda h, d: None,
+    )
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x", deadline=1.0)
+    assert requests == []
+    assert policy._locks[("https", "a.pl", 443)].acquire(blocking=False)

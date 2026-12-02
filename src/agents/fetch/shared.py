@@ -132,16 +132,24 @@ class TextExtractor(HTMLParser):
     A title ends at ``</title>``, at the first block start tag, at ``<body>`` or at
     ``</head>``, and is cut to 1 KiB of characters, so a missing ``</title>`` cannot
     swallow the page. A ``<title>`` inside a skipped subtree (svg) is ignored.
-    ``skip_open`` is true when a skipped tag was never closed.
+    ``skip_open`` is true when a skipped tag was never closed; ``unclosed`` holds the
+    occurrence numbers of those openers, which a second pass may pass as
+    ``ignore_openers`` to treat them as plain tags while closed ones stay skipped.
     """
 
-    def __init__(self, skip_tags: Iterable[str] = (), *, default_skip: bool = True) -> None:
+    def __init__(
+        self,
+        skip_tags: Iterable[str] = (),
+        *,
+        ignore_openers: frozenset[int] = frozenset(),
+    ) -> None:
         super().__init__(convert_charrefs=True)
         self.pieces: list[str] = []
         self.title = ""
-        base: frozenset[str] = _SKIP_TAGS if default_skip else frozenset[str]()
-        self._skip: frozenset[str] = base | frozenset(skip_tags)
-        self._skip_depth = 0
+        self._skip: frozenset[str] = _SKIP_TAGS | frozenset(skip_tags)
+        self._ignore = ignore_openers
+        self._opened = 0  # skip start tags seen so far
+        self._open: list[tuple[str, int]] = []  # unclosed skip openers
         self._size = 0
         self._title_state = 0  # 0 not seen, 1 inside, 2 done
 
@@ -152,13 +160,17 @@ class TextExtractor(HTMLParser):
             super().set_cdata_mode(elem, *args, **kwargs)  # type: ignore[misc]
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "title" and self._title_state == 0 and self._skip_depth == 0:
+        if tag == "title" and self._title_state == 0 and not self._open:
             self._title_state = 1
         elif tag in _BLOCK_TAGS or tag == "body":
             self._end_title()
         if tag in self._skip:
-            self._skip_depth += 1
-        elif tag in _BLOCK_TAGS:
+            index = self._opened
+            self._opened += 1
+            if index not in self._ignore:
+                self._open.append((tag, index))
+                return
+        if tag in _BLOCK_TAGS:
             self._newline()
 
     def _newline(self) -> None:
@@ -175,20 +187,32 @@ class TextExtractor(HTMLParser):
 
     @property
     def skip_open(self) -> bool:
-        return self._skip_depth > 0
+        return bool(self._open)
+
+    @property
+    def unclosed(self) -> frozenset[int]:
+        return frozenset(index for _, index in self._open)
+
+    def _close(self, tag: str) -> bool:
+        """Close the innermost open ``tag`` and what it still contains."""
+        for position in range(len(self._open) - 1, -1, -1):
+            if self._open[position][0] == tag:
+                del self._open[position:]
+                return True
+        return False
 
     def handle_endtag(self, tag: str) -> None:
         if tag in ("title", "head"):
             self._end_title()
-        if tag in self._skip:
-            self._skip_depth = max(0, self._skip_depth - 1)
-        elif tag in _BLOCK_TAGS:
+        if tag in self._skip and self._close(tag):
+            return
+        if tag in _BLOCK_TAGS:
             self._newline()
 
     def handle_data(self, data: str) -> None:
         if self._title_state == 1:
             self.title = (self.title + data)[:_TITLE_MAX]
-        if self._skip_depth == 0:
+        if not self._open:
             self._size += len(data)
             check_size(self._size)
             self.pieces.append(data)

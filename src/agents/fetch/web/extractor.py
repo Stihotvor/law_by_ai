@@ -8,24 +8,22 @@ _SKIP = ("nav", "header", "footer", "aside")
 _SPACE_RE = re.compile(r"\s+")
 
 
-def _parse(text: str, skip_tags: tuple[str, ...], default_skip: bool) -> TextExtractor:
-    extractor = TextExtractor(skip_tags=skip_tags, default_skip=default_skip)
+def _parse(text: str, ignore: frozenset[int]) -> TextExtractor:
+    extractor = TextExtractor(skip_tags=_SKIP, ignore_openers=ignore)
     extractor.feed(text)
     extractor.close()
     return extractor
 
 
 def _extract_text(text: str) -> TextExtractor:
-    """Parse with all skip tags; an unclosed one would hide the rest of the page.
+    """Parse once; if a skip tag was never closed, parse again ignoring only those openers.
 
-    Then retry with the default skip tags only and finally with none, so the
-    text after an unclosed ``<nav>`` or ``<template>`` is kept.
+    Closed ``<nav>``, ``<header>`` and the like stay skipped, while the text after an
+    unclosed ``<nav>`` or ``<template>`` is kept.
     """
-    extractor = _parse(text, _SKIP, True)
+    extractor = _parse(text, frozenset())
     if extractor.skip_open:
-        extractor = _parse(text, (), True)
-    if extractor.skip_open:
-        extractor = _parse(text, (), False)
+        extractor = _parse(text, extractor.unclosed)
     return extractor
 
 

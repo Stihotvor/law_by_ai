@@ -106,3 +106,17 @@ def test_polish_diacritics_cp1250() -> None:
     site = Site(body, "text/html; charset=windows-1250")
     page = _page(build_web_fetcher(httpx.MockTransport(site)), "https://a.pl/x")
     assert "ą ę ł ń ó ś ź ż" in page.text
+
+
+def test_built_fetcher_uses_one_throttle_for_robots_and_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[int, str]] = []
+    monkeypatch.setattr(
+        HostThrottles, "wait", lambda self, host, deadline=None: calls.append((id(self), host))
+    )
+    site = Site(b"<p>x</p>", "text/html")
+    fetcher = build_web_fetcher(httpx.MockTransport(site))
+    _page(fetcher, "https://a.pl/1")
+    assert [host for _, host in calls] == ["a.pl", "a.pl"]
+    assert {ident for ident, _ in calls} == {id(fetcher._throttles)}

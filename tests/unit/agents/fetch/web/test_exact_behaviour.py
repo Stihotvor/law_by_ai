@@ -456,3 +456,19 @@ def test_invalid_utf8_is_replaced_not_fatal() -> None:
 
 def test_skip_result_type_is_exported() -> None:
     assert WebSkip(reason="robots_disallowed", url="u").reason == "robots_disallowed"
+
+
+def test_exactly_one_second_left_is_enough(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FETCH_HTTP_TIMEOUT", "7")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "1")
+    fake = Fake()
+    site = Site(_ok)
+    client = httpx.Client(transport=httpx.MockTransport(site), follow_redirects=False)
+    throttles = HostThrottles(clock=fake.clock, sleep=lambda seconds: None)
+    robots = RobotsPolicy(
+        client, check_host=lambda host: None, clock=fake.clock, wait=throttles.wait
+    )
+    fetcher = WebFetcher(robots, throttles, client, check_host=lambda host: None, clock=fake.clock)
+    fetcher.fetch("https://a.pl/x")
+    (request,) = site.page_requests()
+    assert request.extensions["timeout"] == dict.fromkeys(("connect", "read", "write", "pool"), 1.0)

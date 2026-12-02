@@ -52,7 +52,8 @@ class WebFetcher:
     """Fetch one HTML page, honouring robots, spacing, redirects and a deadline.
 
     The fetcher owns ``client`` and closes it in ``close`` (or on leaving a
-    ``with`` block). Pass the same client to the ``RobotsPolicy``.
+    ``with`` block). Pass the same client to the ``RobotsPolicy``, and build the
+    policy with ``wait=throttles.wait`` of the very ``HostThrottles`` given here.
     """
 
     def __init__(

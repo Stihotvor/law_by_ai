@@ -84,3 +84,18 @@ def test_unclosed_default_skip_tag_keeps_the_text() -> None:
 def test_closed_skip_tags_do_not_leak(tag: str) -> None:
     html = f"<{tag}>menu<p>inner</p></{tag}><p>body</p>".encode()
     assert extract(html, "utf-8")[1] == "body"
+
+
+def test_closed_nav_stays_skipped_next_to_an_unclosed_one() -> None:
+    text = extract(b"<nav>menu</nav><nav>unclosed<p>body", "utf-8")[1]
+    assert "menu" not in text
+    assert "body" in text
+
+
+def test_closed_header_stays_skipped_next_to_an_unclosed_one() -> None:
+    text = extract(b"<header>top</header><p>mid</p><footer>end<p>tail", "utf-8")[1]
+    assert text == "mid\nend\ntail"
+
+
+def test_stray_end_tags_are_harmless() -> None:
+    assert extract(b"x</nav><p>y</header>z", "utf-8")[1] == "x\ny\nz"

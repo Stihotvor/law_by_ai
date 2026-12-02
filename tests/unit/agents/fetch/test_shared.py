@@ -230,3 +230,23 @@ def test_gap_already_elapsed_does_not_sleep() -> None:
     fake.now += 1.0
     throttle.wait()
     assert sleeps == []
+
+
+def test_unclosed_reports_openers_and_ignore_openers_skips_only_those() -> None:
+    html = "<nav>menu</nav><nav>open<p>body"
+    first = TextExtractor(skip_tags=("nav",))
+    first.feed(html)
+    first.close()
+    assert first.unclosed == frozenset({1})
+    second = TextExtractor(skip_tags=("nav",), ignore_openers=first.unclosed)
+    second.feed(html)
+    second.close()
+    assert "".join(second.pieces) == "open\nbody"
+    assert not second.skip_open
+
+
+def test_end_tag_closes_the_inner_unclosed_skip_tags_too() -> None:
+    extractor = TextExtractor(skip_tags=("nav",))
+    extractor.feed("<nav>a<template>b</nav>c")
+    assert not extractor.skip_open
+    assert "".join(extractor.pieces) == "c"
