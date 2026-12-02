@@ -495,7 +495,7 @@ def test_cached_path_still_checks_the_deadline() -> None:
 def test_deadline_is_rechecked_after_taking_the_lock() -> None:
     from agents.fetch.errors import FetchTransportError
 
-    times = iter([0.0, 5.0])
+    times = iter([0.0, 0.0, 0.0, 5.0])
     requests: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -513,3 +513,80 @@ def test_deadline_is_rechecked_after_taking_the_lock() -> None:
         policy.check("https://a.pl/x", deadline=1.0)
     assert requests == []
     assert policy._locks[("https", "a.pl", 443)].acquire(blocking=False)
+
+
+def _timed_policy(times: list[float]) -> tuple[RobotsPolicy, list[str]]:
+    clock = iter(times)
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(str(request.url))
+        return httpx.Response(404)
+
+    policy = RobotsPolicy(
+        httpx.Client(transport=httpx.MockTransport(handler)),
+        check_host=lambda host: None,
+        clock=lambda: next(clock, 99.0),
+        wait=lambda h, d: None,
+    )
+    return policy, requests
+
+
+def test_guard_wait_is_bounded_by_the_deadline() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    policy, requests = _timed_policy([0.0, 0.0])
+    assert policy._guard.acquire()
+    try:
+        with pytest.raises(FetchTransportError) as info:
+            policy.check("https://a.pl/x", deadline=0.05)
+    finally:
+        policy._guard.release()
+    assert str(info.value) == "total timeout"
+    assert requests == []
+
+
+def test_expired_deadline_before_the_guard_raises() -> None:
+    from agents.fetch.errors import FetchTransportError
+
+    policy, requests = _timed_policy([0.0, 5.0])
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x", deadline=1.0)
+    assert requests == []
+    assert policy._guard.acquire(blocking=False)
+
+
+def test_host_lock_timeout_uses_the_recomputed_remaining_time() -> None:
+    timeouts: list[float] = []
+
+    class Recording:
+        def acquire(self, timeout: float = -1.0) -> bool:
+            timeouts.append(timeout)
+            return True
+
+        def release(self) -> None:
+            pass
+
+    policy, requests = _timed_policy([0.0, 1.0, 4.0, 4.0, 4.0])
+    policy._locks[("https", "a.pl", 443)] = Recording()  # type: ignore[assignment]
+    assert policy.check("https://a.pl/x", deadline=10.0) is RobotsDecision.ALLOW
+    assert timeouts == [6.0]
+    assert requests == ["https://a.pl/robots.txt"]
+
+
+def test_no_deadline_waits_without_limit_for_both_locks() -> None:
+    timeouts: list[float] = []
+
+    class Recording:
+        def acquire(self, timeout: float = -1.0) -> bool:
+            timeouts.append(timeout)
+            return True
+
+        def release(self) -> None:
+            pass
+
+    policy, _ = _timed_policy([])
+    policy._guard = Recording()  # type: ignore[assignment]
+    policy._locks[("https", "a.pl", 443)] = Recording()  # type: ignore[assignment]
+    assert policy.check("https://a.pl/x") is RobotsDecision.ALLOW
+    assert timeouts == [-1.0, -1.0]

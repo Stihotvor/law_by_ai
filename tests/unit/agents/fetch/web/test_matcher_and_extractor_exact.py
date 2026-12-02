@@ -42,7 +42,7 @@ def test_rule_value_may_contain_a_colon() -> None:
 
 
 def test_deadline_equal_to_the_clock_while_reading_is_accepted() -> None:
-    calls = iter([100.0, 100.0, 100.0])
+    calls = iter([100.0] * 5)
 
     def clock() -> float:
         return next(calls, 101.0)
@@ -64,9 +64,12 @@ def test_each_host_has_its_own_lock() -> None:
     )
     key_a = ("https", "a.pl", 443)
     key_b = ("https", "b.pl", 443)
-    assert policy._host_lock(key_a) is policy._host_lock(key_a)
-    assert policy._host_lock(key_a) is not policy._host_lock(key_b)
-    assert policy._locks == {key_a: policy._host_lock(key_a), key_b: policy._host_lock(key_b)}
+    assert policy._host_lock(key_a, None) is policy._host_lock(key_a, None)
+    assert policy._host_lock(key_a, None) is not policy._host_lock(key_b, None)
+    assert policy._locks == {
+        key_a: policy._host_lock(key_a, None),
+        key_b: policy._host_lock(key_b, None),
+    }
 
 
 def test_check_takes_the_lock_of_its_own_host() -> None:
@@ -162,7 +165,7 @@ class _Lock:
 def test_host_lock_wait_is_unbounded_without_a_deadline_and_capped_with_one() -> None:
     policy = _recording_policy()
     lock = _Lock()
-    policy._host_lock = lambda key: lock  # type: ignore[method-assign, assignment]
+    policy._host_lock = lambda key, deadline: lock  # type: ignore[method-assign, assignment]
     policy.check("https://a.pl/x")
     policy.check("https://b.pl/x", 102.5)
     assert lock.timeouts == [-1.0, 2.5]
@@ -178,7 +181,7 @@ def test_deadline_passing_while_waiting_for_the_host_lock_expires() -> None:
 
     policy = _recording_policy(lambda: now[0], handler=handler)
     lock = _Lock(on_acquire=lambda: now.__setitem__(0, 105.0))
-    policy._host_lock = lambda key: lock  # type: ignore[method-assign, assignment]
+    policy._host_lock = lambda key, deadline: lock  # type: ignore[method-assign, assignment]
     with pytest.raises(FetchTransportError) as info:
         policy.check("https://a.pl/x", 105.0)
     assert str(info.value) == "total timeout"
@@ -190,9 +193,9 @@ def test_cached_host_does_not_take_the_lock_again() -> None:
     calls: list[object] = []
     real = policy._host_lock
 
-    def counting(key: tuple[str, str, int | None]) -> threading.Lock:
+    def counting(key: tuple[str, str, int | None], deadline: float | None) -> threading.Lock:
         calls.append(key)
-        return real(key)
+        return real(key, deadline)
 
     policy._host_lock = counting  # type: ignore[method-assign]
     policy.check("https://a.pl/x")

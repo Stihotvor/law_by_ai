@@ -143,6 +143,11 @@ _ALLOW_ALL = _Rules([])
 _DENY_ALL = _Rules(["User-agent: *", "Disallow: /"])
 
 
+def _lock_timeout(left: float | None) -> float:
+    """``Lock.acquire`` timeout for the time left; ``-1`` waits without limit."""
+    return -1.0 if left is None else left
+
+
 def _target(parts: SplitResult) -> str:
     path = parts.path or "/"
     return f"{path}?{parts.query}" if parts.query else path
@@ -199,8 +204,8 @@ class RobotsPolicy:
         """
         parts = urlsplit(url)
         key = _host_key(parts)
-        left = self._remaining(deadline)
-        parser = self._cache.get(key) or self._load_once(key, parts, deadline, left)
+        self._remaining(deadline)
+        parser = self._cache.get(key) or self._load_once(key, parts, deadline)
         if parser is None:
             return RobotsDecision.UNAVAILABLE
         return self._decide(parser, parts)
@@ -210,7 +215,6 @@ class RobotsPolicy:
         key: tuple[str, str, int | None],
         parts: SplitResult,
         deadline: float | None,
-        left: float | None,
     ) -> _Rules | None:
         """Load robots.txt under the host lock; ``None`` when it is unavailable.
 
@@ -218,8 +222,8 @@ class RobotsPolicy:
         host never blocks another. A waiter gives up at the deadline. Failures are
         not cached.
         """
-        lock = self._host_lock(key)
-        if not lock.acquire(timeout=-1.0 if left is None else left):
+        lock = self._host_lock(key, deadline)
+        if not lock.acquire(timeout=_lock_timeout(self._remaining(deadline))):
             raise _Expired
         try:
             self._remaining(deadline)
@@ -243,9 +247,16 @@ class RobotsPolicy:
             raise _Expired
         return left
 
-    def _host_lock(self, key: tuple[str, str, int | None]) -> threading.Lock:
-        with self._guard:
+    def _host_lock(
+        self, key: tuple[str, str, int | None], deadline: float | None
+    ) -> threading.Lock:
+        """Return the lock of ``key``; the short guard wait is bounded by the deadline too."""
+        if not self._guard.acquire(timeout=_lock_timeout(self._remaining(deadline))):
+            raise _Expired
+        try:
             return self._locks.setdefault(key, threading.Lock())
+        finally:
+            self._guard.release()
 
     @staticmethod
     def _decide(parser: _Rules, parts: SplitResult) -> RobotsDecision:

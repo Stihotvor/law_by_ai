@@ -27,6 +27,7 @@ _BLOCK_TAGS = frozenset(
     }
 )
 _SKIP_TAGS = frozenset({"script", "style", "noscript", "template", "svg"})
+_RAW_TEXT_TAGS = frozenset({"script", "style"})
 _TITLE_MAX = 1024
 _HSPACE_RE = re.compile(r"[^\S\n]+")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -133,8 +134,10 @@ class TextExtractor(HTMLParser):
     ``</head>``, and is cut to 1 KiB of characters, so a missing ``</title>`` cannot
     swallow the page. A ``<title>`` inside a skipped subtree (svg) is ignored.
     ``skip_open`` is true when a skipped tag was never closed; ``unclosed`` holds the
-    occurrence numbers of those openers, which a second pass may pass as
+    occurrence numbers of those openers, which a later pass may pass as
     ``ignore_openers`` to treat them as plain tags while closed ones stay skipped.
+    An ignored ``<script>`` or ``<style>`` is not read as raw text up to the end of
+    the page: only the text up to the next tag is hidden.
     """
 
     def __init__(
@@ -150,16 +153,22 @@ class TextExtractor(HTMLParser):
         self._ignore = ignore_openers
         self._opened = 0  # skip start tags seen so far
         self._open: list[tuple[str, int]] = []  # unclosed skip openers
+        self._no_cdata = False  # an ignored script/style must not start raw-text mode
+        self._gap = False  # hide text up to the next tag
         self._size = 0
         self._title_state = 0  # 0 not seen, 1 inside, 2 done
 
     def set_cdata_mode(self, elem: str, *args: Any, **kwargs: Any) -> None:
         # Newer Pythons read <title> as raw text up to </title>; a missing end tag
         # would then turn the whole page into title text. Parse it as markup instead.
-        if elem.lower() != "title":
+        name = elem.lower()
+        if self._no_cdata and name in _RAW_TEXT_TAGS:
+            self._no_cdata = False
+        elif name != "title":
             super().set_cdata_mode(elem, *args, **kwargs)  # type: ignore[misc]
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._gap = False
         if tag == "title" and self._title_state == 0 and not self._open:
             self._title_state = 1
         elif tag in _BLOCK_TAGS or tag == "body":
@@ -170,6 +179,8 @@ class TextExtractor(HTMLParser):
             if index not in self._ignore:
                 self._open.append((tag, index))
                 return
+            if tag in _RAW_TEXT_TAGS:
+                self._no_cdata = self._gap = True
         if tag in _BLOCK_TAGS:
             self._newline()
 
@@ -202,6 +213,7 @@ class TextExtractor(HTMLParser):
         return False
 
     def handle_endtag(self, tag: str) -> None:
+        self._gap = False
         if tag in ("title", "head"):
             self._end_title()
         if tag in self._skip and self._close(tag):
@@ -212,7 +224,7 @@ class TextExtractor(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._title_state == 1:
             self.title = (self.title + data)[:_TITLE_MAX]
-        if not self._open:
+        if not self._open and not self._gap:
             self._size += len(data)
             check_size(self._size)
             self.pieces.append(data)

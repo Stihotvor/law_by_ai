@@ -99,3 +99,34 @@ def test_closed_header_stays_skipped_next_to_an_unclosed_one() -> None:
 
 def test_stray_end_tags_are_harmless() -> None:
     assert extract(b"x</nav><p>y</header>z", "utf-8")[1] == "x\ny\nz"
+
+
+def test_unclosed_script_hides_only_the_text_up_to_the_next_tag() -> None:
+    # "secret" is script text, "menu" is in a closed nav, "body" is page text.
+    assert extract(b"<script>secret<nav>menu</nav><p>body", "utf-8")[1] == "body"
+
+
+def test_unclosed_style_hides_only_the_text_up_to_the_next_tag() -> None:
+    assert extract(b"<style>p{color:red}<nav>menu</nav><p>body", "utf-8")[1] == "body"
+
+
+def test_unclosed_script_text_stops_at_an_end_tag_too() -> None:
+    assert extract(b"<p>a</p><script>secret</p>after", "utf-8")[1] == "a\nafter"
+
+
+@pytest.mark.parametrize("tag", ["script", "style"])
+def test_closed_raw_text_tags_are_skipped_and_keep_their_markup_like_text(tag: str) -> None:
+    html = f"<p>a</p><{tag}>if (x<y) {{ s='</p>' }}</{tag}><p>b</p>".encode()
+    assert extract(html, "utf-8")[1] == "a\nb"
+
+
+def test_two_unclosed_raw_tags_are_both_recovered() -> None:
+    html = b"<script>one<style>two<p>body"
+    assert extract(html, "utf-8")[1] == "body"
+
+
+def test_passes_are_bounded_so_a_page_of_many_unclosed_tags_costs_four_parses() -> None:
+    # Each pass frees one more unclosed opener; after four passes the rest ("cde"
+    # between the last openers) is kept as text instead of parsing without end.
+    html = b"<script>a<style>b<nav>c<template>d<svg>e<p>tail"
+    assert extract(html, "utf-8")[1] == "cde\ntail"

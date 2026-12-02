@@ -5,6 +5,7 @@ import re
 from agents.fetch.shared import TextExtractor, decode, normalise
 
 _SKIP = ("nav", "header", "footer", "aside")
+_PASSES = 4
 _SPACE_RE = re.compile(r"\s+")
 
 
@@ -16,14 +17,20 @@ def _parse(text: str, ignore: frozenset[int]) -> TextExtractor:
 
 
 def _extract_text(text: str) -> TextExtractor:
-    """Parse once; if a skip tag was never closed, parse again ignoring only those openers.
+    """Parse; while a skip tag is unclosed, parse again ignoring only those openers.
 
     Closed ``<nav>``, ``<header>`` and the like stay skipped, while the text after an
-    unclosed ``<nav>`` or ``<template>`` is kept.
+    unclosed ``<nav>`` or ``<template>`` is kept. An unclosed ``<script>`` or
+    ``<style>`` hides only the text up to the next tag. The number of passes is
+    bounded, so a page of many unclosed tags costs a few parses at most.
     """
-    extractor = _parse(text, frozenset())
-    if extractor.skip_open:
-        extractor = _parse(text, extractor.unclosed)
+    ignore: frozenset[int] = frozenset()
+    extractor = _parse(text, ignore)
+    for _ in range(_PASSES - 1):
+        if not extractor.skip_open:
+            break
+        ignore |= extractor.unclosed
+        extractor = _parse(text, ignore)
     return extractor
 
 
