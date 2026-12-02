@@ -39,7 +39,7 @@ def test_rule_value_may_contain_a_colon() -> None:
 
 
 def test_deadline_equal_to_the_clock_while_reading_is_accepted() -> None:
-    calls = iter([100.0])
+    calls = iter([100.0, 100.0])
 
     def clock() -> float:
         return next(calls, 101.0)
@@ -47,7 +47,9 @@ def test_deadline_equal_to_the_clock_while_reading_is_accepted() -> None:
     client = httpx.Client(
         transport=httpx.MockTransport(lambda r: httpx.Response(200, content=b"#"))
     )
-    policy = RobotsPolicy(client, check_host=lambda host: None, clock=clock)
+    policy = RobotsPolicy(
+        client, check_host=lambda host: None, clock=clock, wait=lambda host, deadline: None
+    )
     assert policy.check("https://a.pl/x", 101.0) is RobotsDecision.ALLOW
 
 
@@ -62,7 +64,7 @@ def test_hosts_do_not_block_each_other() -> None:
         return httpx.Response(404)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    policy = RobotsPolicy(client, check_host=lambda host: None)
+    policy = RobotsPolicy(client, check_host=lambda host: None, wait=lambda host, deadline: None)
     slow = threading.Thread(target=policy.check, args=("https://a.pl/x",))
     slow.start()
     assert started.wait(5)

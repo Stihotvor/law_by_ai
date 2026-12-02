@@ -7,6 +7,8 @@ strategy).
 """
 
 import logging
+import re
+import string
 import threading
 import time
 from collections.abc import Callable
@@ -22,7 +24,6 @@ from config.settings import get_settings
 USER_AGENT = "LawByAIBot/1.0"
 MAX_ROBOTS_BYTES = 512 * 1024
 MAX_REDIRECTS = 3
-_CHUNK = 16 * 1024
 _OK = 200
 _NOT_FOUND = 404
 _DENIED = frozenset({401, 403})
@@ -53,6 +54,20 @@ def public_only(host: str) -> None:
 
 
 _AGENT_TOKEN = USER_AGENT.partition("/")[0].lower()
+
+
+_ESCAPE_RE = re.compile(r"%([0-9A-Fa-f]{2})")
+_UNRESERVED = frozenset(string.ascii_letters + string.digits + "-._~")
+
+
+def _unescape(match: re.Match[str]) -> str:
+    char = chr(int(match.group(1), 16))
+    return char if char in _UNRESERVED else match.group(0).upper()
+
+
+def _normalise(text: str) -> str:
+    """Decode percent-encoded unreserved octets and upper-case the other escapes."""
+    return _ESCAPE_RE.sub(_unescape, text)
 
 
 def _matches(pattern: str, path: str) -> bool:
@@ -103,7 +118,7 @@ class _Rules:
                     groups.append(current)
                 current.agents.append(value.lower())
             elif field in ("allow", "disallow") and current is not None:
-                current.rules.append((field == "allow", value))
+                current.rules.append((field == "allow", _normalise(value)))
         return groups
 
     @staticmethod
@@ -117,6 +132,7 @@ class _Rules:
     def allows(self, path: str) -> bool:
         """The longest matching pattern wins; Allow wins a tie; no match allows."""
         best = (-1, True)
+        path = _normalise(path)
         for allow, pattern in self._rules:
             if _matches(pattern, path):
                 best = max(best, (len(pattern), allow))
@@ -159,7 +175,7 @@ class RobotsPolicy:
         *,
         check_host: Callable[[str], None] = public_only,
         clock: Callable[[], float] = time.monotonic,
-        wait: Callable[[str, float | None], None] = lambda host, deadline: None,
+        wait: Callable[[str, float | None], None],
     ) -> None:
         self._client = client
         self._wait = wait
@@ -176,19 +192,35 @@ class RobotsPolicy:
         """
         parts = urlsplit(url)
         key = _host_key(parts)
-        parser = self._cache.get(key)
+        parser = self._cache.get(key) or self._load_once(key, parts, deadline)
         if parser is None:
-            # One lock per host: exactly one robots.txt request per new host, and a
-            # slow host never blocks another. Failures are not cached.
-            with self._host_lock(key):
-                parser = self._cache.get(key)
-                if parser is None:
-                    try:
-                        parser = self._load(_robots_url(parts), deadline)
-                    except _Unavailable:
-                        return RobotsDecision.UNAVAILABLE
-                    self._cache[key] = parser
+            return RobotsDecision.UNAVAILABLE
         return self._decide(parser, parts)
+
+    def _load_once(
+        self, key: tuple[str, str, int | None], parts: SplitResult, deadline: float | None
+    ) -> _Rules | None:
+        """Load robots.txt under the host lock; ``None`` when it is unavailable.
+
+        One lock per host: exactly one robots.txt request per new host, and a slow
+        host never blocks another. A waiter gives up at the deadline. Failures are
+        not cached.
+        """
+        lock = self._host_lock(key)
+        timeout = -1.0 if deadline is None else max(0.0, deadline - self._clock())
+        if not lock.acquire(timeout=timeout):
+            raise _Expired
+        try:
+            parser = self._cache.get(key)
+            if parser is None:
+                try:
+                    parser = self._load(_robots_url(parts), deadline)
+                except _Unavailable:
+                    return None
+                self._cache[key] = parser
+            return parser
+        finally:
+            lock.release()
 
     def _host_lock(self, key: tuple[str, str, int | None]) -> threading.Lock:
         with self._guard:
@@ -264,7 +296,7 @@ class RobotsPolicy:
             _log.warning("robots.txt answered HTTP %d", status)
             raise _Unavailable
         body = bytearray()
-        for chunk in response.iter_bytes(_CHUNK):
+        for chunk in response.iter_bytes():
             if deadline is not None and self._clock() > deadline:
                 raise _Expired
             body.extend(chunk)

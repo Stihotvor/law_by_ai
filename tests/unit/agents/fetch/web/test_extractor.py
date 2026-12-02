@@ -1,6 +1,8 @@
 import time
 from pathlib import Path
 
+import pytest
+
 from agents.fetch.formats.text import HtmlParser
 from agents.fetch.web.extractor import extract
 
@@ -72,3 +74,13 @@ def test_svg_title_does_not_become_the_page_title() -> None:
     title, text = extract(b"<svg><title>icon</title></svg><p>body</p>", "utf-8")
     assert title == ""
     assert text == "body"
+
+
+def test_unclosed_default_skip_tag_keeps_the_text() -> None:
+    assert extract(b"<nav>menu<template>hidden<p>body", "utf-8")[1] == "menuhidden\nbody"
+
+
+@pytest.mark.parametrize("tag", ["nav", "header", "footer", "aside"])
+def test_closed_skip_tags_do_not_leak(tag: str) -> None:
+    html = f"<{tag}>menu<p>inner</p></{tag}><p>body</p>".encode()
+    assert extract(html, "utf-8")[1] == "body"

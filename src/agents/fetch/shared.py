@@ -135,11 +135,12 @@ class TextExtractor(HTMLParser):
     ``skip_open`` is true when a skipped tag was never closed.
     """
 
-    def __init__(self, skip_tags: Iterable[str] = ()) -> None:
+    def __init__(self, skip_tags: Iterable[str] = (), *, default_skip: bool = True) -> None:
         super().__init__(convert_charrefs=True)
         self.pieces: list[str] = []
         self.title = ""
-        self._skip = _SKIP_TAGS | frozenset(skip_tags)
+        base: frozenset[str] = _SKIP_TAGS if default_skip else frozenset[str]()
+        self._skip: frozenset[str] = base | frozenset(skip_tags)
         self._skip_depth = 0
         self._size = 0
         self._title_state = 0  # 0 not seen, 1 inside, 2 done

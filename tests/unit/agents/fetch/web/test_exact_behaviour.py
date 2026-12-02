@@ -174,7 +174,8 @@ def test_chunks_are_joined_without_separator() -> None:
 
 
 def test_body_deadline_message_and_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "5")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "5.5")
+    monkeypatch.setenv("WEB_MIN_INTERVAL", "0.5")
     fake = Fake()
 
     def tick() -> None:
@@ -230,7 +231,8 @@ def test_page_request_timeout_is_the_http_timeout(monkeypatch: pytest.MonkeyPatc
 
 def test_page_request_timeout_is_capped_by_the_time_left(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FETCH_HTTP_TIMEOUT", "7")
-    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "3")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "3.5")
+    monkeypatch.setenv("WEB_MIN_INTERVAL", "0.5")
     site = Site(_ok)
     _build(site).fetch("https://a.pl/x")
     (request,) = site.page_requests()
@@ -251,7 +253,9 @@ def test_no_time_left_exactly_is_a_timeout(monkeypatch: pytest.MonkeyPatch) -> N
     fake = Fake()
     site = Site(_ok)
     client = httpx.Client(transport=httpx.MockTransport(site), follow_redirects=False)
-    robots = RobotsPolicy(client, check_host=lambda host: None, clock=fake.clock)
+    robots = RobotsPolicy(
+        client, check_host=lambda host: None, clock=fake.clock, wait=lambda host, deadline: None
+    )
     fetcher = WebFetcher(
         robots, _SpendAll(fake), client, check_host=lambda host: None, clock=fake.clock
     )
@@ -285,7 +289,12 @@ def _policy(
     clock: Callable[[], float] = lambda: 100.0,
 ) -> RobotsPolicy:
     client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=follow_redirects)
-    return RobotsPolicy(client, check_host=check_host or (lambda host: None), clock=clock)
+    return RobotsPolicy(
+        client,
+        check_host=check_host or (lambda host: None),
+        clock=clock,
+        wait=lambda host, deadline: None,
+    )
 
 
 def _messages(caplog: pytest.LogCaptureFixture) -> list[str]:

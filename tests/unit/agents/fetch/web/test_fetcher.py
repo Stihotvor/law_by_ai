@@ -64,8 +64,8 @@ def _build(
     client = httpx.Client(transport=httpx.MockTransport(site), follow_redirects=False)
     noop: Callable[[str], None] = lambda host: None  # noqa: E731
     check = check_host or noop
-    robots = RobotsPolicy(client, check_host=check, clock=fake.clock)
     throttles = HostThrottles(clock=fake.clock, sleep=fake.sleep)
+    robots = RobotsPolicy(client, check_host=check, clock=fake.clock, wait=throttles.wait)
     return WebFetcher(robots, throttles, client, check_host=check, clock=fake.clock)
 
 
@@ -210,7 +210,8 @@ def test_internal_host_refused(set_dns: Callable[..., None]) -> None:
     set_dns("127.0.0.1")
     site = Site(_ok)
     client = httpx.Client(transport=httpx.MockTransport(site))
-    fetcher = WebFetcher(RobotsPolicy(client), HostThrottles(), client)
+    throttles = HostThrottles()
+    fetcher = WebFetcher(RobotsPolicy(client, wait=throttles.wait), throttles, client)
     with pytest.raises(SourceConfigError):
         fetcher.fetch("https://internal.example/x")
     assert site.requests == []
@@ -235,11 +236,12 @@ def test_total_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_throttle_wait_past_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "0.5")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "10")
     monkeypatch.setenv("WEB_MIN_INTERVAL", "2.0")
     fake = Fake()
     fetcher = _build(Site(_ok), fake)
     fetcher.fetch("https://a.pl/x")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "0.5")
     with pytest.raises(FetchTransportError, match="total timeout"):
         fetcher.fetch("https://a.pl/y")
 
@@ -315,10 +317,11 @@ def test_deadline_spent_before_page_request(monkeypatch: pytest.MonkeyPatch) -> 
     fake = Fake()
     site = Site(_ok)
     client = httpx.Client(transport=httpx.MockTransport(site), follow_redirects=False)
-    robots = RobotsPolicy(client, check_host=lambda host: None, clock=fake.clock)
-    fetcher = WebFetcher(
-        robots, _SlowThrottles(fake), client, check_host=lambda host: None, clock=fake.clock
+    throttles = _SlowThrottles(fake)
+    robots = RobotsPolicy(
+        client, check_host=lambda host: None, clock=fake.clock, wait=throttles.wait
     )
+    fetcher = WebFetcher(robots, throttles, client, check_host=lambda host: None, clock=fake.clock)
     with pytest.raises(FetchTransportError, match="total timeout"):
         fetcher.fetch("https://a.pl/x")
     assert all(r.url.path == "/robots.txt" for r in site.requests)
@@ -334,3 +337,38 @@ def test_built_fetcher_spaces_robots_requests_by_the_host_interval(
     site = Site(_ok)
     build_web_fetcher(httpx.MockTransport(site))._robots.check("https://a.pl/x", None)
     assert waits == [("a.pl", None)]
+
+
+def test_robots_and_page_requests_respect_the_host_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WEB_MIN_INTERVAL", "2")
+    fake = Fake()
+    times: list[tuple[str, float]] = []
+
+    def pages(request: httpx.Request) -> httpx.Response:
+        times.append((request.url.path, fake.now))
+        return _ok(request)
+
+    class Timed(Site):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/robots.txt":
+                times.append((request.url.path, fake.now))
+            return super().__call__(request)
+
+    _build(Timed(pages), fake).fetch("https://a.pl/x")
+    assert times == [("/robots.txt", 100.0), ("/x", 102.0)]
+
+
+def test_repeated_uncached_robots_requests_are_spaced(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WEB_MIN_INTERVAL", "2")
+    fake = Fake()
+    stamps: list[float] = []
+
+    class Down(Site):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            stamps.append(fake.now)
+            return httpx.Response(500)
+
+    fetcher = _build(Down(_ok), fake)
+    fetcher.fetch("https://a.pl/x")
+    fetcher.fetch("https://a.pl/x")
+    assert stamps == [100.0, 102.0]

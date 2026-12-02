@@ -87,17 +87,18 @@ def test_rate_gap_per_host(monkeypatch: pytest.MonkeyPatch) -> None:
         return httpx.Response(200, headers={"content-type": "text/html"}, content=b"<p>x</p>")
 
     client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False)
+    throttles = HostThrottles(clock=clock, sleep=sleep)
     fetcher = WebFetcher(
-        RobotsPolicy(client, clock=clock),
-        HostThrottles(clock=clock, sleep=sleep),
+        RobotsPolicy(client, clock=clock, wait=throttles.wait),
+        throttles,
         client,
         clock=clock,
     )
     for url in ("https://a.pl/1", "https://a.pl/2", "https://b.pl/1"):
         _page(fetcher, url)
     assert seen[1][1] - seen[0][1] >= 1.0
-    # The second host starts at once: no sleep was added for it.
-    assert seen[2][1] == seen[1][1]
+    # The second host waits only for its own robots request, not for the first host.
+    assert seen[2][1] == seen[1][1] + 1.0
 
 
 def test_polish_diacritics_cp1250() -> None:

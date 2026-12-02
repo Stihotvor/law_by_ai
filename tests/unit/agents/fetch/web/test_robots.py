@@ -1,6 +1,6 @@
 """RobotsPolicy: status mapping, size cap, per-host cache, redirects."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import httpx
 import pytest
@@ -13,7 +13,9 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 def _policy(handler: Handler, check_host: Callable[[str], None] | None = None) -> RobotsPolicy:
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    return RobotsPolicy(client, check_host=check_host or (lambda host: None))
+    return RobotsPolicy(
+        client, check_host=check_host or (lambda host: None), wait=lambda host, deadline: None
+    )
 
 
 def _status(code: int) -> Handler:
@@ -189,7 +191,9 @@ def test_robots_request_timeout_is_capped_by_deadline() -> None:
 
     clock = lambda: 10.0  # noqa: E731
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    policy = RobotsPolicy(client, check_host=lambda host: None, clock=clock)
+    policy = RobotsPolicy(
+        client, check_host=lambda host: None, clock=clock, wait=lambda host, deadline: None
+    )
     policy.check("https://a.pl/x", deadline=12.0)
     assert timeouts == [2.0]
 
@@ -198,7 +202,9 @@ def test_expired_deadline_raises_total_timeout() -> None:
     from agents.fetch.errors import FetchTransportError
 
     client = httpx.Client(transport=httpx.MockTransport(_status(404)))
-    policy = RobotsPolicy(client, check_host=lambda host: None, clock=lambda: 10.0)
+    policy = RobotsPolicy(
+        client, check_host=lambda host: None, clock=lambda: 10.0, wait=lambda host, deadline: None
+    )
     with pytest.raises(FetchTransportError, match="total timeout"):
         policy.check("https://a.pl/x", deadline=9.0)
 
@@ -340,6 +346,86 @@ def test_deadline_is_checked_on_every_body_chunk() -> None:
     client = httpx.Client(
         transport=httpx.MockTransport(lambda r: httpx.Response(200, stream=Slow()))
     )
-    policy = RobotsPolicy(client, check_host=lambda host: None, clock=lambda: now[0])
+    policy = RobotsPolicy(
+        client, check_host=lambda host: None, clock=lambda: now[0], wait=lambda host, deadline: None
+    )
     with pytest.raises(FetchTransportError, match="total timeout"):
         policy.check("https://a.pl/x", deadline=5.0)
+
+
+@pytest.mark.parametrize(
+    ("body", "path", "expected"),
+    [
+        ("Disallow: /private\n", "/%70rivate/x", RobotsDecision.DISALLOW),
+        ("Disallow: /%70rivate\n", "/private/x", RobotsDecision.DISALLOW),
+        ("Disallow: /%50rivate\n", "/Private", RobotsDecision.DISALLOW),
+        ("Disallow: /a%2fb\n", "/a%2Fb", RobotsDecision.DISALLOW),
+        ("Disallow: /a%2fb\n", "/a/b", RobotsDecision.ALLOW),
+        ("Disallow: /a%2Fb\n", "/a%2fb", RobotsDecision.DISALLOW),
+        ("Disallow: /x%zz\n", "/x%zz", RobotsDecision.DISALLOW),
+        ("Disallow: /~u\n", "/%7eu", RobotsDecision.DISALLOW),
+    ],
+)
+def test_unreserved_escapes_are_normalised(body: str, path: str, expected: RobotsDecision) -> None:
+    assert _rules("User-agent: *\n" + body).check(f"https://a.pl{path}") is expected
+
+
+def test_wait_is_a_required_argument() -> None:
+    client = httpx.Client(transport=httpx.MockTransport(_status(404)))
+    with pytest.raises(TypeError):
+        RobotsPolicy(client)  # type: ignore[call-arg]
+
+
+def test_deadline_is_checked_between_small_network_chunks() -> None:
+    now = [0.0]
+    sent = [0]
+
+    class Trickle(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            for _ in range(100):
+                sent[0] += 1
+                now[0] += 1.0
+                yield b"#" * 10
+
+    from agents.fetch.errors import FetchTransportError
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, stream=Trickle()))
+    )
+    policy = RobotsPolicy(
+        client, check_host=lambda host: None, clock=lambda: now[0], wait=lambda h, d: None
+    )
+    with pytest.raises(FetchTransportError, match="total timeout"):
+        policy.check("https://a.pl/x", deadline=5.0)
+    assert sent[0] <= 6
+
+
+def test_same_host_waiter_gives_up_at_the_deadline() -> None:
+    import threading
+
+    from agents.fetch.errors import FetchTransportError
+
+    release = threading.Event()
+    started = threading.Event()
+    requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.host)
+        started.set()
+        release.wait(5)
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    policy = RobotsPolicy(
+        client, check_host=lambda host: None, clock=lambda: 0.0, wait=lambda h, d: None
+    )
+    first = threading.Thread(target=lambda: policy.check("https://a.pl/x"))
+    first.start()
+    assert started.wait(5)
+    try:
+        with pytest.raises(FetchTransportError, match="total timeout"):
+            policy.check("https://a.pl/y", deadline=0.05)
+    finally:
+        release.set()
+        first.join()
+    assert requests == ["a.pl"]

@@ -73,8 +73,8 @@ def _build(
     client = httpx.Client(transport=httpx.MockTransport(site), follow_redirects=False)
     noop: Callable[[str], None] = lambda host: None  # noqa: E731
     check = check_host or noop
-    robots = RobotsPolicy(client, check_host=check, clock=fake.clock)
     throttles = HostThrottles(clock=fake.clock, sleep=fake.sleep)
+    robots = RobotsPolicy(client, check_host=check, clock=fake.clock, wait=throttles.wait)
     return WebFetcher(robots, throttles, client, check_host=check, clock=fake.clock)
 
 
@@ -279,16 +279,18 @@ def test_qa_027_body_over_size_cap(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_qa_033_deadline_caps_throttle_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "1")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "100")
     monkeypatch.setenv("WEB_MIN_INTERVAL", "30")
     fake = Fake()
     fetcher = _build(Site(_ok, fake=fake), fake)
     fetcher.fetch("https://example.pl/a")
+    monkeypatch.setenv("FETCH_TOTAL_TIMEOUT", "1")
     start = fake.now
+    slept = list(fake.sleeps)
     with pytest.raises(FetchTransportError, match="total timeout"):
         fetcher.fetch("https://example.pl/b")
     assert fake.now - start <= 1.0
-    assert fake.sleeps == []
+    assert fake.sleeps == slept
 
 
 def test_ipv6_literal_host_robots_url_is_bracketed() -> None:
