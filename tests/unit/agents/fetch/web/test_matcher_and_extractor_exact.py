@@ -244,3 +244,24 @@ def test_identity_content_encoding_is_read(encoding: str) -> None:
 
     policy = _recording_policy(handler=handler)
     assert policy.check("https://a.pl/p") is RobotsDecision.DISALLOW
+
+
+def _pieces(html: str, *, ignore: frozenset[int] = frozenset(), skip: tuple[str, ...] = ()) -> str:
+    extractor = TextExtractor(skip_tags=skip, ignore_openers=ignore)
+    extractor.feed(html)
+    extractor.close()
+    return "".join(extractor.pieces)
+
+
+def test_script_is_read_as_raw_text() -> None:
+    # Read as markup, the <p> inside the script would add line breaks.
+    assert _pieces("a<script>x<p>y</p></script>b") == "ab"
+
+
+def test_an_ignored_script_does_not_make_the_next_script_markup() -> None:
+    html = "<script>a</script><script>b<p>c</p></script>d"
+    assert _pieces(html, ignore=frozenset({0})) == "d"
+
+
+def test_openers_are_numbered_in_order() -> None:
+    assert _pieces("<nav>a<nav>b<nav>c", ignore=frozenset({0, 1}), skip=("nav",)) == "ab"
