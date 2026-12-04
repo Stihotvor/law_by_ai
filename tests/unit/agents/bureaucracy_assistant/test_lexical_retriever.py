@@ -85,9 +85,34 @@ def test_case_and_diacritics_do_not_matter(question: str) -> None:
     assert found[0].score > 0.0
 
 
-def test_one_weak_term_stays_below_default_threshold() -> None:
-    found = _retriever(FakeProcedures([PESEL])).search("number", 3)
-    assert 0.0 < found[0].score < 0.5
+def test_one_shared_term_stays_below_default_threshold() -> None:
+    other = _procedure("other", "Tax number", "Visit the tax office")
+    found = _retriever(FakeProcedures([PESEL, other])).search("number", 3)
+    assert [c.slug for c in found] == ["other", "pesel"]
+    assert all(0.0 < c.score < 0.5 for c in found)
+
+
+def test_unique_term_passes_default_threshold() -> None:
+    other = _procedure("other", "Tax number", "Visit the tax office")
+    found = _retriever(FakeProcedures([PESEL, other])).search("pesel", 3)
+    assert found[0].slug == "pesel"
+    assert found[0].score >= 0.5
+    assert found[1].score == 0.0
+
+
+def test_unique_term_outweighs_shared_term() -> None:
+    other = _procedure("other", "Tax number", "Visit the tax office")
+    reader = FakeProcedures([PESEL, other])
+    unique = _retriever(reader).search("pesel", 3)[0].score
+    shared = _retriever(reader).search("number", 3)[0].score
+    assert unique > shared
+
+
+def test_score_does_not_depend_on_the_top_hit() -> None:
+    stronger = _procedure("stronger", "Passport photo visa fee", "Pay the fee")
+    alone = _retriever(FakeProcedures([PESEL])).search("pesel office", 3)[0].score
+    beside = _retriever(FakeProcedures([PESEL, stronger])).search("pesel office", 3)
+    assert {c.slug: c.score for c in beside}["pesel"] == alone
 
 
 def test_limit_applied_and_best_first() -> None:
