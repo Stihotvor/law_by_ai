@@ -49,7 +49,6 @@ CURRENT_USER_SQL = "SELECT current_user"
 # runs this copy and the live function over the same corpus.
 
 _DEFAULT_PORTS: dict[str, int] = {"http": 80, "https": 443}
-_MAX_PASSES = 8
 _TRACKING_KEYS: frozenset[str] = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 _PERCENT_TRIPLET = re.compile(r"%[0-9a-fA-F]{2}")
 _ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
@@ -77,8 +76,16 @@ def _normalize_netloc(parts: SplitResult, port: int | None) -> str:
     return userinfo + at + hostport
 
 
+def _strip_trailing(path: str) -> str:
+    """Drop trailing slashes and whitespace in one linear pass (no regex, no backtracking)."""
+    end = len(path)
+    while end > 0 and (path[end - 1] == "/" or path[end - 1].isspace()):
+        end -= 1
+    return path[:end]
+
+
 def _normalize_valid(parts: SplitResult, port: int | None) -> str:
-    path = parts.path.rstrip("/")
+    path = _strip_trailing(parts.path)
     query = _normalize_query(parts.query)
     scheme = parts.scheme.translate(_ASCII_LOWER)
     result = f"{scheme}://{_normalize_netloc(parts, port)}{_upper_percent(path)}"
@@ -103,8 +110,8 @@ def frozen_normalize_source_url(url: str) -> str:
     """Return the normalized form of ``url``, or the trimmed input if invalid."""
     cur = url.strip()
     # Dropping a slash, fragment or tracking key can expose more to drop. Each pass never
-    # lengthens the string, so the loop converges; the cap is a safety net.
-    for _ in range(_MAX_PASSES):
+    # lengthens the string and a changing pass shortens it, so len(cur) + 1 passes always converge.
+    for _ in range(len(cur) + 1):
         nxt = _normalize_once(cur)
         if nxt == cur:
             break

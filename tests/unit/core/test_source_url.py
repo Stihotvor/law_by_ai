@@ -1,6 +1,7 @@
 """Unit tests for ``core.source_url.normalize_source_url``."""
 
 import random
+import time
 
 import pytest
 from factories.source_url_corpus import CORPUS
@@ -108,3 +109,26 @@ def test_seeded_fuzz_is_idempotent_and_never_longer() -> None:
         once = normalize_source_url(raw)
         assert normalize_source_url(once) == once, repr(raw)
         assert len(once) <= len(raw.strip()), repr(raw)
+
+
+@pytest.mark.parametrize("unit", [" /", " ?", " #", "/ /"])
+@pytest.mark.parametrize("repeats", [9, 100, 1000])
+def test_repeated_trailing_patterns_are_idempotent(unit: str, repeats: int) -> None:
+    once = normalize_source_url("https://x/a" + unit * repeats)
+    assert normalize_source_url(once) == once
+
+
+@pytest.mark.parametrize("unit", [" /", " #", "/ /"])
+@pytest.mark.parametrize("repeats", [9, 100, 1000])
+def test_repeated_trailing_patterns_collapse(unit: str, repeats: int) -> None:
+    assert normalize_source_url("https://x/a" + unit * repeats) == "https://x/a"
+
+
+@pytest.mark.parametrize("unit", [" /", " ?&", "%2f %2F"])
+def test_adversarial_long_input_is_fast_and_idempotent(unit: str) -> None:
+    raw = "https://x/a" + unit * (20000 // len(unit))
+    start = time.perf_counter()
+    once = normalize_source_url(raw)
+    assert time.perf_counter() - start < 0.5
+    assert normalize_source_url(once) == once
+    assert len(once) <= len(raw.strip())
