@@ -345,5 +345,5 @@ Note: the specs folder could not be listed in this session. Cases come from requ
 - Type: edge
 - Given the Polish question "jak dostać kartę pobytu" with no token shared with the English procedure text, and a counting fake model
 - When the caller asks the agent
-- Then the result is no reliable answer with 0 steps, the notice and language "pl", and 0 model calls
+- Then the result is no reliable answer with 0 steps, the notice, at most 3 closest sources and 0 model calls
 - OPEN: the requirements do not say whether the notice text names the Polish limit. This case checks only the standard notice.
