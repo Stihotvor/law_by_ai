@@ -1,0 +1,38 @@
+{
+  "T1": {
+    "state": "done",
+    "note": "gate ok, 100% cov"
+  },
+  "T7": {
+    "state": "done",
+    "note": "seed urls ok"
+  },
+  "T2": {
+    "state": "done",
+    "note": "gate ok"
+  },
+  "T3": {
+    "state": "done",
+    "note": "gate ok"
+  },
+  "T4a": {
+    "state": "done",
+    "note": "gate ok, 62 tests, 100% cov"
+  },
+  "T4b": {
+    "state": "done",
+    "note": "gate ok, 75 tests, 100% cov"
+  },
+  "T6": {
+    "state": "done",
+    "note": "tests ok; mutation run is CI-only"
+  },
+  "T8": {
+    "state": "done",
+    "note": "readme ok"
+  },
+  "T5": {
+    "state": "done",
+    "note": "29/30 in scope, 20/20 no steps; gate ok"
+  }
+}

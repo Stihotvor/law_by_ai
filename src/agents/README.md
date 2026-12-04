@@ -11,4 +11,37 @@ from the UI. Human-in-the-loop: users trigger or approve each step.
 - `change_tracker.py` — document diffs (ADR-0007)
 - `knowledge_graph.py` — citation parsing, dependency graph
 - `analysis.py` — impact / compliance / citation analysis
-- `bureaucracy_assistant.py` — step-by-step administrative procedures (ADR-0008)
+- `bureaucracy_assistant/` — step-by-step administrative procedures (ADR-0008)
+
+## bureaucracy_assistant
+
+A package, not a single file.
+
+- `agent.py` — `BureaucracyAssistantAgent`, the public entry point
+- `ports.py` — the `ProcedureRetriever` port
+- `lexical_retriever.py` — `LexicalRetriever`, the default adapter (term overlap)
+- `advice_guard.py` — `is_advice_request`, a fixed phrase check (English, Polish)
+- `types.py` — `Checklist`, `Step`, `Candidate`
+- `errors.py` — `BureaucracyAssistantError`, `QuestionTooLongError`
+- `text.py` — `fold`, lower-case text without diacritics
+
+Public call: `BureaucracyAssistantAgent.answer(question)` returns a `Checklist`
+or a `NoReliableAnswer` (from `core.citations`). It takes a retriever, a
+`ProcedureService`, a `ChatModel` and a minimum confidence.
+
+- `ProcedureRetriever.search(question, limit)` returns candidates, best first,
+  with an absolute score. `LexicalRetriever` is the default.
+- The advice guard runs before any search. A request for legal advice gets a
+  `NoReliableAnswer`. So do an empty question, no match, and low confidence.
+- The model is called at most once, only to pick between two procedures whose
+  scores are almost equal. Otherwise there is no LLM call. The question is
+  passed as untrusted data.
+- `Checklist` holds the ordered `Step` items, the language (`pl` or `en`), the
+  notice and the runner-up slug. Each step has its source URL, the date it was
+  last checked and where to verify it with the office.
+- Errors: `QuestionTooLongError` for a question over 4000 characters.
+  `BureaucracyAssistantError` for a store or model failure.
+
+Information only. Every result carries `NOT_LEGAL_ADVICE_NOTICE`. Every step
+starts as `needs_confirmation`, so the user confirms each one. The agent stores
+nothing.
