@@ -132,3 +132,9 @@ def test_adversarial_long_input_is_fast_and_idempotent(unit: str) -> None:
     assert time.perf_counter() - start < 0.5
     assert normalize_source_url(once) == once
     assert len(once) <= len(raw.strip())
+
+
+def test_space_before_a_retained_query_keeps_documents_distinct() -> None:
+    spaced = normalize_source_url("https://x/a ?id=3")
+    assert spaced == "https://x/a ?id=3"
+    assert spaced != normalize_source_url("https://x/a?id=3")

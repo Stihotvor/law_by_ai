@@ -47,8 +47,9 @@ def _strip_trailing(path: str) -> str:
 
 
 def _normalize_valid(parts: SplitResult, port: int | None) -> str:
-    path = _strip_trailing(parts.path)
     query = _normalize_query(parts.query)
+    # Whitespace before a retained query is part of the path; with no query it is trailing.
+    path = parts.path.rstrip("/") if query else _strip_trailing(parts.path)
     scheme = parts.scheme.translate(_ASCII_LOWER)
     result = f"{scheme}://{_normalize_netloc(parts, port)}{_upper_percent(path)}"
     return f"{result}?{query}" if query else result
