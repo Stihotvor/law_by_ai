@@ -17,7 +17,7 @@
 ### QA-003 Changed content creates revision 2
 - Covers: T6, Success Metrics (integration test)
 - Type: functional
-- Given "pesel" is stored at revision 1 and the admin edits one step title in "pesel.yaml"
+- Given "pesel" is stored at revision 1 and the admin edits the text of one step in "pesel.yaml"
 - When the admin uploads the edited file and saves
 - Then the page shows revision 2 and "new revision"
 
@@ -185,7 +185,7 @@
 ### QA-027 Schema error in a named step
 - Covers: edge: schema error in step N, Success Metrics (error by step key)
 - Type: failure
-- Given "pesel.yaml" has step key "apply-online" with its required "title" field missing
+- Given "pesel.yaml" has step key "apply-online" with its required "text" field missing
 - When the admin uploads and saves it
 - Then the error shows under step "apply-online" and nothing is stored
 

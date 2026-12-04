@@ -1,6 +1,6 @@
 # QA results: procedure upload page
 
-Evidence: the Docker suite (real PostgreSQL) ended `2618 passed, 5 skipped, 0 failed` before 4 integration tests (QA-006, 007, 041, 042) and 2 unit tests (QA-020) were added. Those are marked "written, not yet run" and are not pass. Page tests (`tests/unit/ui/test_procedures_page.py`) use a fake service and a fake store, not a database. Test paths are relative to the repository root. File = `tests/unit/core/procedures/` unless a full path is given.
+Evidence: the Docker suite (real PostgreSQL) ended `2618 passed, 5 skipped, 0 failed` before 4 integration tests (QA-006, 007, 041, 042) were added. Those are marked "written, not yet run" and are not pass. The 2 unit tests for QA-019 and QA-020 were added after the Docker run and ran green in the local fast suite (`2297 passed`). Page tests (`tests/unit/ui/test_procedures_page.py`) use a fake service and a fake store, not a database. Test paths are relative to the repository root. File = `tests/unit/core/procedures/` unless a full path is given.
 
 | Case | Status | Test | Note |
 |---|---|---|---|
