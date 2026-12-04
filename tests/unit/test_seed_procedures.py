@@ -17,6 +17,7 @@ from core.procedures import (
     ProcedureSummary,
     parse_procedure_yaml,
 )
+from core.procedures.models import RevisionInfo
 from core.security import PrincipalRequiredError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +59,9 @@ class FakeRepository:
     def save(self, procedure: Procedure, actor: str) -> ImportResult:
         self.saved.append((procedure, actor))
         return ImportResult(slug=procedure.slug, revision=1, changed=True)
+
+    def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
+        return []
 
     def get(self, slug: str) -> Procedure | None:
         return None

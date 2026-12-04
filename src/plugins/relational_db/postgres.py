@@ -35,12 +35,14 @@ from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
+from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.mappers import apply_update as _apply_update
 from plugins.relational_db.mappers import doc_to_dict as _doc_to_dict
 from plugins.relational_db.mappers import login_user_to_dict as _login_user_to_dict  # noqa: F401 (re-export)
 from plugins.relational_db.mappers import parse_dt as _parse_dt
+from plugins.relational_db.procedures import PostgresProcedureRepository
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from plugins.relational_db.schema_check import check_schema_head as _check_schema_head
 from plugins.relational_db.tenant_models import Tenant, User
@@ -239,6 +241,17 @@ class PostgreSQLStore(UserStoreMixin):
     def _ensure_initialized(self) -> None:
         if not self._initialized:
             self.initialize()
+
+    def procedure_repository(self) -> ProcedureRepository:
+        """Return a procedure repository on this store's engine.
+
+        Raises what ``initialize`` raises (``SchemaNotAtHeadError``, ``ValueError``,
+        ``SQLAlchemyError``). Not cached: after ``close()`` a new call uses the new engine.
+        """
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresProcedureRepository(self._engine)
 
     # --- documents (issue #9) -----------------------------------------------
 

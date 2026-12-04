@@ -25,4 +25,5 @@ pages = [st.Page(_home, title="Home", default=True)]
 if is_admin(user["role"]):
     pages.append(st.Page("pages/fetch.py", title="Fetch a document"))
     pages.append(st.Page("pages/users.py", title="Users"))
+    pages.append(st.Page("pages/procedures.py", title="Procedures"))
 st.navigation(pages).run()
