@@ -85,27 +85,49 @@ def test_case_and_diacritics_do_not_matter(question: str) -> None:
     assert found[0].score > 0.0
 
 
-def test_one_shared_term_stays_below_default_threshold() -> None:
-    other = _procedure("other", "Tax number", "Visit the tax office")
-    found = _retriever(FakeProcedures([PESEL, other])).search("number", 3)
-    assert [c.slug for c in found] == ["other", "pesel"]
+def _three_titles() -> FakeProcedures:
+    return FakeProcedures(
+        [
+            PESEL,
+            _procedure("tax", "Tax number", "Visit the tax office"),
+            _procedure("visa", "Visa number", "Pay a fee"),
+        ]
+    )
+
+
+def test_term_shared_by_three_titles_stays_below_default_threshold() -> None:
+    found = _retriever(_three_titles()).search("number", 3)
     assert all(0.0 < c.score < 0.5 for c in found)
 
 
-def test_unique_term_passes_default_threshold() -> None:
-    other = _procedure("other", "Tax number", "Visit the tax office")
+def test_step_only_term_stays_below_default_threshold() -> None:
+    found = _retriever(FakeProcedures([PESEL])).search("submit", 3)
+    assert 0.0 < found[0].score < 0.5
+
+
+def test_unique_title_term_passes_default_threshold() -> None:
+    other = _procedure("other", "Tax form", "Visit the tax office")
     found = _retriever(FakeProcedures([PESEL, other])).search("pesel", 3)
     assert found[0].slug == "pesel"
     assert found[0].score >= 0.5
     assert found[1].score == 0.0
 
 
-def test_unique_term_outweighs_shared_term() -> None:
-    other = _procedure("other", "Tax number", "Visit the tax office")
+def test_title_term_outweighs_step_only_term() -> None:
+    other = _procedure("other", "Tax form", "Visit the tax office")
     reader = FakeProcedures([PESEL, other])
-    unique = _retriever(reader).search("pesel", 3)[0].score
-    shared = _retriever(reader).search("number", 3)[0].score
-    assert unique > shared
+    title = _retriever(reader).search("pesel", 3)[0].score
+    step = _retriever(reader).search("visit", 3)[0].score
+    assert title > step
+
+
+def test_shorter_title_wins_a_term_shared_by_two_titles() -> None:
+    long_title = _procedure(
+        "long", "Tax number for a foreign national resident abroad", "Visit the office"
+    )
+    found = _retriever(FakeProcedures([PESEL, long_title])).search("number", 3)
+    assert [c.slug for c in found] == ["pesel", "long"]
+    assert found[0].score >= 0.5 > found[1].score
 
 
 def test_score_does_not_depend_on_the_top_hit() -> None:
