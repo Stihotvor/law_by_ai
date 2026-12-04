@@ -55,3 +55,27 @@ def test_idempotent(raw: str, _expected: str) -> None:
 @pytest.mark.parametrize(("raw", "_expected"), CORPUS)
 def test_output_is_not_longer_than_trimmed_input(raw: str, _expected: str) -> None:
     assert len(normalize_source_url(raw)) <= len(raw.strip())
+
+
+def _padded_long_url(total: int) -> str:
+    """URL of exactly *total* characters with a fragment and a utm_source parameter."""
+    tail = "?utm_source=m#frag"
+    head = "https://x.example/"
+    return head + "p" * (total - len(head) - len(tail)) + tail
+
+
+def test_1024_char_url_never_grows_with_or_without_padding() -> None:
+    url = _padded_long_url(1024)
+    assert len(url) == 1024
+    for raw in (url, f"     {url}     "):
+        result = normalize_source_url(raw)
+        assert len(result) <= len(raw.strip()) <= 1024
+        assert result == url.split("?")[0]
+
+
+def test_long_url_is_not_truncated() -> None:
+    url = "https://x.example/" + "p" * (1100 - len("https://x.example/"))
+    assert len(url) == 1100
+    assert normalize_source_url(url) == url
+    upper = "HTTPS://X.EXAMPLE/" + "p" * 1082 + "/"
+    assert normalize_source_url(upper) == url

@@ -26,7 +26,11 @@ from agents.fetch.strategies.base import FetchStrategy
 from config.settings import get_settings
 from core.security import ADMIN, RequestPrincipal, principal_context
 from core.source_url import normalize_source_url
-from plugins.relational_db.postgres import PostgreSQLStore, _rejected_by_norm_stmt
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentNotFoundError,
+    _rejected_by_norm_stmt,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -232,3 +236,27 @@ def test_reject_rolls_back_when_audit_insert_fails(store: PostgreSQLStore, token
     assert store.get_document(doc_id) is not None
     assert _norm_rows(doc_id) == []
     assert not store.is_rejected(f"https://x.example/{token}/r")
+
+
+def test_whitespace_padded_input_matches_a_non_url_row(store: PostgreSQLStore, token: str) -> None:
+    value = f"not a url {token}"
+    _reject(store, _save(store, value))
+
+    assert store.is_rejected(f"  {value}  ")
+
+
+def test_unknown_url_is_not_rejected(store: PostgreSQLStore, token: str) -> None:
+    assert store.is_rejected(f"https://y.example/{token}/b") is False
+
+
+def test_second_reject_keeps_today_behavior(store: PostgreSQLStore, token: str) -> None:
+    """The document is gone after the first reject: the second raises as before."""
+    url = f"https://x.example/{token}/a"
+    doc_id = _save(store, url)
+    _reject(store, doc_id)
+
+    with pytest.raises(StoreDocumentNotFoundError):
+        _reject(store, doc_id)
+
+    assert store.is_rejected(url)
+    assert len(_norm_rows(doc_id)) == 1

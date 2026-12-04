@@ -110,6 +110,24 @@ def test_legacy_rows_are_backfilled(owner: Engine) -> None:
     assert "ix_rejected_document_source_url" in _index_names(owner)
 
 
+def test_column_is_not_null_and_no_null_after_backfill(owner: Engine) -> None:
+    command.downgrade(_alembic_config(), PREVIOUS_REVISION)
+    _insert_legacy(owner)
+
+    command.upgrade(_alembic_config(), NEW_REVISION)
+
+    column = next(
+        c for c in inspect(owner).get_columns("rejected_document") if c["name"] == "source_url_norm"
+    )
+    assert column["nullable"] is False
+    with owner.connect() as conn:
+        nulls = conn.execute(
+            text("SELECT count(*) FROM rejected_document WHERE source_url_norm IS NULL")
+        ).scalar_one()
+    assert nulls == 0
+    assert len(_norm(owner)) == len(LEGACY)
+
+
 def test_downgrade_keeps_the_raw_value(owner: Engine) -> None:
     cfg = _alembic_config()
     command.downgrade(cfg, PREVIOUS_REVISION)
