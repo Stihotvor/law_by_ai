@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from fakes.procedures import InMemoryProcedureRepository
 
 import evals.bureaucracy_assistant as eval_set
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
@@ -12,33 +13,13 @@ from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from core.citations import NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import (
-    ImportResult,
     Procedure,
     ProcedureService,
-    ProcedureSummary,
     parse_procedure_yaml,
 )
 
 DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "procedures"
 MIN_CONFIDENCE = 0.5
-
-
-class MemoryRepository:
-    """In-memory ProcedureRepository holding the seed procedures."""
-
-    def __init__(self, items: dict[str, Procedure]) -> None:
-        self._items = items
-
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
-        raise NotImplementedError
-
-    def get(self, slug: str) -> Procedure | None:
-        return self._items.get(slug)
-
-    def list(self) -> list[ProcedureSummary]:
-        return [
-            ProcedureSummary(slug=p.slug, title=p.title) for _, p in sorted(self._items.items())
-        ]
 
 
 class CountingChat:
@@ -63,7 +44,7 @@ def _seeds() -> dict[str, Procedure]:
 
 
 def _agent(chat: CountingChat) -> BureaucracyAssistantAgent:
-    service = ProcedureService(MemoryRepository(_seeds()))
+    service = ProcedureService(InMemoryProcedureRepository(_seeds()))
     return BureaucracyAssistantAgent(LexicalRetriever(service), service, chat, MIN_CONFIDENCE)
 
 

@@ -68,7 +68,12 @@ class LexicalRetriever:
         profiles = [_Profile(p) for p in procedures]
         doc_freq = Counter(term for profile in profiles for term in profile.terms)
         found = [
-            Candidate(slug=p.slug, title=p.title, score=_score(question_terms, profile, doc_freq))
+            Candidate(
+                slug=p.slug,
+                title=p.title,
+                score=_score(question_terms, profile, doc_freq),
+                revision=p.revision,
+            )
             for p, profile in zip(procedures, profiles, strict=True)
         ]
         found.sort(key=lambda c: (-c.score, c.slug))

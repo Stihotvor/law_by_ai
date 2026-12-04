@@ -34,5 +34,5 @@ _ADVICE_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
 
 def is_advice_request(question: str) -> bool:
     """Return True when the question asks for legal advice, not information."""
-    folded = fold(question)
+    folded = " ".join(fold(question).split())
     return any(pattern.search(folded) for pattern in _ADVICE_PATTERNS)

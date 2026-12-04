@@ -54,3 +54,20 @@ def test_other_advice_phrases_are_flagged(question: str) -> None:
 )
 def test_other_procedure_questions_are_not_flagged(question: str) -> None:
     assert is_advice_request(question) is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Should I\nsue over PESEL",
+        "should I\tsue the office",
+        "should   I    sue",
+        "czy  wygram\nsprawe",
+    ],
+)
+def test_whitespace_variants_of_advice_are_flagged(question: str) -> None:
+    assert is_advice_request(question) is True
+
+
+def test_whitespace_in_procedural_question_stays_accepted() -> None:
+    assert is_advice_request("how do\nI   get\ta PESEL") is False

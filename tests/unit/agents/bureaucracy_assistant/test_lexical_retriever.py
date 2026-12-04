@@ -165,3 +165,11 @@ def test_store_failure_propagates() -> None:
 def test_stop_words_only_question_scores_zero() -> None:
     found = _retriever(FakeProcedures([PESEL])).search("how do I the", 3)
     assert found[0].score == 0.0
+
+
+def test_candidate_carries_the_procedure_revision() -> None:
+    stored = PESEL.model_copy(update={"revision": 3})
+    found = _retriever(FakeProcedures([stored, _procedure("x", "Other", "text")])).search(
+        "pesel", 3
+    )
+    assert {c.slug: c.revision for c in found} == {"pesel": 3, "x": None}

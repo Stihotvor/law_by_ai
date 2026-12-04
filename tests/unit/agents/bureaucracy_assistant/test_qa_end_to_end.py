@@ -4,6 +4,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from fakes.procedures import InMemoryProcedureRepository
 
 import evals.bureaucracy_assistant as eval_set
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
@@ -17,11 +18,9 @@ from core.citations import NoReliableAnswer
 from core.llm.errors import LLMError
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import (
-    ImportResult,
     Procedure,
     ProcedureService,
     ProcedureStoreError,
-    ProcedureSummary,
     Step,
     parse_procedure_yaml,
 )
@@ -40,35 +39,6 @@ def _seeds() -> dict[str, Procedure]:
         )
         seeds[procedure.slug] = procedure
     return seeds
-
-
-class MemoryRepository:
-    """In-memory store that records reads and writes and can fail or hide slugs."""
-
-    def __init__(
-        self,
-        items: dict[str, Procedure],
-        fail_list: bool = False,
-        hide: frozenset[str] = frozenset(),
-    ) -> None:
-        self.items = items
-        self.fail_list = fail_list
-        self.hide = hide
-        self.writes = 0
-        self.got: list[str] = []
-
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
-        self.writes += 1
-        raise NotImplementedError
-
-    def get(self, slug: str) -> Procedure | None:
-        self.got.append(slug)
-        return None if slug in self.hide else self.items.get(slug)
-
-    def list(self) -> list[ProcedureSummary]:
-        if self.fail_list:
-            raise ProcedureStoreError("down")
-        return [ProcedureSummary(slug=p.slug, title=p.title) for _, p in sorted(self.items.items())]
 
 
 class FixedRetriever:
@@ -108,10 +78,10 @@ class FirstSlugChat(Chat):
 
 def _agent(
     chat: Chat,
-    repo: MemoryRepository | None = None,
+    repo: InMemoryProcedureRepository | None = None,
     retriever: FixedRetriever | None = None,
 ) -> BureaucracyAssistantAgent:
-    store = repo if repo is not None else MemoryRepository(_seeds())
+    store = repo if repo is not None else InMemoryProcedureRepository(_seeds())
     service = ProcedureService(store)
     return BureaucracyAssistantAgent(retriever or LexicalRetriever(service), service, chat, 0.5)
 
@@ -126,9 +96,9 @@ def _step(key: str, url: str = GOOD_URL) -> Step:
     )
 
 
-def _custom(*steps: Step) -> MemoryRepository:
+def _custom(*steps: Step) -> InMemoryProcedureRepository:
     procedure = Procedure(schema_version=1, slug="pesel", title="Get a PESEL", steps=steps)
-    return MemoryRepository({"pesel": procedure})
+    return InMemoryProcedureRepository({"pesel": procedure})
 
 
 def _pesel_candidates(score: float = 0.9) -> FixedRetriever:
@@ -197,7 +167,9 @@ def test_qa_006_notice_on_all_six_branches() -> None:
     """QA-006: the six branches all carry the notice."""
     bad = _custom(_step("a"), _step("b", "https://localhost/x"))
     dropped = _agent(Chat(), bad, _pesel_candidates())
-    vanished = _agent(Chat(), MemoryRepository({}, hide=frozenset({"pesel"})), _pesel_candidates())
+    vanished = _agent(
+        Chat(), InMemoryProcedureRepository({}, hide=frozenset({"pesel"})), _pesel_candidates()
+    )
     results = [
         _agent(Chat("pesel")).answer(PESEL_Q),
         _agent(Chat()).answer(" "),
@@ -283,7 +255,7 @@ def test_qa_016_at_most_one_model_call_over_eval_questions() -> None:
 def test_qa_018_listed_slug_that_is_not_a_candidate() -> None:
     """QA-018: model names a listed procedure that is not a candidate."""
     candidates = [Candidate("pesel", "Get a PESEL", 0.62), Candidate("tax-id", "NIP", 0.60)]
-    repo = MemoryRepository(_seeds())
+    repo = InMemoryProcedureRepository(_seeds())
     result = _agent(Chat("residence-card"), repo, FixedRetriever(candidates)).answer("PESEL NIP")
     assert isinstance(result, NoReliableAnswer)
     assert "residence-card" not in repo.got
@@ -316,7 +288,7 @@ def test_qa_021_question_of_4000_characters() -> None:
 def test_qa_022_question_of_4001_characters() -> None:
     """QA-022: 4001 characters raise the typed error with no model call and no store read."""
     chat = Chat()
-    repo = MemoryRepository(_seeds())
+    repo = InMemoryProcedureRepository(_seeds())
     with pytest.raises(BureaucracyAssistantError, match="4000") as info:
         _agent(chat, repo).answer("a" * 4001)
     assert isinstance(info.value, QuestionTooLongError)
@@ -357,7 +329,7 @@ def test_qa_026_one_weak_term_does_not_pass() -> None:
 
 def test_qa_027_score_range() -> None:
     """QA-027: no overlap scores 0.0, repeating every PESEL term scores at most 1.0."""
-    service = ProcedureService(MemoryRepository(_seeds()))
+    service = ProcedureService(InMemoryProcedureRepository(_seeds()))
     retriever = LexicalRetriever(service)
     none = retriever.search("zzzz qqqq", limit=3)
     pesel = _seeds()["pesel"]
@@ -388,7 +360,7 @@ def test_qa_029_step_url_over_1024_characters() -> None:
 
 def test_qa_033_store_error_on_listing() -> None:
     """QA-033: a failing store listing raises the typed error and gives no checklist."""
-    repo = MemoryRepository(_seeds(), fail_list=True)
+    repo = InMemoryProcedureRepository(_seeds(), fail_list=True)
     with pytest.raises(BureaucracyAssistantError, match="store") as info:
         _agent(Chat(), repo).answer(PESEL_Q)
     assert isinstance(info.value.__cause__, ProcedureStoreError)
@@ -405,7 +377,7 @@ def test_qa_036_error_message_hides_question() -> None:
 
 def test_qa_037_nothing_is_stored() -> None:
     """QA-037: two questions cause 0 store writes."""
-    repo = MemoryRepository(_seeds())
+    repo = InMemoryProcedureRepository(_seeds())
     agent = _agent(Chat(), repo)
     agent.answer(PESEL_Q)
     agent.answer(PESEL_Q)

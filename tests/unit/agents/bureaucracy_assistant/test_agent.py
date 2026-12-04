@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+from fakes.procedures import InMemoryProcedureRepository
 
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.errors import (
@@ -13,11 +14,9 @@ from agents.bureaucracy_assistant.types import Candidate, Checklist
 from core.citations import NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import (
-    ImportResult,
     Procedure,
     ProcedureService,
     ProcedureStoreError,
-    ProcedureSummary,
     Step,
 )
 
@@ -38,25 +37,6 @@ def _step(key: str, url: str = GOOD_URL) -> Step:
 
 def _procedure(*steps: Step) -> Procedure:
     return Procedure(schema_version=1, slug="pesel", title="Get a PESEL", steps=steps)
-
-
-class FakeRepository:
-    """In-memory procedure store; optionally failing."""
-
-    def __init__(self, procedure: Procedure | None, fail: bool = False) -> None:
-        self._procedure = procedure
-        self._fail = fail
-
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
-        raise NotImplementedError
-
-    def get(self, slug: str) -> Procedure | None:
-        if self._fail:
-            raise ProcedureStoreError("down")
-        return self._procedure
-
-    def list(self) -> list[ProcedureSummary]:
-        raise NotImplementedError
 
 
 class FakeRetriever:
@@ -100,7 +80,11 @@ def _build(
         candidates = [Candidate("pesel", "Get a PESEL", score)]
     retriever = FakeRetriever(candidates, fail=retriever_fails)
     chat = CountingChat()
-    reader = ProcedureService(FakeRepository(found, fail=store_fails))
+    reader = ProcedureService(
+        InMemoryProcedureRepository(
+            {} if found is None else {found.slug: found}, fail_get=store_fails
+        )
+    )
     return BureaucracyAssistantAgent(retriever, reader, chat, 0.5), retriever, chat
 
 

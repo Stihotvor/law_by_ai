@@ -25,6 +25,7 @@ class Candidate:
     slug: str
     title: str
     score: float
+    revision: int | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.score, bool) or math.isnan(self.score):

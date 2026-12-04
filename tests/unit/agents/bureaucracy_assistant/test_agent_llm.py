@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+from fakes.procedures import InMemoryProcedureRepository
 
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.errors import BureaucracyAssistantError
@@ -11,10 +12,8 @@ from core.citations import NoReliableAnswer
 from core.llm.errors import LLMConfigError, LLMError, LLMTimeoutError
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import (
-    ImportResult,
     Procedure,
     ProcedureService,
-    ProcedureSummary,
     Step,
 )
 
@@ -36,27 +35,6 @@ def _procedure(slug: str, title: str) -> Procedure:
         for n in (1, 2)
     )
     return Procedure(schema_version=1, slug=slug, title=title, steps=steps)
-
-
-class FakeRepository:
-    """Holds two procedures and records the slugs that were read."""
-
-    def __init__(self) -> None:
-        self._items = {
-            "pesel": _procedure("pesel", "Get a PESEL"),
-            "residence-card": _procedure("residence-card", "Get a residence card"),
-        }
-        self.got: list[str] = []
-
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
-        raise NotImplementedError
-
-    def get(self, slug: str) -> Procedure | None:
-        self.got.append(slug)
-        return self._items.get(slug)
-
-    def list(self) -> list[ProcedureSummary]:
-        raise NotImplementedError
 
 
 class FakeRetriever:
@@ -86,8 +64,13 @@ class CountingChat:
 
 def _agent(
     chat: CountingChat, candidates: list[Candidate] | None = None
-) -> tuple[BureaucracyAssistantAgent, FakeRepository]:
-    repo = FakeRepository()
+) -> tuple[BureaucracyAssistantAgent, InMemoryProcedureRepository]:
+    repo = InMemoryProcedureRepository(
+        {
+            "pesel": _procedure("pesel", "Get a PESEL"),
+            "residence-card": _procedure("residence-card", "Get a residence card"),
+        }
+    )
     found = [PESEL, CARD] if candidates is None else candidates
     agent = BureaucracyAssistantAgent(FakeRetriever(found), ProcedureService(repo), chat, 0.5)
     return agent, repo
@@ -200,7 +183,62 @@ def test_question_is_sent_as_quoted_data() -> None:
     assert question not in system["content"]
 
 
-def test_low_score_pick_is_refused_by_decide() -> None:
+def test_low_score_pair_is_refused_without_a_call() -> None:
     low = [Candidate("pesel", "Get a PESEL", 0.3), Candidate("residence-card", "x", 0.29)]
-    agent, _ = _agent(CountingChat("pesel"), low)
+    chat = CountingChat("pesel")
+    agent, _ = _agent(chat, low)
+    result = agent.answer(QUESTION)
+    assert isinstance(result, NoReliableAnswer)
+    assert result.notice == NOT_LEGAL_ADVICE_NOTICE
+    assert chat.calls == []
+
+
+def test_low_score_pair_does_not_raise_when_the_model_is_down() -> None:
+    low = [Candidate("pesel", "Get a PESEL", 0.3), Candidate("residence-card", "x", 0.29)]
+    agent, _ = _agent(CountingChat(error=LLMError("boom", 500)), low)
     assert isinstance(agent.answer(QUESTION), NoReliableAnswer)
+
+
+def test_second_below_the_gate_makes_no_call() -> None:
+    near = [Candidate("pesel", "Get a PESEL", 0.508), Candidate("residence-card", "x", 0.492)]
+    chat = CountingChat("residence-card")
+    agent, _ = _agent(chat, near)
+    result = agent.answer(QUESTION)
+    assert isinstance(result, Checklist)
+    assert result.slug == "pesel"
+    assert result.runner_up is None
+    assert chat.calls == []
+
+
+def test_tie_is_decided_between_the_top_two_eligible() -> None:
+    cands = [
+        Candidate("pesel", "Get a PESEL", 0.62),
+        Candidate("residence-card", "Get a residence card", 0.60),
+        Candidate("tax-id", "Tax", 0.55),
+    ]
+    chat = CountingChat("residence-card")
+    agent, _ = _agent(chat, cands)
+    result = agent.answer(QUESTION)
+    assert isinstance(result, Checklist)
+    assert result.slug == "residence-card"
+    assert "tax-id" not in chat.calls[0][1][1]["content"]
+
+
+def test_stale_revision_is_refused() -> None:
+    stale = [Candidate("pesel", "Get a PESEL", 0.9, revision=1)]
+    agent, repo = _agent(CountingChat(), stale)
+    repo.items["pesel"] = repo.items["pesel"].model_copy(update={"revision": 2})
+    result = agent.answer(QUESTION)
+    assert isinstance(result, NoReliableAnswer)
+    assert result.closest_sources == ()
+    assert result.notice == NOT_LEGAL_ADVICE_NOTICE
+
+
+@pytest.mark.parametrize(("candidate_rev", "stored_rev"), [(2, 2), (None, 2), (None, None)])
+def test_matching_or_unknown_revision_is_answered(
+    candidate_rev: int | None, stored_rev: int | None
+) -> None:
+    cands = [Candidate("pesel", "Get a PESEL", 0.9, revision=candidate_rev)]
+    agent, repo = _agent(CountingChat(), cands)
+    repo.items["pesel"] = repo.items["pesel"].model_copy(update={"revision": stored_rev})
+    assert isinstance(agent.answer(QUESTION), Checklist)

@@ -100,6 +100,8 @@ class BureaucracyAssistantAgent:
             raise BureaucracyAssistantError("procedure store failed") from exc
         if procedure is None:
             return _refusal()
+        if chosen.revision is not None and chosen.revision != procedure.revision:
+            return _refusal()
         result = self._decide(procedure, chosen, question)
         if isinstance(result, Checklist):
             return replace(result, runner_up=runner_up)
@@ -109,10 +111,12 @@ class BureaucracyAssistantAgent:
         self, question: str, candidates: list[Candidate]
     ) -> tuple[Candidate, str | None] | None:
         """Return the chosen candidate and the runner-up slug, or None to refuse."""
-        top = candidates[0]
-        if len(candidates) < 2 or not _is_near_tie(top, candidates[1]):
-            return top, None
-        second = candidates[1]
+        eligible = [c for c in candidates if c.score >= self._min_confidence]
+        if len(eligible) < 2 or not _is_near_tie(eligible[0], eligible[1]):
+            # Nothing eligible: the top candidate goes on and decide() refuses it.
+            return (eligible or candidates)[0], None
+        top = eligible[0]
+        second = eligible[1]
         try:
             reply = self._chat.chat(_AGENT_NAME, _messages(question, top, second))
         except LLMError as exc:
