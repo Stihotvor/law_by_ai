@@ -39,7 +39,7 @@ Path 2-lite, chosen by the owner at G1. The owner also decided: `ref` is not str
 
 ### Migration (one revision after head `e5a3c91d7b24`, owner role)
 
-1. Fail early if `current_user` is not the owner role.
+1. Fail early unless `current_user` has UPDATE on `rejected_document` (DBA review: a privilege check, not a literal role name, so a superuser or a member of the owner role also passes; the app role fails).
 2. `SET LOCAL lock_timeout = '5s'`.
 3. Add the nullable column.
 4. Backfill in Python: select `id` and `source_url`, compute the value with a frozen copy of the function inside the migration, then `executemany` an `UPDATE`. A single SQL `UPDATE` cannot call the Python function.

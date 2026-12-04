@@ -6,7 +6,7 @@
       "size": "M",
       "depends_on": [],
       "done_when": ".venv/bin/pytest tests/unit/core/test_source_url.py passes: all 9 edge cases of requirements.md, ?id=3 vs ?id=4 distinct, idempotence and len(f(x)) <= len(x.strip()) invariants, ValueError inputs (http://[::1, port 99999) return the trimmed string; ruff check, ruff format --check and pyright pass",
-      "files": ["src/core/source_url.py", "tests/unit/core/test_source_url.py", "tests/unit/core/source_url_corpus.py"],
+      "files": ["src/core/source_url.py", "tests/unit/core/test_source_url.py", "tests/factories/source_url_corpus.py"],
       "agent": "python-lead"
     },
     {

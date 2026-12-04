@@ -1,7 +1,7 @@
 """Unit tests for ``core.source_url.normalize_source_url``."""
 
 import pytest
-from tests.unit.core.source_url_corpus import CORPUS
+from factories.source_url_corpus import CORPUS
 
 from core.source_url import normalize_source_url
 
