@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from sqlalchemy import create_engine, text
 
-from core.procedures import ProcedureService
+from core.procedures import ProcedureService, ProcedureValidationError
 from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
 
@@ -107,3 +107,29 @@ def test_history_after_three_uploads(service: ProcedureService, slug: str) -> No
     assert [row.revision for row in rows] == [2, 1]
     assert all(row.actor == ADMIN_EMAIL for row in rows)
     assert all(row.created_at.tzinfo is not None for row in rows)
+
+
+def test_invalid_upload_leaves_history_unchanged(service: ProcedureService, slug: str) -> None:
+    """QA-041: a failed upload adds no revision."""
+    service.import_procedure_bytes(_yaml(slug))
+    service.import_procedure_bytes(_yaml(slug, "One, changed."))
+    before = service.list_revisions(slug)
+
+    with pytest.raises(ProcedureValidationError):
+        service.import_procedure_bytes(b"slug: [unclosed\n", source="bad.yaml")
+
+    assert service.list_revisions(slug) == before
+    assert [row.revision for row in before] == [2, 1]
+    again = service.import_procedure_bytes(_yaml(slug, "One, changed."))
+    assert (again.revision, again.changed) == (2, False)
+
+
+def test_reverting_to_first_content_is_revision_three(service: ProcedureService, slug: str) -> None:
+    """QA-042: undo by uploading the old YAML."""
+    service.import_procedure_bytes(_yaml(slug))
+    service.import_procedure_bytes(_yaml(slug, "One, wrong."))
+
+    result = service.import_procedure_bytes(_yaml(slug))
+
+    assert (result.revision, result.changed) == (3, True)
+    assert [row.revision for row in service.list_revisions(slug)] == [3, 2, 1]

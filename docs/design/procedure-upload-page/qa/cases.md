@@ -218,11 +218,11 @@
 - Then the shown error does not contain "SECRET-PESEL-90010112345" and the raw file is not displayed
 
 ### QA-032 Long or hostile file name
-- Covers: Decision (source is file name, text only)
+- Covers: Decision (file name is user-controlled; the page never shows it)
 - Type: security
 - Given a bad file named with 200 characters plus "**[x](javascript:alert(1))**.yaml"
 - When the admin uploads and saves it
-- Then the error shows the name cut to 80 characters as plain text, with no link or bold rendering
+- Then the file name never appears in any error text, so no link or bold rendering from the name is possible (page test: tests/unit/ui/test_procedures_page.py test_step_error_shows_key_and_reason_as_plain_text)
 
 ### QA-033 Store error shows generic message
 - Covers: Failure Mode: ProcedureStoreError, Success Metrics (store error message)

@@ -18,8 +18,15 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
-from core.procedures import Procedure, ProcedureRepository, ProcedureStoreError, Step
+from core.procedures import (
+    Procedure,
+    ProcedureRepository,
+    ProcedureService,
+    ProcedureStoreError,
+    Step,
+)
 from core.procedures.models import RevisionInfo
+from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from plugins.relational_db.procedures import PostgresProcedureRepository
 
@@ -123,3 +130,21 @@ def test_database_failure_raises_store_error(postgres_url: str) -> None:
     assert isinstance(info.value.__cause__, SQLAlchemyError)
     assert slug_text not in str(info.value)
     engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("count", "returned", "oldest"),
+    [(120, 100, 21), (100, 100, 1), (101, 100, 2)],
+)
+def test_service_history_is_capped_at_100(
+    repo: ProcedureRepository, slug: str, count: int, returned: int, oldest: int
+) -> None:
+    """QA-006 and QA-007: 120, 100 and 101 revisions."""
+    _import(repo, slug, count)
+
+    with principal_context(RequestPrincipal(ACTOR, ADMIN)):
+        rows = ProcedureService(repo).list_revisions(slug)
+
+    assert len(rows) == returned
+    assert rows[0].revision == count
+    assert rows[-1].revision == oldest

@@ -113,6 +113,32 @@ def test_bytes_over_the_limit() -> None:
     assert repo.calls == 0
 
 
+def _padded(size: int) -> bytes:
+    """VALID preceded by one comment line so the total is exactly ``size`` bytes."""
+    return b"#" * (size - len(VALID) - 1) + b"\n" + VALID
+
+
+def test_bytes_at_exactly_the_limit_are_accepted() -> None:
+    """QA-020: 262144 bytes is accepted, one more is too large."""
+    repo = FakeRepository()
+    data = _padded(MAX_YAML_BYTES)
+    assert len(data) == MAX_YAML_BYTES
+    with principal_context(_admin()):
+        result = _service(repo).import_procedure_bytes(data)
+    assert result == repo.result
+    assert len(repo.saved) == 1
+
+
+def test_one_byte_over_the_limit_is_too_large() -> None:
+    repo = FakeRepository()
+    data = _padded(MAX_YAML_BYTES + 1)
+    assert len(data) == MAX_YAML_BYTES + 1
+    with principal_context(_admin()), pytest.raises(ProcedureValidationError) as exc:
+        _service(repo).import_procedure_bytes(data)
+    assert "too large" in exc.value.reason
+    assert repo.calls == 0
+
+
 def test_oversize_without_admin_is_refused_by_principal_first() -> None:
     repo = FakeRepository()
     with pytest.raises(PrincipalRequiredError):
