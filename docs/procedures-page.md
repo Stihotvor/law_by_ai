@@ -1,0 +1,59 @@
+# Procedures page
+
+This page tells admins how to add and update curated procedures. A procedure is a list of steps for a task, such as getting a PESEL number.
+
+## Where to find the page
+
+Sign in as an admin. Open the admin menu and choose **Procedures**. Other roles do not see this entry.
+
+## Prepare the YAML file
+
+A procedure is one YAML file. The file has these keys:
+
+| Key | Meaning |
+|---|---|
+| `schema_version` | Must be `1`. |
+| `slug` | The procedure ID. Use lowercase words joined by hyphens, such as `pesel`. |
+| `title` | The procedure name. It must not be blank. |
+| `steps` | A list with at least one step. |
+
+Each step has these keys:
+
+| Key | Meaning |
+|---|---|
+| `key` | The step ID. Use the same style as `slug`. Each key must be unique in the file. |
+| `text` | The step text. It must not be blank. |
+| `source_url` | The source page. It must be an `https` URL without credentials. |
+| `last_checked` | The date you checked the source. It must not be in the future. |
+| `verify_with_office` | A note that tells the reader to confirm with the office. It must not be blank. |
+
+Other keys are not allowed. For working examples, see the seed files `data/procedures/pesel.yaml`, `data/procedures/residence-card.yaml` and `data/procedures/tax-id.yaml`.
+
+## File size limits
+
+The service accepts a file of up to 256 KiB. The Streamlit upload widget is stricter. It accepts a file of up to 1 MB for the whole app. Keep each file under 256 KiB. The file must be UTF-8 text.
+
+## Upload a file
+
+1. Open the Procedures page.
+2. Choose the YAML file in the **Procedure YAML file** field.
+3. Click **Import**.
+
+If the file is not valid, the page shows the error. When the error belongs to one step, the page names the step key. Nothing is saved until the file is valid.
+
+## Read the result
+
+The page shows one of two results:
+
+- **New revision.** The content differs from the current revision. The page saves it as the next revision number.
+- **Unchanged.** The content equals the current revision. The page saves nothing. The revision number stays the same.
+
+An upload goes live at once. There is no draft or approval step. Readers see the new revision right away.
+
+## Read the history
+
+The history lists the revisions of one procedure, newest first. The page shows up to 100 revisions. Each row shows the revision number, the actor and the time. The history does not show the content of old revisions.
+
+## Undo a change
+
+The page has no undo button. To undo a change, upload the old YAML again. The service saves it as a new revision. The old revisions stay in the history.

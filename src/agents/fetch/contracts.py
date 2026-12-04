@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-def _require_aware(value: datetime | None) -> datetime | None:
+def require_aware[D: datetime | None](value: D) -> D:
     if value is not None and value.utcoffset() is None:
         raise ValueError("datetime must be timezone-aware")
     return value
@@ -33,7 +33,7 @@ class DocumentMeta(_Model):
     @field_validator("published_at")
     @classmethod
     def _aware(cls, value: datetime | None) -> datetime | None:
-        return _require_aware(value)
+        return require_aware(value)
 
 
 class DocumentFilter(_Model):
@@ -47,7 +47,7 @@ class DocumentFilter(_Model):
     @field_validator("date_from", "date_to")
     @classmethod
     def _aware(cls, value: datetime | None) -> datetime | None:
-        return _require_aware(value)
+        return require_aware(value)
 
     @model_validator(mode="after")
     def _ordered(self) -> "DocumentFilter":

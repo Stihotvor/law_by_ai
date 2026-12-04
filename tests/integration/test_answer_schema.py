@@ -30,6 +30,7 @@ pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PREVIOUS_REVISION = "11728fef4f4a"
+ANSWER_REVISION = "e5a3c91d7b24"
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 INVALID_PARAMETER = "22023"
@@ -307,7 +308,7 @@ def test_13_round_trip_and_no_metadata_difference(migrating: ScratchDb) -> None:
             assert compare_metadata(context, Base.metadata) == []
     finally:
         engine.dispose()
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, f"{ANSWER_REVISION}-1")
     assert _tables(migrating.app_url) == 0
     command.upgrade(cfg, "head")
     assert _tables(migrating.app_url) == 2
@@ -319,7 +320,7 @@ def test_13_downgrade_with_a_stored_answer_raises_and_keeps_tables(migrating: Sc
     tenant = Tenant(migrating)
     tenant.answer()
     with pytest.raises(RuntimeError, match="answer holds 1 rows"):
-        command.downgrade(cfg, "-1")
+        command.downgrade(cfg, f"{ANSWER_REVISION}-1")
     assert _tables(migrating.app_url) == 2
     assert tenant.count("answer") == 1
     force = "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'answer'"

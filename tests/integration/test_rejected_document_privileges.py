@@ -24,6 +24,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
 from config.settings import get_settings
+from core.source_url import normalize_source_url
 
 pytestmark = pytest.mark.integration
 
@@ -33,6 +34,10 @@ APP_ROLE = "lawbyai_app"
 TABLE = "public.rejected_document"
 INSUFFICIENT_PRIVILEGE = "42501"
 INSERT_ROW = (
+    "INSERT INTO rejected_document (document_id, source_url, source_url_norm, admin, rejected_at) "
+    "VALUES (:doc, :url, :url, 'priv-test', now())"
+)
+INSERT_OLD_ROW = (
     "INSERT INTO rejected_document (document_id, source_url, admin, rejected_at) "
     "VALUES (:doc, :url, 'priv-test', now())"
 )
@@ -228,15 +233,18 @@ def test_existing_rows_survive_upgrade(app_url: str, owner_url: str) -> None:
         command.upgrade(cfg, "head")
         command.downgrade(cfg, PREVIOUS_REVISION)
         for n, url in enumerate(urls):
-            _run(owner_url, INSERT_ROW, doc=f"kept-{tag[:8]}-{n}", url=url)
+            _run(owner_url, INSERT_OLD_ROW, doc=f"kept-{tag[:8]}-{n}", url=url)
         command.upgrade(cfg, "head")
         rows = _run(
             owner_url,
-            "SELECT document_id, source_url, admin FROM rejected_document "
+            "SELECT document_id, source_url, admin, source_url_norm FROM rejected_document "
             "WHERE source_url LIKE :pat ORDER BY source_url",
             pat=f"https://example.invalid/kept/{tag}/%",
         )
-        assert rows == [(f"kept-{tag[:8]}-{n}", url, "priv-test") for n, url in enumerate(urls)]
+        assert rows == [
+            (f"kept-{tag[:8]}-{n}", url, "priv-test", normalize_source_url(url))
+            for n, url in enumerate(urls)
+        ]
     finally:
         command.upgrade(cfg, "head")
         _run(

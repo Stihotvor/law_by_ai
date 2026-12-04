@@ -10,11 +10,13 @@ from datetime import date
 
 from core.security import require_admin_principal
 
-from .models import KEBAB_PATTERN, ImportResult, Procedure, ProcedureSummary
-from .parse import DEFAULT_SOURCE, parse_procedure_yaml
+from .errors import ProcedureValidationError
+from .models import KEBAB_PATTERN, ImportResult, Procedure, ProcedureSummary, RevisionInfo
+from .parse import DEFAULT_SOURCE, MAX_YAML_BYTES, parse_procedure_yaml
 from .ports import ProcedureRepository
 
 _SLUG = re.compile(KEBAB_PATTERN)
+MAX_REVISIONS = 100
 
 
 class ProcedureService:
@@ -39,6 +41,35 @@ class ProcedureService:
         actor = require_admin_principal().email
         procedure = parse_procedure_yaml(text, self._today(), source=source)
         return self._repository.save(procedure, actor)
+
+    def import_procedure_bytes(self, data: bytes, *, source: str = DEFAULT_SOURCE) -> ImportResult:
+        """Check size and UTF-8 of uploaded *data*, then import it.
+
+        Errors never include the input content.
+
+        Raises:
+            PrincipalRequiredError: no admin principal (nothing is checked or stored).
+            ProcedureValidationError: too large, not UTF-8, or invalid YAML.
+            ProcedureStoreError: the store failed.
+        """
+        require_admin_principal()
+        if len(data) > MAX_YAML_BYTES:
+            raise ProcedureValidationError(source, None, f"too large: over {MAX_YAML_BYTES} bytes")
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ProcedureValidationError(source, None, "file is not valid UTF-8") from None
+        return self.import_procedure(text, source=source)
+
+    def list_revisions(self, slug: str) -> list[RevisionInfo]:
+        """Return up to ``MAX_REVISIONS`` revisions, newest first (admin only).
+
+        A malformed *slug* gives ``[]`` without a store call.
+        """
+        require_admin_principal()
+        if not _SLUG.fullmatch(slug):
+            return []
+        return self._repository.list_revisions(slug, MAX_REVISIONS)
 
     def get_procedure(self, slug: str) -> Procedure | None:
         """Return the procedure, or ``None`` if not found or *slug* is malformed."""

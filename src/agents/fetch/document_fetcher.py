@@ -41,6 +41,8 @@ for _package in ("agents.fetch.sources", "agents.fetch.strategies", "agents.fetc
 
 
 class RejectionChecker(Protocol):
+    """Port: the implementation normalizes the URL before matching it."""
+
     def is_rejected(self, source_url: str) -> bool: ...
 
 

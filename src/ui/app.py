@@ -3,6 +3,7 @@ import streamlit as st
 from config.settings import get_settings
 from core.security.rbac import is_admin
 from ui.components.auth import require_auth
+from ui.components.health_status import render_health_status
 
 st.set_page_config(page_title="Law by AI")
 
@@ -19,8 +20,10 @@ def _home() -> None:
 
 
 user = require_auth()
+render_health_status()
 pages = [st.Page(_home, title="Home", default=True)]
 if is_admin(user["role"]):
     pages.append(st.Page("pages/fetch.py", title="Fetch a document"))
     pages.append(st.Page("pages/users.py", title="Users"))
+    pages.append(st.Page("pages/procedures.py", title="Procedures"))
 st.navigation(pages).run()

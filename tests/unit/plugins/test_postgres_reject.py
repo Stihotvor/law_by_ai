@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from core.security import PrincipalRequiredError, RequestPrincipal, principal_context
+from core.source_url import normalize_source_url
 from data.models import RejectedDocument
 from plugins.relational_db import postgres
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentNotFoundError
@@ -135,6 +136,7 @@ def test_reject_writes_audit_row_and_calls_hook(monkeypatch: pytest.MonkeyPatch)
     assert isinstance(row, RejectedDocument)
     assert row.document_id == "doc-1"
     assert row.source_url == URL
+    assert row.source_url_norm == normalize_source_url(URL)
     assert row.admin == "admin@example.invalid"
     assert row.rejected_at.tzinfo is not None
     assert calls == ["doc-1"]

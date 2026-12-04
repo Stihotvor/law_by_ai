@@ -385,3 +385,29 @@ def test_parse_passes_the_mime_charset_to_the_parser() -> None:
 def test_make_ref_without_ref_builder_raises() -> None:
     with pytest.raises(NotImplementedError, match="source does not support fetch by id"):
         DocumentFetcherAgent().make_ref("fake", "1")
+
+
+def test_make_ref_without_ref_builder_message_is_exact() -> None:
+    with pytest.raises(NotImplementedError) as info:
+        DocumentFetcherAgent().make_ref("fake", "1")
+    assert str(info.value) == "source does not support fetch by id"
+
+
+def test_make_ref_delegates_to_the_strategy(registries: Registry[type[LegalSource]]) -> None:
+    from agents.fetch import document_fetcher
+
+    calls: list[tuple[str, str]] = []
+
+    class BuilderStrategy(StaticFakeStrategy):
+        def make_ref(self, source: str, external_id: str) -> DocumentRef:
+            calls.append((source, external_id))
+            return REF
+
+    class BuilderSource(StaticFakeSource):
+        name: ClassVar[str] = "builder"
+        strategy_name: ClassVar[str] = "builder_strategy"
+
+    registries.register("builder")(BuilderSource)
+    document_fetcher.STRATEGIES.register("builder_strategy")(BuilderStrategy)
+    assert DocumentFetcherAgent().make_ref("builder", "id-7") is REF
+    assert calls == [("builder", "id-7")]
