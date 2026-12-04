@@ -147,12 +147,12 @@
 - When normalize runs on both
 - Then the two results differ
 
-### QA-022 Only one trailing slash dropped
+### QA-022 All trailing slashes dropped (corrected after G1: one pass must be idempotent)
 - Covers: Function rule on trailing slash
 - Type: edge
 - Given the URL https://x/a//
 - When normalize runs
-- Then the result is https://x/a/
+- Then the result is https://x/a
 
 ### QA-023 Idempotent on corpus
 - Covers: Invariant idempotence
