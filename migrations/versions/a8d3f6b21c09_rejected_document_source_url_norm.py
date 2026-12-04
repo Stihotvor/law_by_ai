@@ -49,6 +49,7 @@ CURRENT_USER_SQL = "SELECT current_user"
 # runs this copy and the live function over the same corpus.
 
 _DEFAULT_PORTS: dict[str, int] = {"http": 80, "https": 443}
+_MAX_PASSES = 8
 _TRACKING_KEYS: frozenset[str] = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 _PERCENT_TRIPLET = re.compile(r"%[0-9a-fA-F]{2}")
 _ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
@@ -84,8 +85,8 @@ def _normalize_valid(parts: SplitResult, port: int | None) -> str:
     return f"{result}?{query}" if query else result
 
 
-def frozen_normalize_source_url(url: str) -> str:
-    """Return the normalized form of ``url``, or the trimmed input if invalid."""
+def _normalize_once(url: str) -> str:
+    """One pass: the normalized form of ``url``, or the trimmed input if invalid."""
     trimmed = url.strip()
     try:
         parts = urlsplit(trimmed)
@@ -96,6 +97,19 @@ def frozen_normalize_source_url(url: str) -> str:
     if not parts.scheme or not host:
         return trimmed
     return _normalize_valid(parts, port)
+
+
+def frozen_normalize_source_url(url: str) -> str:
+    """Return the normalized form of ``url``, or the trimmed input if invalid."""
+    cur = url.strip()
+    # Dropping a slash, fragment or tracking key can expose more to drop. Each pass never
+    # lengthens the string, so the loop converges; the cap is a safety net.
+    for _ in range(_MAX_PASSES):
+        nxt = _normalize_once(cur)
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur
 
 
 # --- End of frozen copy -------------------------------------------------------------

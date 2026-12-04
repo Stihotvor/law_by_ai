@@ -1,5 +1,7 @@
 """Unit tests for ``core.source_url.normalize_source_url``."""
 
+import random
+
 import pytest
 from factories.source_url_corpus import CORPUS
 
@@ -79,3 +81,30 @@ def test_long_url_is_not_truncated() -> None:
     assert normalize_source_url(url) == url
     upper = "HTTPS://X.EXAMPLE/" + "p" * 1082 + "/"
     assert normalize_source_url(upper) == url
+
+
+_FUZZ_ALPHABET = [
+    "https://",
+    "x",
+    "/",
+    " ",
+    "?",
+    "#",
+    "a",
+    "=",
+    "&",
+    "%2f",
+    "utm_a=1",
+    "\t",
+    ":",
+    "@",
+]
+
+
+def test_seeded_fuzz_is_idempotent_and_never_longer() -> None:
+    rng = random.Random(1)  # noqa: S311 (deterministic test data, not security)
+    for _ in range(5000):
+        raw = "".join(rng.choice(_FUZZ_ALPHABET) for _ in range(rng.randint(1, 10)))
+        once = normalize_source_url(raw)
+        assert normalize_source_url(once) == once, repr(raw)
+        assert len(once) <= len(raw.strip()), repr(raw)
