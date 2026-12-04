@@ -17,7 +17,14 @@ def test_config_names_both_packages() -> None:
     cfg = _mutmut()
     assert cfg["source_paths"] == SRC
     assert cfg["pytest_add_cli_args_test_selection"] == TESTS
-    assert cfg["also_copy"] == ["src/"]
+    assert cfg["also_copy"] == ["src/", "data/procedures/"]
+
+
+def test_seed_procedures_are_copied_into_mutants() -> None:
+    also_copy = _mutmut()["also_copy"]
+    assert isinstance(also_copy, list)
+    assert "data/procedures/" in also_copy
+    assert (ROOT / "data/procedures").is_dir()
 
 
 def test_docs_name_new_package() -> None:
