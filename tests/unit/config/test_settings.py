@@ -47,6 +47,7 @@ _ENV_KEYS = (
     "MIN_CONFIDENCE",
     "RERANK_MODEL_NAME",
     "RERANK_MODEL_PATH",
+    "WEB_MIN_INTERVAL",
 )
 
 
@@ -643,3 +644,17 @@ def test_llm_agent_timeout_rejects_bad_agent_value(monkeypatch: pytest.MonkeyPat
         Settings().llm_agent_timeout("analysis")
 
     assert "soon-xyz" not in str(info.value)
+
+
+def test_web_min_interval_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_env(monkeypatch)
+
+    assert Settings().web_min_interval == 1.0
+
+
+def test_web_min_interval_rejects_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("WEB_MIN_INTERVAL", "0")
+
+    with pytest.raises(ValueError, match="WEB_MIN_INTERVAL"):
+        _ = Settings().web_min_interval
