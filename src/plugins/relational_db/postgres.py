@@ -37,6 +37,7 @@ from sqlalchemy.sql import ColumnElement
 from config.settings import PoolConfig, get_settings
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal
+from core.source_url import normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.mappers import apply_update as _apply_update
 from plugins.relational_db.mappers import doc_to_dict as _doc_to_dict
@@ -177,6 +178,11 @@ def _warn_dropped(operation: str, keys: list[str]) -> None:
 # ---------------------------------------------------------------------------
 # Data store class
 # ---------------------------------------------------------------------------
+
+
+def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
+    """Equality query behind ``is_rejected``; it uses ``ix_rejected_document_source_url_norm``."""
+    return select(exists().where(RejectedDocument.source_url_norm == norm))
 
 
 class PostgreSQLStore(UserStoreMixin):
@@ -384,7 +390,8 @@ class PostgreSQLStore(UserStoreMixin):
 
         Raises ``PrincipalRequiredError`` before any database access when no principal is
         set, the principal is not an admin, or its email is blank. DELETE RETURNING and the
-        audit insert share one transaction, so only one concurrent reject wins. The hook runs
+        audit insert share one transaction, so only one concurrent reject wins. The audit row
+        keeps the raw ``source_url`` and the normalized ``source_url_norm``. The hook runs
         once after the commit. An unknown id raises :class:`StoreDocumentNotFoundError`; then
         nothing is written and the hook does not run. Review state is global (no tenant check).
         """
@@ -404,6 +411,7 @@ class PostgreSQLStore(UserStoreMixin):
                 RejectedDocument(
                     document_id=document_id,
                     source_url=source_url,
+                    source_url_norm=normalize_source_url(source_url),
                     admin=principal.email,
                     rejected_at=datetime.now(UTC),
                 )
@@ -420,8 +428,13 @@ class PostgreSQLStore(UserStoreMixin):
             _log.exception("on_document_deleted hook failed for document %s", document_id)
 
     def is_rejected(self, source_url: str) -> bool:
-        """True when a document with *source_url* has been rejected."""
+        """True when a rejected document has the same normalized URL as *source_url*.
+
+        The input is normalized (``core.source_url``; a malformed URL never raises and
+        is compared trimmed) and matched by one equality query on ``source_url_norm``.
+        """
         self._ensure_initialized()
-        stmt = select(exists().where(RejectedDocument.source_url == source_url))
+        norm = normalize_source_url(source_url)
+        stmt = _rejected_by_norm_stmt(norm)
         with Session(self._engine) as session:
             return bool(session.execute(stmt).scalar())

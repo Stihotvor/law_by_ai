@@ -82,8 +82,9 @@ class RejectedDocument(Base):
     """Audit row for a rejected (deleted) document (issue #92).
 
     No foreign key to ``legal_document``: the document row is deleted on reject.
-    No ``tenant_id``: review state is global. ``source_url`` is indexed for
-    :meth:`PostgreSQLStore.is_rejected`.
+    No ``tenant_id``: review state is global. ``source_url`` keeps the raw URL.
+    ``source_url_norm`` is the normalized URL (``core.source_url``); it is indexed
+    for :meth:`PostgreSQLStore.is_rejected`.
     """
 
     __tablename__ = "rejected_document"
@@ -91,6 +92,7 @@ class RejectedDocument(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     document_id: Mapped[str] = mapped_column(String(64))
     source_url: Mapped[str] = mapped_column(String(1024), index=True)
+    source_url_norm: Mapped[str] = mapped_column(String(1024), index=True)
     admin: Mapped[str] = mapped_column(String(256))
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
 
