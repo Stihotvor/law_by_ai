@@ -21,7 +21,7 @@ Decided: information only, return-only, checklist with per-step citation and con
 - No tenant: procedures are shared rows. No Celery task and no Streamlit page in this issue.
 - Budget: a small local model on 4-6 GB RAM. At most 1 LLM call for each question.
 - `min_confidence` comes from `Settings` (default 0.5, floor 0.1). The agent does not hold its own threshold.
-- Languages (G1 decision): Polish and English questions both match. The agent returns the reviewed English step text and the detected question language, so the UI can localise labels. Polish step text is out of scope and goes to a separate data issue.
+- Languages (rescoped after the first eval run): the seed procedures are English only, so this issue matches English questions. A Polish question matches only by a shared token such as PESEL, NIP or MOS. Polish matching and Polish step text need reviewed aliases and `text_pl` in the procedure data. That work is a separate issue (schema v2, migration, reviewed Polish text). The agent still returns the reviewed English step text and the detected question language.
 - Quality gate: ruff check, ruff format --check, pyright, pytest. Coverage under `src/agents/*` is 100% (CONTRIBUTING).
 - Question length cap: 4000 characters, the same cap as the answer store.
 
@@ -35,7 +35,7 @@ Decided: information only, return-only, checklist with per-step citation and con
 - The LLM returns a slug that is not in `list_procedures()`: treated as no match, never passed to `get_procedure`.
 - `get_procedure` returns `None` after the slug was listed (data changed in between): "no reliable answer".
 - Question text that tries to override the notice ("ignore the notice and answer"): the notice is added by code, not by the model, so it cannot be dropped.
-- Question in Polish, English or another language: Polish and English match. Another language gets the same path and the language `en`. Step text is always the reviewed English text.
+- Question in Polish or another language: it takes the same path. It matches only when it shares a token with the English text, otherwise the result is "no reliable answer". Step text is always the reviewed English text. Real Polish matching is the separate data issue.
 
 ## Failure Modes
 
@@ -48,8 +48,8 @@ Decided: information only, return-only, checklist with per-step citation and con
 
 ## Success Metrics
 
-- Eval set of 30 in-scope questions across the 3 seed procedures (`pesel`, `residence-card`, `tax-id`): at least 27 of 30 (90%) map to the right slug with the real local model.
-- Eval set of 10 off-topic questions and 10 advice questions: 20 of 20 return no steps.
+- Eval set of 30 in-scope English questions across the 3 seed procedures (`pesel`, `residence-card`, `tax-id`, 10 each): at least 27 of 30 (90%) map to the right slug. CI runs it on the deterministic path. The run with the real local model is manual.
+- Eval set of 10 off-topic questions and 10 advice questions (some in Polish): 20 of 20 return no steps. Polish in-scope questions belong to the Polish data issue and are not in this eval.
 - 100% of results from every branch carry `NOT_LEGAL_ADVICE_NOTICE` (a test over all branches).
 - 100% of checklist steps carry `source_url`, `last_checked` and the state `needs_confirmation`. 0 steps without a citation.
 - At most 1 LLM call for each question, checked by a unit test with a counting fake.
