@@ -1,0 +1,49 @@
+"""Shared in-memory ProcedureRepository fake."""
+
+from core.procedures import (
+    ImportResult,
+    Procedure,
+    ProcedureStoreError,
+    ProcedureSummary,
+    RevisionInfo,
+)
+
+
+class InMemoryProcedureRepository:
+    """In-memory store: reads are recorded, `save` is counted and not supported.
+
+    `fail_get` and `fail_list` raise `ProcedureStoreError`; slugs in `hide` read as missing.
+    """
+
+    def __init__(
+        self,
+        items: dict[str, Procedure] | None = None,
+        *,
+        fail_get: bool = False,
+        fail_list: bool = False,
+        hide: frozenset[str] = frozenset(),
+    ) -> None:
+        self.items = items if items is not None else {}
+        self.fail_get = fail_get
+        self.fail_list = fail_list
+        self.hide = hide
+        self.writes = 0
+        self.got: list[str] = []
+
+    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+        self.writes += 1
+        raise NotImplementedError
+
+    def get(self, slug: str) -> Procedure | None:
+        self.got.append(slug)
+        if self.fail_get:
+            raise ProcedureStoreError("down")
+        return None if slug in self.hide else self.items.get(slug)
+
+    def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
+        return []
+
+    def list(self) -> list[ProcedureSummary]:
+        if self.fail_list:
+            raise ProcedureStoreError("down")
+        return [ProcedureSummary(slug=p.slug, title=p.title) for _, p in sorted(self.items.items())]

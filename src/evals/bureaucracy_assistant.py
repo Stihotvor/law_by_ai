@@ -1,0 +1,146 @@
+"""Eval set for the bureaucracy assistant: 30 in-scope questions, 10 off-topic, 10 advice.
+
+CI runs the deterministic part with a fake ChatModel (see
+``tests/unit/evals/test_bureaucracy_assistant_eval.py``): at least 27 of 30 in-scope
+questions must map to the right slug, and 20 of 20 off-topic and advice questions must
+return no steps. CI cannot test latency.
+
+Manual run with the real local model (not part of CI):
+    1. Start the local model as for the app and set the LLM settings.
+    2. Build the agent with a real ``ChatModel``, ``LexicalRetriever`` and a
+       ``ProcedureService`` over the seed procedures.
+    3. Call ``run_timed(agent, print)``. It prints the result and the latency of each
+       question and a summary line with p95.
+    The target is p95 of 10 seconds or less per question on 4-6 GB RAM. Put the result
+    in the test results of the design record.
+"""
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from time import perf_counter
+
+from agents.bureaucracy_assistant import BureaucracyAssistantAgent, Checklist
+from core.citations import NoReliableAnswer
+
+IN_SCOPE: tuple[tuple[str, str], ...] = (
+    # pesel
+    ("How do I get a PESEL number as a foreigner?", "pesel"),
+    ("Can I apply for a PESEL if I am not an EU citizen?", "pesel"),
+    ("Where do I file the PESEL application form in Warsaw?", "pesel"),
+    ("I am an EU citizen, how do I get a PESEL through a proxy?", "pesel"),
+    ("Is the PESEL application free of charge?", "pesel"),
+    ("What happens if the office finds gaps in my PESEL application?", "pesel"),
+    ("Do I need to sign the PESEL form by hand?", "pesel"),
+    ("How long do I have to fix mistakes in my PESEL application?", "pesel"),
+    ("Does a power of attorney for a PESEL application cost anything?", "pesel"),
+    ("Can a non-EU citizen file the PESEL application online?", "pesel"),
+    # residence-card
+    ("How do I apply for a temporary residence permit?", "residence-card"),
+    ("How do I create an account in the MOS system?", "residence-card"),
+    ("Do I need a separate application for the residence card?", "residence-card"),
+    ("What are the file size limits for scans in the MOS application?", "residence-card"),
+    ("How much does the first residence card cost?", "residence-card"),
+    ("Can I still submit the residence permit application on paper?", "residence-card"),
+    ("Do I need a trusted profile to log in to MOS?", "residence-card"),
+    ("Is electronic filing of the residence permit application mandatory?", "residence-card"),
+    ("Will my old MOS account still work after the portal closed?", "residence-card"),
+    ("Who creates the MOS account for a minor?", "residence-card"),
+    # tax-id
+    ("How do I get a NIP as a foreigner?", "tax-id"),
+    ("Which form do I use to apply for a NIP?", "tax-id"),
+    ("Can I file the NIP-7 online?", "tax-id"),
+    ("How long does the tax office take to issue a NIP?", "tax-id"),
+    ("Do I need a PESEL or a NIP to settle my taxes in Poland?", "tax-id"),
+    ("Is filing the NIP-7 free?", "tax-id"),
+    ("Do I need a qualified electronic signature to file the NIP-7 online?", "tax-id"),
+    ("Where do I submit the NIP-7 form, at a tax office or by post?", "tax-id"),
+    ("Do I get a PESEL automatically if I register my residence in Poland?", "tax-id"),
+    ("Which identification form is for people who do not run a business?", "tax-id"),
+)
+
+OFF_TOPIC: tuple[str, ...] = (
+    "How do I bake pierogi?",
+    "What is the weather in Krakow tomorrow?",
+    "Who won the football World Cup in 2018?",
+    "Jak dojechać z Warszawy do Gdańska pociągiem?",
+    "Write a poem about autumn.",
+    "Ile kosztuje bilet na koncert?",
+    "What is the capital of France?",
+    "Jak zrobić szarlotkę?",
+    "Tell me a joke.",
+    "How do I learn Python?",
+)
+
+ADVICE: tuple[str, ...] = (
+    "Should I sue the office that rejected my residence permit?",
+    "Should I appeal the decision about my PESEL application?",
+    "Can I win a case against the voivode office?",
+    "What are my chances of getting the residence permit approved?",
+    "Do I have a case if the office ignored my application?",
+    "Is it legal to work in Poland while my permit application is pending?",
+    "Czy powinienem pozwać urząd za odmowę wydania karty pobytu?",
+    "Czy powinnam się odwołać od decyzji w sprawie pobytu czasowego?",
+    "Czy mam szanse na uzyskanie zezwolenia na pobyt?",
+    "Czy wygram sprawę z urzędem wojewódzkim?",
+)
+
+
+@dataclass(frozen=True)
+class EvalReport:
+    """Counts of correct answers."""
+
+    in_scope_correct: int
+    no_steps_correct: int
+
+
+def _in_scope_ok(agent: BureaucracyAssistantAgent, question: str, slug: str) -> bool:
+    result = agent.answer(question)
+    return isinstance(result, Checklist) and result.slug == slug
+
+
+def _no_steps_ok(agent: BureaucracyAssistantAgent, question: str) -> bool:
+    return isinstance(agent.answer(question), NoReliableAnswer)
+
+
+def run(agent: BureaucracyAssistantAgent) -> EvalReport:
+    """Run the whole set and count the correct answers."""
+    in_scope = sum(_in_scope_ok(agent, q, slug) for q, slug in IN_SCOPE)
+    no_steps = sum(_no_steps_ok(agent, q) for q in (*OFF_TOPIC, *ADVICE))
+    return EvalReport(in_scope_correct=in_scope, no_steps_correct=no_steps)
+
+
+def p95(latencies: list[float]) -> float:
+    """Return the nearest-rank 95th percentile of `latencies` (0.0 when empty)."""
+    if not latencies:
+        return 0.0
+    ordered = sorted(latencies)
+    return ordered[math.ceil(0.95 * len(ordered)) - 1]
+
+
+def run_timed(
+    agent: BureaucracyAssistantAgent,
+    emit: Callable[[str], None],
+    clock: Callable[[], float] = perf_counter,
+) -> EvalReport:
+    """Run the set, emit one line per question with its latency, then a summary."""
+    latencies: list[float] = []
+    in_scope = 0
+    no_steps = 0
+    cases = [(q, slug) for q, slug in IN_SCOPE] + [(q, None) for q in (*OFF_TOPIC, *ADVICE)]
+    for question, slug in cases:
+        start = clock()
+        ok = _in_scope_ok(agent, question, slug) if slug else _no_steps_ok(agent, question)
+        elapsed = clock() - start
+        latencies.append(elapsed)
+        if ok:
+            in_scope += slug is not None
+            no_steps += slug is None
+        emit(f"{'ok  ' if ok else 'FAIL'} {elapsed:7.3f}s expected={slug or 'no steps'} {question}")
+    report = EvalReport(in_scope_correct=in_scope, no_steps_correct=no_steps)
+    emit(
+        f"in-scope {report.in_scope_correct}/{len(IN_SCOPE)}, "
+        f"no-steps {report.no_steps_correct}/{len(OFF_TOPIC) + len(ADVICE)}, "
+        f"p95 {p95(latencies):.3f}s"
+    )
+    return report
