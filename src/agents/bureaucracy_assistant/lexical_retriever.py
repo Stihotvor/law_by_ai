@@ -35,9 +35,10 @@ def _terms(text: str) -> set[str]:
 
 
 class _Profile:
-    """Terms of one procedure: its title terms and all its terms."""
+    """One procedure with its title terms and all its terms."""
 
     def __init__(self, procedure: Procedure) -> None:
+        self.procedure = procedure
         self.title = _terms(procedure.title)
         self.terms = set(self.title)
         for step in procedure.steps:
@@ -64,17 +65,16 @@ class LexicalRetriever:
     def search(self, question: str, limit: int) -> list[Candidate]:
         """Return up to `limit` candidates, best score first, ties by slug."""
         question_terms = _terms(question)
-        procedures = self._load_procedures()
-        profiles = [_Profile(p) for p in procedures]
+        profiles = [_Profile(p) for p in self._load_procedures()]
         doc_freq = Counter(term for profile in profiles for term in profile.terms)
         found = [
             Candidate(
-                slug=p.slug,
-                title=p.title,
+                slug=profile.procedure.slug,
+                title=profile.procedure.title,
                 score=_score(question_terms, profile, doc_freq),
-                revision=p.revision,
+                revision=profile.procedure.revision,
             )
-            for p, profile in zip(procedures, profiles, strict=True)
+            for profile in profiles
         ]
         found.sort(key=lambda c: (-c.score, c.slug))
         return found[:limit]

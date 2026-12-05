@@ -20,7 +20,12 @@ class Step:
 
 @dataclass(frozen=True)
 class Candidate:
-    """A procedure found by a retriever, with an absolute score in [0, 1]."""
+    """A procedure found by a retriever, with an absolute score in [0, 1].
+
+    `revision` is the procedure revision the score was computed on. The agent refuses when it
+    differs from the revision it loads, so a retriever over a mutable, versioned store must
+    set it. None is valid only for a store without revisions (it then equals None on load).
+    """
 
     slug: str
     title: str

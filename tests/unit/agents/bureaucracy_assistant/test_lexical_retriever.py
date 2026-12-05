@@ -173,3 +173,19 @@ def test_candidate_carries_the_procedure_revision() -> None:
         "pesel", 3
     )
     assert {c.slug: c.revision for c in found} == {"pesel": 3, "x": None}
+
+
+def test_candidate_carries_slug_and_title() -> None:
+    found = _retriever(FakeProcedures([PESEL])).search("pesel", 3)
+    assert (found[0].slug, found[0].title) == ("pesel", "Get a PESEL number")
+
+
+def test_exact_scores_for_title_and_step_terms() -> None:
+    # Title "Get a PESEL number" has 2 terms: strength 0.5 + 0.5 / 3. Step term: 0.25.
+    other = _procedure("other", "Tax form", "Visit the tax office")
+    reader = FakeProcedures([PESEL, other])
+    title_mass = 0.5 + 0.5 / 3
+    assert _retriever(reader).search("pesel", 1)[0].score == pytest.approx(
+        title_mass / (title_mass + 0.29)
+    )
+    assert _retriever(reader).search("submit", 1)[0].score == pytest.approx(0.25 / (0.25 + 0.29))

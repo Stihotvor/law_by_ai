@@ -26,9 +26,15 @@ def test_step_default_state() -> None:
     assert _step().state == "needs_confirmation"
 
 
-@pytest.mark.parametrize("score", [1.01, -0.01, math.nan, True])
-def test_candidate_rejects_bad_score(score: float) -> None:
-    with pytest.raises(ValueError, match=r"score must be .*\[0, 1\]"):
+@pytest.mark.parametrize("score", [math.nan, True])
+def test_candidate_rejects_non_number_score(score: float) -> None:
+    with pytest.raises(ValueError, match=r"^score must be a number in \[0, 1\]$"):
+        Candidate(slug="a", title="A", score=score)
+
+
+@pytest.mark.parametrize("score", [1.01, -0.01])
+def test_candidate_rejects_out_of_range_score(score: float) -> None:
+    with pytest.raises(ValueError, match=r"^score must be in \[0, 1\]$"):
         Candidate(slug="a", title="A", score=score)
 
 

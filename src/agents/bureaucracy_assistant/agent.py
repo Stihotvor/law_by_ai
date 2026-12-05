@@ -95,17 +95,26 @@ class BureaucracyAssistantAgent:
             if picked is None:
                 return _refusal()
             chosen, runner_up = picked
-            procedure = self._service.get_procedure(chosen.slug)
         except ProcedureStoreError as exc:
             raise BureaucracyAssistantError("procedure store failed") from exc
+        procedure = self._load(chosen)
         if procedure is None:
             return _refusal()
-        if chosen.revision is not None and chosen.revision != procedure.revision:
+        if chosen.revision != procedure.revision:
             return _refusal()
         result = self._decide(procedure, chosen, question)
         if isinstance(result, Checklist):
             return replace(result, runner_up=runner_up)
         return result
+
+    def _load(self, chosen: Candidate) -> Procedure | None:
+        """Load the chosen procedure. A store error below the gate is a plain refusal."""
+        try:
+            return self._service.get_procedure(chosen.slug)
+        except ProcedureStoreError as exc:
+            if chosen.score < self._min_confidence:
+                return None
+            raise BureaucracyAssistantError("procedure store failed") from exc
 
     def _pick(
         self, question: str, candidates: list[Candidate]
@@ -168,5 +177,4 @@ class BureaucracyAssistantAgent:
             steps=steps,
             language="pl" if _is_polish(question) else "en",
             notice=NOT_LEGAL_ADVICE_NOTICE,
-            runner_up=None,
         )
