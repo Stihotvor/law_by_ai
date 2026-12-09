@@ -27,7 +27,10 @@ Notes:
 
 import contextlib
 import contextvars
+import re
 import typing
+
+TENANT_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 # ---------------------------------------------------------------------------
 # Context variable storing the current ``tenant_id``.
@@ -122,3 +125,10 @@ def export_current_tenant() -> dict[str, typing.Any]:
     or writing to request logs.
     """
     return {"tenant_id": get_current_tenant()}
+
+
+def validate_tenant_id(value: object) -> str:
+    """Return ``value`` if it is a valid tenant id, else raise ``ValueError``."""
+    if not isinstance(value, str) or not TENANT_ID_RE.fullmatch(value):
+        raise ValueError("tenant_id must match [A-Za-z0-9_-]{1,64}")
+    return value

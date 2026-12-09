@@ -1,11 +1,11 @@
 """Resolve one frozen LLM config per agent from Settings."""
 
-import ipaddress
 from dataclasses import dataclass, field
 from urllib.parse import SplitResult, urlsplit
 
 from config.settings import Settings
 from core.llm.errors import LLMConfigError
+from core.net import is_loopback
 
 LLM_AGENTS: tuple[str, ...] = (
     "document_fetcher",
@@ -98,20 +98,7 @@ def _check_key_transport(base_url: str, api_key: str, agent_name: str) -> None:
     The message names the agent but never the URL.
     """
     parts = urlsplit(base_url)
-    if api_key and parts.scheme == "http" and not _is_loopback(parts.hostname or ""):
+    if api_key and parts.scheme == "http" and not is_loopback(parts.hostname or ""):
         raise LLMConfigError(
             f"LLM API key for agent {agent_name!r} needs https for a non-loopback host"
         )
-
-
-def _is_loopback(host: str) -> bool:
-    """True for ``localhost``, any 127.0.0.0/8 address and ``::1``."""
-    if host == "localhost":
-        return True
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    if isinstance(address, ipaddress.IPv4Address):
-        return address in ipaddress.IPv4Network("127.0.0.0/8")
-    return address == ipaddress.IPv6Address("::1")

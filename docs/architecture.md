@@ -306,8 +306,11 @@ classDiagram
 
 - **Role**: Vector store for semantic search.
 - **Data**: Document chunk embeddings.
-- **Multi-tenant**: collection/partition per tenant.
-- **Integration**: direct client (ADR-0014; VectorDBPlugin deprecated).
+- **Multi-tenant**: one shared collection. Every point has a `tenant` payload key.
+  A read returns own and shared points (`*shared*`). A write needs a tenant or
+  the explicit shared marker.
+- **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014;
+  VectorDBPlugin deprecated). Compose service `qdrant` on the backend network.
 
 ### 6. Neo4j AuraDB (cloud-managed)
 
@@ -555,7 +558,8 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
 - **Per-tenant state** — notes, states, chats, and annotations are isolated
   per tenant.
 - **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
-- **Qdrant**: collection or partition per tenant.
+- **Qdrant**: one shared collection; every point has a `tenant` payload key.
+  A read matches own and shared points, and the point id includes the tenant.
 - **Neo4j**: subgraph per tenant (label-based).
 - Tenant context is threaded through agents and the data store via the
   `tenant_id` field and enforced by middleware.
