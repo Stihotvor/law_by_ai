@@ -52,9 +52,11 @@ x-app-env: &app-env
   EMBEDDING_MODEL:
   RERANK_MODEL_NAME:
   RERANK_MODEL_PATH:
-  QDRANT_URL:
+  QDRANT_URL: http://qdrant:6333
   QDRANT_API_KEY:
   QDRANT_COLLECTION:
+  QDRANT_VECTOR_SIZE:
+  QDRANT_TIMEOUT:
   MIN_CONFIDENCE:
   OTEL_EXPORTER_OTLP_ENDPOINT:
   OTEL_SERVICE_NAME:
@@ -146,6 +148,33 @@ services:
       start_period: 20s
     networks: [backend]
 
+  qdrant:
+    <<: *hardening
+    image: qdrant/qdrant:v1.15.5-unprivileged@sha256:48c12634a17d8d54f4e3fb95c2b081668039e6e4517ebba57be1882109199ae7
+    user: "1000:1000"
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    tmpfs:
+      - /tmp
+      - /qdrant/snapshots
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1.0
+    pids_limit: 200
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf "GET /readyz HTTP/1.0\r\n\r\n" >&3 && grep -q " 200 " <&3'
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+
   init:
     <<: *hardening
     restart: "no"
@@ -196,6 +225,7 @@ services:
       - --server.headless=true
     environment:
       <<: *app-env
+      QDRANT_URL: http://qdrant:6333
       AUTH_COOKIE_KEY: ${AUTH_COOKIE_KEY:?set AUTH_COOKIE_KEY in docker/.env}
       AUTH_COOKIE_NAME:
       AUTH_COOKIE_EXPIRY_DAYS:
@@ -230,6 +260,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
     networks: [backend, edge]
 
   celery-worker:
@@ -250,6 +282,7 @@ services:
       - --schedule=/tmp/celerybeat-schedule
     environment:
       <<: [*app-env, *s3-env]
+      QDRANT_URL: http://qdrant:6333
       OCR_ENABLED: ${OCR_ENABLED:-false}
       MISTRAL_API_KEY:
       MISTRAL_BASE_URL:
@@ -287,6 +320,8 @@ services:
         condition: service_healthy
       s3:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
     # edge: outbound calls to legal sources, Tavily and Mistral.
     networks: [backend, edge]
 
@@ -307,6 +342,7 @@ services:
       # Same database and broker settings as the app services (shell overrides
       # included). Empty URLs fall back to the POSTGRES_* and REDIS_* values.
       <<: *app-env
+      QDRANT_URL: http://qdrant:6333
       POSTGRES_URL: ""
       POSTGRES_OWNER_URL: ""
       REDIS_URL: ""
@@ -326,6 +362,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
     networks: [backend]
     # initialize() no longer migrates: migrate as lawbyai_owner before pytest.
     command: ["sh", "-c", "alembic upgrade head && exec pytest -q -p no:cacheprovider"]
@@ -333,6 +371,7 @@ services:
 volumes:
   pgdata:
   s3data:
+  qdrant_storage:
 
 networks:
   backend:
