@@ -558,7 +558,8 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
 - **Per-tenant state** — notes, states, chats, and annotations are isolated
   per tenant.
 - **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
-- **Qdrant**: collection or partition per tenant.
+- **Qdrant**: one shared collection; every point has a `tenant` payload key.
+  A read matches own and shared points, and the point id includes the tenant.
 - **Neo4j**: subgraph per tenant (label-based).
 - Tenant context is threaded through agents and the data store via the
   `tenant_id` field and enforced by middleware.

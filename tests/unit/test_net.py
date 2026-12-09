@@ -27,6 +27,7 @@ def test_llm_config_keeps_its_behaviour() -> None:
 def test_qdrant_settings_defaults_and_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
     from config.settings import Settings
 
+    monkeypatch.setattr("config.settings.load_env", lambda *a, **k: None)
     monkeypatch.delenv("QDRANT_VECTOR_SIZE", raising=False)
     monkeypatch.delenv("QDRANT_TIMEOUT", raising=False)
     settings = Settings()

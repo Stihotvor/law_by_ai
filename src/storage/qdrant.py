@@ -227,9 +227,8 @@ class QdrantStore:
         _check_payload(point.payload)
         vector = self._check_vector(point.vector)
         payload = {**point.payload, "tenant": tenant, "chunk_id": point.chunk_id}
-        return PointStruct(
-            id=str(uuid.uuid5(_NAMESPACE, point.chunk_id)), vector=vector, payload=payload
-        )
+        point_id = str(uuid.uuid5(_NAMESPACE, f"{tenant}:{point.chunk_id}"))
+        return PointStruct(id=point_id, vector=vector, payload=payload)
 
     # -- reads --------------------------------------------------------------
 

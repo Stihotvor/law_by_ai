@@ -129,6 +129,14 @@ def test_reupsert_replaces(store: QdrantStore) -> None:
     assert [(h.chunk_id, h.payload["area"]) for h in hits] == [("dup", "family")]
 
 
+def test_same_chunk_id_other_tenant_does_not_overwrite(store: QdrantStore) -> None:
+    store.upsert([_point("dup", 1, "tax")], tenant_id="A")
+    store.upsert([_point("dup", 2, "family")], tenant_id="B")
+    assert store.count(tenant_id="A") == 1
+    hits = store.search(_vector(1), limit=5, tenant_id="A")
+    assert [(h.chunk_id, h.payload["area"]) for h in hits] == [("dup", "tax")]
+
+
 def test_ensure_collection_idempotent(store: QdrantStore) -> None:
     store.upsert([_point(f"p{i}", i) for i in range(3)], tenant_id="A")
     store.ensure_collection()

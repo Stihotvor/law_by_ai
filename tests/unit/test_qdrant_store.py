@@ -215,7 +215,22 @@ def test_stable_id(store: QdrantStore) -> None:
 
 def test_id_mapping_is_fixed(store: QdrantStore) -> None:
     store.upsert([_point("chunk-1")], tenant_id="A")
-    assert fake(store).calls[0][2]["points"][0].id == "3d6db9c6-3a09-56d5-beb0-388dca24c2d0"
+    assert fake(store).calls[0][2]["points"][0].id == "beabf0a6-cb67-5a4e-95f2-c98d0143bef3"
+
+
+def test_same_chunk_id_differs_per_tenant(store: QdrantStore) -> None:
+    store.upsert([_point("dup")], tenant_id="A")
+    store.upsert([_point("dup")], tenant_id="B")
+    store.upsert([_point("dup")], tenant_id=SHARED)
+    ids = [c[2]["points"][0].id for c in fake(store).calls]
+    assert len(set(ids)) == 3
+
+
+def test_same_tenant_and_chunk_same_id(store: QdrantStore) -> None:
+    store.upsert([_point("dup")], tenant_id="B")
+    store.upsert([_point("dup")], tenant_id="B")
+    ids = [c[2]["points"][0].id for c in fake(store).calls]
+    assert ids[0] == ids[1]
 
 
 @pytest.mark.parametrize(
