@@ -51,6 +51,8 @@ Variable                          Purpose                             Default
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
 ``QDRANT_API_KEY``                Qdrant API key                      *(empty)*
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
+``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``1024``
+``QDRANT_TIMEOUT``                Qdrant request timeout (s, > 0)     ``10``
 ``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
@@ -523,6 +525,16 @@ class Settings:
     def qdrant_collection(self) -> str:
         """Qdrant collection that holds legal documents."""
         return os.getenv("QDRANT_COLLECTION") or "legal_documents"
+
+    @property
+    def qdrant_vector_size(self) -> int:
+        """Qdrant vector size (``QDRANT_VECTOR_SIZE``, at least 1)."""
+        return _int_at_least("QDRANT_VECTOR_SIZE", 1024, 1)
+
+    @property
+    def qdrant_timeout(self) -> float:
+        """Qdrant request timeout in seconds (``QDRANT_TIMEOUT``, above 0)."""
+        return _positive("QDRANT_TIMEOUT", "10", float)
 
     @property
     def min_confidence(self) -> float:

@@ -3,7 +3,6 @@
 import importlib
 import inspect
 import logging
-import re
 import threading
 from types import TracebackType
 from typing import Any, ClassVar, Protocol, Self, cast
@@ -30,9 +29,9 @@ from agents.fetch.ocr.manager import get_ocr_manager
 from agents.fetch.registry import UnknownNameError
 from agents.fetch.sources.base import SOURCES, LegalSource
 from agents.fetch.strategies.base import STRATEGIES, FetchStrategy, RefBuilder
+from core.security.tenant import validate_tenant_id
 
 _log = logging.getLogger(__name__)
-_TENANT_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 PARSE_ERRORS = (FormatError, OcrError)
 
@@ -61,8 +60,10 @@ def _check_source(source: str, ref: DocumentRef) -> None:
 def _check_tenant(tenant_id: object) -> None:
     if tenant_id is None:
         return
-    if not isinstance(tenant_id, str) or not _TENANT_RE.fullmatch(tenant_id):
-        raise InvalidTenantError("tenant_id must match [A-Za-z0-9_-]{1,64}")
+    try:
+        validate_tenant_id(tenant_id)
+    except ValueError as exc:
+        raise InvalidTenantError(str(exc)) from None
 
 
 def _build(strategy_cls: type[FetchStrategy], source_cls: type[LegalSource]) -> FetchStrategy:

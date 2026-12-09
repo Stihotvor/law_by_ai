@@ -71,7 +71,7 @@ The pick is C without `is_tenant`. It gives one simple filter and the least code
 - `src/storage/qdrant.py` (create): `QdrantStore`, `VectorPoint`, `VectorHit`, `Shared`, `SHARED`, `SHARED_VALUE`, `VectorStoreError`, private `_filter` and `_resolve_read_tenant`.
 - `src/storage/README.md` (modify): name the Qdrant adapter and the tenant rule.
 - `docker/docker-compose.yml` (modify): `qdrant` service, volume, depends_on, env.
-- `docker/.env.example` (modify): `QDRANT_URL=http://qdrant:6333`, the two new keys, `QDRANT_API_KEY` note.
+- `docker/.env.example` (modify): `QDRANT_URL=http://localhost:6333` (the settings default; `test_settings_drift` requires the match, and compose overrides it per service with `http://qdrant:6333`), the two new keys, `QDRANT_API_KEY` note.
 - `tests/unit/test_qdrant_store.py` (create): validation, filter builder, error mapping, tenant resolution, id mapping, with a fake client at the network edge.
 - `tests/unit/test_tenant_validation.py`, `tests/unit/test_net.py` (create): the moved helpers.
 - `tests/integration/test_qdrant_store.py` (create): the five acceptance scenarios, the leak test (tenants A, B and shared; `search` and `count`; with and without facets; with no tenant), the size mismatch, and the `PrincipalRequiredError` write. It sets a unique `QDRANT_COLLECTION` and `QDRANT_VECTOR_SIZE=4` with `monkeypatch.setenv`, and drops the collection at teardown with a raw `QdrantClient`.
