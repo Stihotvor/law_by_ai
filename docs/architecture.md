@@ -306,8 +306,11 @@ classDiagram
 
 - **Role**: Vector store for semantic search.
 - **Data**: Document chunk embeddings.
-- **Multi-tenant**: collection/partition per tenant.
-- **Integration**: direct client (ADR-0014; VectorDBPlugin deprecated).
+- **Multi-tenant**: one shared collection. Every point has a `tenant` payload key.
+  A read returns own and shared points (`*shared*`). A write needs a tenant or
+  the explicit shared marker.
+- **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014;
+  VectorDBPlugin deprecated). Compose service `qdrant` on the backend network.
 
 ### 6. Neo4j AuraDB (cloud-managed)
 
