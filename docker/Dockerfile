@@ -63,3 +63,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 USER appuser
 CMD ["pytest"]
+
+# ---------- e2e target (browser tests) ----------
+# The test stage plus Playwright and Chromium. Needs network at build time.
+FROM test AS e2e
+USER root
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --extra dev --extra e2e
+RUN /app/.venv/bin/playwright install --with-deps chromium && chmod -R a+rX /ms-playwright
+USER appuser

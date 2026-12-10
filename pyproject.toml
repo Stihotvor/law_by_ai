@@ -47,6 +47,10 @@ dev = [
     "mutmut==3.8.1",
     "types-PyYAML==6.0.12.20250915",
 ]
+e2e = [
+    "playwright==1.65.3",
+    "pytest-playwright==0.10.0",
+]
 docs = [
     "mkdocs-material==9.8.0",
     "pymdown-extensions==12.3",
@@ -75,6 +79,7 @@ addopts = "-ra --strict-markers"
 markers = [
     "integration: integration tests that need external services",
     "security: auth, RBAC, and tenant isolation tests",
+    "e2e: browser tests against the whole stack",
 ]
 
 [tool.coverage.run]

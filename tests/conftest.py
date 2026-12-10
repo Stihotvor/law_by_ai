@@ -6,9 +6,15 @@ Reusable construction helpers live in ``tests/factories``; shared fixtures in
 ``tests/fixtures``. See tests/README.md.
 """
 
+import importlib.util
+import os
 import sys
 
 import pytest
+
+collect_ignore = (
+    [] if os.environ.get("E2E_BASE_URL") and importlib.util.find_spec("playwright") else ["e2e"]
+)
 
 pytest_plugins = ["fixtures.plugins"]
 
