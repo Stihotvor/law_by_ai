@@ -15,6 +15,7 @@ for v in POSTGRES_PASSWORD LAWBYAI_OWNER_PASSWORD LAWBYAI_APP_PASSWORD REDIS_PAS
 done
 export E2E_UID="$(id -u)" E2E_GID="$(id -g)"
 mkdir -p test-results
+chmod 700 test-results
 dc() { docker compose -p law-by-ai-e2e -f docker/docker-compose.yml -f docker/docker-compose.e2e.yml "$@"; }
 rc=0
 trap 'rc=130; exit' INT TERM

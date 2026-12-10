@@ -9,16 +9,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _ignore_all_but_e2e() -> list[str]:
+    """Skip every other test directory; the tests/conftest.py guard still decides on e2e."""
+    others = sorted(p.name for p in (ROOT / "tests").iterdir() if p.is_dir() and p.name != "e2e")
+    return [f"--ignore=tests/{name}" for name in others]
+
+
 def _collect(extra_env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k != "E2E_BASE_URL"}
     env.update(extra_env)
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603
         [
             sys.executable,
             "-m",
             "pytest",
             "-q",
             "tests/",
+            *_ignore_all_but_e2e(),
             "--collect-only",
             "-p",
             "no:cacheprovider",
@@ -34,14 +41,14 @@ def _collect(extra_env: dict[str, str]) -> subprocess.CompletedProcess[str]:
 
 def test_unit_run_skips_e2e() -> None:
     result = _collect({})
-    assert result.returncode == 0
-    assert "tests/e2e" not in result.stdout
+    assert result.returncode == 5  # pytest: no tests collected
+    assert "test_auth_flows" not in result.stdout
 
 
 def test_leaked_variable_without_playwright_skips_e2e() -> None:
     result = _collect({"E2E_BASE_URL": "http://app:8501"})
-    assert result.returncode == 0
-    assert "tests/e2e" not in result.stdout
+    assert result.returncode == 5  # pytest: no tests collected
+    assert "test_auth_flows" not in result.stdout
 
 
 def test_lock_and_pyproject_declare_e2e_extra() -> None:

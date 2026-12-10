@@ -1,16 +1,17 @@
 """Six browser flows for authentication against the Docker stack."""
 
-import os
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from config.settings import Settings
+
 from .helpers import login, wait_cookie_absent, wait_idle
 
 pytestmark = pytest.mark.e2e
 
-COOKIE = os.environ.get("AUTH_COOKIE_NAME", "law_by_ai_auth")
+COOKIE = Settings().auth_cookie_name
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
 
