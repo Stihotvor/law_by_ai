@@ -181,7 +181,7 @@
 - Covers: Technical Constraints: optional extra, overlay
 - Type: functional
 - Given the repository root
-- When `uv lock --check` and `docker compose -f docker/docker-compose.yml -f docker/docker-compose.e2e.yml config` run
+- When `uv lock --check` and `E2E_UID=$(id -u) E2E_GID=$(id -g) INIT_ADMIN_PASSWORD=x REDIS_PASSWORD=x LAWBYAI_APP_PASSWORD=x docker compose -f docker/docker-compose.yml -f docker/docker-compose.e2e.yml config` (the overlay requires these variables, which `scripts/e2e.sh` exports only inside its own process) run
 - Then both exit 0 and the dev extra does not list `playwright`
 
 ### QA-027 Stack not ready
@@ -194,7 +194,7 @@
 ### QA-028 Unhealthy app exits 4 with logs
 - Covers: Failure Mode: stack unhealthy; script exit codes
 - Type: failure
-- Given the app container cannot become healthy (for example `AUTH_COOKIE_KEY` is shorter than 32 characters)
+- Given the app container cannot become healthy for a reason that the generated secrets do not replace (for example a temporary extra overlay that sets the `app` command to `["false"]`)
 - When `scripts/e2e.sh` runs
 - Then the app logs print, the exit code is 4 and no `law-by-ai-e2e` container or volume remains
 

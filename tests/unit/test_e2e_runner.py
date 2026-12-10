@@ -45,8 +45,12 @@ def test_unit_run_skips_e2e() -> None:
     assert "test_auth_flows" not in result.stdout
 
 
-def test_leaked_variable_without_playwright_skips_e2e() -> None:
-    result = _collect({"E2E_BASE_URL": "http://app:8501"})
+def test_leaked_variable_without_playwright_skips_e2e(tmp_path: Path) -> None:
+    # Hide Playwright in the child even when the e2e extra is installed:
+    # importlib.util.find_spec returns None for a None entry in sys.modules.
+    (tmp_path / "sitecustomize.py").write_text('import sys\nsys.modules["playwright"] = None\n')
+    pythonpath = os.pathsep.join(filter(None, [str(tmp_path), os.environ.get("PYTHONPATH")]))
+    result = _collect({"E2E_BASE_URL": "http://app:8501", "PYTHONPATH": pythonpath})
     assert result.returncode == 5  # pytest: no tests collected
     assert "test_auth_flows" not in result.stdout
 

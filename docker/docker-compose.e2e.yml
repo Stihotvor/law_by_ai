@@ -40,6 +40,7 @@ services:
       INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:?INIT_ADMIN_EMAIL missing in docker/.env}
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:?run scripts/e2e.sh}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/e2e.sh}
+      AUTH_COOKIE_NAME:
     # pytest-playwright deletes and re-creates --output. Use a subfolder: the
     # mount point itself cannot be removed on a read-only root.
     command: ["pytest", "-m", "e2e", "tests/e2e", "--tracing", "retain-on-failure", "--screenshot", "only-on-failure", "--output", "test-results/run", "-p", "no:cacheprovider"]

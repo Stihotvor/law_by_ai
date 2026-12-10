@@ -54,7 +54,7 @@ def test_dockerfile_pins_images_uid_and_uv():
     """Check that the Dockerfile pins every base image and sets a fixed user ID."""
     text = (ROOT / "docker" / "Dockerfile").read_text()
     for line in text.splitlines():
-        internal = ("FROM base", "FROM builder", "FROM test")
+        internal = ("FROM base", "FROM builder")
         if line.startswith("FROM ") and not line.startswith(internal):
             assert "@sha256:" in line
     assert "COPY --from=ghcr.io" not in text
