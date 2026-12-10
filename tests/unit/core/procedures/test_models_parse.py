@@ -1,6 +1,6 @@
 """Procedure models, errors and the YAML parser (T1). Pure, no network."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -105,7 +105,10 @@ def test_revision_can_be_set_by_repository() -> None:
 
 
 def test_summary_and_import_result() -> None:
-    assert ProcedureSummary(slug="pesel", title="PESEL").slug == "pesel"
+    summary = ProcedureSummary(
+        slug="pesel", title="PESEL", revision=1, updated_at=datetime(2026, 11, 27, tzinfo=UTC)
+    )
+    assert summary.slug == "pesel"
     result = ImportResult(slug="pesel", revision=1, changed=True)
     assert result.changed is True
 

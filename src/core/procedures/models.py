@@ -106,12 +106,14 @@ class Procedure(BaseModel):
 
 
 class ProcedureSummary(BaseModel):
-    """Slug and title for listings."""
+    """Slug, title, current revision and its time for listings."""
 
     model_config = _FROZEN
 
     slug: str
     title: str
+    revision: int
+    updated_at: datetime
 
 
 class RevisionInfo(BaseModel):

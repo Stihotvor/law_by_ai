@@ -23,7 +23,7 @@ from factories.scratch_db import scratch_database
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import IntegrityError
 
-from core.procedures import ImportResult, Procedure, ProcedureStoreError, ProcedureSummary, Step
+from core.procedures import ImportResult, Procedure, ProcedureStoreError, Step
 from plugins.relational_db.procedures import PostgresProcedureRepository
 
 pytestmark = pytest.mark.integration
@@ -370,11 +370,34 @@ def test_list_is_sorted_by_slug(repo: PostgresProcedureRepository, slugs: Slugs)
     listed = repo.list()
     assert [s.slug for s in listed] == sorted(s.slug for s in listed)
     ours = [s for s in listed if s.slug.startswith(stem)]
-    assert ours == [
-        ProcedureSummary(slug=stem + "-a", title="First"),
-        ProcedureSummary(slug=stem + "-b", title="Second"),
-        ProcedureSummary(slug=stem + "-c", title="Third"),
+    assert [(s.slug, s.title, s.revision) for s in ours] == [
+        (stem + "-a", "First", 1),
+        (stem + "-b", "Second", 1),
+        (stem + "-c", "Third", 1),
     ]
+
+
+def test_list_returns_revision_and_time(
+    repo: PostgresProcedureRepository, slugs: Slugs, owner_url: str
+) -> None:
+    """Scenario: list returns revision and time."""
+    procedure = _procedure(slugs.new())
+    repo.save(procedure, ACTOR)
+    summary = next(s for s in repo.list() if s.slug == procedure.slug)
+    stored = _run(owner_url, PROCEDURE_ROW_SQL, slug=procedure.slug)[0]
+    assert summary.revision == 1
+    assert summary.updated_at == stored[2]
+
+
+def test_list_revision_grows(repo: PostgresProcedureRepository, slugs: Slugs) -> None:
+    """Scenario: revision grows."""
+    slug = slugs.new()
+    repo.save(_procedure(slug, texts=("One.",)), ACTOR)
+    before = next(s for s in repo.list() if s.slug == slug)
+    repo.save(_procedure(slug, texts=("One, changed.",)), ACTOR)
+    after = next(s for s in repo.list() if s.slug == slug)
+    assert after.revision == 2
+    assert after.updated_at >= before.updated_at
 
 
 # --- reads: one statement, never mixed ---------------------------------------------

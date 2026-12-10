@@ -1,6 +1,6 @@
 """ProcedureService with an in-memory fake repository (T2). No database."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -17,6 +17,7 @@ from core.procedures.models import RevisionInfo
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
 
 TODAY = date(2026, 11, 27)
+NOW = datetime(2026, 11, 27, tzinfo=UTC)
 
 STEP = """\
   - key: get-form
@@ -60,7 +61,9 @@ class FakeRepository:
     def list(self) -> list[ProcedureSummary]:
         """Sorted by slug, as the port requires."""
         items = sorted(self.items.values(), key=lambda p: p.slug)
-        return [ProcedureSummary(slug=p.slug, title=p.title) for p in items]
+        return [
+            ProcedureSummary(slug=p.slug, title=p.title, revision=1, updated_at=NOW) for p in items
+        ]
 
 
 def _service(repo: FakeRepository) -> ProcedureService:
@@ -178,7 +181,10 @@ def test_known_slug_returns_procedure() -> None:
 def test_list_returns_the_repository_order() -> None:
     """The port sorts by slug; the service passes the list through unchanged."""
     repo = FakeRepository()
-    expected = [ProcedureSummary(slug="b", title="B"), ProcedureSummary(slug="a", title="A")]
+    expected = [
+        ProcedureSummary(slug="b", title="B", revision=1, updated_at=NOW),
+        ProcedureSummary(slug="a", title="A", revision=2, updated_at=NOW),
+    ]
     repo.list = lambda: expected  # type: ignore[method-assign]
     assert _service(repo).list_procedures() == expected
 

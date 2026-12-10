@@ -218,10 +218,20 @@ class PostgresProcedureRepository:
 
     def list(self) -> builtins.list[ProcedureSummary]:
         """Return a summary of every stored procedure, sorted by slug."""
-        stmt = select(ProcedureRow.slug, ProcedureRow.title).order_by(ProcedureRow.slug)
+        stmt = select(
+            ProcedureRow.slug,
+            ProcedureRow.title,
+            ProcedureRow.revision,
+            ProcedureRow.updated_at,
+        ).order_by(ProcedureRow.slug)
         with _store_errors("list"), Session(self._engine) as session:
             rows = session.execute(stmt).all()
-        return [ProcedureSummary(slug=row.slug, title=row.title) for row in rows]
+        return [
+            ProcedureSummary(
+                slug=row.slug, title=row.title, revision=row.revision, updated_at=row.updated_at
+            )
+            for row in rows
+        ]
 
     def list_revisions(self, slug: str, limit: int) -> builtins.list[RevisionInfo]:
         """Return up to *limit* revisions of *slug*, newest first; ``[]`` if unknown.

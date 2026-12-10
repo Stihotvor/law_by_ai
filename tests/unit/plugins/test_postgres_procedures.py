@@ -5,7 +5,7 @@ The real queries run in ``tests/integration/test_procedure_repository.py``.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -308,15 +308,51 @@ def test_get_maps_a_database_error_to_store_error(monkeypatch: pytest.MonkeyPatc
 
 
 def test_list_returns_summaries_sorted_by_slug(monkeypatch: pytest.MonkeyPatch) -> None:
-    rows = [SimpleNamespace(slug="a", title="A"), SimpleNamespace(slug="b", title="B")]
+    first = datetime(2026, 11, 1, tzinfo=UTC)
+    later = datetime(2026, 11, 2, tzinfo=UTC)
+    rows = [
+        SimpleNamespace(slug="a", title="A", revision=1, updated_at=first),
+        SimpleNamespace(slug="b", title="B", revision=2, updated_at=later),
+    ]
     session = ScriptedSession([Result(rows)])
     summaries = _scripted_repo(monkeypatch, session).list()
 
     assert summaries == [
-        ProcedureSummary(slug="a", title="A"),
-        ProcedureSummary(slug="b", title="B"),
+        ProcedureSummary(slug="a", title="A", revision=1, updated_at=first),
+        ProcedureSummary(slug="b", title="B", revision=2, updated_at=later),
     ]
-    assert session.sql()[0].endswith("ORDER BY procedure.slug")
+    sql = session.sql()[0]
+    assert "procedure.revision" in sql
+    assert "procedure.updated_at" in sql
+    assert sql.endswith("ORDER BY procedure.slug")
+
+
+def test_list_returns_revision_and_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    stamp = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    rows = [SimpleNamespace(slug="a", title="A", revision=1, updated_at=stamp)]
+    summary = _scripted_repo(monkeypatch, ScriptedSession([Result(rows)])).list()[0]
+    assert (summary.revision, summary.updated_at) == (1, stamp)
+
+
+def test_list_revision_grows(monkeypatch: pytest.MonkeyPatch) -> None:
+    first = datetime(2026, 11, 1, tzinfo=UTC)
+    second = datetime(2026, 11, 2, tzinfo=UTC)
+    repo_rows = [
+        [SimpleNamespace(slug="a", title="A", revision=1, updated_at=first)],
+        [SimpleNamespace(slug="a", title="A", revision=2, updated_at=second)],
+    ]
+    session = ScriptedSession([Result(rows) for rows in repo_rows])
+    repo = _scripted_repo(monkeypatch, session)
+    before, after = repo.list()[0], repo.list()[0]
+    assert after.revision == 2
+    assert after.updated_at >= before.updated_at
+
+
+def test_summary_without_revision_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        ProcedureSummary.model_validate(
+            {"slug": "a", "title": "A", "updated_at": datetime(2026, 11, 1, tzinfo=UTC)}
+        )
 
 
 def test_list_returns_an_empty_list(monkeypatch: pytest.MonkeyPatch) -> None:

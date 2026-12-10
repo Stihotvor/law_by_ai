@@ -1,5 +1,7 @@
 """Shared in-memory ProcedureRepository fake."""
 
+from datetime import UTC, datetime
+
 from core.procedures import (
     ImportResult,
     Procedure,
@@ -7,6 +9,8 @@ from core.procedures import (
     ProcedureSummary,
     RevisionInfo,
 )
+
+_NOW = datetime(2026, 11, 27, tzinfo=UTC)
 
 
 class InMemoryProcedureRepository:
@@ -46,4 +50,7 @@ class InMemoryProcedureRepository:
     def list(self) -> list[ProcedureSummary]:
         if self.fail_list:
             raise ProcedureStoreError("down")
-        return [ProcedureSummary(slug=p.slug, title=p.title) for _, p in sorted(self.items.items())]
+        return [
+            ProcedureSummary(slug=p.slug, title=p.title, revision=1, updated_at=_NOW)
+            for _, p in sorted(self.items.items())
+        ]

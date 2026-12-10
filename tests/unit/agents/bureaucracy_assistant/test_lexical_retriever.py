@@ -1,6 +1,6 @@
 """Tests for the lexical retriever adapter."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import cast
 
 import pytest
@@ -37,8 +37,14 @@ class FakeProcedures:
         self._missing = missing
 
     def list_procedures(self) -> list[ProcedureSummary]:
-        listed = [ProcedureSummary(slug=s, title=p.title) for s, p in self._procedures.items()]
-        return listed + [ProcedureSummary(slug=s, title=s) for s in self._missing]
+        now = datetime(2026, 11, 27, tzinfo=UTC)
+        listed = [
+            ProcedureSummary(slug=s, title=p.title, revision=1, updated_at=now)
+            for s, p in self._procedures.items()
+        ]
+        return listed + [
+            ProcedureSummary(slug=s, title=s, revision=1, updated_at=now) for s in self._missing
+        ]
 
     def get_procedure(self, slug: str) -> Procedure | None:
         return self._procedures.get(slug)
