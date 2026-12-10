@@ -124,7 +124,7 @@
 - Type: functional
 - Given PESEL is selected and its step 1 has an office note, a last checked date and an `https` source link
 - When the page renders
-- Then each step shows title, text, office note, last checked date, and the source link as a link
+- Then each step shows its key as the heading, text, office note, last checked date, and the source link as a link
 
 ### QA-019 Non-https link is not a link
 - Covers: C6

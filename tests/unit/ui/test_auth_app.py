@@ -29,7 +29,7 @@ def test_user_has_no_fetch_page(login_env: LoginEnv) -> None:
     assert not at.exception
     assert [t.value for t in at.title] == ["Law by AI"]
     assert not any(b.label == "Fetch" for b in at.button)
-    with pytest.raises(ValueError, match=r"Known pages: \['Home'\]"):
+    with pytest.raises(ValueError, match=r"Known pages: \['Home', '[^']*pages/procedures.py'\]"):
         at.switch_page("pages/fetch.py")
 
 

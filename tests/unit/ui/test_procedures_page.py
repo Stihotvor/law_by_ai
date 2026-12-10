@@ -14,17 +14,23 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fakes.procedures import InMemoryProcedureRepository
 from streamlit.testing.v1 import AppTest
 
 from core.procedures import (
     MAX_YAML_BYTES,
     ImportResult,
+    Procedure,
+    ProcedureService,
     ProcedureStoreError,
+    ProcedureSummary,
     ProcedureValidationError,
     RevisionInfo,
 )
-from core.security import PrincipalRequiredError
+from core.procedures.parse import parse_procedure_yaml
+from core.security import PrincipalRequiredError, RequestPrincipal, set_principal
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
+from ui.components import auth
 
 SRC = Path(__file__).resolve().parents[3] / "src"
 PAGE = str(SRC / "ui" / "pages" / "procedures.py")
@@ -49,6 +55,8 @@ class FakeService:
     history: list[RevisionInfo] = field(
         default_factory=lambda: [RevisionInfo(revision=1, actor="admin@x.com", created_at=WHEN)]
     )
+    summaries: list[ProcedureSummary] = field(default_factory=list)
+    list_error: Exception | None = None
     imported: list[tuple[bytes, str]] = field(default_factory=list)
     history_calls: list[str] = field(default_factory=list)
     repos: list[object] = field(default_factory=list)
@@ -62,6 +70,14 @@ class FakeService:
         if self.import_error is not None:
             raise self.import_error
         return self.result
+
+    def list_procedures(self) -> list[ProcedureSummary]:
+        if self.list_error is not None:
+            raise self.list_error
+        return self.summaries
+
+    def get_procedure(self, slug: str) -> Procedure | None:
+        return None
 
     def list_revisions(self, slug: str) -> list[RevisionInfo]:
         self.history_calls.append(slug)
@@ -98,10 +114,31 @@ def service(store: FakeStore) -> Iterator[FakeService]:
         yield fake
 
 
+_REAL_REQUIRE_AUTH = auth.require_auth
+
+
+def _fake_require_auth() -> dict[str, Any]:
+    """Return the session user set by ``_page`` and its principal; no user runs the real guard."""
+    import streamlit as st
+
+    user = st.session_state.get("user")
+    if user is None:
+        return _REAL_REQUIRE_AUTH()
+    set_principal(RequestPrincipal(email="admin@x.com", role=user["role"]))
+    return dict(user)
+
+
+@pytest.fixture(autouse=True)
+def fake_auth() -> Iterator[None]:
+    with patch("ui.components.auth.require_auth", _fake_require_auth):
+        yield
+
+
 def _page(role: str | None = "admin") -> AppTest:
+    """Run the page as *role*; ``None`` means no session."""
     at = AppTest.from_file(PAGE)
     if role is not None:
-        at.session_state["user"] = {"role": role}
+        at.session_state["user"] = {"role": role, "email": "admin@x.com"}
     return at.run()
 
 
@@ -121,18 +158,13 @@ def _all_text(at: AppTest) -> str:
 # --- guard ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("role", ["user", None])
-def test_non_admin_is_blocked(role: str | None) -> None:
+def test_unsigned_visitor_is_stopped(login_env: object) -> None:
     factory = MagicMock()
-    with (
-        patch("core.procedures.ProcedureService", factory),
-        patch("ui.components.auth._store") as store,
-    ):
-        at = _page(role)
-    assert [w.value for w in at.warning] == [ADMIN_REQUIRED]
+    with patch("core.procedures.ProcedureService", factory):
+        at = _page(None)
     factory.assert_not_called()
-    store.assert_not_called()
     assert len(at.file_uploader) == 0
+    assert len(at.dataframe) == 0
 
 
 def test_admin_sees_form_and_service_gets_the_repository(
@@ -258,7 +290,7 @@ def test_wiring_error_shows_generic_message(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     store.error = error
-    at = _upload(_page())
+    at = _page()
     assert [e.value for e in at.error] == [STORE_ERROR]
     assert "abc" not in _all_text(at)
     assert service.imported == []
@@ -294,7 +326,7 @@ def test_history_failure_keeps_the_result(service: FakeService) -> None:
 # --- registration in app.py -----------------------------------------------------
 
 
-def _titles(role: str) -> list[tuple[str, str]]:
+def _titles(role: str) -> list[str]:
     pages: list[Any] = []
     real = __import__("streamlit").navigation
 
@@ -303,20 +335,170 @@ def _titles(role: str) -> list[tuple[str, str]]:
         return real(items, **kwargs)
 
     at = AppTest.from_file(APP)
-    at.session_state["user"] = {"role": role}
     with (
         patch("streamlit.navigation", spy),
         patch("config.settings.get_settings", MagicMock()),
         patch("ui.components.auth.require_auth", lambda: {"role": role}),
     ):
         at.run()
-    return [(p.title, str(getattr(p, "_page", ""))) for p in pages]
+    return [p.title for p in pages]
 
 
-def test_admin_menu_has_procedures_page() -> None:
-    entries = _titles("admin")
-    assert any(t == "Procedures" and p.endswith("pages/procedures.py") for t, p in entries)
+@pytest.mark.parametrize("role", ["admin", "user"])
+def test_every_role_menu_has_procedures_page(role: str) -> None:
+    assert "Procedures" in _titles(role)
 
 
-def test_user_menu_has_no_procedures_page() -> None:
-    assert all(t != "Procedures" for t, _ in _titles("user"))
+# --- reader view ----------------------------------------------------------------
+
+DATA = Path(__file__).resolve().parents[3] / "data" / "procedures"
+TODAY = datetime(2026, 12, 1, tzinfo=UTC).date()
+NOTICE = (
+    "These procedures were drafted by an AI and wait for the owner review. "
+    "Verify with the office before you act."
+)
+
+
+class SavingRepository(InMemoryProcedureRepository):
+    """In-memory repository whose `save` bumps the revision of a changed procedure."""
+
+    def __init__(self, items: dict[str, Procedure] | None = None, **kw: Any) -> None:
+        super().__init__(items, **kw)
+        self.revisions: dict[str, int] = dict.fromkeys(self.items, 1)
+        self.history_calls = 0
+
+    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+        changed = self.items.get(procedure.slug) != procedure
+        self.items[procedure.slug] = procedure
+        rev = self.revisions.get(procedure.slug, 0) + (1 if changed else 0)
+        self.revisions[procedure.slug] = rev
+        return ImportResult(slug=procedure.slug, revision=rev, changed=changed)
+
+    def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
+        self.history_calls += 1
+        return [RevisionInfo(revision=1, actor="admin@x.com", created_at=WHEN)]
+
+
+def _seed() -> dict[str, Procedure]:
+    files = sorted(DATA.glob("*.yaml"))
+    parsed = [parse_procedure_yaml(f.read_text("utf-8"), TODAY, source=f.name) for f in files]
+    return {p.slug: p for p in parsed}
+
+
+@pytest.fixture
+def repo(store: FakeStore) -> Iterator[SavingRepository]:
+    repository = SavingRepository(_seed())
+    store.repo = repository
+    with (
+        patch("ui.components.auth._store", lambda: store),
+        patch(
+            "core.procedures.ProcedureService", lambda r: ProcedureService(r, today=lambda: TODAY)
+        ),
+    ):
+        yield repository
+
+
+def _step_texts(at: AppTest) -> list[str]:
+    return [str(t.value) for t in at.text]
+
+
+def test_user_reads(repo: SavingRepository) -> None:
+    at = _page("user")
+    assert not at.exception
+    table = at.dataframe[0].value
+    assert len(table) == 3
+    assert list(table.columns) == ["Title", "Slug", "Revision", "Updated"]
+    assert table["Revision"].tolist() == [1, 1, 1]
+    assert len(at.file_uploader) == 0
+    assert len(at.dataframe) == 1
+    assert repo.history_calls == 0
+
+
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_notice_is_shown(repo: SavingRepository, role: str) -> None:
+    at = _page(role)
+    assert [i.value for i in at.info] == [NOTICE]
+
+
+def test_steps_shown(repo: SavingRepository) -> None:
+    at = _page("user")
+    step = repo.items[str(at.selectbox[0].value)].steps[0]
+    texts = _step_texts(at)
+    assert step.text in texts
+    assert f"Office note: {step.verify_with_office}" in texts
+    assert f"Last checked: {step.last_checked.isoformat()}" in texts
+    assert any(f"]({step.source_url}" in str(m.value) for m in at.markdown)
+    assert all(str(m.value).count("https://") <= 1 for m in at.markdown)
+
+
+def test_admin_view(repo: SavingRepository) -> None:
+    at = _page("admin")
+    assert not at.exception
+    assert len(at.dataframe[0].value) == 3
+    assert len(at.file_uploader) == 1
+    assert repo.history_calls == 1
+    assert list(at.dataframe[1].value.columns) == ["Revision", "Actor", "Time"]
+
+
+def test_upload_raises_revision(repo: SavingRepository) -> None:
+    slug = "pesel"
+    changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
+    at = _page("admin")
+    at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
+    next(b for b in at.button if b.label == "Import").click()
+    at.run()
+    assert repo.revisions[slug] == 2
+    assert any("pesel: revision 2" in str(s.value) for s in at.success)
+
+
+def test_empty_list(repo: SavingRepository) -> None:
+    repo.items.clear()
+    user_page = _page("user")
+    assert [c.value for c in user_page.caption] == ["No procedures yet."]
+    assert len(user_page.file_uploader) == 0
+    admin_page = _page("admin")
+    assert "No procedures yet." in [c.value for c in admin_page.caption]
+    assert len(admin_page.file_uploader) == 1
+
+
+def test_missing_slug(repo: SavingRepository) -> None:
+    repo.hide = frozenset(repo.items)
+    at = _page("user")
+    assert [w.value for w in at.warning] == ["Procedure not found."]
+    assert not at.exception
+
+
+def test_store_error_logs_class_only(
+    repo: SavingRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    repo.fail_list = True
+    at = _page("user")
+    assert [e.value for e in at.error] == [STORE_ERROR]
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "ProcedureStoreError" in logged
+    assert "down" not in logged
+
+
+def test_markdown_and_html_stay_plain(repo: SavingRepository) -> None:
+    slug = "pesel"
+    step = repo.items[slug].steps[0]
+    evil = "**bold** <b>x</b> [l](http://evil)"
+    repo.items[slug] = repo.items[slug].model_copy(
+        update={"steps": (step.model_copy(update={"text": evil}), *repo.items[slug].steps[1:])}
+    )
+    at = _page("user")
+    if str(at.selectbox[0].value) != slug:
+        at.selectbox[0].select(slug)
+        at.run()
+    assert evil in _step_texts(at)
+    assert not any("evil" in str(m.value) for m in at.markdown)
+
+
+def test_upload_refreshes_the_table(repo: SavingRepository) -> None:
+    changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
+    at = _page("admin")
+    at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
+    next(b for b in at.button if b.label == "Import").click()
+    at.run()
+    assert any("pesel: revision" in str(s.value) for s in at.success)
+    assert any("PESEL numbers" in t for t in at.dataframe[0].value["Title"].tolist())

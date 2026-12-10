@@ -476,5 +476,5 @@ def test_user_has_no_users_page(service: FakeService) -> None:
 
     with patch("streamlit.navigation", spy), _app("user") as at:
         assert not at.exception
-    assert titles == ["Home"]
+    assert titles == ["Home", "Procedures"]
     assert service.repos == []
