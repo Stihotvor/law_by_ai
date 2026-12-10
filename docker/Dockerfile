@@ -70,5 +70,9 @@ FROM test AS e2e
 USER root
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --extra dev --extra e2e
-RUN /app/.venv/bin/playwright install --with-deps chromium && chmod -R a+rX /ms-playwright
+# The Playwright Node driver needs libatomic1 before it can install the other deps.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && /app/.venv/bin/playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright \
+    && rm -rf /var/lib/apt/lists/*
 USER appuser

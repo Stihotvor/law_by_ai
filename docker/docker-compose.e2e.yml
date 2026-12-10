@@ -1,6 +1,11 @@
 services:
   app:
     ports: !reset []
+    # Chromium forces https for the host "app": ".app" is an HSTS-preloaded TLD.
+    # The browser uses this alias instead.
+    networks: !override
+      backend: {aliases: [lawbyai-app]}
+      edge: {}
   e2e:
     build: {context: .., dockerfile: docker/Dockerfile, target: e2e}
     image: law-by-ai:e2e
@@ -16,7 +21,7 @@ services:
     tmpfs: [/tmp]
     volumes: ["../test-results:/app/test-results"]
     environment:
-      E2E_BASE_URL: http://app:${APP_PORT:-8501}
+      E2E_BASE_URL: http://lawbyai-app:${APP_PORT:-8501}
       HOME: /tmp
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
