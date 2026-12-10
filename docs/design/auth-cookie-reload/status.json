@@ -1,5 +1,6 @@
 {
   "T1": {
-    "state": "doing"
+    "state": "done",
+    "note": "gate pass; Docker integration tests run in CI"
   }
 }

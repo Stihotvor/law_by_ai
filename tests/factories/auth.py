@@ -25,6 +25,7 @@ class FakeCookie:
 
     jar: ClassVar[dict[str, str]] = {}
     deleted: ClassVar[int] = 0
+    calls: ClassVar[list[str]] = []
 
     def __init__(self, cookie_name: str, cookie_key: str, cookie_expiry_days: int) -> None:
         self.name, self.key = cookie_name, cookie_key
@@ -33,6 +34,7 @@ class FakeCookie:
     def reset(cls) -> None:
         cls.jar.clear()
         cls.deleted = 0
+        cls.calls.clear()
 
     def get_cookie(self) -> dict[str, Any] | bool | None:
         if st.session_state["logout"]:
@@ -48,9 +50,11 @@ class FakeCookie:
         return data if data.get("exp_date", 0) > datetime.now().timestamp() else None
 
     def set_cookie(self) -> None:
+        self.calls.append("set")
         self.jar[self.name] = make_token(st.session_state["username"], self.key)
 
     def delete_cookie(self) -> None:
+        self.calls.append("delete")
         type(self).deleted += 1
         self.jar.pop(self.name, None)
 
@@ -112,3 +116,7 @@ class LoginEnv:
     @property
     def deleted(self) -> int:
         return FakeCookie.deleted
+
+    @property
+    def calls(self) -> list[str]:
+        return FakeCookie.calls

@@ -8,7 +8,7 @@ from unittest.mock import patch
 import jwt
 import pytest
 import streamlit as st
-from auth_page_driver import login_form_shown, markdown_text, open_page, submit_login
+from auth_page_driver import auth_script, login_form_shown, markdown_text, open_page, submit_login
 from factories.auth import COOKIE, KEY, LoginEnv, login_row, make_token
 from freezegun import freeze_time
 from streamlit.testing.v1 import AppTest
@@ -51,6 +51,27 @@ def test_stale_cookie_is_rejected_and_deleted(login_env: LoginEnv) -> None:
     login_env.jar[COOKIE] = stale  # the request cookies keep the old copy until reload
     at.run()
     assert login_env.deleted == 1
+
+
+def test_rejected_claim_drops_a_pending_set(login_env: LoginEnv) -> None:
+    at = AppTest.from_function(auth_script)
+    at.session_state["username"] = "admin@x.com|2"  # stale session_version
+    at.session_state["auth_expires"] = 9e9
+    at.session_state["auth_cookie_pending"] = "set"
+    at.run()
+    assert login_env.calls == []
+    assert "auth_cookie_pending" not in at.session_state
+    assert login_form_shown(at)
+
+
+def test_stale_sent_cookie_in_a_fresh_session_is_deleted_once(login_env: LoginEnv) -> None:
+    login_env.jar[COOKIE] = make_token("admin@x.com|2")
+    at = open_page()
+    assert login_form_shown(at)
+    login_env.jar[COOKIE] = make_token("admin@x.com|2")  # request cookies stay stale
+    at.run()
+    assert login_form_shown(at)
+    assert login_env.calls == ["delete"]
 
 
 def test_open_session_ends_when_cookie_expiry_passes(login_env: LoginEnv) -> None:

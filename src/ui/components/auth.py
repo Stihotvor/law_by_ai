@@ -39,6 +39,10 @@ _PUBLIC_FIELDS = ("id", "tenant_id", "email", "name", "role")
 LOGOUT_WARNING_KEY = "logout_warning"
 # Unix times of this session's failed logins (per-session limit against email spraying).
 LOGIN_FAILURES_KEY = "login_failures"
+# Session key for the cookie operation that waits for the next run ("set" or "delete").
+# The component is lost when st.rerun() ends the run that called it, so login and
+# logout store the operation here and the next run, which does not rerun, performs it.
+COOKIE_PENDING_KEY = "auth_cookie_pending"
 _LOGIN_FAILED = "Invalid email or password."
 _LOGOUT_WARNING = (
     "You are logged out here, but the server could not revoke other copies of your session. "
@@ -190,7 +194,7 @@ def login_form(cookie: CookieModel) -> None:
     expiry = timedelta(days=get_settings().auth_cookie_expiry_days)
     st.session_state[EXPIRES_KEY] = (datetime.now() + expiry).timestamp()
     st.session_state[LOGOUT_KEY] = False
-    cookie.set_cookie()
+    st.session_state[COOKIE_PENDING_KEY] = "set"
     st.rerun()
 
 
@@ -230,6 +234,19 @@ def _session_user(cookie: CookieModel) -> dict[str, Any] | None:
     return _public(row)
 
 
+def _run_pending_cookie_op(cookie: CookieModel, allowed: str) -> str | None:
+    """Pop the pending cookie op; run it when it equals ``allowed``; return the popped op."""
+    op = st.session_state.pop(COOKIE_PENDING_KEY, None)
+    if op != allowed:
+        return op
+    if op == "set":
+        cookie.set_cookie()
+    elif op == "delete":
+        cookie.delete_cookie()
+    _log.debug("auth_cookie_op op=%s", op)
+    return op
+
+
 def _sign_out(cookie: CookieModel, cookie_name: str) -> NoReturn:
     """Clear the session, delete a sent cookie once, show the login form and stop."""
     st.session_state.pop(SESSION_USER_KEY, None)
@@ -238,9 +255,12 @@ def _sign_out(cookie: CookieModel, cookie_name: str) -> NoReturn:
     reset_current_tenant()
     reset_principal()
     # The request cookies stay stale until the browser reloads. The logout flag
-    # makes the cookie unread from now on, so the delete runs only once and never
-    # in the same rerun as the set_cookie of a new login.
-    if not st.session_state[LOGOUT_KEY] and _cookie_sent(cookie_name):
+    # makes the cookie unread from now on, so the delete runs only once. A pending
+    # "set" (rejected claim) is popped and dropped here.
+    op = _run_pending_cookie_op(cookie, "delete")
+    if op == "delete":
+        st.session_state[LOGOUT_KEY] = True
+    elif op is None and not st.session_state[LOGOUT_KEY] and _cookie_sent(cookie_name):
         cookie.delete_cookie()
         st.session_state[LOGOUT_KEY] = True
     login_form(cookie)
@@ -260,6 +280,7 @@ def require_auth() -> dict[str, Any]:
     st.session_state[SESSION_USER_KEY] = user
     set_current_tenant(user["tenant_id"])
     set_principal(RequestPrincipal(email=user["email"], role=user["role"]))
+    _run_pending_cookie_op(cookie, "set")
     logout_button(cookie)
     return user
 
@@ -296,7 +317,7 @@ def logout_button(cookie: CookieModel) -> None:
     st.session_state[LOGOUT_KEY] = True
     reset_current_tenant()
     reset_principal()
-    cookie.delete_cookie()
+    st.session_state[COOKIE_PENDING_KEY] = "delete"
     if not revoked:
         st.session_state[LOGOUT_WARNING_KEY] = True
     st.rerun()
