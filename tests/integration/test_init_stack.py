@@ -16,12 +16,22 @@ from factories.bootstrap import FakeBucket, FakeSettings
 from factories.db_probe import can_connect
 from factories.scratch_db import tenant_sql
 
+from bootstrap import init_stack
 from bootstrap.init_stack import run
 from config.settings import get_settings
 from core.security import ADMIN, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _no_procedure_seed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Skip the procedures step: it would leave seed rows in the shared database.
+
+    The step is covered on a scratch database in ``test_init_procedures.py``.
+    """
+    monkeypatch.setattr(init_stack, "ensure_procedures", lambda store, directory: "exists")
 
 
 @pytest.fixture

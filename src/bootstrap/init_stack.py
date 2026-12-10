@@ -1,6 +1,6 @@
 """Init program: bring a fresh stack to a known state.
 
-Steps run in order: schema, bucket, tenant, admin. Each step checks state
+Steps run in order: schema, bucket, tenant, admin, procedures. Each step checks state
 first, so a second run creates nothing. Existing data is never changed.
 
 The schema step runs ``alembic upgrade head`` with the owner URL
@@ -8,8 +8,12 @@ The schema step runs ``alembic upgrade head`` with the owner URL
 RLS fails closed, so the tenant and admin steps run in the ``INIT_TENANT_ID``
 tenant context. The admin is found through ``auth_lookup_user``.
 
+The procedures step loads the starter procedures from ``data/procedures`` as
+``system:seed``. Procedure tables are shared (no RLS), so it sets no tenant.
+
 Exit codes: 0 done, 2 invalid configuration, 3 Postgres or S3 unreachable
-after retries, 4 a step failed. Logs never hold secrets or URLs.
+after retries, 4 a step failed (a ``SeedError`` too). Logs never hold secrets
+or URLs.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -30,6 +35,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from config.settings import get_settings
+from core.procedures import ProcedureRepository, ProcedureService, seed
 from core.security import ADMIN, tenant_context
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from plugins.relational_db.postgres import PostgreSQLStore
@@ -44,6 +50,7 @@ PG_DOWN: Transient = (OperationalError,)
 S3_DOWN: Transient = (urllib3.exceptions.HTTPError, ServerError)
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
+PROCEDURES_DIR = Path(__file__).resolve().parents[2] / "data" / "procedures"
 
 Result = Literal["created", "exists"]
 Sleep = Callable[[float], None]
@@ -161,6 +168,14 @@ class Store(Protocol):
         self, *, email: str, password: str, role: str, tenant_id: str, name: str = ""
     ) -> dict[str, Any]:
         """Create a user and return it."""
+        ...
+
+    def procedure_repository(self) -> ProcedureRepository:
+        """Return a procedure repository on the app role engine.
+
+        Raises what ``initialize`` raises (``SchemaNotAtHeadError``, ``ValueError``,
+        ``SQLAlchemyError``).
+        """
         ...
 
 
@@ -290,6 +305,15 @@ def ensure_admin(store: Store, s: InitSettings) -> Result:
     return "created"
 
 
+def ensure_procedures(store: Store, directory: Path) -> Result:
+    """Load the starter procedures; "created" if any revision was written."""
+    today = date.today()
+    service = ProcedureService(store.procedure_repository(), today=lambda: today)
+    report = seed(directory, service, today)
+    _log.info("step=procedures skipped=%d", report.skipped)
+    return "created" if any(r.changed for r in report.results) else "exists"
+
+
 def _in_tenant(tenant_id: str, step: Callable[[], Result]) -> Callable[[], Result]:
     """Wrap *step* so that it runs in the *tenant_id* tenant context."""
 
@@ -337,6 +361,7 @@ def run(
     revision: Callable[[], str | None] | None = None,
     upgrade: Upgrade = alembic_upgrade,
     sleep: Sleep = time.sleep,
+    procedures_dir: Path | None = None,
 ) -> int:
     """Run every step in order and return the exit code."""
     if problems := validate_config(settings):
@@ -345,6 +370,7 @@ def run(
     s3 = client if client is not None else s3_client(settings)
     current = revision or (lambda: db_revision(settings.postgres_owner_url))
     tenant = settings.init_tenant_id
+    seed_dir = procedures_dir if procedures_dir is not None else PROCEDURES_DIR
     steps: tuple[tuple[str, Callable[[], Result], Transient], ...] = (
         (
             "schema",
@@ -358,6 +384,7 @@ def run(
             PG_DOWN,
         ),
         ("admin", _in_tenant(tenant, lambda: ensure_admin(store, settings)), PG_DOWN),
+        ("procedures", lambda: ensure_procedures(store, seed_dir), PG_DOWN),
     )
     for name, step, transient in steps:
         if code := _run_step(name, step, transient, sleep):

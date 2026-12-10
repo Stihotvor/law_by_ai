@@ -15,7 +15,7 @@ COMPOSE="docker compose -f docker/docker-compose.yml"
 | `postgres` | Stores tenants, users and documents. |
 | `redis` | Holds the Celery task queue. It runs Valkey and keeps no data on disk. A restart discards queued tasks and results. |
 | `s3` | Stores document files (S3 API, SeaweedFS). |
-| `init` | Runs once on each start. It prepares the schema, the bucket, the tenant and the first admin. |
+| `init` | Runs once on each start. It prepares the schema, the bucket, the tenant, the first admin and the starter procedures. |
 | `app` | Serves the Streamlit web UI. |
 | `celery-worker` | Runs background tasks, such as document fetch and OCR. |
 | `test` | Runs the full test suite. It starts only with `--profile test`. |
@@ -39,7 +39,7 @@ COMPOSE="docker compose -f docker/docker-compose.yml"
 
 4. Open the app on `http://127.0.0.1:8501`.
 
-Init creates the schema, the bucket, the tenant and the first admin. It runs again on each `up`. A second run changes nothing.
+Init creates the schema, the bucket, the tenant, the first admin and the starter procedures (step `procedures`, last). It skips a procedure that an admin uploaded later. It runs again on each `up`. A second run changes nothing.
 
 The S3 service has no published port. Only the services on the backend network can reach it.
 
