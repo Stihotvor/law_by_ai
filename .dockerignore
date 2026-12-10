@@ -19,3 +19,4 @@ htmlcov
 .env
 docker/.env
 .claude
+test-results

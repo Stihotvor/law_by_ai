@@ -63,3 +63,25 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 USER appuser
 CMD ["pytest"]
+
+# ---------- e2e target (browser tests) ----------
+# Dependencies and Chromium first, the source last: a code change then reuses
+# the Chromium layer (about 1.3 GB) instead of building a new one. Needs network
+# at build time.
+FROM base AS e2e
+COPY --from=uv /uv /uv/bin/uv
+ENV PATH="/uv/bin:$PATH" \
+    UV_LINK_MODE=copy \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-install-project --extra dev --extra e2e
+# The Playwright Node driver needs libatomic1 before it can install the other deps.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && /app/.venv/bin/playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright \
+    && rm -rf /var/lib/apt/lists/*
+COPY --chown=appuser:appuser . /app
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --extra dev --extra e2e
+USER appuser

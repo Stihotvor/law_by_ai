@@ -1,0 +1,46 @@
+services:
+  app:
+    ports: !reset []
+    # Third-party credentials from the shared settings file never reach the e2e app.
+    environment:
+      LLM_API_KEY: ""
+      EMBEDDING_API_KEY: ""
+      QDRANT_API_KEY: ""
+      MISTRAL_API_KEY: ""
+      TAVILY_API_KEY: ""
+    # Chromium forces https for the host "app": ".app" is an HSTS-preloaded TLD.
+    # The browser uses this alias instead.
+    networks: !override
+      backend: {aliases: [lawbyai-app]}
+      edge: {}
+  e2e:
+    build: {context: .., dockerfile: docker/Dockerfile, target: e2e}
+    image: law-by-ai:e2e
+    networks: [backend]
+    depends_on: {app: {condition: service_healthy}}
+    user: "${E2E_UID:?run scripts/e2e.sh}:${E2E_GID:?run scripts/e2e.sh}"
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    shm_size: 1gb
+    cpus: 1.0
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    pids_limit: 300
+    tmpfs: [/tmp]
+    volumes: ["../test-results:/app/test-results"]
+    environment:
+      E2E_BASE_URL: http://lawbyai-app:${APP_PORT:-8501}
+      HOME: /tmp
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER missing in docker/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB missing in docker/.env}
+      LAWBYAI_APP_PASSWORD: ${LAWBYAI_APP_PASSWORD:?run scripts/e2e.sh}
+      INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:?INIT_ADMIN_EMAIL missing in docker/.env}
+      INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:?run scripts/e2e.sh}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/e2e.sh}
+      AUTH_COOKIE_NAME:
+    # pytest-playwright deletes and re-creates --output. Use a subfolder: the
+    # mount point itself cannot be removed on a read-only root.
+    command: ["pytest", "-m", "e2e", "tests/e2e", "--tracing", "retain-on-failure", "--screenshot", "only-on-failure", "--output", "test-results/run", "-p", "no:cacheprovider"]

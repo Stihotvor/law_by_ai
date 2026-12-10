@@ -1,0 +1,101 @@
+"""Fixtures for the browser auth smoke tests."""
+
+import os
+import secrets
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterator
+from typing import Any
+from urllib.parse import urlparse
+from uuid import uuid4
+
+import pytest
+
+from core.security import tenant_context
+from plugins.relational_db.postgres import PostgreSQLStore
+
+READY_TIMEOUT_S = 120
+
+
+def _healthy(url: str) -> bool:
+    if urlparse(url).scheme not in ("http", "https"):
+        raise ValueError(f"E2E_BASE_URL must use http or https: {url!r}")
+    try:
+        # scheme validated above (http/https only)
+        with urllib.request.urlopen(f"{url}/_stcore/health", timeout=5) as resp:  # noqa: S310
+            return bool(resp.status == 200)
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def stack_url() -> str:
+    url = os.environ.get("E2E_BASE_URL", "").rstrip("/")
+    if not url:
+        pytest.fail("stack not ready: E2E_BASE_URL is not set", pytrace=False)
+    deadline = time.monotonic() + READY_TIMEOUT_S
+    while time.monotonic() < deadline:
+        if _healthy(url):
+            return url
+        threading.Event().wait(2.0)
+    pytest.fail(
+        f"stack not ready: {url}/_stcore/health did not answer in {READY_TIMEOUT_S} s",
+        pytrace=False,
+    )
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args: dict[str, Any], stack_url: str) -> dict[str, Any]:
+    return {**browser_context_args, "base_url": stack_url}
+
+
+@pytest.fixture(scope="session")
+def admin_credentials() -> tuple[str, str]:
+    return os.environ["INIT_ADMIN_EMAIL"], os.environ["INIT_ADMIN_PASSWORD"]
+
+
+@pytest.fixture(scope="session")
+def store() -> Iterator[PostgreSQLStore]:
+    db = PostgreSQLStore()
+    yield db
+    db.close()
+
+
+@pytest.fixture(scope="session")
+def admin(store: PostgreSQLStore, admin_credentials: tuple[str, str]) -> dict[str, Any]:
+    user = store.get_login_user(admin_credentials[0])
+    assert user is not None, "admin user not found"
+    return dict(user)
+
+
+@pytest.fixture
+def make_user(store: PostgreSQLStore, admin: dict[str, Any]) -> Callable[[str], tuple[str, str]]:
+    def _make(role: str) -> tuple[str, str]:
+        email = f"e2e-{role}-{uuid4().hex[:8]}@example.com"
+        password = secrets.token_urlsafe(16)
+        with tenant_context(str(admin["tenant_id"])):
+            store.create_user(
+                email=email,
+                password=password,
+                role=role,
+                tenant_id=admin["tenant_id"],
+            )
+        return email, password
+
+    return _make
+
+
+@pytest.fixture
+def bump_session_version(store: PostgreSQLStore, admin: dict[str, Any]) -> Callable[[str], None]:
+    def _bump(email: str) -> None:
+        before = store.get_login_user(email)
+        assert before is not None
+        with tenant_context(str(admin["tenant_id"])):
+            store.bump_session_version(before["id"])
+        after = store.get_login_user(email)
+        assert after is not None
+        assert after["session_version"] == before["session_version"] + 1
+
+    return _bump
