@@ -109,3 +109,21 @@ def test_bad_file_writes_nothing(migrated_db: ScratchDb, tmp_path: Path) -> None
     assert _load().main([str(tmp_path)]) != 0
     assert _rows(migrated_db.app_url, PROCEDURES_SQL) == []
     assert _rows(migrated_db.app_url, REVISIONS_SQL) == []
+
+
+def test_script_prints_the_skipped_count(
+    migrated_db: ScratchDb, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Scenario: script prints the skipped count."""
+    module = _load()
+    assert module.main([str(DATA_DIR)]) == 0
+    capsys.readouterr()
+    _rows(
+        migrated_db.owner_url,
+        "UPDATE procedure_revision SET actor = 'admin@example' WHERE procedure_id = "
+        "(SELECT id FROM procedure WHERE slug = 'pesel') RETURNING id",
+    )
+    assert module.main([str(DATA_DIR)]) == 0
+    out = capsys.readouterr().out
+    assert "skipped=1" in out
+    assert "pesel" not in out

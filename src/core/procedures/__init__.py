@@ -14,11 +14,13 @@ from .models import (
 )
 from .parse import MAX_YAML_BYTES, parse_procedure_yaml
 from .ports import ProcedureRepository
+from .seed import SEED_PRINCIPAL, SeedError, SeedReport, seed
 from .service import ProcedureService
 
 __all__ = [
     "MAX_YAML_BYTES",
     "SCHEMA_VERSION",
+    "SEED_PRINCIPAL",
     "ImportResult",
     "Procedure",
     "ProcedureRepository",
@@ -27,6 +29,9 @@ __all__ = [
     "ProcedureSummary",
     "ProcedureValidationError",
     "RevisionInfo",
+    "SeedError",
+    "SeedReport",
     "Step",
     "parse_procedure_yaml",
+    "seed",
 ]

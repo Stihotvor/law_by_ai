@@ -18,76 +18,10 @@ from pathlib import Path
 from sqlalchemy import Engine, create_engine
 
 from config.settings import get_settings
-from core.procedures import (
-    ImportResult,
-    ProcedureService,
-    ProcedureStoreError,
-    ProcedureValidationError,
-    parse_procedure_yaml,
-)
-from core.security import ADMIN, RequestPrincipal, principal_context
+from core.procedures import ProcedureService, SeedError, seed
 from plugins.relational_db.procedures import PostgresProcedureRepository
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "procedures"
-SEED_PRINCIPAL = RequestPrincipal(email="system:seed", role=ADMIN)
-
-
-class SeedError(Exception):
-    """The seed stopped. The message names the file or files."""
-
-
-_READ_ERRORS = (OSError, UnicodeDecodeError)
-
-
-def _read(path: Path) -> str:
-    """Return the UTF-8 text of *path*; raise ``SeedError`` naming the file if unreadable."""
-    try:
-        return path.read_text(encoding="utf-8")
-    except _READ_ERRORS as exc:
-        raise SeedError(f"cannot read {path.name}: {type(exc).__name__}") from exc
-
-
-def _check(files: Sequence[Path], today: date) -> None:
-    """Parse every file; raise ``SeedError`` naming each bad file and each duplicate slug."""
-    problems: list[str] = []
-    owners: dict[str, str] = {}
-    for path in files:
-        try:
-            slug = parse_procedure_yaml(_read(path), today, source=path.name).slug
-        except (SeedError, ProcedureValidationError) as exc:
-            problems.append(str(exc))
-            continue
-        first = owners.setdefault(slug, path.name)
-        if first != path.name:
-            problems.append(f"duplicate slug {slug} in {first} and {path.name}")
-    if problems:
-        raise SeedError("seed stopped, nothing written: " + "; ".join(problems))
-
-
-def _import(path: Path, service: ProcedureService) -> ImportResult:
-    """Import one file; raise ``SeedError`` naming the file on any failure."""
-    text = _read(path)
-    try:
-        return service.import_procedure(text, source=path.name)
-    except (ProcedureValidationError, ProcedureStoreError) as exc:
-        raise SeedError(f"seed failed in {path.name}: {exc}") from exc
-
-
-def seed(directory: Path, service: ProcedureService, today: date) -> list[ImportResult]:
-    """Check all YAML files in *directory*, then import each one as ``system:seed``.
-
-    The check uses *today*; build *service* with the same ``today`` (see ``main``).
-
-    Raises:
-        SeedError: no file, a bad file or a duplicate slug (nothing written),
-            or a store failure (names the file).
-    """
-    files = sorted(directory.glob("*.yaml"))
-    if not files:
-        raise SeedError(f"no *.yaml files in {directory}")
-    _check(files, today)
-    with principal_context(SEED_PRINCIPAL):
-        return [_import(path, service) for path in files]
 
 
 def build_engine() -> Engine:
@@ -105,14 +39,15 @@ def main(argv: Sequence[str]) -> int:
     today = date.today()
     engine = build_engine()
     try:
-        results = seed(directory, build_service(engine, today), today)
+        report = seed(directory, build_service(engine, today), today)
     except SeedError as exc:
         print(exc, file=sys.stderr)
         return 1
     finally:
         engine.dispose()
-    for result in results:
+    for result in report.results:
         print(f"{result.slug} revision={result.revision} changed={result.changed}")
+    print(f"skipped={report.skipped}")
     return 0
 
 
