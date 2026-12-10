@@ -1,6 +1,6 @@
 # Brief: procedures reader page and init seed
 
-Size: M (no new service, no data model change, one new module, two edited entry points, one edited page).
+Scope: no new service, no data model change, one new module, two edited entry points, one edited page.
 
 ## Overview
 A fresh stack has no procedures, and users have no page to read them. The seed code exists, but only in `scripts/seed_db.py`, which is not in the runtime image. The Procedures page is admin-only and shows only an upload form.

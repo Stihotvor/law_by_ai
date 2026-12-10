@@ -13,7 +13,7 @@ the auth checks of this rerun.
 from __future__ import annotations
 
 import logging
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
@@ -165,7 +165,7 @@ def _show_table(summaries: list[ProcedureSummary]) -> None:
 
 def _show_source(url: str) -> None:
     """Link an ``https`` URL; show any other value as plain text."""
-    if url.startswith("https://"):
+    if urlparse(url).scheme.lower() == "https":
         st.markdown(f"[Source]({quote(url, safe=':/?#[]@!$&*+,;=%~-._')})")
     else:
         st.text(f"Source: {url}")
@@ -194,7 +194,7 @@ def _show_detail(service: ProcedureService, slug: str) -> None:
 
 
 def _select_slug(summaries: list[ProcedureSummary]) -> str:
-    titles = {p.slug: p.title for p in summaries}
+    titles = {p.slug: f"{p.title} ({p.slug})" for p in summaries}
     return str(
         st.selectbox("Procedure", list(titles), format_func=titles.__getitem__, key=_SLUG_KEY)
     )

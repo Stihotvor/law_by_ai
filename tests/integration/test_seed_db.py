@@ -65,8 +65,8 @@ def migrated_db(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[
         monkeypatch.setenv("POSTGRES_URL", db.app_url)
         monkeypatch.setenv("POSTGRES_OWNER_URL", db.owner_url)
         get_settings.cache_clear()
-        command.upgrade(_alembic_config(), "head")
         try:
+            command.upgrade(_alembic_config(), "head")
             yield db
         finally:
             get_settings.cache_clear()

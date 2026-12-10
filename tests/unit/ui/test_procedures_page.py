@@ -517,3 +517,25 @@ def test_upload_refreshes_the_table(repo: SavingRepository) -> None:
     at.run()
     assert any("pesel: revision" in str(s.value) for s in at.success)
     assert any("PESEL numbers" in t for t in at.dataframe[0].value["Title"].tolist())
+
+
+def test_uppercase_https_scheme_is_a_link(repo: SavingRepository) -> None:
+    slug = "pesel"
+    step = repo.items[slug].steps[0]
+    url = "HTTPS://example.pl/x"
+    repo.items[slug] = repo.items[slug].model_copy(
+        update={"steps": (step.model_copy(update={"source_url": url}), *repo.items[slug].steps[1:])}
+    )
+    at = _page("user")
+    if str(at.selectbox[0].value) != slug:
+        at.selectbox[0].select(slug)
+        at.run()
+    assert any("[Source](HTTPS://example.pl/x)" in str(m.value) for m in at.markdown)
+
+
+def test_same_title_gets_distinct_labels(repo: SavingRepository) -> None:
+    repo.items["pesel-2"] = repo.items["pesel"].model_copy(update={"slug": "pesel-2"})
+    at = _page("user")
+    labels = [str(o) for o in at.selectbox[0].options]
+    assert len(set(labels)) == len(labels)
+    assert any(label.endswith("(pesel-2)") for label in labels)

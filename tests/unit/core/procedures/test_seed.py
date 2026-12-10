@@ -217,29 +217,15 @@ def test_unreadable_file_is_named_in_the_check(tmp_path: Path) -> None:
     assert "latin.yaml" in str(info.value)
 
 
-def _skip_check(module: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(seed_module, "_check", lambda files, today: {f: f.stem for f in files})
-
-
-@pytest.mark.parametrize(
-    ("name", "content"),
-    [("folder.yaml", None), ("latin.yaml", b"title: \xff\n"), ("bad.yaml", b"slug: [")],
-    ids=["os-error", "decode-error", "validation-error"],
-)
-def test_import_step_names_the_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, content: bytes | None
-) -> None:
-    """A file that changes or vanishes after the check stops the seed with its name."""
-    path = tmp_path / name
-    if content is None:
-        path.mkdir()
-    else:
-        path.write_bytes(content)
-    module = _load()
-    _skip_check(module, monkeypatch)
-    with pytest.raises(module.SeedError) as info:
-        module.seed(tmp_path, _service(FakeRepository()), TODAY)
-    assert name in str(info.value)
+def test_import_step_names_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A checked text the service rejects stops the seed with the file name."""
+    (tmp_path / "bad.yaml").write_text("slug: [", encoding="utf-8")
+    monkeypatch.setattr(
+        seed_module, "_check", lambda files, today: {f: (f.stem, "slug: [") for f in files}
+    )
+    with pytest.raises(seed_module.SeedError) as info:
+        seed_module.seed(tmp_path, _service(FakeRepository()), TODAY)
+    assert "bad.yaml" in str(info.value)
 
 
 # --- guard and store errors ---------------------------------------------------------
@@ -416,3 +402,20 @@ def test_run_order_doc_migrate_before_seed() -> None:
     assert "seed" in section
     assert section.index("migrate") < section.index("seed")
     assert section.index("alembic upgrade head") < section.index("scripts/seed_db.py")
+
+
+def test_import_uses_the_text_that_was_checked(tmp_path: Path) -> None:
+    """A file changed after the check must not import a different slug."""
+    (tmp_path / "a.yaml").write_text(_yaml("alpha"), encoding="utf-8")
+    repo = FakeRepository()
+    original = seed_module._check
+
+    def check_then_change(files: list[Path], today: date) -> object:
+        result = original(files, today)
+        files[0].write_text(_yaml("beta"), encoding="utf-8")
+        return result
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(seed_module, "_check", check_then_change)
+        report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert [r.slug for r in report.results] == ["alpha"]

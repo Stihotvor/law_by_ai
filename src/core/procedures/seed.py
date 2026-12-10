@@ -43,18 +43,19 @@ def _read(path: Path) -> str:
         raise SeedError(f"cannot read {path.name}: {type(exc).__name__}") from exc
 
 
-def _check(files: Sequence[Path], today: date) -> dict[Path, str]:
-    """Parse every file; return file to slug. Raise ``SeedError`` naming each bad file."""
+def _check(files: Sequence[Path], today: date) -> dict[Path, tuple[str, str]]:
+    """Parse every file; return file to (slug, checked text). Raise ``SeedError`` on bad files."""
     problems: list[str] = []
     owners: dict[str, str] = {}
-    slugs: dict[Path, str] = {}
+    slugs: dict[Path, tuple[str, str]] = {}
     for path in files:
         try:
-            slug = parse_procedure_yaml(_read(path), today, source=path.name).slug
+            text = _read(path)
+            slug = parse_procedure_yaml(text, today, source=path.name).slug
         except (SeedError, ProcedureValidationError) as exc:
             problems.append(str(exc))
             continue
-        slugs[path] = slug
+        slugs[path] = (slug, text)
         first = owners.setdefault(slug, path.name)
         if first != path.name:
             problems.append(f"duplicate slug {slug} in {first} and {path.name}")
@@ -63,9 +64,8 @@ def _check(files: Sequence[Path], today: date) -> dict[Path, str]:
     return slugs
 
 
-def _import(path: Path, service: ProcedureService) -> ImportResult:
-    """Import one file; raise ``SeedError`` naming the file on any failure."""
-    text = _read(path)
+def _import(path: Path, text: str, service: ProcedureService) -> ImportResult:
+    """Import the checked *text* of one file; raise ``SeedError`` naming it on failure."""
     try:
         return service.import_procedure(text, source=path.name)
     except (ProcedureValidationError, ProcedureStoreError) as exc:
@@ -99,8 +99,9 @@ def seed(directory: Path, service: ProcedureService, today: date) -> SeedReport:
     skipped = 0
     with principal_context(SEED_PRINCIPAL):
         for path in files:
-            if _admin_owns(path, slugs[path], service):
+            slug, text = slugs[path]
+            if _admin_owns(path, slug, service):
                 skipped += 1
                 continue
-            results.append(_import(path, service))
+            results.append(_import(path, text, service))
     return SeedReport(results=tuple(results), skipped=skipped)
