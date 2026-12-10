@@ -114,6 +114,22 @@ uv run python scripts/mutation_score.py
   docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml down -v
   ```
 
+### Browser smoke tests (e2e)
+
+Run the browser smoke suite on demand from the repo root:
+
+```bash
+scripts/e2e.sh
+```
+
+- It needs Docker and `docker/.env` (copy of `docker/.env.example`). The first run needs network to build the image.
+- Cost (measured 2026-12-10): the `law-by-ai:e2e` image is about 2.1 GB, 1.25 GB more than `law-by-ai:test`. One run takes about 4-6 minutes with the image build, and the six flows take about 35 s.
+- The script uses its own Compose project, `law-by-ai-e2e`. It generates the secrets in the shell and removes the stack with `down -v` on exit. The dev stack is not touched.
+- A host lock allows only one run at a time.
+- Results go to `test-results/` (gitignored). On failure it holds a trace zip and a screenshot.
+- Exit codes: 0 pass. 1 to 5 pytest result. 2 `docker/.env` missing. 3 build failed. 4 stack unhealthy (app logs are printed). 6 another run is active. 130 interrupted.
+- CI does not run this suite. No CI job exists for it.
+
 ## Design gate for cross-module issues
 
 An issue crosses a module boundary when its code in one module calls another

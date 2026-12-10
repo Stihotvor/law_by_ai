@@ -58,6 +58,7 @@ The MVP planning date is 2027-02-28. Rerank is local (Cohere dropped), and an ev
 - Merge only after every check is complete. `integration-test` is not a required check, so `gh pr merge --auto` can merge before it ends.
 - Each Celery task has at least one integration test with production collaborators. Mock only the network edge.
 - Quality gate before a task is done: ruff check, ruff format --check, pyright, pytest.
+- Browser smoke tests run on demand, not in CI. Run `scripts/e2e.sh` before a task is done when the change touches `src/ui/` or `src/core/security/`. See the "Browser smoke tests (e2e)" section of CONTRIBUTING.md.
 - The module logger is `_log = logging.getLogger(__name__)`, directly after the imports. A limit constant has a short comment that says why, and names the DB CHECK or column it must match (see CONTRIBUTING.md).
 - Coverage commands and gates: see the "Coverage and mutation gates" section of CONTRIBUTING.md.
 - Mutation testing (blocking in CI via scripts/mutation_score.py, runs in CI only, not in pre-commit): see the same CONTRIBUTING.md section.
