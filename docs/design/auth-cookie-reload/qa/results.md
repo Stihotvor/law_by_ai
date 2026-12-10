@@ -41,13 +41,13 @@ Test files are in /home/yevhend/claude-projects/law_by_ai/tests/unit/ui/. One te
 | QA-020 | pass | test_rejected_claim_drops_a_pending_set |
 | QA-021 | pass | test_wrong_password_or_unknown_email_shows_one_generic_error[nobody@x.com] (jar empty) |
 | QA-022 | pass | test_qa_022_repeated_submit_writes_the_cookie_once (new); real double click not tried in browser |
-| QA-023 | partial | unit suite passes (140 of 140); ruff, pyright, coverage and mutation gates not run here |
-| QA-024 | not-automated | integration and Docker tests are run by the main session |
+| QA-023 | pass | ruff check, ruff format --check, pyright, 3168 unit tests and diff-cover (100% of changed lines) pass; the mutation gate is scoped to `src/agents` and does not cover this change |
+| QA-024 | pass | full Docker suite: 3528 passed, 5 skipped (see "Docker integration suite" below) |
 | QA-025 | partial | T2 scenario 1 (Home then /users) showed no lost cookie; no unit audit of every page for a rerun on the first plain load |
 | QA-026 | pass | test_logout_clears_locally_and_warns_when_bump_fails |
 | QA-027 | pass | test_pending_cookie_op_log_holds_no_secret |
 
-Counts: pass 18, partial 6, fail 1, not-automated 2.
+Counts: pass 21, partial 5, fail 0, not-automated 1 (total 27).
 
 ## Review (sdlc-review, 2026-12-10)
 Verdict: PASS. Gate: ruff, format, pyright, 140 UI tests pass. Structure: clean. Security (OWASP pass on auth): none. Performance: none.
