@@ -105,12 +105,12 @@
 - When the following runs complete
 - Then no single run holds both a write and a delete, and the final state has the cookie set
 
-### QA-016 Expiry 0 writes no cookie
+### QA-016 Expiry 0 is rejected at startup
 - Covers: Edge Case 5
 - Type: edge
-- Given AUTH_COOKIE_EXPIRY_DAYS is 0 and anna@example.com logs in on Chromium
-- When the user presses F5
-- Then no auth cookie exists and the login form shows
+- Given AUTH_COOKIE_EXPIRY_DAYS is 0
+- When the app starts
+- Then the settings check fails before navigation, and no page renders
 
 ### QA-017 Browser blocks cookies
 - Covers: Failure Mode 1

@@ -16,7 +16,7 @@
 - The user logs out and logs in again in the same session: the new `set_cookie` must not run in the same run as the delete from logout.
 - The browser sends an old cookie with a stale `session_version`: `require_auth` rejects it and shows the login form.
 - The user opens a second tab after login: the cookie signs in the new session.
-- `AUTH_COOKIE_EXPIRY_DAYS` is 0: `CookieModel.set_cookie` writes no cookie. A reload then shows the login form. This is the expected behaviour.
+- `AUTH_COOKIE_EXPIRY_DAYS` is 0: the settings reject it at startup, before any page renders (existing rule, unchanged). No cookieless login mode exists.
 
 ## Failure Modes
 - The browser blocks the cookie: the user stays signed in for the current session only, and a reload shows the login form. No error is shown, and no auth rule is relaxed.

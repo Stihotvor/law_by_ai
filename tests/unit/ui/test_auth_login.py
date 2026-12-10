@@ -127,6 +127,26 @@ def test_next_run_writes_the_cookie_once_without_a_rerun(fake_st: MagicMock) -> 
     fake_st.switch_page.assert_not_called()
 
 
+def test_qa_022_repeated_submit_writes_the_cookie_once(fake_st: MagicMock) -> None:
+    first = _submit(fake_st)
+    second = _submit(fake_st)
+    assert first == [[[], "set"]]
+    assert second == [[[], "set"]]
+    fake_st.session_state["auth_cookie_pending"] = "set"
+    cookie = MagicMock()
+    user = {"id": "u-1", "tenant_id": "t-1", "email": "a@x.com", "name": "A", "role": "admin"}
+    with (
+        patch.object(auth, "get_settings", MagicMock()),
+        patch.object(auth, "CookieModel", lambda *a: cookie),
+        patch.object(auth, "_session_user", lambda c: user),
+        patch.object(auth, "logout_button"),
+    ):
+        assert auth.require_auth() == user
+    cookie.set_cookie.assert_called_once_with()
+    fake_st.rerun.assert_called()  # only the two login runs rerun
+    assert fake_st.rerun.call_count == 2
+
+
 def test_failed_login_writes_no_cookie(fake_st: MagicMock) -> None:
     cookie = MagicMock()
     fake_st.form_submit_button.return_value = True
