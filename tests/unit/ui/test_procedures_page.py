@@ -494,6 +494,21 @@ def test_markdown_and_html_stay_plain(repo: SavingRepository) -> None:
     assert not any("evil" in str(m.value) for m in at.markdown)
 
 
+def test_qa_019_non_https_link_is_not_a_link(repo: SavingRepository) -> None:
+    slug = "pesel"
+    step = repo.items[slug].steps[0]
+    bad = step.model_copy(update={"source_url": "http://example.pl/x"})
+    repo.items[slug] = repo.items[slug].model_copy(
+        update={"steps": (bad, *repo.items[slug].steps[1:])}
+    )
+    at = _page("user")
+    if str(at.selectbox[0].value) != slug:
+        at.selectbox[0].select(slug)
+        at.run()
+    assert not any("](http://example.pl/x" in str(m.value) for m in at.markdown)
+    assert not any("<a " in str(m.value) for m in at.markdown)
+
+
 def test_upload_refreshes_the_table(repo: SavingRepository) -> None:
     changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
     at = _page("admin")

@@ -242,6 +242,13 @@ def test_error_message_holds_no_content() -> None:
     assert "bad-step" in str(error)
 
 
+def test_qa_039_summary_without_revision_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        ProcedureSummary(  # type: ignore[call-arg]
+            slug="pesel", title="PESEL", updated_at=datetime(2026, 12, 10, tzinfo=UTC)
+        )
+
+
 def test_store_error_is_an_exception() -> None:
     assert issubclass(ProcedureStoreError, Exception)
     assert not issubclass(ProcedureStoreError, ProcedureValidationError)

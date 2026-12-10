@@ -44,6 +44,28 @@ def _count(url: str, table: str) -> int:
         engine.dispose()
 
 
+def test_qa_014_first_revisions_are_system_seed_via_app_role(scratch: ScratchDb) -> None:
+    """Check that init writes revisions as system:seed and the app role holds no owner rights."""
+    settings = FakeSettings(postgres_url=scratch.app_url, postgres_owner_url=scratch.owner_url)
+    store = PostgreSQLStore()
+    try:
+        assert run(settings, store, FakeBucket()) == 0
+    finally:
+        store.close()
+    engine = create_engine(scratch.app_url, future=True)
+    try:
+        with engine.connect() as conn:
+            actors = conn.execute(text("SELECT actor FROM procedure_revision")).scalars().all()
+            user = conn.execute(text("SELECT current_user")).scalar_one()
+            owns = conn.execute(
+                text("SELECT tableowner FROM pg_tables WHERE tablename = 'procedure'")
+            ).scalar_one()
+    finally:
+        engine.dispose()
+    assert actors == ["system:seed"] * 3
+    assert user != owns
+
+
 def test_run_twice_keeps_three_procedures_and_revisions(scratch: ScratchDb) -> None:
     """Check that two init runs leave 3 procedures and 3 revisions."""
     settings = FakeSettings(postgres_url=scratch.app_url, postgres_owner_url=scratch.owner_url)

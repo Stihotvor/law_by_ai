@@ -138,6 +138,49 @@ def test_default_directory_is_procedures_dir(monkeypatch: pytest.MonkeyPatch) ->
     assert seen == [PROCEDURES_DIR]
 
 
+def test_qa_010_failure_mid_seed_then_rerun_completes(tmp_path: Path) -> None:
+    store = SeedStore()
+    directory = seed_copy(tmp_path)
+    repo = store.procedures
+    real_save = repo.save
+    calls: list[str] = []
+
+    def flaky(procedure, actor):  # type: ignore[no-untyped-def]
+        calls.append(procedure.slug)
+        if len(calls) == 2:
+            raise ProcedureStoreError("db")
+        return real_save(procedure, actor)
+
+    repo.save = flaky  # type: ignore[method-assign]
+    assert go(store, directory) == 4
+    assert len(repo.procedures) == 1
+    repo.save = real_save  # type: ignore[method-assign]
+    assert go(store, directory) == 0
+    assert set(repo.procedures) == {"pesel", "residence-card", "tax-id"}
+    assert all(len(h) == 1 for h in repo.revisions.values())
+
+
+def test_qa_011_log_holds_no_note_or_url(caplog: pytest.LogCaptureFixture, tmp_path: Path) -> None:
+    directory = seed_copy(tmp_path)
+    path = directory / "pesel.yaml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "verify_with_office: ", "verify_with_office: SECRET-NOTE-123 ", 1
+        ),
+        encoding="utf-8",
+    )
+    store = SeedStore()
+    store.procedures.error = ProcedureStoreError("SECRET-NOTE-123 https://x.example/y")
+    assert go(store, directory) == 4
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "SECRET-NOTE-123" not in text
+    assert "http" not in text
+
+
+def test_qa_012_seed_folder_has_three_yaml_files() -> None:
+    assert len(list(PROCEDURES_DIR.glob("*.yaml"))) == 3
+
+
 def test_image_copies_procedures_in_runtime_stage() -> None:
     stages = re.split(r"(?im)^FROM\s", DOCKERFILE.read_text(encoding="utf-8"))
     runtime = next(s for s in stages if re.match(r"\S+\s+AS\s+runtime\b", s, re.I))
