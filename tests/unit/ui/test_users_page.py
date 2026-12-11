@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import streamlit as st
-from fakes.valkey import FakeRedis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
@@ -25,12 +25,13 @@ from streamlit.util import calc_hash
 from core.security import PrincipalRequiredError
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
+    MAX_NAME_CHARS,
+    PASSWORD_RULE,
     LastAdminError,
     SelfDeactivationError,
     UserCreateRefusedError,
     UserNotFoundError,
     UserRecord,
-    UserService,
 )
 
 SRC = Path(__file__).resolve().parents[3] / "src"
@@ -46,6 +47,10 @@ DB_ERROR = (
     "Database error. The action may have succeeded. Check the user list before you try again."
 )
 PW_KEY = "new_user_initial_cred"
+EMAIL_RULE = "email must hold one @ and at most 256 characters"
+NAME_RULE = "name must hold at most 256 characters"
+ROLE_RULE = "role is not valid"
+CONFIRM_KEY = "users_confirm_deactivate"
 
 
 def _record(uid: str, email: str, role: str = "user", *, active: bool = True) -> UserRecord:
@@ -66,6 +71,7 @@ class FakeService:
     users: list[Any] = field(default_factory=list)
     list_error: Exception | None = None
     create_error: Exception | None = None
+    refuse_create: bool = False
     deactivate_error: Exception | None = None
     created: list[tuple[str, str, str, str]] = field(default_factory=list)
     deactivated: list[str] = field(default_factory=list)
@@ -83,6 +89,8 @@ class FakeService:
         return self.users
 
     def create_user(self, email: str, password: str, role: str, name: str) -> UserRecord:
+        if self.refuse_create:
+            pytest.fail("create_user must not run")
         self.created.append((email, password, role, name))
         if self.create_error is not None:
             raise self.create_error
@@ -115,7 +123,7 @@ def service() -> Iterator[FakeService]:
 def _page(role: str | None = "admin") -> AppTest:
     at = AppTest.from_file(PAGE)
     if role is not None:
-        at.session_state["user"] = {"role": role}
+        at.session_state["user"] = {"role": role, "id": "u-1"}
     return at.run()
 
 
@@ -134,6 +142,8 @@ def _create(at: AppTest, email: str = "new@x.com", role: str = "user") -> AppTes
 
 def _deactivate(at: AppTest, user_id: str) -> AppTest:
     at.button(key=f"deactivate_{user_id}").click()
+    at.run()
+    at.button(key=f"confirm_{user_id}").click()
     return at.run()
 
 
@@ -181,7 +191,9 @@ def test_demoted_session_cannot_create(service: FakeService) -> None:
 def test_demoted_session_cannot_deactivate(service: FakeService) -> None:
     at = _page()
     at.button(key="deactivate_u-2").click()
-    at.session_state["user"] = {"role": "user"}
+    at.run()
+    at.button(key="confirm_u-2").click()
+    at.session_state["user"] = {"role": "user", "id": "u-1"}
     at = at.run()
     assert service.deactivated == []
     assert [w.value for w in at.warning] == [NO_ACCESS]
@@ -202,7 +214,7 @@ def test_admin_sees_users_and_service_gets_the_store(service: FakeService) -> No
 
 def test_deactivate_button_only_for_active_users(service: FakeService) -> None:
     at = _page()
-    assert _deactivate_keys(at) == {"deactivate_u-1", "deactivate_u-2"}
+    assert _deactivate_keys(at) == {"deactivate_u-2"}
 
 
 def test_table_never_shows_password_hash(service: FakeService) -> None:
@@ -276,10 +288,13 @@ def test_password_is_cleared_and_never_shown(service: FakeService, error: Except
 
 
 def test_password_is_cleared_for_the_next_submit(service: FakeService) -> None:
+    service.create_error = UserCreateRefusedError("duplicate")
     at = _create(_page())
     next(b for b in at.button if b.label == "Create user").click()
     at.run()
-    assert service.created[-1][1] == ""
+    assert service.created == [("new@x.com", PASSWORD, "user", "New")]
+    assert at.error
+    assert "password needs" in " ".join(str(e.value) for e in at.error)
 
 
 def test_password_help_names_the_limits(service: FakeService) -> None:
@@ -295,23 +310,6 @@ def test_duplicate_email_shows_fixed_message(service: FakeService) -> None:
     assert "t-1" not in _all_text(at)
 
 
-class _ValidatingService(UserService):
-    """Real ``UserService`` input checks; the actor lookup is bypassed (no tenant context)."""
-
-    def _actor(self) -> UserRecord:
-        return _record("u-1", "admin@x.com", "admin")
-
-
-class _NoWriteRepo:
-    """Repository that fails the test if invalid input ever reaches a write."""
-
-    def list_users(self) -> list[UserRecord]:
-        return []
-
-    def insert_user(self, **_: str) -> UserRecord:
-        raise AssertionError("invalid input reached the port")
-
-
 def _submit(at: AppTest, email: str, password: str, name: str = "New") -> AppTest:
     at.text_input(key="new_user_email").input(email)
     at.text_input(key="new_user_name").input(name)
@@ -320,18 +318,22 @@ def _submit(at: AppTest, email: str, password: str, name: str = "New") -> AppTes
     return at.run()
 
 
-# QA-045: each invalid input shows the fixed message and no stack trace
+def _errors(at: AppTest) -> str:
+    return " ".join(str(e.value) for e in at.error)
+
+
+# QA-017..027: each invalid input shows its reason, no create call, no generic text
 @pytest.mark.parametrize(
-    ("email", "password", "name"),
+    ("email", "password", "name", "reason"),
     [
-        ("", PASSWORD, "New"),
-        ("no-at.example", PASSWORD, "New"),
-        ("a@@x.com", PASSWORD, "New"),
-        ("a" * 252 + "@x.com", PASSWORD, "New"),
-        ("new@x.com", "p" * (MIN_PASSWORD_CHARS - 1), "New"),
-        ("new@x.com", "p" * (MAX_PASSWORD_BYTES + 1), "New"),
-        ("new@x.com", "ł" * 37, "New"),
-        ("new@x.com", PASSWORD, "n" * 257),
+        ("", PASSWORD, "New", EMAIL_RULE),
+        ("no-at.example", PASSWORD, "New", EMAIL_RULE),
+        ("a@@x.com", PASSWORD, "New", EMAIL_RULE),
+        ("a" * 252 + "@x.com", PASSWORD, "New", EMAIL_RULE),
+        ("new@x.com", "p" * (MIN_PASSWORD_CHARS - 1), "New", PASSWORD_RULE),
+        ("new@x.com", "p" * (MAX_PASSWORD_BYTES + 1), "New", PASSWORD_RULE),
+        ("new@x.com", "ł" * 37, "New", PASSWORD_RULE),
+        ("new@x.com", PASSWORD, "n" * (MAX_NAME_CHARS + 1), NAME_RULE),
     ],
     ids=[
         "empty-email",
@@ -344,24 +346,93 @@ def _submit(at: AppTest, email: str, password: str, name: str = "New") -> AppTes
         "long-name",
     ],
 )
-def test_invalid_input_shows_fixed_message_and_no_trace(
-    email: str, password: str, name: str
+def test_invalid_input_shows_its_reason_and_no_trace(
+    service: FakeService, email: str, password: str, name: str, reason: str
 ) -> None:
-    with (
-        patch(
-            "core.users.UserService",
-            lambda _repo, limiter: _ValidatingService(_NoWriteRepo(), limiter),  # type: ignore[arg-type]
-        ),
-        patch("ui.components.auth._store", lambda: STORE),
-        patch("ui.components.auth._redis_client", lambda: FakeRedis()),
-    ):
-        at = _submit(_page(), email, password, name)
+    service.refuse_create = True
+    at = _submit(_page(), email, password, name)
     assert not at.exception
-    assert [e.value for e in at.error] == ["Cannot create this user."]
+    assert reason in _errors(at)
+    assert "Cannot create this user." not in _errors(at)
+    assert "Traceback" not in _all_text(at)
+
+
+def test_page_problems_show_every_reason_in_one_render(service: FakeService) -> None:
+    service.refuse_create = True
+    at = _submit(_page(), "abc", "short", "n" * 257)
+    errors = at.error
+    assert len(errors) == 1
+    for reason in (EMAIL_RULE, NAME_RULE, PASSWORD_RULE):
+        assert reason in str(errors[0].value)
+    assert service.created == []
     text = _all_text(at)
-    assert "Traceback" not in text
-    assert "password needs" not in text
-    assert "email must hold" not in text
+    assert "abc" not in text.replace("abcdef", "")
+    assert "n" * 257 not in text
+    assert "short" not in text
+
+
+def test_failed_page_check_keeps_input_and_clears_password(service: FakeService) -> None:
+    service.refuse_create = True
+    at = _page()
+    at.selectbox(key="new_user_role").select("admin")
+    at = _submit(at, "abc", "short", "Ann")
+    assert at.text_input(key="new_user_email").value == "abc"
+    assert at.text_input(key="new_user_name").value == "Ann"
+    assert at.selectbox(key="new_user_role").value == "admin"
+    assert at.text_input(key=PW_KEY).value == ""
+
+
+def test_email_is_normalised_before_the_check(service: FakeService) -> None:
+    at = _submit(_page(), "  New@X.com  ", PASSWORD)
+    assert "email must hold" not in _errors(at)
+    assert len(service.created) == 1
+
+
+def test_valid_create_empties_the_form(service: FakeService) -> None:
+    at = _page()
+    at.selectbox(key="new_user_role").select("admin")
+    at = _submit(at, "new@x.com", PASSWORD, "Nina")
+    assert len(service.created) == 1
+    assert at.text_input(key="new_user_email").value == ""
+    assert at.text_input(key="new_user_name").value == ""
+    assert at.text_input(key=PW_KEY).value == ""
+    assert at.selectbox(key="new_user_role").value == "user"
+
+
+def test_service_refusal_keeps_input_and_clears_password(service: FakeService) -> None:
+    service.create_error = UserCreateRefusedError("taken")
+    at = _page()
+    at.selectbox(key="new_user_role").select("admin")
+    at = _submit(at, "new@x.com", PASSWORD, "Nina")
+    assert [e.value for e in at.error] == ["Cannot create this user."]
+    assert at.text_input(key="new_user_email").value == "new@x.com"
+    assert at.text_input(key="new_user_name").value == "Nina"
+    assert at.selectbox(key="new_user_role").value == "admin"
+    assert at.text_input(key=PW_KEY).value == ""
+
+
+def test_empty_name_is_allowed(service: FakeService) -> None:
+    at = _submit(_page(), "new@x.com", PASSWORD, "")
+    assert not at.error
+    assert len(service.created) == 1
+
+
+def test_page_problem_drops_the_pending_confirm(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at = _submit(at, "abc", PASSWORD)
+    assert CONFIRM_KEY not in at.session_state
+
+
+def test_page_problem_logs_count_without_input(
+    service: FakeService, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    _submit(_page(), "secret-typo", "short")
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "secret-typo" not in logged
+    assert "short" not in logged.replace("shortcut", "")
 
 
 def test_bad_role_cannot_be_chosen(service: FakeService) -> None:
@@ -373,6 +444,32 @@ def test_bad_role_cannot_be_chosen(service: FakeService) -> None:
     with pytest.raises(ValueError, match="'root' is not in list"):
         at.run()
     assert service.created == []
+
+
+def test_redis_error_on_create_shows_fixed_unavailable_message(service: FakeService) -> None:
+    """QA-033: no raw error text; the password is cleared."""
+    service.create_error = RedisConnectionError("valkey down at 10.0.0.1")
+    at = _create(_page())
+    assert not at.exception
+    assert [e.value for e in at.error] == ["User creation unavailable. Try again later."]
+    assert "valkey" not in _all_text(at)
+    assert "10.0.0.1" not in _all_text(at)
+    assert at.text_input(key=PW_KEY).value == ""
+
+
+def test_page_rejected_input_makes_no_service_call_and_no_limiter_hit(
+    service: FakeService,
+) -> None:
+    """QA-035: page typos never reach the service or the create limiter."""
+    limiter = MagicMock()
+    with patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: limiter):
+        at = _page()
+        for email in ("abc", "a@@b", ""):
+            at = _submit(at, email, PASSWORD)
+    assert service.created == []
+    assert service.limiters
+    assert all(item is limiter for item in service.limiters)
+    assert limiter.mock_calls == []
 
 
 def test_create_db_error_shows_generic_message_without_raw_text(service: FakeService) -> None:
@@ -446,6 +543,108 @@ def test_unexpected_error_shows_generic_message_and_logs_only_the_class_name(
     assert "RuntimeError" in logged
     assert "secret detail" not in logged
     assert all(r.exc_info is None and r.exc_text is None for r in caplog.records)
+
+
+# --- own row and confirm step ---------------------------------------------------
+
+
+def _texts(at: AppTest) -> list[str]:
+    return [str(t.value) for t in at.text]
+
+
+def test_own_row_has_no_button_and_shows_you(service: FakeService) -> None:
+    at = _page()
+    assert "deactivate_u-1" not in _deactivate_keys(at)
+    assert "you" in _texts(at)
+
+
+def test_other_active_rows_show_full_label(service: FakeService) -> None:
+    at = _page()
+    assert at.button(key="deactivate_u-2").label == "Deactivate"
+
+
+def test_missing_session_id_keeps_the_button(service: FakeService) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin"}
+    at = at.run()
+    assert "deactivate_u-2" in _deactivate_keys(at)
+
+
+def test_confirm_calls_service_once(service: FakeService) -> None:
+    at = _deactivate(_page(), "u-2")
+    assert service.deactivated == ["u-2"]
+    assert CONFIRM_KEY not in at.session_state
+
+
+def test_deactivate_alone_does_not_call_service(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    assert "Deactivate bob@x.com?" in _texts(at)
+    assert service.deactivated == []
+
+
+def test_cancel_drops_the_key(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at.button(key="cancel_u-2").click()
+    at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.deactivated == []
+
+
+def test_another_action_drops_the_key(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at = _create(at)
+    assert CONFIRM_KEY not in at.session_state
+    assert service.deactivated == []
+
+
+@pytest.mark.parametrize("stale_id", ["u-missing", "u-1", "u-3"])
+def test_stale_own_or_inactive_id_drops_the_key(service: FakeService, stale_id: str) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = stale_id
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.deactivated == []
+
+
+def test_deactivate_on_another_row_replaces_the_pending_confirm(service: FakeService) -> None:
+    """QA-011: only the second row shows a panel and Confirm hits that row."""
+    service.users.append(_record("u-4", "ann@x.com"))
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at.button(key="deactivate_u-4").click()
+    at.run()
+    assert "Deactivate ann@x.com?" in _texts(at)
+    assert "Deactivate bob@x.com?" not in _texts(at)
+    at.button(key="confirm_u-4").click()
+    at.run()
+    assert service.deactivated == ["u-4"]
+
+
+def test_double_confirm_on_inactive_user_shows_success(service: FakeService) -> None:
+    """QA-014: the second run finds the user already inactive (service returns False)."""
+    service.deactivate_user = lambda user_id: service.deactivated.append(user_id) or False  # type: ignore[method-assign]
+    at = _deactivate(_page(), "u-2")
+    assert not at.exception
+    assert len(at.error) == 0
+    assert len(at.success) == 1
+    assert service.deactivated == ["u-2"]
+
+
+def test_list_error_drops_the_key(service: FakeService) -> None:
+    service.list_error = RuntimeError("x")
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = "u-2"
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
 
 
 # --- registration in app.py -----------------------------------------------------

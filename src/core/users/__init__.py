@@ -11,9 +11,13 @@ from .errors import (
     UserNotFoundError,
 )
 from .ports import CreateRateLimiter, UserRecord, UserRepository
+from .rules import MAX_EMAIL_CHARS, MAX_NAME_CHARS, PASSWORD_RULE, create_input_problems
 from .service import UserService
 
 __all__ = [
+    "MAX_EMAIL_CHARS",
+    "MAX_NAME_CHARS",
+    "PASSWORD_RULE",
     "CreateRateLimiter",
     "LastAdminError",
     "SelfDeactivationError",
@@ -23,4 +27,5 @@ __all__ = [
     "UserRecord",
     "UserRepository",
     "UserService",
+    "create_input_problems",
 ]

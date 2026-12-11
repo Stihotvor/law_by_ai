@@ -1,7 +1,8 @@
 """Users page: an admin lists, creates and deactivates users of the current tenant.
 
 The page is a thin layer over ``UserService``. The tenant comes from the login
-context, never from a form field. Every known error maps to a fixed message; raw
+context, never from a form field. Every known error maps to a fixed message. Field
+reasons are fixed texts from ``core.users.rules`` and never repeat the input. Raw
 error text, stack traces, passwords and password hashes are never shown.
 
 Actions run in the script body after ``require_admin``, never in widget
@@ -21,6 +22,7 @@ from redis.exceptions import RedisError
 from config.settings import get_settings
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
+from core.security.emails import normalise_email
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
     LastAdminError,
@@ -29,8 +31,9 @@ from core.users import (
     UserCreateThrottledError,
     UserNotFoundError,
     UserService,
+    create_input_problems,
 )
-from ui.components.auth import get_redis, get_store, require_admin
+from ui.components.auth import get_current_user, get_redis, get_store, require_admin
 
 _log = logging.getLogger(__name__)
 
@@ -39,7 +42,10 @@ NAME_KEY = "new_user_name"
 ROLE_KEY = "new_user_role"
 INITIAL_CRED_KEY = "new_user_initial_cred"
 CLEAR_CRED_KEY = "users_clear_initial_cred"
+CLEAR_FORM_KEY = "users_clear_form"
+DEFAULT_ROLE = "user"
 FLASH_KEY = "users_flash"
+CONFIRM_KEY = "users_confirm_deactivate"
 ROLES = ("user", "admin")
 CREATE_KEY_PREFIX = "user:create:"
 _PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
@@ -58,7 +64,7 @@ _MESSAGES: dict[type[Exception], str] = {
     PrincipalRequiredError: "Admin role required.",
 }
 _COLUMNS = ("Email", "Name", "Role", "Status", "")
-_WIDTHS = (3, 2, 1, 1, 1)
+_WIDTHS = (3, 2, 1, 1, 2)
 
 
 def _service() -> UserService:
@@ -81,7 +87,7 @@ def _message(exc: Exception) -> str:
     return _DB_ERROR
 
 
-def _run(action: Callable[[], object], success: str) -> None:
+def _run(action: Callable[[], object], success: str, *, clears_form: bool = False) -> None:
     """Run one service action, keep its outcome for the next render and rerun.
 
     Every error becomes a fixed message: raw text and stack traces are never shown
@@ -93,6 +99,8 @@ def _run(action: Callable[[], object], success: str) -> None:
         st.session_state[FLASH_KEY] = ("error", _message(exc))
     else:
         st.session_state[FLASH_KEY] = ("success", success)
+        if clears_form:
+            st.session_state[CLEAR_FORM_KEY] = True
     st.rerun()
 
 
@@ -104,10 +112,27 @@ def _show_flash() -> None:
     (st.error if kind == "error" else st.success)(text)
 
 
-def _create_form() -> None:
-    """Show the create form; on submit create the user and clear the password."""
+def _reset_form_state() -> None:
+    """Before the widgets exist: empty the form after a create, or just the password."""
+    if st.session_state.pop(CLEAR_FORM_KEY, False):
+        st.session_state[EMAIL_KEY] = ""
+        st.session_state[NAME_KEY] = ""
+        st.session_state[ROLE_KEY] = DEFAULT_ROLE
+        st.session_state[INITIAL_CRED_KEY] = ""
     if st.session_state.pop(CLEAR_CRED_KEY, False):
         st.session_state[INITIAL_CRED_KEY] = ""
+
+
+def _reject(problems: list[str]) -> None:
+    """Show every failed rule on the next run; the service is not called."""
+    _log.info("user create refused by page check: %d problems", len(problems))
+    st.session_state[FLASH_KEY] = ("error", "\n".join(f"- {p}" for p in problems))
+    st.rerun()
+
+
+def _create_form() -> None:
+    """Show the create form; on submit check it, create the user and reset the form."""
+    _reset_form_state()
     with st.form("create_user"):
         email = st.text_input("Email", key=EMAIL_KEY)
         name = st.text_input("Name", key=NAME_KEY)
@@ -118,13 +143,41 @@ def _create_form() -> None:
         submitted = st.form_submit_button("Create user")
     if not submitted:
         return
+    st.session_state.pop(CONFIRM_KEY, None)
     st.session_state[CLEAR_CRED_KEY] = True
-    _run(lambda: _service().create_user(email, password, role, name), "User created.")
+    email = normalise_email(email)
+    problems = create_input_problems(email, password, role, name)
+    if problems:
+        _reject(problems)
+        return
+    _run(
+        lambda: _service().create_user(email, password, role, name),
+        "User created.",
+        clears_form=True,
+    )
 
 
-def _row(user: Mapping[str, Any]) -> None:
+def _confirm_panel(user: Mapping[str, Any]) -> None:
+    """Ask for the second click; the service gets the id held in the confirm key."""
+    user_id = str(user["id"])
+    st.text(f"Deactivate {user['email']}?")
+    ok, cancel = st.columns(2)
+    if ok.button("Confirm", key=f"confirm_{user_id}"):
+        target = st.session_state.pop(CONFIRM_KEY, None)
+        if target is None:
+            st.rerun()
+            return
+        target = str(target)
+        _run(lambda: _service().deactivate_user(target), "User deactivated.")
+    if cancel.button("Cancel", key=f"cancel_{user_id}"):
+        st.session_state.pop(CONFIRM_KEY, None)
+        st.rerun()
+
+
+def _row(user: Mapping[str, Any], own_id: str) -> None:
     """Show one user from an explicit field list; other fields are never shown."""
     active = bool(user["is_active"])
+    user_id = str(user["id"])
     cells = st.columns(_WIDTHS)
     cells[0].text(str(user["email"]))
     cells[1].text(str(user["name"]))
@@ -132,21 +185,39 @@ def _row(user: Mapping[str, Any]) -> None:
     cells[3].text("active" if active else "inactive")
     if not active:
         return
-    user_id = str(user["id"])
-    if cells[4].button("Deactivate", key=f"deactivate_{user_id}"):
-        _run(lambda: _service().deactivate_user(user_id), "User deactivated.")
+    if user_id == own_id:
+        cells[4].text("you")
+        return
+    if cells[4].button("Deactivate", key=f"deactivate_{user_id}", width="stretch"):
+        st.session_state[CONFIRM_KEY] = user_id
+        st.rerun()
+    if st.session_state.get(CONFIRM_KEY) == user_id:
+        _confirm_panel(user)
+
+
+def _drop_stale_confirm(users: list[Any], own_id: str) -> None:
+    """Drop a pending confirm whose user is gone, is the own user or is inactive."""
+    pending = st.session_state.get(CONFIRM_KEY)
+    if pending is None:
+        return
+    valid = {str(u["id"]) for u in users if u["is_active"]} - {own_id}
+    if str(pending) not in valid:
+        st.session_state.pop(CONFIRM_KEY, None)
 
 
 def _user_table() -> None:
+    own_id = str((get_current_user() or {}).get("id", ""))
     try:
         users = _service().list_users()
     except Exception as exc:
+        st.session_state.pop(CONFIRM_KEY, None)
         st.error(_message(exc))
         return
+    _drop_stale_confirm(users, own_id)
     for cell, title in zip(st.columns(_WIDTHS), _COLUMNS, strict=True):
         cell.markdown(f"**{title}**" if title else "")
     for user in users:
-        _row(user)
+        _row(user, own_id)
 
 
 require_admin()

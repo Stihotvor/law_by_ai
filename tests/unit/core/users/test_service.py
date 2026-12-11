@@ -24,6 +24,7 @@ from core.users import (
     UserNotFoundError,
     UserRecord,
     UserService,
+    create_input_problems,
 )
 
 GOOD_PASSWORD = "correct-horse-1"  # noqa: S105
@@ -381,6 +382,24 @@ def test_duplicate_refusal_log_holds_no_password_hash_or_email(
     assert len(hashes) == 1
     secrets = (GOOD_PASSWORD, hashes[0], "dup-mail", "$2")
     assert not any(s in t for t in _dumped(caplog) for s in secrets)
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_refusal_text_equals_joined_rule_texts(
+    service: UserService, limiter: FakeLimiter, repo: FakeRepo
+) -> None:
+    with pytest.raises(UserCreateRefusedError) as info:
+        _create(service, email="abc", password=SHORT_PASSWORD)
+    expected = "; ".join(create_input_problems("abc", SHORT_PASSWORD, "user", "N"))
+    assert str(info.value) == expected
+    assert len(limiter.hits) == 1
+    assert repo.writes == []
+
+
+# Scenario: Valid input still accepted
+@pytest.mark.usefixtures("as_admin")
+def test_valid_input_returns_new_record(service: UserService) -> None:
+    assert _create(service)["email"] == "new@x.pl"
 
 
 @pytest.mark.usefixtures("as_admin")
