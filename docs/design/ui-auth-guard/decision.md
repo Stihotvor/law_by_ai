@@ -54,7 +54,8 @@ Stored target rules: one session key, `RETURN_PAGE_KEY = "auth_return_page"`, ho
   stale `session_version` keeps it, so the same visitor returns after the next login.
 - Logout block: after an explicit logout the browser URL keeps the old page (for example
   `/users`). `logout_button` sets `RETURN_BLOCKED_KEY`. While it is set,
-  `remember_target` writes nothing. A good login clears it in `login_form`. So a later
+  `remember_target` stores Home (`""`), so `follow_target` leaves the stale URL.
+  A good login clears it in `login_form`. So a later
   login by another account never inherits the old page.
 - Read: `follow_target(pages, current)` pops the key first, then looks it up among the
   `url_path` values of the current list. A match that is not the current page calls

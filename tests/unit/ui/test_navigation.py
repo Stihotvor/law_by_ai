@@ -81,11 +81,12 @@ def _titles(at: AppTest) -> list[str]:
     return [t.value for t in at.title]
 
 
-def test_anonymous_sees_login_only(spy: Spy) -> None:
+def test_anonymous_sees_login_only(spy: Spy, home_link: MagicMock) -> None:
     at = _open().run()
     assert not at.exception
     assert login_form_shown(at)
     assert len(at.get("page_link")) == 0
+    home_link.assert_not_called()
     assert len(spy.calls) == 1
     assert spy.calls[0][1]["position"] == "hidden"
 
