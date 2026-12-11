@@ -46,6 +46,7 @@ DB_ERROR = (
     "Database error. The action may have succeeded. Check the user list before you try again."
 )
 PW_KEY = "new_user_initial_cred"
+CONFIRM_KEY = "users_confirm_deactivate"
 
 
 def _record(uid: str, email: str, role: str = "user", *, active: bool = True) -> UserRecord:
@@ -115,7 +116,7 @@ def service() -> Iterator[FakeService]:
 def _page(role: str | None = "admin") -> AppTest:
     at = AppTest.from_file(PAGE)
     if role is not None:
-        at.session_state["user"] = {"role": role}
+        at.session_state["user"] = {"role": role, "id": "u-1"}
     return at.run()
 
 
@@ -134,6 +135,8 @@ def _create(at: AppTest, email: str = "new@x.com", role: str = "user") -> AppTes
 
 def _deactivate(at: AppTest, user_id: str) -> AppTest:
     at.button(key=f"deactivate_{user_id}").click()
+    at.run()
+    at.button(key=f"confirm_{user_id}").click()
     return at.run()
 
 
@@ -181,7 +184,9 @@ def test_demoted_session_cannot_create(service: FakeService) -> None:
 def test_demoted_session_cannot_deactivate(service: FakeService) -> None:
     at = _page()
     at.button(key="deactivate_u-2").click()
-    at.session_state["user"] = {"role": "user"}
+    at.run()
+    at.button(key="confirm_u-2").click()
+    at.session_state["user"] = {"role": "user", "id": "u-1"}
     at = at.run()
     assert service.deactivated == []
     assert [w.value for w in at.warning] == [NO_ACCESS]
@@ -202,7 +207,7 @@ def test_admin_sees_users_and_service_gets_the_store(service: FakeService) -> No
 
 def test_deactivate_button_only_for_active_users(service: FakeService) -> None:
     at = _page()
-    assert _deactivate_keys(at) == {"deactivate_u-1", "deactivate_u-2"}
+    assert _deactivate_keys(at) == {"deactivate_u-2"}
 
 
 def test_table_never_shows_password_hash(service: FakeService) -> None:
@@ -446,6 +451,83 @@ def test_unexpected_error_shows_generic_message_and_logs_only_the_class_name(
     assert "RuntimeError" in logged
     assert "secret detail" not in logged
     assert all(r.exc_info is None and r.exc_text is None for r in caplog.records)
+
+
+# --- own row and confirm step ---------------------------------------------------
+
+
+def _texts(at: AppTest) -> list[str]:
+    return [str(t.value) for t in at.text]
+
+
+def test_own_row_has_no_button_and_shows_you(service: FakeService) -> None:
+    at = _page()
+    assert "deactivate_u-1" not in _deactivate_keys(at)
+    assert "you" in _texts(at)
+
+
+def test_other_active_rows_show_full_label(service: FakeService) -> None:
+    at = _page()
+    assert at.button(key="deactivate_u-2").label == "Deactivate"
+
+
+def test_missing_session_id_keeps_the_button(service: FakeService) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin"}
+    at = at.run()
+    assert "deactivate_u-2" in _deactivate_keys(at)
+
+
+def test_confirm_calls_service_once(service: FakeService) -> None:
+    at = _deactivate(_page(), "u-2")
+    assert service.deactivated == ["u-2"]
+    assert CONFIRM_KEY not in at.session_state
+
+
+def test_deactivate_alone_does_not_call_service(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    assert "Deactivate bob@x.com?" in _texts(at)
+    assert service.deactivated == []
+
+
+def test_cancel_drops_the_key(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at.button(key="cancel_u-2").click()
+    at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.deactivated == []
+
+
+def test_another_action_drops_the_key(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at = _create(at)
+    assert CONFIRM_KEY not in at.session_state
+    assert service.deactivated == []
+
+
+@pytest.mark.parametrize("stale_id", ["u-missing", "u-1", "u-3"])
+def test_stale_own_or_inactive_id_drops_the_key(service: FakeService, stale_id: str) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = stale_id
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.deactivated == []
+
+
+def test_list_error_drops_the_key(service: FakeService) -> None:
+    service.list_error = RuntimeError("x")
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = "u-2"
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
 
 
 # --- registration in app.py -----------------------------------------------------

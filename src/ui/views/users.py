@@ -30,7 +30,7 @@ from core.users import (
     UserNotFoundError,
     UserService,
 )
-from ui.components.auth import get_redis, get_store, require_admin
+from ui.components.auth import get_current_user, get_redis, get_store, require_admin
 
 _log = logging.getLogger(__name__)
 
@@ -40,6 +40,7 @@ ROLE_KEY = "new_user_role"
 INITIAL_CRED_KEY = "new_user_initial_cred"
 CLEAR_CRED_KEY = "users_clear_initial_cred"
 FLASH_KEY = "users_flash"
+CONFIRM_KEY = "users_confirm_deactivate"
 ROLES = ("user", "admin")
 CREATE_KEY_PREFIX = "user:create:"
 _PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
@@ -58,7 +59,7 @@ _MESSAGES: dict[type[Exception], str] = {
     PrincipalRequiredError: "Admin role required.",
 }
 _COLUMNS = ("Email", "Name", "Role", "Status", "")
-_WIDTHS = (3, 2, 1, 1, 1)
+_WIDTHS = (3, 2, 1, 1, 2)
 
 
 def _service() -> UserService:
@@ -118,13 +119,28 @@ def _create_form() -> None:
         submitted = st.form_submit_button("Create user")
     if not submitted:
         return
+    st.session_state.pop(CONFIRM_KEY, None)
     st.session_state[CLEAR_CRED_KEY] = True
     _run(lambda: _service().create_user(email, password, role, name), "User created.")
 
 
-def _row(user: Mapping[str, Any]) -> None:
+def _confirm_panel(user: Mapping[str, Any]) -> None:
+    """Ask for the second click; the service gets the id held in the confirm key."""
+    user_id = str(user["id"])
+    st.text(f"Deactivate {user['email']}?")
+    ok, cancel = st.columns(2)
+    if ok.button("Confirm", key=f"confirm_{user_id}"):
+        target = str(st.session_state.pop(CONFIRM_KEY, user_id))
+        _run(lambda: _service().deactivate_user(target), "User deactivated.")
+    if cancel.button("Cancel", key=f"cancel_{user_id}"):
+        st.session_state.pop(CONFIRM_KEY, None)
+        st.rerun()
+
+
+def _row(user: Mapping[str, Any], own_id: str) -> None:
     """Show one user from an explicit field list; other fields are never shown."""
     active = bool(user["is_active"])
+    user_id = str(user["id"])
     cells = st.columns(_WIDTHS)
     cells[0].text(str(user["email"]))
     cells[1].text(str(user["name"]))
@@ -132,21 +148,39 @@ def _row(user: Mapping[str, Any]) -> None:
     cells[3].text("active" if active else "inactive")
     if not active:
         return
-    user_id = str(user["id"])
-    if cells[4].button("Deactivate", key=f"deactivate_{user_id}"):
-        _run(lambda: _service().deactivate_user(user_id), "User deactivated.")
+    if user_id == own_id:
+        cells[4].text("you")
+        return
+    if cells[4].button("Deactivate", key=f"deactivate_{user_id}", width="stretch"):
+        st.session_state[CONFIRM_KEY] = user_id
+        st.rerun()
+    if st.session_state.get(CONFIRM_KEY) == user_id:
+        _confirm_panel(user)
+
+
+def _drop_stale_confirm(users: list[Any], own_id: str) -> None:
+    """Drop a pending confirm whose user is gone, is the own user or is inactive."""
+    pending = st.session_state.get(CONFIRM_KEY)
+    if pending is None:
+        return
+    valid = {str(u["id"]) for u in users if u["is_active"]} - {own_id}
+    if str(pending) not in valid:
+        st.session_state.pop(CONFIRM_KEY, None)
 
 
 def _user_table() -> None:
+    own_id = str((get_current_user() or {}).get("id", ""))
     try:
         users = _service().list_users()
     except Exception as exc:
+        st.session_state.pop(CONFIRM_KEY, None)
         st.error(_message(exc))
         return
+    _drop_stale_confirm(users, own_id)
     for cell, title in zip(st.columns(_WIDTHS), _COLUMNS, strict=True):
         cell.markdown(f"**{title}**" if title else "")
     for user in users:
-        _row(user)
+        _row(user, own_id)
 
 
 require_admin()
