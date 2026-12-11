@@ -58,10 +58,13 @@ def test_users_page_label_own_row_and_create_form(
     assert own.get_by_text("you", exact=True).count() == 1
 
     email = page.get_by_label("Email", exact=True)
+    page.get_by_label("Name", exact=True).fill("E2E Name")
     email.fill("abc")
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text(REASON))
     assert page.get_by_label("Email", exact=True).input_value() == "abc"
+    assert page.get_by_label("Password", exact=True).input_value() == ""
+    assert page.get_by_label("Name", exact=True).input_value() == "E2E Name"
 
     new_email = f"e2e-new-{uuid4().hex[:8]}@example.com"
     page.get_by_label("Email", exact=True).fill(new_email)

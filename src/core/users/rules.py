@@ -15,8 +15,8 @@ PASSWORD_RULE = (
     f"password needs {MIN_PASSWORD_CHARS} or more characters "
     f"and {MAX_PASSWORD_BYTES} or fewer bytes"
 )
-EMAIL_RULE = "email must hold one @ and at most 256 characters"
-NAME_RULE = "name must hold at most 256 characters"
+EMAIL_RULE = f"email must hold one @ and at most {MAX_EMAIL_CHARS} characters"
+NAME_RULE = f"name must hold at most {MAX_NAME_CHARS} characters"
 ROLE_RULE = "role is not valid"
 
 

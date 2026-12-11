@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import streamlit as st
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
@@ -445,6 +446,32 @@ def test_bad_role_cannot_be_chosen(service: FakeService) -> None:
     assert service.created == []
 
 
+def test_redis_error_on_create_shows_fixed_unavailable_message(service: FakeService) -> None:
+    """QA-033: no raw error text; the password is cleared."""
+    service.create_error = RedisConnectionError("valkey down at 10.0.0.1")
+    at = _create(_page())
+    assert not at.exception
+    assert [e.value for e in at.error] == ["User creation unavailable. Try again later."]
+    assert "valkey" not in _all_text(at)
+    assert "10.0.0.1" not in _all_text(at)
+    assert at.text_input(key=PW_KEY).value == ""
+
+
+def test_page_rejected_input_makes_no_service_call_and_no_limiter_hit(
+    service: FakeService,
+) -> None:
+    """QA-035: page typos never reach the service or the create limiter."""
+    limiter = MagicMock()
+    with patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: limiter):
+        at = _page()
+        for email in ("abc", "a@@b", ""):
+            at = _submit(at, email, PASSWORD)
+    assert service.created == []
+    assert service.limiters
+    assert all(item is limiter for item in service.limiters)
+    assert limiter.mock_calls == []
+
+
 def test_create_db_error_shows_generic_message_without_raw_text(service: FakeService) -> None:
     service.create_error = OperationalError(
         "INSERT INTO users (password_hash) VALUES (%(h)s)", {"h": HASH}, Exception("boom")
@@ -584,6 +611,31 @@ def test_stale_own_or_inactive_id_drops_the_key(service: FakeService, stale_id: 
     at = at.run()
     assert CONFIRM_KEY not in at.session_state
     assert service.deactivated == []
+
+
+def test_deactivate_on_another_row_replaces_the_pending_confirm(service: FakeService) -> None:
+    """QA-011: only the second row shows a panel and Confirm hits that row."""
+    service.users.append(_record("u-4", "ann@x.com"))
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at.run()
+    at.button(key="deactivate_u-4").click()
+    at.run()
+    assert "Deactivate ann@x.com?" in _texts(at)
+    assert "Deactivate bob@x.com?" not in _texts(at)
+    at.button(key="confirm_u-4").click()
+    at.run()
+    assert service.deactivated == ["u-4"]
+
+
+def test_double_confirm_on_inactive_user_shows_success(service: FakeService) -> None:
+    """QA-014: the second run finds the user already inactive (service returns False)."""
+    service.deactivate_user = lambda user_id: service.deactivated.append(user_id) or False  # type: ignore[method-assign]
+    at = _deactivate(_page(), "u-2")
+    assert not at.exception
+    assert len(at.error) == 0
+    assert len(at.success) == 1
+    assert service.deactivated == ["u-2"]
 
 
 def test_list_error_drops_the_key(service: FakeService) -> None:

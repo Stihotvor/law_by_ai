@@ -149,6 +149,7 @@ def _create_form() -> None:
     problems = create_input_problems(email, password, role, name)
     if problems:
         _reject(problems)
+        return
     _run(
         lambda: _service().create_user(email, password, role, name),
         "User created.",

@@ -16,3 +16,5 @@ Remaining: G1 agent review, build T1+T2 then T3, QA, G2 agent review, PR, CI, Co
 | build | start | wave 1: T1, T2 doing; qa-agent started. Board move still blocked by hook. |
 | build | resolved | QA open items: MAX_PASSWORD_BYTES is 72 (passwords.py:16). Name stays optional (plan decision; recorded as owner question in the final report). |
 | build | done | T1, T2 gate green (ruff, pyright, 3294 unit tests); reviewer: no blocker, majors belong to T3 |
+| verify | note | e2e on branch: run 1 had 2 failures in test_auth_flows (relogin, sidebar 375px; heading strict-mode), run 2 passed 11/11, origin/main passed 10/10. Treated as a flake, reported in the PR. |
+| verify | gate | Full gate: lint, format, types, security, tests, lock pass. Local pip-audit fails on the stale .venv (filelock 4.2.10 vs uv.lock 4.3.3); no dependency changed here; CI audit (synced env) decides. G2: security pass no findings; architect PASS with minors; QA 33 pass, 6 not covered. |
