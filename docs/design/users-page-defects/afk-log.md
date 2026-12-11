@@ -18,3 +18,4 @@ Remaining: G1 agent review, build T1+T2 then T3, QA, G2 agent review, PR, CI, Co
 | build | done | T1, T2 gate green (ruff, pyright, 3294 unit tests); reviewer: no blocker, majors belong to T3 |
 | verify | note | e2e on branch: run 1 had 2 failures in test_auth_flows (relogin, sidebar 375px; heading strict-mode), run 2 passed 11/11, origin/main passed 10/10. Treated as a flake, reported in the PR. |
 | verify | gate | Full gate: lint, format, types, security, tests, lock pass. Local pip-audit fails on the stale .venv (filelock 4.2.10 vs uv.lock 4.3.3); no dependency changed here; CI audit (synced env) decides. G2: security pass no findings; architect PASS with minors; QA 33 pass, 6 not covered. |
+| verify | note | code-reviewer returned a partial review (no Bash tool): users.py only, no critical or high finding, one low (explicit return) fixed. Structure/security/contract covered by py-reviewer, review-security and the opus architect instead. |

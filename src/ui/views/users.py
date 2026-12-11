@@ -166,6 +166,7 @@ def _confirm_panel(user: Mapping[str, Any]) -> None:
         target = st.session_state.pop(CONFIRM_KEY, None)
         if target is None:
             st.rerun()
+            return
         target = str(target)
         _run(lambda: _service().deactivate_user(target), "User deactivated.")
     if cancel.button("Cancel", key=f"cancel_{user_id}"):
