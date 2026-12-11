@@ -9,6 +9,7 @@ import pytest
 from auth_page_driver import login_form_shown, submit_login
 from factories.auth import LoginEnv
 from streamlit.testing.v1 import AppTest
+from streamlit.util import calc_hash
 
 APP = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "app.py")
 
@@ -29,8 +30,11 @@ def test_user_has_no_fetch_page(login_env: LoginEnv) -> None:
     assert not at.exception
     assert [t.value for t in at.title] == ["Law by AI"]
     assert not any(b.label == "Fetch" for b in at.button)
-    with pytest.raises(ValueError, match=r"Known pages: \['Home', '[^']*views/procedures.py'\]"):
-        at.switch_page("views/fetch.py")
+    at._page_hash = calc_hash("fetch")
+    at.run()
+    assert not at.exception
+    assert [w.value for w in at.warning] == ["You do not have access to this page."]
+    assert not any(b.label == "Fetch" for b in at.button)
 
 
 def test_app_shows_login_form_without_session(login_env: LoginEnv) -> None:

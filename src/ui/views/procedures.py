@@ -5,9 +5,9 @@ the error reason can hold user-controlled text, so they are shown with
 ``st.text``, never as markdown. The page never shows file content, SQL, a stack
 trace or a path.
 
-The import runs in the script body after ``require_auth``, never in a widget
-callback: Streamlit runs callbacks before the script, so a callback would skip
-the auth checks of this rerun.
+The import runs in the script body after ``app.py`` signed the user in (it reads the
+session user with ``get_current_user``), never in a widget callback: Streamlit runs
+callbacks before the script, so a callback would skip the auth checks of this rerun.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from core.procedures import (
 )
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
-from ui.components.auth import get_store, require_auth
+from ui.components.auth import get_current_user, get_store
 
 _log = logging.getLogger(__name__)
 
@@ -226,7 +226,9 @@ def _reader(admin: bool) -> None:
     _upload_form()
 
 
-user = require_auth()
+user = get_current_user()
+if user is None:
+    st.stop()
 st.title("Procedures")
 st.info(_NOTICE)
 _reader(is_admin(user["role"]))

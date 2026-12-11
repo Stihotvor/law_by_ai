@@ -20,6 +20,7 @@ import streamlit as st
 from fakes.valkey import FakeRedis
 from sqlalchemy.exc import OperationalError
 from streamlit.testing.v1 import AppTest
+from streamlit.util import calc_hash
 
 from core.security import PrincipalRequiredError
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
@@ -452,12 +453,15 @@ def test_unexpected_error_shows_generic_message_and_logs_only_the_class_name(
 
 @contextmanager
 def _app(role: str) -> Iterator[AppTest]:
-    """Run app.py with no settings and ``require_auth`` returning a *role* principal."""
+    """Run app.py with no settings and ``current_user`` returning a *role* principal."""
     at = AppTest.from_file(APP)
-    at.session_state["user"] = {"role": role}
+    user = {"id": "u-1", "tenant_id": "t-1", "email": "a@x.com", "role": role}
     with (
         patch("config.settings.get_settings", MagicMock()),
-        patch("ui.components.auth.require_auth", lambda: {"role": role}),
+        patch("ui.components.auth.CookieModel", MagicMock()),
+        patch("ui.components.auth.current_user", lambda cookie: user),
+        patch("ui.components.auth.set_current_tenant"),
+        patch("ui.components.health_status._cached_health", lambda: {"status": "ok"}),
     ):
         yield at.run()
 
@@ -465,20 +469,21 @@ def _app(role: str) -> Iterator[AppTest]:
 def test_admin_has_users_page(service: FakeService) -> None:
     with _app("admin") as at:
         assert not at.exception
-        at.switch_page("views/users.py").run()
+        at._page_hash = calc_hash("users")
+        at.run()
         assert not at.exception
         assert any(b.label == "Create user" for b in at.button)
 
 
 def test_user_has_no_users_page(service: FakeService) -> None:
-    titles: list[str] = []
+    pages: list[Any] = []
     real = st.navigation
 
-    def spy(pages: list[Any], **kwargs: Any) -> Any:
-        titles.extend(page.title for page in pages)
-        return real(pages, **kwargs)
+    def spy(items: list[Any], **kwargs: Any) -> Any:
+        pages.extend(items)
+        return real(items, **kwargs)
 
     with patch("streamlit.navigation", spy), _app("user") as at:
         assert not at.exception
-    assert titles == ["Home", "Procedures"]
+    assert [p.title for p in pages if p.visibility == "visible"] == ["Home", "Procedures"]
     assert service.repos == []

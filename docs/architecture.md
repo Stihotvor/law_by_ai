@@ -204,6 +204,11 @@ graph TB
 - **Auth**: all pages behind **streamlit-authenticator** (login widget,
   bcrypt, signed session cookie); **RBAC** limits data management to
   `admin` (users read-only). (ADR-0013, ADR-0004)
+  Run order in `src/ui/app.py`, one `st.navigation` call per run: auth settings,
+  cookie, `current_user`, `_page_list(role)`, navigation (`hidden` when anonymous),
+  then the login gate (anonymous, after `remember_target`) or `enter_session`,
+  health status, `follow_target` and `page.run()`. Pages a role may not open are
+  hidden no-access pages.
 - **Frameworks**: Streamlit + custom components.
 - **No public API** — API clients fetch data from the UI/backend directly.
 

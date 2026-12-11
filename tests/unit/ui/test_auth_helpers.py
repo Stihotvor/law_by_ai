@@ -186,14 +186,14 @@ def test_logout_clears_the_key(login_env: LoginEnv) -> None:
     assert KEY not in at.session_state
 
 
-def test_logout_blocks_the_next_write_until_good_login(login_env: LoginEnv) -> None:
+def test_logout_stores_home_until_good_login(login_env: LoginEnv) -> None:
     at = submit_login(AppTest.from_function(_logout_script).run(), "admin@x.com")
     at.button(key="logout_button").click()
     at.run()
     assert at.session_state[BLOCKED] is True
     with patch.object(auth, "st", MagicMock(session_state=at.session_state)):
         auth.remember_target(_page("users"))
-    assert KEY not in at.session_state
+    assert at.session_state[KEY] == ""
     at = submit_login(at, "admin@x.com")
     assert BLOCKED not in at.session_state
 

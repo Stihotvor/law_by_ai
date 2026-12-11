@@ -30,7 +30,6 @@ from core.procedures import (
 from core.procedures.parse import parse_procedure_yaml
 from core.security import PrincipalRequiredError, RequestPrincipal, set_principal
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
-from ui.components import auth
 
 SRC = Path(__file__).resolve().parents[3] / "src"
 PAGE = str(SRC / "ui" / "views" / "procedures.py")
@@ -113,23 +112,20 @@ def service(store: FakeStore) -> Iterator[FakeService]:
         yield fake
 
 
-_REAL_REQUIRE_AUTH = auth.require_auth
-
-
-def _fake_require_auth() -> dict[str, Any]:
-    """Return the session user set by ``_page`` and its principal; no user runs the real guard."""
+def _fake_current_user() -> dict[str, Any] | None:
+    """Return the session user set by ``_page`` and set its principal; None without a session."""
     import streamlit as st
 
     user = st.session_state.get("user")
     if user is None:
-        return _REAL_REQUIRE_AUTH()
+        return None
     set_principal(RequestPrincipal(email="admin@x.com", role=user["role"]))
     return dict(user)
 
 
 @pytest.fixture(autouse=True)
 def fake_auth() -> Iterator[None]:
-    with patch("ui.components.auth.require_auth", _fake_require_auth):
+    with patch("ui.components.auth.get_current_user", _fake_current_user):
         yield
 
 
@@ -334,13 +330,17 @@ def _titles(role: str) -> list[str]:
         return real(items, **kwargs)
 
     at = AppTest.from_file(APP)
+    user = {"id": "u-1", "tenant_id": "t-1", "email": "a@x.com", "role": role}
     with (
         patch("streamlit.navigation", spy),
         patch("config.settings.get_settings", MagicMock()),
-        patch("ui.components.auth.require_auth", lambda: {"role": role}),
+        patch("ui.components.auth.CookieModel", MagicMock()),
+        patch("ui.components.auth.current_user", lambda cookie: user),
+        patch("ui.components.auth.set_current_tenant"),
+        patch("ui.components.health_status._cached_health", lambda: {"status": "ok"}),
     ):
         at.run()
-    return [p.title for p in pages]
+    return [p.title for p in pages if p.visibility == "visible"]
 
 
 @pytest.mark.parametrize("role", ["admin", "user"])
