@@ -7,11 +7,13 @@ from unittest.mock import MagicMock
 
 import pytest
 import sqlalchemy
-from factories.bootstrap import OWNER_URL, FakeBucket, FakeSettings, FakeStore, integrity_error
+from factories.bootstrap import OWNER_URL, FakeBucket, FakeSettings, integrity_error
 
 from bootstrap import init_stack
 from bootstrap.init_stack import ensure_schema, ensure_tenant, run, validate_config
 from core.security import ADMIN, get_current_tenant
+
+from .fakes import SeedStore as FakeStore
 
 TENANT_STEP_CALLS = ("list_tenants", "create_tenant", "get_login_user", "create_user")
 

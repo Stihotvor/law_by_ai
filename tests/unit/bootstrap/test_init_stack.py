@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import urllib3
-from factories.bootstrap import STRONG, FakeBucket, FakeSettings, FakeStore, integrity_error
+from factories.bootstrap import STRONG, FakeBucket, FakeSettings, integrity_error
 from minio import Minio
 from minio.error import S3Error, ServerError
 from sqlalchemy import create_engine, text
@@ -18,7 +18,9 @@ from bootstrap import init_stack
 from bootstrap.init_stack import db_revision, run, validate_config
 from core.security import ADMIN, USER
 
-STEPS = ("schema", "bucket", "tenant", "admin")
+from .fakes import SeedStore as FakeStore
+
+STEPS = ("schema", "bucket", "tenant", "admin", "procedures")
 
 
 def pg_down() -> OperationalError:
@@ -69,7 +71,9 @@ def test_second_run_is_a_noop(caplog: pytest.LogCaptureFixture) -> None:
     client.calls.clear()
     caplog.clear()
     assert go(store, client) == 0
-    assert caplog.messages == [f"step={step} result=exists" for step in STEPS]
+    expected = [f"step={step} result=exists" for step in STEPS]
+    expected.insert(-1, "step=procedures skipped=0")
+    assert caplog.messages == expected
     assert "create_tenant" not in store.calls
     assert "create_user" not in store.calls
     assert client.calls == ["bucket_exists"]

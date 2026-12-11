@@ -1,10 +1,11 @@
-"""Procedures page: an admin uploads a procedure YAML file and sees the revision history.
+"""Procedures page: users read procedures; an admin also sees history and uploads.
 
-The page is a thin layer over ``ProcedureService``. The file name and the error
-reason can hold user-controlled text, so errors are shown with ``st.text``, never
-as markdown. The page never shows file content, SQL, a stack trace or a path.
+The page is a thin layer over ``ProcedureService``. Data text, the file name and
+the error reason can hold user-controlled text, so they are shown with
+``st.text``, never as markdown. The page never shows file content, SQL, a stack
+trace or a path.
 
-The import runs in the script body after ``require_admin``, never in a widget
+The import runs in the script body after ``require_auth``, never in a widget
 callback: Streamlit runs callbacks before the script, so a callback would skip
 the auth checks of this rerun.
 """
@@ -12,6 +13,7 @@ the auth checks of this rerun.
 from __future__ import annotations
 
 import logging
+from urllib.parse import quote, urlparse
 
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,14 +21,26 @@ from sqlalchemy.exc import SQLAlchemyError
 from core.procedures import (
     MAX_YAML_BYTES,
     ImportResult,
+    Procedure,
     ProcedureService,
     ProcedureStoreError,
+    ProcedureSummary,
     ProcedureValidationError,
 )
 from core.security import PrincipalRequiredError
-from ui.components.auth import get_store, require_admin
+from core.security.rbac import is_admin
+from ui.components.auth import get_store, require_auth
 
 _log = logging.getLogger(__name__)
+
+_NOTICE = (
+    "These procedures were drafted by an AI and wait for the owner review. "
+    "Verify with the office before you act."
+)
+_NOT_FOUND = "Procedure not found."
+_EMPTY = "No procedures yet."
+_SLUG_KEY = "procedure_slug"
+_FLASH_KEY = "procedures_flash"
 
 _STORE_ERROR = "Procedure store error. Try again later."
 _HISTORY_ERROR = "Could not load the revision history."
@@ -120,10 +134,99 @@ def _upload_form() -> None:
     except (ProcedureValidationError, PrincipalRequiredError, *_STORE_ERRORS) as exc:
         _show_error(exc)
         return
-    _show_result(result)
-    _show_history(result.slug)
+    # Rerun so the table and the detail show the new revision; the result is shown once.
+    st.session_state[_FLASH_KEY] = result
+    st.rerun()
 
 
-require_admin()
+def _load_summaries(service: ProcedureService) -> list[ProcedureSummary] | None:
+    try:
+        return service.list_procedures()
+    except _STORE_ERRORS as exc:
+        _log.error("procedure list failed: %s", type(exc).__name__)
+        st.error(_STORE_ERROR)
+        return None
+
+
+def _show_table(summaries: list[ProcedureSummary]) -> None:
+    st.dataframe(
+        [
+            {
+                "Title": p.title,
+                "Slug": p.slug,
+                "Revision": p.revision,
+                "Updated": p.updated_at,
+            }
+            for p in summaries
+        ],
+        hide_index=True,
+    )
+
+
+def _show_source(url: str) -> None:
+    """Link an ``https`` URL; show any other value as plain text."""
+    if urlparse(url).scheme.lower() == "https":
+        st.markdown(f"[Source]({quote(url, safe=':/?#[]@!$&*+,;=%~-._')})")
+    else:
+        st.text(f"Source: {url}")
+
+
+def _show_steps(procedure: Procedure) -> None:
+    for step in procedure.steps:
+        st.text(step.key)
+        st.text(step.text)
+        st.text(f"Office note: {step.verify_with_office}")
+        st.text(f"Last checked: {step.last_checked.isoformat()}")
+        _show_source(step.source_url)
+
+
+def _show_detail(service: ProcedureService, slug: str) -> None:
+    try:
+        procedure = service.get_procedure(slug)
+    except _STORE_ERRORS as exc:
+        _log.error("procedure read failed: %s", type(exc).__name__)
+        st.error(_STORE_ERROR)
+        return
+    if procedure is None:
+        st.warning(_NOT_FOUND)
+        return
+    _show_steps(procedure)
+
+
+def _select_slug(summaries: list[ProcedureSummary]) -> str:
+    titles = {p.slug: f"{p.title} ({p.slug})" for p in summaries}
+    return str(
+        st.selectbox("Procedure", list(titles), format_func=titles.__getitem__, key=_SLUG_KEY)
+    )
+
+
+def _reader(admin: bool) -> None:
+    service = _service()
+    if service is None:
+        return
+    summaries = _load_summaries(service)
+    if summaries is None:
+        return
+    slug: str | None = None
+    if summaries:
+        _show_table(summaries)
+        slug = _select_slug(summaries)
+        _show_detail(service, slug)
+    else:
+        st.caption(_EMPTY)
+    if not admin:
+        return
+    result: ImportResult | None = st.session_state.pop(_FLASH_KEY, None)
+    if result is not None:
+        _show_result(result)
+    if slug is not None:
+        _show_history(slug)
+    if result is not None and result.slug != slug:
+        _show_history(result.slug)
+    _upload_form()
+
+
+user = require_auth()
 st.title("Procedures")
-_upload_form()
+st.info(_NOTICE)
+_reader(is_admin(user["role"]))

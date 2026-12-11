@@ -79,8 +79,9 @@ def test_revocation(
 
 def test_rbac_user_role(page: Any, make_user: MakeUser) -> None:
     login(page, *make_user("user"))
-    for name in ("Users", "Procedures", "Fetch a document"):
+    for name in ("Users", "Fetch a document"):
         assert page.get_by_role("link", name=name, exact=True).count() == 0
+    assert page.get_by_role("link", name="Procedures", exact=True).count() == 1
     page.goto("/users")
     wait_idle(page, _home(page))
     assert page.get_by_role("heading", name="Users", exact=True).count() == 0

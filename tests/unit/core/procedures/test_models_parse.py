@@ -1,6 +1,6 @@
 """Procedure models, errors and the YAML parser (T1). Pure, no network."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -105,7 +105,10 @@ def test_revision_can_be_set_by_repository() -> None:
 
 
 def test_summary_and_import_result() -> None:
-    assert ProcedureSummary(slug="pesel", title="PESEL").slug == "pesel"
+    summary = ProcedureSummary(
+        slug="pesel", title="PESEL", revision=1, updated_at=datetime(2026, 11, 27, tzinfo=UTC)
+    )
+    assert summary.slug == "pesel"
     result = ImportResult(slug="pesel", revision=1, changed=True)
     assert result.changed is True
 
@@ -237,6 +240,13 @@ def test_error_message_holds_no_content() -> None:
     assert "private words" not in str(error)
     assert "pesel.yaml" in str(error)
     assert "bad-step" in str(error)
+
+
+def test_qa_039_summary_without_revision_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        ProcedureSummary(  # type: ignore[call-arg]
+            slug="pesel", title="PESEL", updated_at=datetime(2026, 12, 10, tzinfo=UTC)
+        )
 
 
 def test_store_error_is_an_exception() -> None:

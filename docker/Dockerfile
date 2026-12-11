@@ -41,6 +41,7 @@ COPY --from=builder --chown=appuser:appuser /app/src /app/src
 # database is at head (it reads the head from migrations/).
 COPY --from=builder --chown=appuser:appuser /app/alembic.ini /app/alembic.ini
 COPY --from=builder --chown=appuser:appuser /app/migrations /app/migrations
+COPY --from=builder --chown=appuser:appuser /app/data/procedures /app/data/procedures
 COPY --from=builder --chown=appuser:appuser /app/.streamlit /app/.streamlit
 
 USER appuser

@@ -3,8 +3,10 @@
 No network and no database: the service runs on an in-memory repository.
 """
 
+import importlib
 import importlib.util
-from datetime import date
+import re
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import ModuleType
 
@@ -14,17 +16,19 @@ from core.procedures import (
     ImportResult,
     Procedure,
     ProcedureService,
+    ProcedureStoreError,
     ProcedureSummary,
     parse_procedure_yaml,
 )
 from core.procedures.models import RevisionInfo
 from core.security import PrincipalRequiredError
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 DATA_DIR = ROOT / "data" / "procedures"
 SCRIPT = ROOT / "scripts" / "seed_db.py"
 DOC = ROOT / "docs" / "migrations.md"
 SEED_HEADING = "## Seed the procedures"
+seed_module = importlib.import_module("core.procedures.seed")
 TODAY = date(2026, 11, 27)
 
 STEP = """\
@@ -51,20 +55,39 @@ def _yaml(slug: str, url: str = "https://example.gov.pl/form") -> str:
 
 
 class FakeRepository:
-    """In-memory port double that records every save."""
+    """In-memory port double: records saves and keeps revisions per slug (newest first)."""
 
     def __init__(self) -> None:
         self.saved: list[tuple[Procedure, str]] = []
+        self.revisions: dict[str, list[RevisionInfo]] = {}
+        self.texts: dict[str, Procedure] = {}
+        self.error: Exception | None = None
+
+    def preload(self, slug: str, actor: str) -> None:
+        info = RevisionInfo(revision=1, actor=actor, created_at=datetime(2026, 1, 1, tzinfo=UTC))
+        self.revisions[slug] = [info]
 
     def save(self, procedure: Procedure, actor: str) -> ImportResult:
+        if self.error is not None:
+            raise self.error
+        old = self.texts.get(procedure.slug)
+        if old == procedure:
+            return ImportResult(
+                slug=procedure.slug, revision=len(self.revisions[procedure.slug]), changed=False
+            )
         self.saved.append((procedure, actor))
-        return ImportResult(slug=procedure.slug, revision=1, changed=True)
+        self.texts[procedure.slug] = procedure
+        history = self.revisions.setdefault(procedure.slug, [])
+        number = len(history) + 1
+        info = RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC))
+        history.insert(0, info)
+        return ImportResult(slug=procedure.slug, revision=number, changed=True)
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
-        return []
+        return list(self.revisions.get(slug, []))[:limit]
 
     def get(self, slug: str) -> Procedure | None:
-        return None
+        return self.texts.get(slug)
 
     def list(self) -> list[ProcedureSummary]:
         return []
@@ -102,8 +125,8 @@ def test_seed_content_is_complete(name: str) -> None:
 
 def test_seed_imports_every_file_as_system_seed() -> None:
     repo = FakeRepository()
-    results = _load().seed(DATA_DIR, _service(repo), TODAY)
-    assert [r.slug for r in results] == ["pesel", "residence-card", "tax-id"]
+    report = _load().seed(DATA_DIR, _service(repo), TODAY)
+    assert [r.slug for r in report.results] == ["pesel", "residence-card", "tax-id"]
     assert {actor for _, actor in repo.saved} == {"system:seed"}
 
 
@@ -194,29 +217,96 @@ def test_unreadable_file_is_named_in_the_check(tmp_path: Path) -> None:
     assert "latin.yaml" in str(info.value)
 
 
-def _skip_check(module: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(module, "_check", lambda files, today: None)
+def test_import_step_names_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A checked text the service rejects stops the seed with the file name."""
+    (tmp_path / "bad.yaml").write_text("slug: [", encoding="utf-8")
+    monkeypatch.setattr(
+        seed_module, "_check", lambda files, today: {f: (f.stem, "slug: [") for f in files}
+    )
+    with pytest.raises(seed_module.SeedError) as info:
+        seed_module.seed(tmp_path, _service(FakeRepository()), TODAY)
+    assert "bad.yaml" in str(info.value)
 
 
-@pytest.mark.parametrize(
-    ("name", "content"),
-    [("folder.yaml", None), ("latin.yaml", b"title: \xff\n"), ("bad.yaml", b"slug: [")],
-    ids=["os-error", "decode-error", "validation-error"],
-)
-def test_import_step_names_the_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, content: bytes | None
-) -> None:
-    """A file that changes or vanishes after the check stops the seed with its name."""
-    path = tmp_path / name
-    if content is None:
-        path.mkdir()
-    else:
-        path.write_bytes(content)
+# --- guard and store errors ---------------------------------------------------------
+
+
+def _seeded() -> FakeRepository:
+    repo = FakeRepository()
+    _load().seed(DATA_DIR, _service(repo), TODAY)
+    return repo
+
+
+def test_fresh_seed() -> None:
+    repo = FakeRepository()
+    report = _load().seed(DATA_DIR, _service(repo), TODAY)
+    assert len(report.results) == 3
+    assert all(r.changed for r in report.results)
+    assert report.skipped == 0
+    assert len(repo.texts) == 3
+    assert sum(len(v) for v in repo.revisions.values()) == 3
+
+
+def test_rerun_with_identical_files() -> None:
+    repo = _seeded()
+    report = _load().seed(DATA_DIR, _service(repo), TODAY)
+    assert not any(r.changed for r in report.results)
+    assert sum(len(v) for v in repo.revisions.values()) == 3
+
+
+def test_changed_file(tmp_path: Path) -> None:
+    for path in DATA_DIR.glob("*.yaml"):
+        (tmp_path / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    repo = FakeRepository()
     module = _load()
-    _skip_check(module, monkeypatch)
+    module.seed(tmp_path, _service(repo), TODAY)
+    target = tmp_path / "pesel.yaml"
+    original = target.read_text(encoding="utf-8")
+    edited = re.sub(r"last_checked: \S+", "last_checked: 2000-01-01", original, count=1)
+    assert edited != original
+    target.write_text(edited, encoding="utf-8")
+    report = module.seed(tmp_path, _service(repo), TODAY)
+    assert {r.slug: r.revision for r in report.results}["pesel"] == 2
+
+
+def test_admin_upload_survives() -> None:
+    repo = FakeRepository()
+    repo.preload("pesel", "admin@example")
+    report = _load().seed(DATA_DIR, _service(repo), TODAY)
+    assert report.skipped == 1
+    assert len(report.results) == 2
+    assert len(repo.revisions["pesel"]) == 1
+    assert "pesel" not in repo.texts
+
+
+def test_invalid_file_among_valid_writes_nothing(tmp_path: Path) -> None:
+    (tmp_path / "a.yaml").write_text(_yaml("a"), encoding="utf-8")
+    (tmp_path / "b.yaml").write_text(_yaml("b"), encoding="utf-8")
+    (tmp_path / "c.yaml").write_text(_yaml("c", url=""), encoding="utf-8")
+    repo = FakeRepository()
+    module = _load()
+    with pytest.raises(module.SeedError):
+        module.seed(tmp_path, _service(repo), TODAY)
+    assert repo.saved == []
+    assert repo.revisions == {}
+
+
+def test_missing_directory(tmp_path: Path) -> None:
+    module = _load()
+    with pytest.raises(module.SeedError):
+        module.seed(tmp_path / "nope", _service(FakeRepository()), TODAY)
+
+
+def test_store_error_names_the_file_without_content() -> None:
+    repo = FakeRepository()
+    repo.error = ProcedureStoreError("store down")
+    module = _load()
     with pytest.raises(module.SeedError) as info:
-        module.seed(tmp_path, _service(FakeRepository()), TODAY)
-    assert name in str(info.value)
+        module.seed(DATA_DIR, _service(repo), TODAY)
+    message = str(info.value)
+    assert "pesel.yaml" in message
+    assert "schema_version" not in message
+    assert "https://" not in message
 
 
 # --- main() -------------------------------------------------------------------------
@@ -253,7 +343,7 @@ def test_main_uses_one_today_and_disposes_the_engine(monkeypatch: pytest.MonkeyP
     seen: list[date] = []
     real_seed = module.seed
 
-    def spy(directory: Path, service: ProcedureService, today: date) -> list[ImportResult]:
+    def spy(directory: Path, service: ProcedureService, today: date) -> object:
         seen.append(today)
         return real_seed(directory, service, today)
 
@@ -282,6 +372,7 @@ def test_main_prints_one_line_per_file(
         "pesel revision=1 changed=True",
         "residence-card revision=1 changed=True",
         "tax-id revision=1 changed=True",
+        "skipped=0",
     ]
 
 
@@ -311,3 +402,20 @@ def test_run_order_doc_migrate_before_seed() -> None:
     assert "seed" in section
     assert section.index("migrate") < section.index("seed")
     assert section.index("alembic upgrade head") < section.index("scripts/seed_db.py")
+
+
+def test_import_uses_the_text_that_was_checked(tmp_path: Path) -> None:
+    """A file changed after the check must not import a different slug."""
+    (tmp_path / "a.yaml").write_text(_yaml("alpha"), encoding="utf-8")
+    repo = FakeRepository()
+    original = seed_module._check
+
+    def check_then_change(files: list[Path], today: date) -> object:
+        result = original(files, today)
+        files[0].write_text(_yaml("beta"), encoding="utf-8")
+        return result
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(seed_module, "_check", check_then_change)
+        report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert [r.slug for r in report.results] == ["alpha"]
