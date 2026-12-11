@@ -5,12 +5,15 @@ No network and no database: the service runs on an in-memory repository.
 
 import importlib
 import importlib.util
+import logging
 import re
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
+from procedure_owner_cases import CALLER, CASES, OwnerCase
 
 from core.procedures import (
     ImportResult,
@@ -61,27 +64,36 @@ class FakeRepository:
         self.saved: list[tuple[Procedure, str]] = []
         self.revisions: dict[str, list[RevisionInfo]] = {}
         self.texts: dict[str, Procedure] = {}
+        self.contents: dict[str, dict[str, Any]] = {}
         self.error: Exception | None = None
 
-    def preload(self, slug: str, actor: str) -> None:
+    def preload(self, slug: str, actor: str, content: dict[str, Any] | None = None) -> None:
         info = RevisionInfo(revision=1, actor=actor, created_at=datetime(2026, 1, 1, tzinfo=UTC))
         self.revisions[slug] = [info]
+        if content is not None:
+            self.contents[slug] = content
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        """Model the owner rule: with the flag, another newest actor means a skip."""
         if self.error is not None:
             raise self.error
-        old = self.texts.get(procedure.slug)
-        if old == procedure:
-            return ImportResult(
-                slug=procedure.slug, revision=len(self.revisions[procedure.slug]), changed=False
-            )
+        slug = procedure.slug
+        history = self.revisions.get(slug, [])
+        if only_if_owner and history and history[0].actor != actor:
+            skipped = history[0].revision
+            return ImportResult(slug=slug, revision=skipped, changed=False, skipped=True)
+        content = procedure.model_dump(mode="json", exclude={"revision"})
+        if self.contents.get(slug) == content:
+            return ImportResult(slug=slug, revision=history[0].revision, changed=False)
         self.saved.append((procedure, actor))
-        self.texts[procedure.slug] = procedure
-        history = self.revisions.setdefault(procedure.slug, [])
+        self.texts[slug] = procedure
+        self.contents[slug] = content
         number = len(history) + 1
         info = RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC))
-        history.insert(0, info)
-        return ImportResult(slug=procedure.slug, revision=number, changed=True)
+        self.revisions.setdefault(slug, []).insert(0, info)
+        return ImportResult(slug=slug, revision=number, changed=True)
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         return list(self.revisions.get(slug, []))[:limit]
@@ -419,3 +431,142 @@ def test_import_uses_the_text_that_was_checked(tmp_path: Path) -> None:
         mp.setattr(seed_module, "_check", check_then_change)
         report = seed_module.seed(tmp_path, _service(repo), TODAY)
     assert [r.slug for r in report.results] == ["alpha"]
+
+
+# --- owner rule of the fake (shared with the PostgreSQL adapter) ---------------------
+
+
+def _parsed(url: str) -> Procedure:
+    return parse_procedure_yaml(_yaml("pesel", url=url), TODAY)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
+def test_owner_rule_cases(case: OwnerCase) -> None:
+    procedure = _parsed("https://example.gov.pl/new")
+    stored = procedure if case.same_content else _parsed("https://example.gov.pl/old")
+    repo = FakeRepository()
+    before = 0
+    if case.newest_actor is not None:
+        repo.preload(
+            "pesel",
+            case.newest_actor,
+            stored.model_dump(mode="json", exclude={"revision"}),
+        )
+        before = 1
+    result = repo.save(procedure, CALLER, only_if_owner=case.flag)
+    assert result.changed is case.changed
+    assert result.skipped is case.skipped
+    assert result.revision == before + case.revision_delta
+    assert len(repo.revisions["pesel"]) == before + (1 if case.changed else 0)
+
+
+# --- seed ownership through the flag ------------------------------------------------
+
+
+def _one_file(tmp_path: Path, url: str) -> None:
+    (tmp_path / "pesel.yaml").write_text(_yaml("pesel", url=url), encoding="utf-8")
+
+
+def _preload_content(repo: FakeRepository, actor: str, url: str) -> None:
+    content = _parsed(url).model_dump(mode="json", exclude={"revision"})
+    repo.preload("pesel", actor, content)
+
+
+def test_seed_new_file(tmp_path: Path) -> None:
+    """Scenario: new file."""
+    _one_file(tmp_path, "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(FakeRepository()), TODAY)
+    assert len(report.results) == 1
+    assert report.results[0].changed is True
+    assert report.skipped == 0
+
+
+def test_seed_owned_equal_content(tmp_path: Path) -> None:
+    """Scenario: seed-owned, equal content."""
+    _one_file(tmp_path, "https://example.gov.pl/a")
+    repo = FakeRepository()
+    _preload_content(repo, "system:seed", "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert not any(r.changed for r in report.results)
+    assert report.skipped == 0
+
+
+def test_seed_owned_changed_content(tmp_path: Path) -> None:
+    """Scenario: seed-owned, changed content."""
+    _one_file(tmp_path, "https://example.gov.pl/b")
+    repo = FakeRepository()
+    _preload_content(repo, "system:seed", "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert [(r.revision, r.changed) for r in report.results] == [(2, True)]
+    assert len(repo.revisions["pesel"]) == 2
+
+
+@pytest.mark.parametrize("url", ["https://example.gov.pl/a", "https://example.gov.pl/b"])
+def test_seed_skips_admin_owned(tmp_path: Path, caplog: pytest.LogCaptureFixture, url: str) -> None:
+    """Scenario: admin-owned, equal or changed content."""
+    caplog.set_level(logging.INFO, logger="core.procedures.seed")
+    _one_file(tmp_path, url)
+    repo = FakeRepository()
+    _preload_content(repo, "admin@example", "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert report.skipped == 1
+    assert report.results == ()
+    assert len(repo.revisions["pesel"]) == 1
+    records = [r for r in caplog.records if r.name == "core.procedures.seed"]
+    assert [(r.levelno, r.getMessage()) for r in records] == [
+        (logging.INFO, "seed skipped pesel: newest revision by another actor")
+    ]
+
+
+def test_admin_owns_helper_is_gone() -> None:
+    """Scenario: old check removed."""
+    assert not hasattr(seed_module, "_admin_owns")
+
+
+# --- QA cases added for the seed ownership guard ------------------------------------
+
+
+def _three_files(tmp_path: Path) -> None:
+    for slug in ("alpha", "beta", "pesel"):
+        (tmp_path / f"{slug}.yaml").write_text(_yaml(slug), encoding="utf-8")
+
+
+def _preload_admin_pesel(repo: FakeRepository) -> None:
+    content = parse_procedure_yaml(_yaml("pesel"), TODAY).model_dump(
+        mode="json", exclude={"revision"}
+    )
+    repo.preload("pesel", "admin@example.com", content)
+
+
+def test_qa_007_skipped_file_is_absent_from_the_result_list(tmp_path: Path) -> None:
+    _three_files(tmp_path)
+    repo = FakeRepository()
+    _preload_admin_pesel(repo)
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert [r.slug for r in report.results] == ["alpha", "beta"]
+    assert report.skipped == 1
+
+
+def test_qa_024_repeated_seed_run_is_stable(tmp_path: Path) -> None:
+    _three_files(tmp_path)
+    repo = FakeRepository()
+    _preload_admin_pesel(repo)
+    seed_module.seed(tmp_path, _service(repo), TODAY)
+    saved_before = len(repo.saved)
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert len(repo.saved) == saved_before
+    assert not any(r.changed for r in report.results)
+    assert report.skipped == 1
+
+
+@pytest.mark.parametrize("previous", ["system:seed", "admin-a@example.com"])
+def test_qa_012_013_admin_import_without_flag_writes_over_any_actor(previous: str) -> None:
+    from core.security import ADMIN, RequestPrincipal, principal_context
+
+    repo = FakeRepository()
+    old = _parsed("https://example.gov.pl/old").model_dump(mode="json", exclude={"revision"})
+    repo.preload("pesel", previous, old)
+    with principal_context(RequestPrincipal(email="admin-b@example.com", role=ADMIN)):
+        result = _service(repo).import_procedure(_yaml("pesel", url="https://example.gov.pl/n"))
+    assert (result.revision, result.changed, result.skipped) == (2, True, False)
+    assert repo.revisions["pesel"][0].actor == "admin-b@example.com"

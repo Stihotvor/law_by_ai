@@ -33,9 +33,13 @@ class InMemoryProcedureRepository:
         self.hide = hide
         self.writes = 0
         self.got: list[str] = []
+        self.flags: list[bool] = []
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
         self.writes += 1
+        self.flags.append(only_if_owner)
         raise NotImplementedError
 
     def get(self, slug: str) -> Procedure | None:

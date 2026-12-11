@@ -41,10 +41,14 @@ class FakeRepository:
         self.changed = changed
         self.error = error
         self.saved: list[tuple[Procedure, str]] = []
+        self.flags: list[bool] = []
         self.get_calls: list[str] = []
         self.items: dict[str, Procedure] = {}
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        self.flags.append(only_if_owner)
         if self.error is not None:
             raise self.error
         self.saved.append((procedure, actor))
@@ -77,6 +81,24 @@ def _admin(email: str = "a@x.org") -> RequestPrincipal:
 def test_fake_follows_the_port() -> None:
     repo: ProcedureRepository = FakeRepository()
     assert isinstance(repo, FakeRepository)
+
+
+def test_only_if_owner_flag_reaches_save_and_bytes_import_does_not_set_it() -> None:
+    """Scenario: service flag."""
+    repo = FakeRepository()
+    service = ProcedureService(repo, today=lambda: TODAY)
+    with principal_context(_admin()):
+        service.import_procedure(_yaml(), only_if_owner=True)
+        service.import_procedure_bytes(_yaml().encode("utf-8"))
+    assert repo.flags == [True, False]
+
+
+def test_qa_025_actor_comes_from_the_principal_even_with_the_flag() -> None:
+    repo = FakeRepository()
+    with principal_context(_admin("admin@example.com")):
+        _service(repo).import_procedure(_yaml(), only_if_owner=True)
+    assert repo.flags == [True]
+    assert repo.saved[0][1] == "admin@example.com"
 
 
 def test_non_admin_import_is_refused_before_save() -> None:
@@ -119,6 +141,27 @@ def test_bad_input_writes_nothing() -> None:
     assert info.value.step_key == "get-form"
     assert info.value.source == "upload"
     assert repo.saved == []
+
+
+def test_qa_022_unclosed_yaml_text_is_rejected_and_nothing_is_saved() -> None:
+    repo = FakeRepository()
+    with principal_context(_admin()), pytest.raises(ProcedureValidationError):
+        _service(repo).import_procedure("slug: [unclosed")
+    assert repo.saved == []
+    assert repo.flags == []
+
+
+def test_qa_023_upload_bytes_write_over_a_seed_revision() -> None:
+    repo = FakeRepository()
+    with principal_context(RequestPrincipal(email="system:seed", role=ADMIN)):
+        _service(repo).import_procedure(_yaml(url="https://example.gov.pl/old"))
+    with principal_context(_admin("admin@example.com")):
+        result = _service(repo).import_procedure_bytes(
+            _yaml(url="https://example.gov.pl/new").encode("utf-8")
+        )
+    assert result.changed is True
+    assert [actor for _p, actor in repo.saved] == ["system:seed", "admin@example.com"]
+    assert repo.flags == [False, False]
 
 
 def test_import_error_names_the_given_source() -> None:

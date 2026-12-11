@@ -129,6 +129,9 @@ class Result:
     def scalar_one(self) -> Any:
         return self.value
 
+    def one_or_none(self) -> Any:
+        return self.value
+
     def scalar_one_or_none(self) -> Any:
         return self.value
 
@@ -251,7 +254,7 @@ def test_save_writes_the_revision_row_with_actor_and_content(
 def test_save_identical_content_rolls_back_without_writing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    session = ScriptedSession([Result(), _locked(3), Result(True)])
+    session = ScriptedSession([Result(), _locked(3), Result((True, "admin@x.org"))])
     result = _scripted_repo(monkeypatch, session).save(_procedure(), "a@x.org")
 
     assert result == ImportResult(slug="pesel", revision=3, changed=False)
@@ -260,8 +263,20 @@ def test_save_identical_content_rolls_back_without_writing(
     assert "procedure_revision.content = CAST(" in session.sql()[2]
 
 
+def test_qa_018_skip_rolls_back_the_lock_upsert(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = ScriptedSession([Result(), _locked(2), Result((True, "admin@x.org"))])
+    repo = _scripted_repo(monkeypatch, session)
+    result = repo.save(_procedure(), "system:seed", only_if_owner=True)
+
+    assert result.skipped is True
+    assert result.changed is False
+    assert session.outcome == "rollback"
+    assert len(session.statements) == 3
+
+
 def test_save_changed_content_bumps_the_revision(monkeypatch: pytest.MonkeyPatch) -> None:
-    session = ScriptedSession([Result(), _locked(3), Result(False), Result(), Result(), Result(4)])
+    rows = [Result(), _locked(3), Result((False, "admin@x.org")), Result(), Result(), Result(4)]
+    session = ScriptedSession(rows)
     result = _scripted_repo(monkeypatch, session).save(_procedure(), "a@x.org")
 
     assert result == ImportResult(slug="pesel", revision=4, changed=True)
@@ -275,9 +290,8 @@ def test_save_changed_content_bumps_the_revision(monkeypatch: pytest.MonkeyPatch
 def test_save_failure_at_any_step_maps_to_store_error_without_commit(
     monkeypatch: pytest.MonkeyPatch, fail_at: int
 ) -> None:
-    session = ScriptedSession(
-        [Result(), _locked(3), Result(False), Result(), Result(), Result(4)], fail_at=fail_at
-    )
+    rows = [Result(), _locked(3), Result((False, "admin@x.org")), Result(), Result(), Result(4)]
+    session = ScriptedSession(rows, fail_at=fail_at)
     with pytest.raises(ProcedureStoreError) as info:
         _scripted_repo(monkeypatch, session).save(_procedure(), "a@x.org")
 

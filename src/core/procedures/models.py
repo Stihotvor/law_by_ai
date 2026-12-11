@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, datetime
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal, Self, cast
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -13,6 +13,7 @@ from pydantic import (
     StringConstraints,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from pydantic_core import PydanticCustomError
 
@@ -134,3 +135,10 @@ class ImportResult(BaseModel):
     slug: str
     revision: int
     changed: bool
+    skipped: bool = False
+
+    @model_validator(mode="after")
+    def _skip_writes_nothing(self) -> Self:
+        if self.skipped and self.changed:
+            raise ValueError("a skipped import cannot have changed")
+        return self
