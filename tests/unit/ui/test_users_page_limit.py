@@ -16,7 +16,7 @@ from streamlit.testing.v1 import AppTest
 
 from core.users import UserCreateThrottledError
 
-PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "pages" / "users.py")
+PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "users.py")
 STORE = object()
 REDIS = object()
 THROTTLED = "Too many new users in a short time. Try again later."

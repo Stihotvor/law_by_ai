@@ -19,7 +19,7 @@ def _app() -> AppTest:
 
 def test_admin_reaches_fetch_form(login_env: LoginEnv) -> None:
     at = submit_login(_app(), "admin@x.com")
-    at.switch_page("pages/fetch.py").run()
+    at.switch_page("views/fetch.py").run()
     assert not at.exception
     assert any(b.label == "Fetch" for b in at.button)
 
@@ -29,8 +29,8 @@ def test_user_has_no_fetch_page(login_env: LoginEnv) -> None:
     assert not at.exception
     assert [t.value for t in at.title] == ["Law by AI"]
     assert not any(b.label == "Fetch" for b in at.button)
-    with pytest.raises(ValueError, match=r"Known pages: \['Home', '[^']*pages/procedures.py'\]"):
-        at.switch_page("pages/fetch.py")
+    with pytest.raises(ValueError, match=r"Known pages: \['Home', '[^']*views/procedures.py'\]"):
+        at.switch_page("views/fetch.py")
 
 
 def test_app_shows_login_form_without_session(login_env: LoginEnv) -> None:

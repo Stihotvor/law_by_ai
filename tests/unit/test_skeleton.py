@@ -19,7 +19,7 @@ PACKAGES = (
     "agents/fetch",
     "tasks",
     "ui",
-    "ui/pages",
+    "ui/views",
     "ui/components",
     "config",
     "data",

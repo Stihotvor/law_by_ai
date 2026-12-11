@@ -33,7 +33,7 @@ from core.users import (
 )
 
 SRC = Path(__file__).resolve().parents[3] / "src"
-PAGE = str(SRC / "ui" / "pages" / "users.py")
+PAGE = str(SRC / "ui" / "views" / "users.py")
 APP = str(SRC / "ui" / "app.py")
 STORE = object()
 REDIS = object()
@@ -461,7 +461,7 @@ def _app(role: str) -> Iterator[AppTest]:
 def test_admin_has_users_page(service: FakeService) -> None:
     with _app("admin") as at:
         assert not at.exception
-        at.switch_page("pages/users.py").run()
+        at.switch_page("views/users.py").run()
         assert not at.exception
         assert any(b.label == "Create user" for b in at.button)
 

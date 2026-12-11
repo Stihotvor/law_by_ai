@@ -23,9 +23,9 @@ user = require_auth()
 render_health_status()
 pages = [
     st.Page(_home, title="Home", default=True),
-    st.Page("pages/procedures.py", title="Procedures"),
+    st.Page("views/procedures.py", title="Procedures"),
 ]
 if is_admin(user["role"]):
-    pages.append(st.Page("pages/fetch.py", title="Fetch a document"))
-    pages.append(st.Page("pages/users.py", title="Users"))
+    pages.append(st.Page("views/fetch.py", title="Fetch a document"))
+    pages.append(st.Page("views/users.py", title="Users"))
 st.navigation(pages).run()

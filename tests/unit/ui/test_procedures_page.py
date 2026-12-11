@@ -33,7 +33,7 @@ from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from ui.components import auth
 
 SRC = Path(__file__).resolve().parents[3] / "src"
-PAGE = str(SRC / "ui" / "pages" / "procedures.py")
+PAGE = str(SRC / "ui" / "views" / "procedures.py")
 APP = str(SRC / "ui" / "app.py")
 ADMIN_REQUIRED = "Admin role required."
 STORE_ERROR = "Procedure store error. Try again later."

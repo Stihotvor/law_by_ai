@@ -501,7 +501,7 @@ law_by_ai/
 │   └── failed_tasks.py      # in-DB failure registry + re-run
 ├── ui/                      # Streamlit pages
 │   ├── app.py
-│   ├── pages/
+│   ├── views/
 │   │   ├── fetch.py
 │   │   ├── browse.py
 │   │   ├── search.py
