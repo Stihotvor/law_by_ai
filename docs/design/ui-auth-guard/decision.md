@@ -46,7 +46,8 @@ Run order in `app.py`, one `st.navigation` call per run:
 Stored target rules: one session key, `RETURN_PAGE_KEY = "auth_return_page"`, holding a
 `url_path` string.
 - Write: in `remember_target(page)`, only when the key is absent and `page.url_path` is
-  not `""` (Home). A failed login does not touch it.
+  not `""` (Home). Exception: while the logout block below is set, it writes Home (`""`).
+  A failed login does not touch it.
 - Clear: `logout_button` pops it together with the session user. `_sign_out` pops it
   only in its `op == "delete"` branch (the run that deletes the cookie after an explicit
   logout). `_sign_out` runs on every anonymous run, so an unconditional clear would erase
