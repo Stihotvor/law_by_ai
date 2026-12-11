@@ -266,6 +266,8 @@ def _sign_out(cookie: CookieModel, cookie_name: str) -> NoReturn:
     # "set" (rejected claim) is popped and dropped here.
     op = _run_pending_cookie_op(cookie, "delete")
     if op == "delete":
+        # Drop the old target on purpose: the next anonymous run stores Home again,
+        # because RETURN_BLOCKED_KEY is set.
         st.session_state.pop(RETURN_PAGE_KEY, None)
         st.session_state[LOGOUT_KEY] = True
     elif op is None and not st.session_state[LOGOUT_KEY] and _cookie_sent(cookie_name):

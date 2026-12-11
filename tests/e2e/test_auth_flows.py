@@ -119,6 +119,7 @@ def test_user_on_admin_url_sees_no_access(page: Any, make_user: MakeUser) -> Non
 def test_sidebar_collapsed_at_375px(page: Any, make_user: MakeUser) -> None:
     page.set_viewport_size({"width": 375, "height": 800})
     login(page, *make_user("user"))
-    sidebar = page.locator('[data-testid="stSidebar"]')
-    sidebar.wait_for(state="attached", timeout=15000)
-    assert sidebar.get_attribute("aria-expanded") == "false"
+    # Streamlit puts aria-expanded on the expand button, not on the sidebar.
+    expand = page.locator('[data-testid="stExpandSidebarButton"]')
+    expand.wait_for(state="visible", timeout=15000)
+    assert expand.get_attribute("aria-expanded") == "false"
