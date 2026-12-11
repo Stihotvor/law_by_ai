@@ -14,10 +14,8 @@ from core.security import (
     get_current_tenant,
     hash_password,
     require_admin_principal,
-    valid_role,
 )
 from core.security.emails import normalise_email
-from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 
 from .errors import (
     LastAdminError,
@@ -27,15 +25,10 @@ from .errors import (
     UserNotFoundError,
 )
 from .ports import CreateRateLimiter, UserRecord, UserRepository
+from .rules import create_input_problems
 
 _log = logging.getLogger(__name__)
 
-MAX_EMAIL_CHARS = 256
-MAX_NAME_CHARS = 256
-PASSWORD_RULE = (
-    f"password needs {MIN_PASSWORD_CHARS} or more characters "
-    f"and {MAX_PASSWORD_BYTES} or fewer bytes"
-)
 # Known refusals: logged at WARNING with the actor id, the action and the class name.
 _REFUSALS: tuple[type[Exception], ...] = (
     PrincipalRequiredError,
@@ -45,25 +38,6 @@ _REFUSALS: tuple[type[Exception], ...] = (
     UserCreateThrottledError,
     UserNotFoundError,
 )
-
-
-def _check_email(email: str) -> None:
-    if not email or email.count("@") != 1 or len(email) > MAX_EMAIL_CHARS:
-        raise UserCreateRefusedError("email must hold one @ and at most 256 characters")
-
-
-def _check_password(password: str) -> None:
-    if len(password) < MIN_PASSWORD_CHARS or len(password.encode()) > MAX_PASSWORD_BYTES:
-        raise UserCreateRefusedError(PASSWORD_RULE)
-
-
-def _check_input(email: str, password: str, role: str, name: str) -> None:
-    _check_email(email)
-    if len(name) > MAX_NAME_CHARS:
-        raise UserCreateRefusedError("name must hold at most 256 characters")
-    if not valid_role(role):
-        raise UserCreateRefusedError("role is not valid")
-    _check_password(password)
 
 
 class _RefusalLog:
@@ -114,6 +88,7 @@ class UserService:
         """Count the attempt of the acting admin, then validate, hash and insert a new user.
 
         Every attempt that passes the actor check counts, also one with invalid input.
+        The service still counts every attempt it receives; the page stops typos before the call.
 
         Raises:
             PrincipalRequiredError: no tenant, or the caller is not an active admin.
@@ -129,7 +104,9 @@ class UserService:
             if not self._limiter.hit(actor["id"]):
                 raise UserCreateThrottledError("too many user creations, try again later")
             email = normalise_email(email)
-            _check_input(email, password, role, name)
+            problems = create_input_problems(email, password, role, name)
+            if problems:
+                raise UserCreateRefusedError("; ".join(problems))
             record = self._repo.insert_user(
                 email=email,
                 password_hash=hash_password(password),
