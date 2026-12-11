@@ -13,3 +13,6 @@ Remaining: G1 agent review, build T1+T2 then T3, QA, G2 agent review, PR, CI, Co
 | g1 | review | readiness (Major x2 fixed), design (1 Major accepted: dup email visible to admin, recorded in decision.md), architect pending |
 | g1 | review | architect FAIL x2 (width clause in T2 done_when; 768 px had no task): fixed, re-review round 2 |
 | g1 | verdict | PASS round 2 (architect). g1-approved written. |
+| build | start | wave 1: T1, T2 doing; qa-agent started. Board move still blocked by hook. |
+| build | resolved | QA open items: MAX_PASSWORD_BYTES is 72 (passwords.py:16). Name stays optional (plan decision; recorded as owner question in the final report). |
+| build | done | T1, T2 gate green (ruff, pyright, 3294 unit tests); reviewer: no blocker, majors belong to T3 |
