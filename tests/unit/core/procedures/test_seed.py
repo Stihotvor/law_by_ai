@@ -521,3 +521,52 @@ def test_seed_skips_admin_owned(tmp_path: Path, caplog: pytest.LogCaptureFixture
 def test_admin_owns_helper_is_gone() -> None:
     """Scenario: old check removed."""
     assert not hasattr(seed_module, "_admin_owns")
+
+
+# --- QA cases added for the seed ownership guard ------------------------------------
+
+
+def _three_files(tmp_path: Path) -> None:
+    for slug in ("alpha", "beta", "pesel"):
+        (tmp_path / f"{slug}.yaml").write_text(_yaml(slug), encoding="utf-8")
+
+
+def _preload_admin_pesel(repo: FakeRepository) -> None:
+    content = parse_procedure_yaml(_yaml("pesel"), TODAY).model_dump(
+        mode="json", exclude={"revision"}
+    )
+    repo.preload("pesel", "admin@example.com", content)
+
+
+def test_qa_007_skipped_file_is_absent_from_the_result_list(tmp_path: Path) -> None:
+    _three_files(tmp_path)
+    repo = FakeRepository()
+    _preload_admin_pesel(repo)
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert [r.slug for r in report.results] == ["alpha", "beta"]
+    assert report.skipped == 1
+
+
+def test_qa_024_repeated_seed_run_is_stable(tmp_path: Path) -> None:
+    _three_files(tmp_path)
+    repo = FakeRepository()
+    _preload_admin_pesel(repo)
+    seed_module.seed(tmp_path, _service(repo), TODAY)
+    saved_before = len(repo.saved)
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert len(repo.saved) == saved_before
+    assert not any(r.changed for r in report.results)
+    assert report.skipped == 1
+
+
+@pytest.mark.parametrize("previous", ["system:seed", "admin-a@example.com"])
+def test_qa_012_013_admin_import_without_flag_writes_over_any_actor(previous: str) -> None:
+    from core.security import ADMIN, RequestPrincipal, principal_context
+
+    repo = FakeRepository()
+    old = _parsed("https://example.gov.pl/old").model_dump(mode="json", exclude={"revision"})
+    repo.preload("pesel", previous, old)
+    with principal_context(RequestPrincipal(email="admin-b@example.com", role=ADMIN)):
+        result = _service(repo).import_procedure(_yaml("pesel", url="https://example.gov.pl/n"))
+    assert (result.revision, result.changed, result.skipped) == (2, True, False)
+    assert repo.revisions["pesel"][0].actor == "admin-b@example.com"

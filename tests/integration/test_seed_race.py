@@ -26,6 +26,7 @@ from users_helpers import OwnerSql
 from core.procedures import (
     Procedure,
     ProcedureService,
+    ProcedureStoreError,
     SeedError,
     SeedReport,
     parse_procedure_yaml,
@@ -143,14 +144,37 @@ def _wait_until_blocked(postgres_url: str, holder_pid: int) -> None:
 
 
 @contextmanager
-def _admin_writes(engine: Engine, procedure: Procedure) -> Iterator[tuple[Any, int]]:
-    """Yield an open admin session that wrote *procedure* uncommitted, and its backend pid."""
+def _holder_writes(engine: Engine, procedure: Procedure, actor: str) -> Iterator[tuple[Any, int]]:
+    """Yield an open session that wrote *procedure* as *actor* uncommitted, and its backend pid."""
     with Session(engine) as session:
         session.connection(execution_options=ISOLATION)
         session.execute(procedures._SET_LOCK_TIMEOUT)
         pid = int(session.execute(text("SELECT pg_backend_pid()")).scalar_one())
-        procedures._write(session, procedure, ADMIN)
+        procedures._write(session, procedure, actor)
         yield session, pid
+
+
+def _admin_writes(engine: Engine, procedure: Procedure) -> Any:
+    """The holder session as the admin."""
+    return _holder_writes(engine, procedure, ADMIN)
+
+
+def _commit_when_blocked(
+    postgres_url: str,
+    session: Any,
+    pid: int,
+    thread: Thread,
+) -> None:
+    """Barrier: wait until the thread waits on the lock, then commit the holder."""
+    try:
+        _wait_until_blocked(postgres_url, pid)
+        assert thread.is_alive()
+        session.commit()
+    finally:
+        if session.in_transaction():
+            session.rollback()
+        thread.join(timeout=_JOIN_TIMEOUT_S)
+        assert not thread.is_alive()
 
 
 def _run_seed(directory: Path, service: ProcedureService) -> SeedReport:
@@ -199,9 +223,77 @@ def test_race_on_an_existing_slug_keeps_the_admin_revision(
     assert report.results == ()
     newest = repo.list_revisions(slug, 1)[0]
     assert (newest.revision, newest.actor) == (2, ADMIN)
+    # QA-026: the reader page reads repo.get() unchanged; it shows the admin content and revision.
     stored = repo.get(slug)
     assert stored is not None
     assert stored.title == "Admin title"
+    assert stored.revision == 2
+
+
+def test_qa_010_seed_commits_first_then_the_admin_writes_next(
+    engine: Engine,
+    repo: PostgresProcedureRepository,
+    service: ProcedureService,
+    postgres_url: str,
+    tmp_path: Path,
+    slug: str,
+) -> None:
+    seed(_seed_dir(tmp_path, slug), service, TODAY)
+    admin_procedure = _procedure(slug, "Admin title")
+    with _holder_writes(engine, _procedure(slug, "Seed title 2"), SEED_ACTOR) as (session, pid):
+        thread, outcomes = _start(repo.save, admin_procedure, ADMIN)
+        _commit_when_blocked(postgres_url, session, pid, thread)
+    (outcome,) = outcomes
+    assert not isinstance(outcome, Exception), outcome
+
+    revisions = repo.list_revisions(slug, 10)
+    assert [(r.revision, r.actor) for r in revisions] == [
+        (3, ADMIN),
+        (2, SEED_ACTOR),
+        (1, SEED_ACTOR),
+    ]
+    stored = repo.get(slug)
+    assert stored is not None
+    assert (stored.title, stored.revision) == ("Admin title", 3)
+
+
+def test_qa_011_two_seed_runs_on_a_new_slug_write_one_revision(
+    engine: Engine,
+    repo: PostgresProcedureRepository,
+    service: ProcedureService,
+    postgres_url: str,
+    tmp_path: Path,
+    slug: str,
+    owner_sql: OwnerSql,
+) -> None:
+    directory = _seed_dir(tmp_path, slug)
+    with _holder_writes(engine, _procedure(slug, "Seed title"), SEED_ACTOR) as (session, pid):
+        thread, outcomes = _start(_run_seed, directory, service)
+        _commit_when_blocked(postgres_url, session, pid, thread)
+    (outcome,) = outcomes
+    assert isinstance(outcome, SeedReport), outcome
+
+    assert outcome.skipped == 0
+    assert [r.changed for r in outcome.results] == [False]
+    assert int(owner_sql(TENANT, _COUNT_SQL, s=slug)[0][0]) == 1
+    assert [r.revision for r in repo.list_revisions(slug, 10)] == [1]
+
+
+def test_qa_016_production_lock_timeout_fails_after_about_five_seconds(
+    engine: Engine,
+    repo: PostgresProcedureRepository,
+    slug: str,
+) -> None:
+    """The real LOCK_TIMEOUT (no patch): a lock that is never released fails the import."""
+    with _admin_writes(engine, _procedure(slug, "Admin title")) as (session, _pid):
+        started = time.monotonic()
+        try:
+            with pytest.raises(ProcedureStoreError):
+                repo.save(_procedure(slug, "Other title"), "other@example.test")
+            elapsed = time.monotonic() - started
+        finally:
+            session.rollback()
+    assert 4.0 <= elapsed < 10.0
 
 
 def test_race_on_a_new_slug_keeps_the_admin_revision(

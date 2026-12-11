@@ -263,6 +263,17 @@ def test_save_identical_content_rolls_back_without_writing(
     assert "procedure_revision.content = CAST(" in session.sql()[2]
 
 
+def test_qa_018_skip_rolls_back_the_lock_upsert(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = ScriptedSession([Result(), _locked(2), Result((True, "admin@x.org"))])
+    repo = _scripted_repo(monkeypatch, session)
+    result = repo.save(_procedure(), "system:seed", only_if_owner=True)
+
+    assert result.skipped is True
+    assert result.changed is False
+    assert session.outcome == "rollback"
+    assert len(session.statements) == 3
+
+
 def test_save_changed_content_bumps_the_revision(monkeypatch: pytest.MonkeyPatch) -> None:
     rows = [Result(), _locked(3), Result((False, "admin@x.org")), Result(), Result(), Result(4)]
     session = ScriptedSession(rows)
