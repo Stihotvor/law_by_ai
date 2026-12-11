@@ -20,7 +20,7 @@
    "title": "Users page: full Deactivate label, own row text, inline confirm step",
    "size": "M",
    "depends_on": [],
-   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: the own row has no button and shows 'you', other active rows show the full label 'Deactivate' with width stretch, Confirm calls the service once with the id from the confirm key, Cancel and any other action drop the key, a stale or own or inactive id drops the key with no service call",
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: the own row has no button and shows 'you', other active rows show the full label 'Deactivate', Confirm calls the service once with the id from the confirm key, Cancel and any other action drop the key, a stale or own or inactive id drops the key with no service call",
    "files": [
     "src/ui/views/users.py",
     "tests/unit/ui/test_users_page.py"
@@ -35,7 +35,7 @@
     "T1",
     "T2"
    ],
-   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: page problems show every failed reason in one render with 0 create calls and keep email, name and role while the password is cleared, a valid create empties email, name, password and role, the duplicate email text stays 'Cannot create this user.'; scripts/e2e.sh passes with the new case (full label, no button on own row, form cleared after create, bad email shows a reason); ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' pass",
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: page problems show every failed reason in one render with 0 create calls and keep email, name and role while the password is cleared, a valid create empties email, name, password and role, the duplicate email text stays 'Cannot create this user.'; scripts/e2e.sh passes with the new case (full label, no button on own row, form cleared after create, bad email shows a reason); ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' pass; the e2e label check also runs at a 768 px viewport; ruff check, ruff format --check, pyright, the coverage gate and the mutation gate of CONTRIBUTING.md pass with no relaxed threshold",
    "files": [
     "src/ui/views/users.py",
     "tests/unit/ui/test_users_page.py",

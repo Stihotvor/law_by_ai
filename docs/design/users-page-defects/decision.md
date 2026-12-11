@@ -27,7 +27,7 @@ flowchart LR
     SV --> RP[(UserRepository port, unchanged)]
 ```
 
-1. `src/core/users/rules.py` (new, pure, no I/O). It holds `MAX_EMAIL_CHARS`, `MAX_NAME_CHARS`, `PASSWORD_RULE` (moved from `service.py`) and `create_input_problems(email, password, role, name) -> list[str]`. The function returns one fixed reason text for each failed rule, in field order, and never repeats the input. It expects an email that is already normalised. Rules are the ones the service has today: email needs exactly one `@` and at most 256 characters, name at most 256 characters, role is valid, password has at least `MIN_PASSWORD_CHARS` characters and at most `MAX_PASSWORD_BYTES` bytes (count `len(password.encode())`). An empty email is a problem. A name of only spaces is allowed, like today.
+1. `src/core/users/rules.py` (new, pure, no I/O). It holds `MAX_EMAIL_CHARS`, `MAX_NAME_CHARS`, `PASSWORD_RULE` (moved from `service.py`) and `create_input_problems(email, password, role, name) -> list[str]`. The function returns one fixed reason text for each failed rule, in field order, and never repeats the input. It normalises the email itself (`normalise_email`, idempotent), so a caller cannot skip it. Rules are the ones the service has today: email needs exactly one `@` and at most 256 characters, name at most 256 characters, role is valid, password has at least `MIN_PASSWORD_CHARS` characters and at most `MAX_PASSWORD_BYTES` bytes (count `len(password.encode())`). An empty email is a problem. A name of only spaces is allowed, like today.
 2. `UserService.create_user` calls `create_input_problems` after the limiter hit and raises `UserCreateRefusedError("; ".join(problems))` if the list is not empty. Order and exception class do not change. The refusal text now joins all reasons with "; " (it held the first failure before). No caller shows that text. The service keeps the limiter before the checks.
 3. The page `_create_form` normalises the email with `normalise_email`, calls `create_input_problems`, and on problems sets the flash to an error that lists the reasons (markdown bullets), sets the clear-password flag, logs one INFO line with the problem count and no input, and reruns without a service call. The flash text is set before the rerun, so `_show_flash` shows it at the top of the next run.
 4. Form reset: `_run` gets one boolean parameter `clears_form` (default `False`). The create call passes `True`. In the `else` branch of `_run`, a `True` value sets `CLEAR_FORM_KEY`. At the start of the next run, before the widgets exist, the page resets email, name, password and role. `CLEAR_CRED_KEY` stays for the failure path.
@@ -50,7 +50,7 @@ flowchart LR
 - `tests/unit/core/users/test_rules.py` (new): one case for each rule at its boundary (255, 256, 257 email characters, 11, 12 characters, byte limit with multi-byte characters, name 256 and 257, two `@`, empty email, bad role).
 - `tests/unit/core/users/` service tests: a valid-by-rules input is accepted by the service, and a refusal text equals the joined rule texts.
 - `tests/unit/ui/test_users_page.py`: changed tests above, plus new cases: own row has no button, full label, confirm flow (confirm, cancel, stale id, own id), form cleared on success, kept on failure, field reasons shown, duplicate text unchanged, no service call on page problems.
-- `tests/e2e/test_users_page.py` (new, collected by folder, `scripts/e2e.sh` unchanged): one case for the label, the own row, the form reset and a bad email. Row locators scope to the row (`stHorizontalBlock` filtered by the e-mail text). The label check compares `scrollWidth` with `clientWidth` of the button text at the default desktop viewport, because a role-name locator matches clipped text too.
+- `tests/e2e/test_users_page.py` (new, collected by folder, `scripts/e2e.sh` unchanged): one case for the label, the own row, the form reset and a bad email. Row locators scope to the row (`stHorizontalBlock` filtered by the e-mail text). The label check compares `scrollWidth` with `clientWidth` of the button text at the default desktop viewport and at 768 px, because a role-name locator matches clipped text too.
 - The `src/ui/views/users.py` module docstring says every known error maps to a fixed message. Change it: field reasons are fixed texts from `rules.py`, never the input.
 - No migration, no new dependency, no new service method.
 
@@ -58,3 +58,9 @@ flowchart LR
 - The brief listed an `on_success` hook for `_run`. The review found it too much for two callers. This decision uses one flag set in the success branch.
 - The brief put the id helper in `auth.py`. This decision uses the existing `get_current_user()` instead.
 - The brief used `use_container_width`. This decision uses `width="stretch"`, which exists in the pinned Streamlit 1.66.1.
+
+## AFK review notes
+- After the page check, a refusal "Cannot create this user." can only mean a taken email. An admin can already read the tenant user list, so this leaks nothing new. Accepted and recorded here.
+- The confirm panel shows the email with `st.text`, never markdown, because the email is user controlled.
+- The `create_user` docstring in `service.py` says every attempt counts, also invalid input. T1 keeps that true for the service and adds: the page stops obvious typos before the call, so they skip the limiter.
+- The stale-key drop in `_user_table` also runs on the `list_users` error path.
