@@ -41,10 +41,14 @@ class FakeRepository:
         self.changed = changed
         self.error = error
         self.saved: list[tuple[Procedure, str]] = []
+        self.flags: list[bool] = []
         self.get_calls: list[str] = []
         self.items: dict[str, Procedure] = {}
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        self.flags.append(only_if_owner)
         if self.error is not None:
             raise self.error
         self.saved.append((procedure, actor))

@@ -17,9 +17,13 @@ class FakeProcedureRepository:
         self.procedures: dict[str, Procedure] = {}
         self.revisions: dict[str, list[RevisionInfo]] = {}
         self.error: Exception | None = None
+        self.flags: list[bool] = []
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
-        """Save a new revision unless the content is the same."""
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        """Save a new revision unless the content is the same; record the flag."""
+        self.flags.append(only_if_owner)
         if self.error is not None:
             raise self.error
         history = self.revisions.setdefault(procedure.slug, [])

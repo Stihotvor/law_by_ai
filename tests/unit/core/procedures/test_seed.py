@@ -9,8 +9,10 @@ import re
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
+from procedure_owner_cases import CALLER, CASES, OwnerCase
 
 from core.procedures import (
     ImportResult,
@@ -61,27 +63,36 @@ class FakeRepository:
         self.saved: list[tuple[Procedure, str]] = []
         self.revisions: dict[str, list[RevisionInfo]] = {}
         self.texts: dict[str, Procedure] = {}
+        self.contents: dict[str, dict[str, Any]] = {}
         self.error: Exception | None = None
 
-    def preload(self, slug: str, actor: str) -> None:
+    def preload(self, slug: str, actor: str, content: dict[str, Any] | None = None) -> None:
         info = RevisionInfo(revision=1, actor=actor, created_at=datetime(2026, 1, 1, tzinfo=UTC))
         self.revisions[slug] = [info]
+        if content is not None:
+            self.contents[slug] = content
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        """Model the owner rule: with the flag, another newest actor means a skip."""
         if self.error is not None:
             raise self.error
-        old = self.texts.get(procedure.slug)
-        if old == procedure:
-            return ImportResult(
-                slug=procedure.slug, revision=len(self.revisions[procedure.slug]), changed=False
-            )
+        slug = procedure.slug
+        history = self.revisions.get(slug, [])
+        if only_if_owner and history and history[0].actor != actor:
+            skipped = history[0].revision
+            return ImportResult(slug=slug, revision=skipped, changed=False, skipped=True)
+        content = procedure.model_dump(mode="json", exclude={"revision"})
+        if self.contents.get(slug) == content:
+            return ImportResult(slug=slug, revision=history[0].revision, changed=False)
         self.saved.append((procedure, actor))
-        self.texts[procedure.slug] = procedure
-        history = self.revisions.setdefault(procedure.slug, [])
+        self.texts[slug] = procedure
+        self.contents[slug] = content
         number = len(history) + 1
         info = RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC))
-        history.insert(0, info)
-        return ImportResult(slug=procedure.slug, revision=number, changed=True)
+        self.revisions.setdefault(slug, []).insert(0, info)
+        return ImportResult(slug=slug, revision=number, changed=True)
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         return list(self.revisions.get(slug, []))[:limit]
@@ -419,3 +430,30 @@ def test_import_uses_the_text_that_was_checked(tmp_path: Path) -> None:
         mp.setattr(seed_module, "_check", check_then_change)
         report = seed_module.seed(tmp_path, _service(repo), TODAY)
     assert [r.slug for r in report.results] == ["alpha"]
+
+
+# --- owner rule of the fake (shared with the PostgreSQL adapter) ---------------------
+
+
+def _parsed(url: str) -> Procedure:
+    return parse_procedure_yaml(_yaml("pesel", url=url), TODAY)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
+def test_owner_rule_cases(case: OwnerCase) -> None:
+    procedure = _parsed("https://example.gov.pl/new")
+    stored = procedure if case.same_content else _parsed("https://example.gov.pl/old")
+    repo = FakeRepository()
+    before = 0
+    if case.newest_actor is not None:
+        repo.preload(
+            "pesel",
+            case.newest_actor,
+            stored.model_dump(mode="json", exclude={"revision"}),
+        )
+        before = 1
+    result = repo.save(procedure, CALLER, only_if_owner=case.flag)
+    assert result.changed is case.changed
+    assert result.skipped is case.skipped
+    assert result.revision == before + case.revision_delta
+    assert len(repo.revisions["pesel"]) == before + (1 if case.changed else 0)

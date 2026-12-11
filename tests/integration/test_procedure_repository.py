@@ -20,6 +20,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from factories.scratch_db import scratch_database
+from procedure_owner_cases import CALLER, CASES, OwnerCase
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import IntegrityError
 
@@ -181,6 +182,32 @@ def test_changed_content_is_next_revision(
     rows = _run(owner_url, REVISIONS_SQL, slug=slug)
     assert rows == [(1, ACTOR, _snapshot(first)), (2, OTHER_ACTOR, _snapshot(changed))]
     assert _run(owner_url, PROCEDURE_ROW_SQL, slug=slug)[0][1] == 2
+
+
+# --- owner flag --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
+def test_owner_rule_cases(
+    case: OwnerCase, repo: PostgresProcedureRepository, slugs: Slugs, owner_url: str
+) -> None:
+    """Scenarios: new slug, same actor, other actor equal or changed, no flag."""
+    slug = slugs.new()
+    stored = _procedure(slug, texts=("Old.",))
+    sent = stored if case.same_content else _procedure(slug, texts=("New.",))
+    before = 0
+    if case.newest_actor is not None:
+        repo.save(stored, case.newest_actor)
+        before = 1
+    result = repo.save(sent, CALLER, only_if_owner=case.flag)
+    assert result.changed is case.changed
+    assert result.skipped is case.skipped
+    assert result.revision == before + case.revision_delta
+    rows = _run(owner_url, REVISIONS_SQL, slug=slug)
+    assert len(rows) == before + (1 if case.changed else 0)
+    expected = sent if case.changed else stored
+    if rows:
+        assert rows[-1][2] == _snapshot(expected)
 
 
 # --- failed save keeps old data ----------------------------------------------------
