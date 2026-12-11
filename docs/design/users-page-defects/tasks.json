@@ -1,0 +1,47 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Shared rules module create_input_problems and service switch to it",
+   "size": "M",
+   "depends_on": [],
+   "done_when": ".venv/bin/pytest tests/unit/core/users -m 'not integration' passes: test_rules.py covers email 255/256/257 chars, password 11/12 chars and byte limit with multi-byte chars, name 256/257, two @, empty email, bad role; the service refusal text equals the joined rule texts and a valid input is still accepted; create_input_problems and the limit constants import from src.core.users",
+   "files": [
+    "src/core/users/rules.py",
+    "src/core/users/service.py",
+    "src/core/users/__init__.py",
+    "tests/unit/core/users/test_rules.py",
+    "tests/unit/core/users/test_service.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T2",
+   "title": "Users page: full Deactivate label, own row text, inline confirm step",
+   "size": "M",
+   "depends_on": [],
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: the own row has no button and shows 'you', other active rows show the full label 'Deactivate' with width stretch, Confirm calls the service once with the id from the confirm key, Cancel and any other action drop the key, a stale or own or inactive id drops the key with no service call",
+   "files": [
+    "src/ui/views/users.py",
+    "tests/unit/ui/test_users_page.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T3",
+   "title": "Users page: field reasons on create, form reset, e2e case",
+   "size": "M",
+   "depends_on": [
+    "T1",
+    "T2"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: page problems show every failed reason in one render with 0 create calls and keep email, name and role while the password is cleared, a valid create empties email, name, password and role, the duplicate email text stays 'Cannot create this user.'; scripts/e2e.sh passes with the new case (full label, no button on own row, form cleared after create, bad email shows a reason); ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' pass",
+   "files": [
+    "src/ui/views/users.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/e2e/test_users_page.py"
+   ],
+   "agent": "py-coder"
+  }
+ ]
+}
