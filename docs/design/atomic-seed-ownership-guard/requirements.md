@@ -41,8 +41,9 @@ keeps the admin revision, but the current content is the seed content again.
   then writes the next revision. Either way the newest revision is the admin one.
 - Two seed runs at the same time: the second waits for the lock, then sees equal
   content and writes nothing.
-- An admin upload never checks ownership: it always writes (an admin may replace a
-  seed revision or another admin revision).
+- An admin upload never checks ownership: it writes whenever the content changed
+  (equal content writes nothing, as before). An admin may replace a
+  seed revision or another admin revision.
 
 ## Failure Modes
 - Lock wait passes `lock_timeout` (5 s): `ProcedureStoreError`, nothing written, the

@@ -28,7 +28,8 @@ Goals:
 - One code path for the check (the separate read goes away).
 
 Non-Goals:
-- No change to the admin upload: it always writes.
+- No change to the admin upload: it never checks ownership, and it writes whenever
+  the content changed (equal content writes nothing, as before).
 - No change to the schema, the RLS, the roles or the reader page.
 - No retry on a lock timeout (the seed fails and init reports it, as today).
 

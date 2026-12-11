@@ -1,7 +1,7 @@
 # QA results: atomic seed ownership guard
 
-Unit run: `.venv/bin/pytest -m "not integration" -q` on tests/unit/core/procedures, tests/unit/bootstrap/test_init_procedures.py, tests/unit/plugins/test_postgres_procedures.py: 186 passed.
-Integration tests (Docker) were not run: no integration test was added, and the existing ones were not re-run.
+Final validation (2026-12-11): unit run 3239 passed; full Docker suite on a fresh compose project 3617 passed, 5 skipped, 0 failed. The counts line at the end is the current record.
+An earlier QA round (same day) ran only the procedure unit tests (186 passed) and no Docker tests; its "not run" entries were replaced after the Docker run.
 
 Files (under /home/yevhend/claude-projects/law_by_ai): tests/unit/core/procedures/test_seed.py (S), tests/unit/core/procedures/test_procedure_service.py (V), tests/unit/plugins/test_postgres_procedures.py (P), tests/integration/test_seed_race.py (R), tests/integration/test_procedure_repository.py (I).
 

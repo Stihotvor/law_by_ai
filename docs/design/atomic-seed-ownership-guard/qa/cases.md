@@ -157,7 +157,7 @@
 ### QA-023 Upload page never guards
 - Covers: Business Goals (upload page unchanged), T2
 - Type: functional
-- Given slug "pesel" newest revision by "system:seed" and an admin uploads bytes of a valid file
+- Given slug "pesel" newest revision by "system:seed" and an admin uploads bytes of a valid file whose content differs from that revision
 - When the upload runs
 - Then the revision is written, whatever the previous actor was
 
