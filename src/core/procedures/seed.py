@@ -2,9 +2,11 @@
 
 One code path for init and ``scripts/seed_db.py``. A procedure whose newest
 revision was saved by someone other than ``system:seed`` (an admin upload) is
-skipped, so an admin upload survives every restart.
+skipped, so an admin upload survives every restart. The store checks the owner
+inside its write transaction (``only_if_owner``), so a concurrent upload is safe.
 """
 
+import logging
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -17,6 +19,8 @@ from .errors import ProcedureStoreError, ProcedureValidationError
 from .models import ImportResult
 from .parse import parse_procedure_yaml
 from .service import ProcedureService
+
+_log = logging.getLogger(__name__)
 
 SEED_PRINCIPAL = RequestPrincipal(email="system:seed", role=ADMIN)
 _READ_ERRORS = (OSError, UnicodeDecodeError)
@@ -67,18 +71,9 @@ def _check(files: Sequence[Path], today: date) -> dict[Path, tuple[str, str]]:
 def _import(path: Path, text: str, service: ProcedureService) -> ImportResult:
     """Import the checked *text* of one file; raise ``SeedError`` naming it on failure."""
     try:
-        return service.import_procedure(text, source=path.name)
+        return service.import_procedure(text, source=path.name, only_if_owner=True)
     except (ProcedureValidationError, ProcedureStoreError) as exc:
         raise SeedError(f"seed failed in {path.name}: {exc}") from exc
-
-
-def _admin_owns(path: Path, slug: str, service: ProcedureService) -> bool:
-    """Return True if the newest revision of *slug* was not saved by the seed."""
-    try:
-        revisions = service.list_revisions(slug)
-    except ProcedureStoreError as exc:
-        raise SeedError(f"seed failed in {path.name}: {exc}") from exc
-    return bool(revisions) and revisions[0].actor != SEED_PRINCIPAL.email
 
 
 def seed(directory: Path, service: ProcedureService, today: date) -> SeedReport:
@@ -100,8 +95,10 @@ def seed(directory: Path, service: ProcedureService, today: date) -> SeedReport:
     with principal_context(SEED_PRINCIPAL):
         for path in files:
             slug, text = slugs[path]
-            if _admin_owns(path, slug, service):
+            result = _import(path, text, service)
+            if result.skipped:
                 skipped += 1
-                continue
-            results.append(_import(path, text, service))
+                _log.info("seed skipped %s: newest revision by another actor", slug)
+            else:
+                results.append(result)
     return SeedReport(results=tuple(results), skipped=skipped)

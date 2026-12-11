@@ -111,6 +111,14 @@ def test_summary_and_import_result() -> None:
     assert summary.slug == "pesel"
     result = ImportResult(slug="pesel", revision=1, changed=True)
     assert result.changed is True
+    assert result.skipped is False
+
+
+def test_skipped_and_changed_together_is_invalid() -> None:
+    """Scenario: invalid result."""
+    with pytest.raises(ValidationError):
+        ImportResult(slug="pesel", revision=1, changed=True, skipped=True)
+    assert ImportResult(slug="pesel", revision=1, changed=False, skipped=True).skipped is True
 
 
 # Scenario: incomplete step is rejected

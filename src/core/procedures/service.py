@@ -28,10 +28,14 @@ class ProcedureService:
         self._repository = repository
         self._today = today
 
-    def import_procedure(self, text: str, *, source: str = DEFAULT_SOURCE) -> ImportResult:
+    def import_procedure(
+        self, text: str, *, source: str = DEFAULT_SOURCE, only_if_owner: bool = False
+    ) -> ImportResult:
         """Parse *text* and store it as the current admin.
 
         *source* names the input (for example a file name) in validation errors.
+        With *only_if_owner* the store skips the write when the newest revision was
+        saved by another actor (``ImportResult.skipped``).
 
         Raises:
             PrincipalRequiredError: no admin principal (nothing is parsed or stored).
@@ -40,7 +44,7 @@ class ProcedureService:
         """
         actor = require_admin_principal().email
         procedure = parse_procedure_yaml(text, self._today(), source=source)
-        return self._repository.save(procedure, actor)
+        return self._repository.save(procedure, actor, only_if_owner=only_if_owner)
 
     def import_procedure_bytes(self, data: bytes, *, source: str = DEFAULT_SOURCE) -> ImportResult:
         """Check size and UTF-8 of uploaded *data*, then import it.

@@ -365,8 +365,12 @@ class SavingRepository(InMemoryProcedureRepository):
         super().__init__(items, **kw)
         self.revisions: dict[str, int] = dict.fromkeys(self.items, 1)
         self.history_calls = 0
+        self.flags: list[bool] = []
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        self.flags.append(only_if_owner)
         changed = self.items.get(procedure.slug) != procedure
         self.items[procedure.slug] = procedure
         rev = self.revisions.get(procedure.slug, 0) + (1 if changed else 0)

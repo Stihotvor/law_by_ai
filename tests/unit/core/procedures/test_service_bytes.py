@@ -36,6 +36,7 @@ class FakeRepository:
 
     def __init__(self) -> None:
         self.saved: list[tuple[Procedure, str]] = []
+        self.flags: list[bool] = []
         self.revision_calls: list[tuple[str, int]] = []
         self.result = ImportResult(slug="pesel", revision=3, changed=True)
 
@@ -43,7 +44,10 @@ class FakeRepository:
     def calls(self) -> int:
         return len(self.saved) + len(self.revision_calls)
 
-    def save(self, procedure: Procedure, actor: str) -> ImportResult:
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        self.flags.append(only_if_owner)
         self.saved.append((procedure, actor))
         return self.result
 
