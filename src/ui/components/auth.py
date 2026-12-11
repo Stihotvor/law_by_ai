@@ -22,6 +22,7 @@ from core.security.principal import RequestPrincipal, reset_principal, set_princ
 from core.security.rbac import is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
+from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
 
@@ -43,6 +44,11 @@ LOGIN_FAILURES_KEY = "login_failures"
 # The component is lost when st.rerun() ends the run that called it, so login and
 # logout store the operation here and the next run, which does not rerun, performs it.
 COOKIE_PENDING_KEY = "auth_cookie_pending"
+# Session key holding the url_path of the page a visitor asked for before login ("" is Home).
+RETURN_PAGE_KEY = "auth_return_page"
+# Session flag set by logout: the URL keeps the old page, so remember_target stores Home
+# ("") instead, until a good login clears the flag.
+RETURN_BLOCKED_KEY = "auth_return_blocked"
 _LOGIN_FAILED = "Invalid email or password."
 _LOGOUT_WARNING = (
     "You are logged out here, but the server could not revoke other copies of your session. "
@@ -194,6 +200,7 @@ def login_form(cookie: CookieModel) -> None:
     expiry = timedelta(days=get_settings().auth_cookie_expiry_days)
     st.session_state[EXPIRES_KEY] = (datetime.now() + expiry).timestamp()
     st.session_state[LOGOUT_KEY] = False
+    st.session_state.pop(RETURN_BLOCKED_KEY, None)
     st.session_state[COOKIE_PENDING_KEY] = "set"
     st.rerun()
 
@@ -259,6 +266,9 @@ def _sign_out(cookie: CookieModel, cookie_name: str) -> NoReturn:
     # "set" (rejected claim) is popped and dropped here.
     op = _run_pending_cookie_op(cookie, "delete")
     if op == "delete":
+        # Drop the old target on purpose: the next anonymous run stores Home again,
+        # because RETURN_BLOCKED_KEY is set.
+        st.session_state.pop(RETURN_PAGE_KEY, None)
         st.session_state[LOGOUT_KEY] = True
     elif op is None and not st.session_state[LOGOUT_KEY] and _cookie_sent(cookie_name):
         cookie.delete_cookie()
@@ -267,22 +277,60 @@ def _sign_out(cookie: CookieModel, cookie_name: str) -> NoReturn:
     st.stop()
 
 
-def require_auth() -> dict[str, Any]:
-    """Return the signed-in user read from the database, or show the login form and stop."""
-    settings = get_settings()
+def current_user(cookie: CookieModel) -> dict[str, Any] | None:
+    """Return the signed-in user read from the database, else None. Never stops, renders nothing."""
     st.session_state.setdefault(LOGOUT_KEY, False)
-    cookie = CookieModel(
-        settings.auth_cookie_name, settings.auth_cookie_key, settings.auth_cookie_expiry_days
-    )
-    user = _session_user(cookie)
-    if user is None:
-        _sign_out(cookie, settings.auth_cookie_name)
+    return _session_user(cookie)
+
+
+def login_gate(cookie: CookieModel, cookie_name: str) -> NoReturn:
+    """Show the login form for an anonymous visitor and stop the run."""
+    st.session_state.setdefault(LOGOUT_KEY, False)
+    _sign_out(cookie, cookie_name)
+
+
+def enter_session(user: dict[str, Any], cookie: CookieModel) -> None:
+    """Set the tenant and principal, apply the pending "set" cookie op, show the logout button."""
     st.session_state[SESSION_USER_KEY] = user
     set_current_tenant(user["tenant_id"])
     set_principal(RequestPrincipal(email=user["email"], role=user["role"]))
     _run_pending_cookie_op(cookie, "set")
     logout_button(cookie)
+
+
+def require_auth() -> dict[str, Any]:
+    """Return the signed-in user read from the database, or show the login form and stop."""
+    settings = get_settings()
+    cookie = CookieModel(
+        settings.auth_cookie_name, settings.auth_cookie_key, settings.auth_cookie_expiry_days
+    )
+    user = current_user(cookie)
+    if user is None:
+        login_gate(cookie, settings.auth_cookie_name)
+    enter_session(user, cookie)
     return user
+
+
+def remember_target(page: Any) -> None:
+    """Store the asked page's url_path once; after a logout store Home, since the URL is stale."""
+    if RETURN_PAGE_KEY in st.session_state:
+        return
+    if st.session_state.get(RETURN_BLOCKED_KEY):
+        st.session_state[RETURN_PAGE_KEY] = ""
+    elif page.url_path:
+        st.session_state[RETURN_PAGE_KEY] = page.url_path
+
+
+def follow_target(pages: list[Any], current: Any) -> None:
+    """Pop the stored target and switch to it when it names another page of the list."""
+    target = st.session_state.pop(RETURN_PAGE_KEY, None)
+    if target is None:
+        return
+    for page in pages:
+        if page.url_path == target:
+            if current.url_path != target:
+                st.switch_page(page)
+            return
 
 
 def get_current_user() -> dict[str, Any] | None:
@@ -314,6 +362,8 @@ def logout_button(cookie: CookieModel) -> None:
     st.session_state.pop(SESSION_USER_KEY, None)
     st.session_state.pop(USERNAME_KEY, None)
     st.session_state.pop(EXPIRES_KEY, None)
+    st.session_state.pop(RETURN_PAGE_KEY, None)
+    st.session_state[RETURN_BLOCKED_KEY] = True
     st.session_state[LOGOUT_KEY] = True
     reset_current_tenant()
     reset_principal()
@@ -333,7 +383,7 @@ def current_role() -> str:
 
 
 def require_admin() -> None:
-    """Stop the page with a warning unless the session user is an admin."""
+    """Stop the page with the no-access view unless the session user is an admin."""
     if not is_admin(current_role()):
-        st.warning("Admin role required.")
+        render_no_access()
         st.stop()

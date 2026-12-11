@@ -14,6 +14,7 @@ pytestmark = pytest.mark.e2e
 COOKIE = Settings().auth_cookie_name
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
+NO_ACCESS = "You do not have access to this page."
 
 
 def _has_cookie(context: Any) -> bool:
@@ -83,6 +84,42 @@ def test_rbac_user_role(page: Any, make_user: MakeUser) -> None:
         assert page.get_by_role("link", name=name, exact=True).count() == 0
     assert page.get_by_role("link", name="Procedures", exact=True).count() == 1
     page.goto("/users")
-    wait_idle(page, _home(page))
+    wait_idle(page, page.get_by_text(NO_ACCESS))
     assert page.get_by_role("heading", name="Users", exact=True).count() == 0
     assert page.get_by_role("heading", name="Create a user", exact=True).count() == 0
+
+
+def test_anonymous_page_has_no_page_names_or_toolbar(page: Any) -> None:
+    page.goto("/")
+    wait_idle(page, _form(page))
+    for name in ("Procedures", "Fetch a document", "Users", "Deploy"):
+        assert page.get_by_text(name, exact=True).count() == 0
+
+
+def test_users_link_then_admin_login_lands_on_users(page: Any, admin_credentials: Creds) -> None:
+    page.goto("/users")
+    wait_idle(page, _form(page))
+    page.get_by_label("Email", exact=True).fill(admin_credentials[0])
+    page.get_by_label("Password", exact=True).fill(admin_credentials[1])
+    _form(page).click()
+    wait_idle(page, page.get_by_role("heading", name="Users", exact=True))
+
+
+def test_user_on_admin_url_sees_no_access(page: Any, make_user: MakeUser) -> None:
+    email, password = make_user("user")
+    page.goto("/users")
+    wait_idle(page, _form(page))
+    page.get_by_label("Email", exact=True).fill(email)
+    page.get_by_label("Password", exact=True).fill(password)
+    _form(page).click()
+    wait_idle(page, page.get_by_text(NO_ACCESS))
+    assert page.get_by_role("link", name="Home").count() >= 1
+
+
+def test_sidebar_collapsed_at_375px(page: Any, make_user: MakeUser) -> None:
+    page.set_viewport_size({"width": 375, "height": 800})
+    login(page, *make_user("user"))
+    # Streamlit puts aria-expanded on the expand button, not on the sidebar.
+    expand = page.locator('[data-testid="stExpandSidebarButton"]')
+    expand.wait_for(state="visible", timeout=15000)
+    assert expand.get_attribute("aria-expanded") == "false"

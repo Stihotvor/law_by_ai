@@ -21,7 +21,7 @@ from ui.components import auth
 
 ADMIN_EMAIL = "admin@x.com"
 VERSION = SESSION_VERSION
-ADMIN_REQUIRED = "Admin role required."
+NO_ACCESS = "You do not have access to this page."
 _MISSING = object()
 
 
@@ -92,7 +92,8 @@ def test_demoted_admin_loses_admin_page(env: Env) -> None:
     assert env.lookup.calls == [ADMIN_EMAIL, ADMIN_EMAIL]
     assert env.st.session_state[auth.SESSION_USER_KEY]["role"] == "user"
     assert get_principal() == RequestPrincipal(email=ADMIN_EMAIL, role="user")
-    env.st.warning.assert_called_once_with(ADMIN_REQUIRED)
+    env.st.warning.assert_called_once_with(NO_ACCESS)
+    env.st.page_link.assert_called_once_with("app.py", label="Home")
     env.st.stop.assert_called_once()
 
 
@@ -103,7 +104,8 @@ def test_stale_admin_session_role_is_replaced_by_database_role(env: Env) -> None
     assert env.st.session_state[auth.SESSION_USER_KEY]["role"] == "user"
     with pytest.raises(Stopped):
         auth.require_admin()
-    env.st.warning.assert_called_once_with(ADMIN_REQUIRED)
+    env.st.warning.assert_called_once_with(NO_ACCESS)
+    env.st.page_link.assert_called_once_with("app.py", label="Home")
     env.st.stop.assert_called_once()
 
 
@@ -128,7 +130,8 @@ def test_deactivated_admin_has_no_admin_access_on_next_rerun(env: Env) -> None:
         _admin_page()
     with pytest.raises(Stopped):
         auth.require_admin()
-    env.st.warning.assert_called_once_with(ADMIN_REQUIRED)
+    env.st.warning.assert_called_once_with(NO_ACCESS)
+    env.st.page_link.assert_called_once_with("app.py", label="Home")
 
 
 # --- admin guard ----------------------------------------------------------------------
@@ -139,7 +142,8 @@ def test_user_on_admin_page_is_stopped(env: Env) -> None:
     with pytest.raises(Stopped):
         _admin_page()
     assert env.st.session_state[auth.SESSION_USER_KEY]["role"] == "user"
-    env.st.warning.assert_called_once_with(ADMIN_REQUIRED)
+    env.st.warning.assert_called_once_with(NO_ACCESS)
+    env.st.page_link.assert_called_once_with("app.py", label="Home")
     env.st.stop.assert_called_once()
 
 
@@ -154,7 +158,8 @@ def test_current_role_fails_closed(fake_st: MagicMock, user: object) -> None:
     assert auth.current_role() == ""
     with pytest.raises(Stopped):
         auth.require_admin()
-    fake_st.warning.assert_called_once_with(ADMIN_REQUIRED)
+    fake_st.warning.assert_called_once_with(NO_ACCESS)
+    fake_st.page_link.assert_called_once_with("app.py", label="Home")
 
 
 def test_current_role_keeps_upper_case_and_admin_guard_stops(fake_st: MagicMock) -> None:
@@ -162,7 +167,8 @@ def test_current_role_keeps_upper_case_and_admin_guard_stops(fake_st: MagicMock)
     assert auth.current_role() == "ADMIN"
     with pytest.raises(Stopped):
         auth.require_admin()
-    fake_st.warning.assert_called_once_with(ADMIN_REQUIRED)
+    fake_st.warning.assert_called_once_with(NO_ACCESS)
+    fake_st.page_link.assert_called_once_with("app.py", label="Home")
 
 
 def test_current_role_returns_admin_and_admin_guard_passes(fake_st: MagicMock) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from auth_page_driver import markdown_text
@@ -42,11 +43,12 @@ def test_user_is_stopped_with_warning() -> None:
     assert len(at.warning) == 1
 
 
-def test_no_session_user_is_stopped_with_warning() -> None:
+def test_no_session_user_is_stopped_with_warning(home_link: MagicMock) -> None:
     at = _run(_UNSET)
     assert "role=[]" in markdown_text(at)
     assert "admin content" not in markdown_text(at)
-    assert at.warning[0].value == "Admin role required."
+    assert at.warning[0].value == "You do not have access to this page."
+    home_link.assert_called_once_with("app.py", label="Home")
 
 
 @pytest.mark.parametrize("user", ["admin", None, {"role": 1}, {"name": "x"}, ["admin"]])

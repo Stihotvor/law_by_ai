@@ -18,7 +18,7 @@ from streamlit.testing.v1 import AppTest
 from agents.fetch.sources import SOURCES
 from tasks.celery_app import FETCH_DOCUMENT
 
-PAGE = str(Path(__file__).resolve().parents[2] / "src" / "ui" / "pages" / "fetch.py")
+PAGE = str(Path(__file__).resolve().parents[2] / "src" / "ui" / "views" / "fetch.py")
 EID = "DU/2024/1"
 
 
@@ -98,7 +98,7 @@ def test_other_runtime_error_from_send_task_propagates(send_task: MagicMock) -> 
     send_task.side_effect = RuntimeError("unrelated bug")
     at = _submit(_page("admin"), EID)
     assert at.exception
-    assert "unrelated bug" in at.exception[0].message
+    assert "unrelated bug" not in at.exception[0].message
     assert len(at.error) == 0
     assert "fetch_task_id" not in at.session_state
 

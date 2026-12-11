@@ -10,7 +10,7 @@ from factories.auth import KEY, FakeCookie, FakeStore, LoginEnv, Stopped, login_
 from fakes.valkey import FakeRedis
 
 from core.security.principal import reset_principal
-from ui.components import auth
+from ui.components import auth, no_access
 
 
 @pytest.fixture(autouse=True)
@@ -28,6 +28,7 @@ def fake_st() -> Iterator[MagicMock]:
     st.stop.side_effect = Stopped
     with (
         patch.object(auth, "st", st),
+        patch.object(no_access, "st", st),
         patch.object(auth, "set_current_tenant"),
         patch.object(auth, "reset_current_tenant"),
     ):
@@ -56,3 +57,10 @@ def login_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[LoginEnv]:
         patch.object(auth, "reset_current_tenant") as reset_tenant,
     ):
         yield LoginEnv(store, set_tenant, reset_tenant, FakeCookie.jar)
+
+
+@pytest.fixture(autouse=True)
+def home_link() -> Iterator[MagicMock]:
+    """``st.page_link`` as a spy: AppTest scripts without navigation cannot resolve Home."""
+    with patch("streamlit.page_link") as link:
+        yield link

@@ -1,15 +1,25 @@
+"""App entry point: one ``st.navigation`` call per run, before the login form.
+
+Run order: auth settings, cookie, current user, page list by role, navigation, then
+either the login gate (anonymous) or the session setup and the resolved page.
+"""
+
 import streamlit as st
 
 from config.settings import get_settings
-from core.security.rbac import is_admin
-from ui.components.auth import require_auth
+from core.security.rbac import is_admin, is_user
+from ui.components.auth import (
+    CookieModel,
+    current_user,
+    enter_session,
+    follow_target,
+    login_gate,
+    remember_target,
+)
 from ui.components.health_status import render_health_status
+from ui.components.no_access import HOME_PAGE_KEY, render_no_access
 
 st.set_page_config(page_title="Law by AI")
-
-# Read the auth settings first, so a bad value fails at startup.
-_settings = get_settings()
-_ = (_settings.auth_cookie_key, _settings.auth_cookie_name, _settings.auth_cookie_expiry_days)
 
 
 def _home() -> None:
@@ -19,13 +29,40 @@ def _home() -> None:
     )
 
 
-user = require_auth()
+def _gated(view: str, title: str, url_path: str, *, allowed: bool) -> st.Page:
+    """Return the view page, or a hidden no-access page at the same URL when not allowed."""
+    if allowed:
+        return st.Page(view, title=title, url_path=url_path)
+    return st.Page(render_no_access, title=title, url_path=url_path, visibility="hidden")
+
+
+def _page_list(role: str | None) -> list[st.Page]:
+    """Return the pages for *role*; None is anonymous, an unknown role fails closed."""
+    anonymous = role is None
+    admin = role is not None and is_admin(role)
+    reader = admin or (role is not None and is_user(role))
+    return [
+        st.Page(_home, title="Home", url_path="", default=True),
+        _gated("views/procedures.py", "Procedures", "procedures", allowed=anonymous or reader),
+        _gated("views/fetch.py", "Fetch a document", "fetch", allowed=anonymous or admin),
+        _gated("views/users.py", "Users", "users", allowed=anonymous or admin),
+    ]
+
+
+# Read the auth settings first, so a bad value fails at startup.
+_settings = get_settings()
+_ = (_settings.auth_cookie_key, _settings.auth_cookie_name, _settings.auth_cookie_expiry_days)
+_cookie = CookieModel(
+    _settings.auth_cookie_name, _settings.auth_cookie_key, _settings.auth_cookie_expiry_days
+)
+_user = current_user(_cookie)
+_pages = _page_list(None if _user is None else str(_user.get("role") or ""))
+_page = st.navigation(_pages, position="hidden" if _user is None else "sidebar")
+st.session_state[HOME_PAGE_KEY] = _pages[0]
+if _user is None:
+    remember_target(_page)
+    login_gate(_cookie, _settings.auth_cookie_name)
+enter_session(_user, _cookie)
+follow_target(_pages, _page)
 render_health_status()
-pages = [
-    st.Page(_home, title="Home", default=True),
-    st.Page("pages/procedures.py", title="Procedures"),
-]
-if is_admin(user["role"]):
-    pages.append(st.Page("pages/fetch.py", title="Fetch a document"))
-    pages.append(st.Page("pages/users.py", title="Users"))
-st.navigation(pages).run()
+_page.run()
