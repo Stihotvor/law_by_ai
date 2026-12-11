@@ -19,7 +19,7 @@ Paths: /home/yevhend/claude-projects/law_by_ai/tests/unit/ui/test_users_page.py 
 | QA-011 | ui::test_deactivate_on_another_row_replaces_the_pending_confirm | pass | added after review |
 | QA-012 | ui::test_stale_own_or_inactive_id_drops_the_key | pass | |
 | QA-013 | ui::test_stale_own_or_inactive_id_drops_the_key[u-missing] | pass | |
-| QA-014 | ui::test_double_confirm_on_inactive_user_shows_success | pass | added after review |
+| QA-014 | ui::test_double_confirm_on_inactive_user_shows_success | partial | Covers only the service result 'already inactive' after one Confirm click. The two-click UI sequence is not tested. |
 | QA-015 | ui::test_valid_create_empties_the_form | pass | |
 | QA-016 | ui::test_duplicate_email_shows_fixed_message; test_service_refusal_keeps_input_and_clears_password | pass | |
 | QA-017 | ui::test_invalid_input_shows_its_reason_and_no_trace[no-at]; test_failed_page_check_keeps_input_and_clears_password | pass | |
@@ -40,10 +40,10 @@ Paths: /home/yevhend/claude-projects/law_by_ai/tests/unit/ui/test_users_page.py 
 | QA-032 | core::test_service_throttle (refusal tests); ui::test_service_refusal_keeps_input_and_clears_password | pass | No UI test with the throttle error specifically |
 | QA-033 | ui::test_redis_error_on_create_shows_fixed_unavailable_message | pass | added after review |
 | QA-034 | ui::test_create_db_error_shows_generic_message_without_raw_text | pass | |
-| QA-035 | ui::test_page_rejected_input_makes_no_service_call_and_no_limiter_hit | pass | added after review (limiter checked through a patched ActorThrottle) |
-| QA-036 | ui::test_form_has_no_tenant_field; core::test_empty_tenant_refused_before_port | pass | |
+| QA-035 | ui::test_page_rejected_input_makes_no_service_call_and_no_limiter_hit | partial | Covers zero service calls and zero limiter hits for three invalid emails. The following valid create and the counter of 1 are not tested. |
+| QA-036 | ui::test_form_has_no_tenant_field; core::test_empty_tenant_refused_before_port | partial | The tests show no tenant field on the form and a refusal with no tenant. The tenant A and tenant B check is not in this PR; the store tenant tests run in the CI integration job. |
 | QA-037 | ui::test_demoted_session_cannot_deactivate | pass | |
 | QA-038 | e2e::test_users_page_label_own_row_and_create_form | pass | Orchestrator run: 11 passed (not rerun here) |
-| QA-039 | gate: quality-gate.py | pass | lint, format, types, security, tests, lock pass; diff coverage 98%; mutation scope is src/agents only, so this change is outside it; local pip-audit fails on a stale .venv (CI decides) |
+| QA-039 | gate: quality-gate.py | pending | Lint, format, types, security, tests and lock pass locally. The audit check and the CI mutation job (scope src/agents only, not this change) are pending the CI result. |
 
-Counts: pass 39, fail 0, not-covered 0. (QA-039: audit check not confirmed locally, see the row.)
+Counts: pass 35, partial 3 (QA-014, 035, 036), pending 1 (QA-039), fail 0.
