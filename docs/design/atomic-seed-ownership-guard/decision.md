@@ -122,3 +122,7 @@ service, so any admin caller can pass it (harmless: it can only write less).
 - Spec review round 1: F1-F10 accepted. The race test reuses the deadline
   poll of `tests/integration/test_store_actor_lock.py` for the `pg_locks`
   barrier (`locktype IN ('tuple','transactionid') AND NOT granted`, pid filter).
+- Build T2: `tests/unit/bootstrap/test_init_procedures.py` relies on the owner
+  rule, so `tests/unit/bootstrap/fakes.py` models the rule too (not only the
+  flag), and the `flaky` wrapper in that test takes `only_if_owner`. Test-only
+  change; the design is unchanged.

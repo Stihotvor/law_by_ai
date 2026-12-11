@@ -27,6 +27,10 @@ class FakeProcedureRepository:
         if self.error is not None:
             raise self.error
         history = self.revisions.setdefault(procedure.slug, [])
+        if only_if_owner and history and history[0].actor != actor:
+            return ImportResult(
+                slug=procedure.slug, revision=history[0].revision, changed=False, skipped=True
+            )
         if self.procedures.get(procedure.slug) == procedure:
             return ImportResult(slug=procedure.slug, revision=len(history), changed=False)
         self.procedures[procedure.slug] = procedure

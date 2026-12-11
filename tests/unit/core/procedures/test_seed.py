@@ -5,6 +5,7 @@ No network and no database: the service runs on an in-memory repository.
 
 import importlib
 import importlib.util
+import logging
 import re
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -457,3 +458,66 @@ def test_owner_rule_cases(case: OwnerCase) -> None:
     assert result.skipped is case.skipped
     assert result.revision == before + case.revision_delta
     assert len(repo.revisions["pesel"]) == before + (1 if case.changed else 0)
+
+
+# --- seed ownership through the flag ------------------------------------------------
+
+
+def _one_file(tmp_path: Path, url: str) -> None:
+    (tmp_path / "pesel.yaml").write_text(_yaml("pesel", url=url), encoding="utf-8")
+
+
+def _preload_content(repo: FakeRepository, actor: str, url: str) -> None:
+    content = _parsed(url).model_dump(mode="json", exclude={"revision"})
+    repo.preload("pesel", actor, content)
+
+
+def test_seed_new_file(tmp_path: Path) -> None:
+    """Scenario: new file."""
+    _one_file(tmp_path, "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(FakeRepository()), TODAY)
+    assert len(report.results) == 1
+    assert report.results[0].changed is True
+    assert report.skipped == 0
+
+
+def test_seed_owned_equal_content(tmp_path: Path) -> None:
+    """Scenario: seed-owned, equal content."""
+    _one_file(tmp_path, "https://example.gov.pl/a")
+    repo = FakeRepository()
+    _preload_content(repo, "system:seed", "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert not any(r.changed for r in report.results)
+    assert report.skipped == 0
+
+
+def test_seed_owned_changed_content(tmp_path: Path) -> None:
+    """Scenario: seed-owned, changed content."""
+    _one_file(tmp_path, "https://example.gov.pl/b")
+    repo = FakeRepository()
+    _preload_content(repo, "system:seed", "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert [(r.revision, r.changed) for r in report.results] == [(2, True)]
+    assert len(repo.revisions["pesel"]) == 2
+
+
+@pytest.mark.parametrize("url", ["https://example.gov.pl/a", "https://example.gov.pl/b"])
+def test_seed_skips_admin_owned(tmp_path: Path, caplog: pytest.LogCaptureFixture, url: str) -> None:
+    """Scenario: admin-owned, equal or changed content."""
+    caplog.set_level(logging.INFO, logger="core.procedures.seed")
+    _one_file(tmp_path, url)
+    repo = FakeRepository()
+    _preload_content(repo, "admin@example", "https://example.gov.pl/a")
+    report = seed_module.seed(tmp_path, _service(repo), TODAY)
+    assert report.skipped == 1
+    assert report.results == ()
+    assert len(repo.revisions["pesel"]) == 1
+    records = [r for r in caplog.records if r.name == "core.procedures.seed"]
+    assert [(r.levelno, r.getMessage()) for r in records] == [
+        (logging.INFO, "seed skipped pesel: newest revision by another actor")
+    ]
+
+
+def test_admin_owns_helper_is_gone() -> None:
+    """Scenario: old check removed."""
+    assert not hasattr(seed_module, "_admin_owns")

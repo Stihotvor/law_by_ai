@@ -145,11 +145,11 @@ def test_qa_010_failure_mid_seed_then_rerun_completes(tmp_path: Path) -> None:
     real_save = repo.save
     calls: list[str] = []
 
-    def flaky(procedure, actor):  # type: ignore[no-untyped-def]
+    def flaky(procedure, actor, *, only_if_owner: bool = False):  # type: ignore[no-untyped-def]
         calls.append(procedure.slug)
         if len(calls) == 2:
             raise ProcedureStoreError("db")
-        return real_save(procedure, actor)
+        return real_save(procedure, actor, only_if_owner=only_if_owner)
 
     repo.save = flaky  # type: ignore[method-assign]
     assert go(store, directory) == 4

@@ -83,6 +83,16 @@ def test_fake_follows_the_port() -> None:
     assert isinstance(repo, FakeRepository)
 
 
+def test_only_if_owner_flag_reaches_save_and_bytes_import_does_not_set_it() -> None:
+    """Scenario: service flag."""
+    repo = FakeRepository()
+    service = ProcedureService(repo, today=lambda: TODAY)
+    with principal_context(_admin()):
+        service.import_procedure(_yaml(), only_if_owner=True)
+        service.import_procedure_bytes(_yaml().encode("utf-8"))
+    assert repo.flags == [True, False]
+
+
 def test_non_admin_import_is_refused_before_save() -> None:
     repo = FakeRepository()
     user = RequestPrincipal(email="u@x.org", role=USER)
