@@ -35,7 +35,6 @@ from ui.components import auth
 SRC = Path(__file__).resolve().parents[3] / "src"
 PAGE = str(SRC / "ui" / "views" / "procedures.py")
 APP = str(SRC / "ui" / "app.py")
-ADMIN_REQUIRED = "Admin role required."
 STORE_ERROR = "Procedure store error. Try again later."
 HISTORY_ERROR = "Could not load the revision history."
 SIGN_IN = "Session expired. Sign in again."

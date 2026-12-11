@@ -40,6 +40,7 @@ REDIS = object()
 PASSWORD = "very-secret-password-1"  # noqa: S105 (test value)
 HASH = "$2b$12$abcdefghijklmnopqrstuuSECRETHASHVALUEabcdefghijklmnop"
 ADMIN_REQUIRED = "Admin role required."
+NO_ACCESS = "You do not have access to this page."
 DB_ERROR = (
     "Database error. The action may have succeeded. Check the user list before you try again."
 )
@@ -148,7 +149,9 @@ def _deactivate_keys(at: AppTest) -> set[str]:
 
 
 @pytest.mark.parametrize("role", ["user", None])
-def test_non_admin_sees_admin_required_and_service_is_not_called(role: str | None) -> None:
+def test_non_admin_sees_admin_required_and_service_is_not_called(
+    role: str | None, home_link: MagicMock
+) -> None:
     factory = MagicMock()
     with (
         patch("core.users.UserService", factory),
@@ -156,7 +159,8 @@ def test_non_admin_sees_admin_required_and_service_is_not_called(role: str | Non
         patch("ui.components.auth._redis_client") as redis_client,
     ):
         at = _page(role)
-    assert [w.value for w in at.warning] == [ADMIN_REQUIRED]
+    assert [w.value for w in at.warning] == [NO_ACCESS]
+    home_link.assert_called_once_with("app.py", label="Home")
     factory.assert_not_called()
     store.assert_not_called()
     redis_client.assert_not_called()
@@ -170,7 +174,7 @@ def test_demoted_session_cannot_create(service: FakeService) -> None:
     at.session_state["user"] = {"role": "user"}
     at = at.run()
     assert service.created == []
-    assert [w.value for w in at.warning] == [ADMIN_REQUIRED]
+    assert [w.value for w in at.warning] == [NO_ACCESS]
 
 
 def test_demoted_session_cannot_deactivate(service: FakeService) -> None:
@@ -179,7 +183,7 @@ def test_demoted_session_cannot_deactivate(service: FakeService) -> None:
     at.session_state["user"] = {"role": "user"}
     at = at.run()
     assert service.deactivated == []
-    assert [w.value for w in at.warning] == [ADMIN_REQUIRED]
+    assert [w.value for w in at.warning] == [NO_ACCESS]
 
 
 # --- list -----------------------------------------------------------------------
