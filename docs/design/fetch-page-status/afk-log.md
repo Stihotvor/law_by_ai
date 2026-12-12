@@ -1,0 +1,13 @@
+# AFK log: fetch page status
+
+Start: 2026-12-12 20:40 +01:00. Approval: the owner approved unattended delivery with /sdlc-to-afk at 2026-12-12 20:40 +01:00, for issue 301 only. G1 and G2 are replaced by agent reviews.
+Phase at start: plan, G1 open in Plannotator (stopped, replaced by agent review). Plan committed as 55614ae.
+Remaining: G1 round 2, build T1 and T2, QA, G2 review, e2e, push, PR, CI, merge, report.
+The AFK report stays local and untracked (owner rule).
+
+| Event | Decision or note |
+|---|---|
+| G1 round 1 | Architect BLOCK (timer gap, title, fragment auth, record fixes). Readiness: 2 blockers in T2. All fixed in the plan. |
+| Title on SUCCESS | Task result has no title. Page shows document id and source URL. The owner decision is replaced by the architect in round 2. |
+| Scope extended | At 2026-12-12 20:41 +01:00 the owner extended /sdlc-to-afk to issues 302 and 303 in this session ("apply afk skill to the rest of issues"). Order: 301, 302, 303. The limits of step 1 stay. Each issue gets its own branch, PR and report. |
+| G1 round 2 | Architect BLOCK on one test step, title decided: id and source URL now, follow-up issue for title. Design review no blockers. All fixed, checked by grep. g1-approved written. Open risk: timer stop after run_every goes to None must be checked by hand before merge. |

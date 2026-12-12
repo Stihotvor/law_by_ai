@@ -14,16 +14,18 @@ Terms used in this record:
 - Who gains: the admin who fetches documents. The admin sees why a fetch failed, without a log search, and can try again with one click.
 - No raw error text reaches the UI. `FetchTransportError` text can hold a URL with internal hosts.
 - Decided in the refined issue: page only, no task change, map on the class name, 30 s and 120 s limits, Retry only on FAILURE.
+- Decided by the owner (title, option 1): SUCCESS shows the document id and the source URL, with no title. A follow-up issue adds `title` to the `saved` result.
 
 ## Scope
 - A pure module `src/ui/components/fetch_status.py` (no Streamlit import) with the failure text map, the wait text rule and the result text rule.
 - Page `src/ui/views/fetch.py`: new session keys, polling fragment, stop rule, Retry, SUCCESS text.
-- Unit tests for the pure module and AppTest tests for the page. One browser test is optional (see Success Metrics).
+- Unit tests for the pure module and AppTest tests for the page. A manual check covers the real polling start and stop (see Success Metrics).
 
 ## Non-goals
 - A list of failed tasks (needs a `failed_task` table, own issue).
 - A pasted URL to id helper (own issue).
 - Any change to `src/tasks/fetch.py`, the Celery settings or the error classes.
+- A title on SUCCESS (needs a task change, follow-up issue).
 - A tenant on the fetch task, or a dedupe of repeated fetches (own issues).
 - A Documents page or a link to it (no Documents page exists).
 - A "running" state (`task_track_started` is not set, so STARTED is never reported).
@@ -63,15 +65,15 @@ flowchart LR
    - Any other class, or a result that is not an exception: "Fetch failed."
 2. The page never shows `str(exc)`, `repr(exc)`, `exc.args`, a traceback or `result.traceback`.
 3. A SUCCESS payload with status `skipped` shows "An admin rejected this document before. It was not fetched again."
-4. A SUCCESS payload with status `saved` shows a saved text with the `document_id`. The texts for `invalid` and `unsupported` do not change.
+4. A SUCCESS payload with status `saved` shows a saved text with the `document_id` and the `source_url`. The texts for `invalid` and `unsupported` do not change.
 5. When the task state is PENDING, the page shows a wait text from the elapsed time:
    - Under 30 s: "Queued."
    - From 30 s to under 120 s: "Waiting for a worker. If this lasts, the task may have expired."
-   - At 120 s or more: "No result yet. The task may have expired. Fetch again."
+   - At 120 s or more: "No result yet. The task may have expired. Press Refresh status or fetch again."
 6. Polling runs every 2 s with `st.fragment(run_every=2)`. It stops at a final state and at 120 s. After a stop, no timer runs and the page calls `AsyncResult` only on a full rerun.
 7. The "Refresh status" button stays as a fallback. A click after a stop reads the state once more.
 8. The page keeps `TASK_KEY`, `SOURCE_KEY`, `EXTERNAL_ID_KEY` and a start time key in `st.session_state`. A new submit and a Retry replace all four.
-9. Retry shows only on FAILURE. A click queues the same source and the same id with `app.send_task(FETCH_DOCUMENT, args=[source, external_id])`, with no tenant.
+9. Retry shows only on FAILURE, and only when `SOURCE_KEY` and `EXTERNAL_ID_KEY` exist. A click queues the same source and the same id with `app.send_task(FETCH_DOCUMENT, args=[source, external_id])`, with no tenant.
 10. Retry queues only in the page body after `require_admin()`, on a full app rerun. A `user` role never queues a retry, also with a retry flag preset in the session state.
 11. The wait text rule and the failure text map are pure functions. Unit tests call them with no Streamlit and no clock.
 12. Gates pass with no relaxed threshold: ruff check, ruff format --check, pyright, `.venv/bin/pytest -m "not integration"`, the coverage and mutation gates of CONTRIBUTING.md, and `scripts/e2e.sh` (the change touches `src/ui/`).
@@ -81,12 +83,12 @@ flowchart LR
 - Error text: the map reads only the class name. A rebuilt exception of an unknown class gets "Fetch failed."
 - Authorization: Retry queues only in the page body after `require_admin()`. The button handler only sets a flag. The full rerun also runs the app shell auth (session version check).
 - Polling reruns only the fragment. A fragment rerun does not run the app shell auth. It reads only the state of a task that this session queued, and it stops at 120 s. This is an accepted limit.
-- Tenant: Retry keeps the current behavior (no tenant, shared row). A repeated fetch saves a second row, because `source_url` has no UNIQUE constraint. Tactical, see Open items.
+- Tenant: Retry keeps the current behavior (no tenant, shared row). A repeated fetch saves a second row, because `source_url` has no UNIQUE constraint. Tactical, see the decision.
 
 ## Success Metrics
 - Every row of rule 1, and rules 3 and 5 at the boundaries (29.9, 30, 119.9, 120 s), pass as plain unit tests.
-- AppTest tests pass for each mapped class, `skipped`, `saved`, Retry with the same arguments, the `user` retry refusal, and the stop flag at SUCCESS, FAILURE and 120 s.
-- `scripts/e2e.sh` passes. It has no fetch test today, and a browser test of a real fetch needs a live source, so this task adds none.
+- AppTest tests pass for each mapped class, `skipped`, `saved`, Retry with the same arguments, the hidden Retry when the source or id key is missing, the `user` retry refusal, the single error after a failed queue (Retry and form submit), and the stop flag at SUCCESS, FAILURE and 120 s.
+- `scripts/e2e.sh` passes. The e2e stack starts no Celery worker, so a browser test cannot see a fetch reach FAILURE. A manual check of the real polling start and stop goes in the PR body and the QA cases.
 
 ## Technical Constraints
 - Streamlit 1.66.1. `st.fragment(run_every=...)` and `st.rerun(scope="app")` exist in this version.
@@ -100,14 +102,12 @@ flowchart LR
 - A subclass of a mapped class that is not in the map (for example a future subclass of `FetchTransportError`): "Fetch failed." The map is exact by name.
 - The backend is down during polling: the page shows "Task status is not available. Try again later." Polling goes on until 120 s.
 - A start time key is missing (a task id from an old session): the page treats the elapsed time as 0 and stores the start time now.
+- `SOURCE_KEY` or `EXTERNAL_ID_KEY` is missing (a task id from before a deploy): FAILURE shows the failure reason with no Retry button.
 - Two fast Retry clicks: the first full rerun pops the retry flag. The second click acts on the new task, which is PENDING, so no Retry button shows.
 - The task expires after 1 day, or Valkey restarts: the state reads PENDING. The 120 s rule then shows the expired text.
 - A REVOKED state (no code revokes today): final, "Fetch failed.", no Retry.
 
 ## Failure Modes
-- Queue down on Retry: the existing `_queue` errors show. The old task id stays, so the failure reason stays on screen.
+- Queue down on Retry or on a form submit: the page shows only the `_queue` error, because the status fragment is skipped for that run. The old task id stays, and "Refresh status" shows its status again.
 - Unknown error class: "Fetch failed." The worker log keeps the full error.
 - The user never sees a stack trace, raw error text or an internal URL from an error.
-
-## Open for the owner
-- The result payload has no title. The issue asks for the title and the id on SUCCESS. A page-only change can show the `document_id` and the `source_url`. The title needs a task change (add `title` to the `saved` payload) or a store read on the page. Recommended: show the id and the source URL now, and add the title in a follow-up task change.
