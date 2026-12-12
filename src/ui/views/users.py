@@ -49,6 +49,7 @@ FLASH_KEY = "users_flash"
 PENDING_KEY = "users_pending_action"
 ROLES = ("user", "admin")
 CREATE_KEY_PREFIX = "user:create:"
+RESET_KEY_PREFIX = "user:reset:"
 _PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
 # The commit outcome of a failed action can be unknown: ask for a check first.
 _DB_ERROR = (
@@ -74,7 +75,10 @@ def _service() -> UserService:
     limiter = ActorThrottle(
         get_redis(), s.user_create_max, s.user_create_window_seconds, CREATE_KEY_PREFIX
     )
-    return UserService(get_store(), limiter)
+    reset_limiter = ActorThrottle(
+        get_redis(), s.user_create_max, s.user_create_window_seconds, RESET_KEY_PREFIX
+    )
+    return UserService(get_store(), limiter, reset_limiter)
 
 
 def _message(exc: Exception) -> str:

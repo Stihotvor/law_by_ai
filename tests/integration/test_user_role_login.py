@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fakes.users import FakeLimiter
 from users_helpers import SEED_PLAIN, OwnerSql, app_store, seed_user, unique_email
 
 from core.security import RequestPrincipal, principal_context, tenant_context
@@ -47,7 +48,7 @@ def test_promoted_user_gets_new_role_and_old_cookie_fails(
     seed_user(store, TENANT, admin_email, "admin")
     email = unique_email("user")
     user = seed_user(store, TENANT, email, "user")
-    service = UserService(store, _OpenLimiter())
+    service = UserService(store, _OpenLimiter(), FakeLimiter())
     principal = RequestPrincipal(email=admin_email, role="admin")
 
     with patch.object(auth, "_store", lambda: store):

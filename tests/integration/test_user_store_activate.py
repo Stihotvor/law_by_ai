@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from unittest.mock import patch
 
 import pytest
+from fakes.users import FakeLimiter
 from users_helpers import SEED_PLAIN, OwnerSql, app_store, insert_id, seed_user, unique_email
 
 from core.security import (
@@ -141,7 +142,7 @@ def test_activated_user_logs_in_again(
     seed_user(store, TENANT_A, admin_email, "admin")
     email = unique_email("user")
     user = seed_user(store, TENANT_A, email, "user")
-    service = UserService(store, _OpenLimiter())
+    service = UserService(store, _OpenLimiter(), FakeLimiter())
     principal = RequestPrincipal(email=admin_email, role="admin")
 
     with patch.object(auth, "_store", lambda: store):

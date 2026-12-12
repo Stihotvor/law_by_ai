@@ -82,10 +82,12 @@ class FakeService:
     deactivated: list[str] = field(default_factory=list)
     repos: list[object] = field(default_factory=list)
     limiters: list[object] = field(default_factory=list)
+    reset_limiters: list[object] = field(default_factory=list)
 
-    def __call__(self, repo: object, limiter: object) -> FakeService:
+    def __call__(self, repo: object, limiter: object, reset_limiter: object) -> FakeService:
         self.repos.append(repo)
         self.limiters.append(limiter)
+        self.reset_limiters.append(reset_limiter)
         return self
 
     def list_users(self) -> list[Any]:
@@ -485,6 +487,23 @@ def test_page_rejected_input_makes_no_service_call_and_no_limiter_hit(
     assert service.limiters
     assert all(item is limiter for item in service.limiters)
     assert limiter.mock_calls == []
+
+
+def test_service_gets_two_throttles(service: FakeService, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One throttle per prefix, both with the create limit values."""
+    monkeypatch.setenv("USER_CREATE_MAX", "7")
+    monkeypatch.setenv("USER_CREATE_WINDOW_SECONDS", "120")
+    built: list[tuple[Any, ...]] = []
+
+    def build(*args: Any) -> object:
+        built.append(args[1:])
+        return object()
+
+    with patch("core.security.actor_throttle.ActorThrottle", build):
+        _page()
+    assert built == [(7, 120, "user:create:"), (7, 120, "user:reset:")]
+    assert len(service.reset_limiters) == 1
+    assert service.reset_limiters[0] is not service.limiters[0]
 
 
 def test_create_db_error_shows_generic_message_without_raw_text(service: FakeService) -> None:

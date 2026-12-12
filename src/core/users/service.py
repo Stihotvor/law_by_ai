@@ -1,6 +1,7 @@
 """User service: principal binding, input checks, hashing and audit.
 
-Uses only the ``UserRepository`` and ``CreateRateLimiter`` ports. The tenant
+Uses only the ``UserRepository``, ``CreateRateLimiter`` and
+``ResetRateLimiter`` ports. The tenant
 comes from the context and is never an argument. Logs never hold a password or a password hash.
 """
 
@@ -21,13 +22,14 @@ from core.security.rbac import valid_role
 from .errors import (
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
 )
-from .ports import CreateRateLimiter, UserRecord, UserRepository
-from .rules import create_input_problems
+from .ports import CreateRateLimiter, ResetRateLimiter, UserRecord, UserRepository
+from .rules import create_input_problems, password_problems
 
 _log = logging.getLogger(__name__)
 
@@ -36,6 +38,7 @@ _REFUSALS: tuple[type[Exception], ...] = (
     PrincipalRequiredError,
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
@@ -73,9 +76,12 @@ class _RefusalLog:
 class UserService:
     """Admin-only user management in the current tenant."""
 
-    def __init__(self, repo: UserRepository, limiter: CreateRateLimiter) -> None:
+    def __init__(
+        self, repo: UserRepository, limiter: CreateRateLimiter, reset_limiter: ResetRateLimiter
+    ) -> None:
         self._repo = repo
         self._limiter = limiter
+        self._reset_limiter = reset_limiter
 
     def _actor(self) -> UserRecord:
         """Return the active admin row of the current principal in the current tenant."""
@@ -161,6 +167,35 @@ class UserService:
             changed = self._repo.set_role(user_id, role, actor_id=actor["id"])
         _audit(actor["id"], user_id, "set_role", changed=changed, role=role)
         return changed
+
+    def reset_password(self, user_id: str, password: str) -> None:
+        """Set a new password for *user_id*; the target's sessions end.
+
+        Order: actor, own row, password rule (not counted), throttle, hash, store.
+
+        Raises:
+            PrincipalRequiredError: no tenant, or the caller is not an active admin.
+            SelfPasswordResetError: *user_id* is the acting admin.
+            UserCreateRefusedError: the password breaks the rule.
+            UserCreateThrottledError: the actor is over the reset limit.
+            RedisError: the limiter is unreachable (fail closed, nothing is changed).
+        Port errors (not found, self, actor) propagate unchanged.
+        Known refusals are logged at WARNING before they propagate.
+        """
+        with _RefusalLog("reset_password") as refusal:
+            actor = self._actor()
+            refusal.actor_id = actor["id"]
+            if user_id == actor["id"]:
+                raise SelfPasswordResetError("cannot reset own password")
+            problems = password_problems(password)
+            if problems:
+                raise UserCreateRefusedError("; ".join(problems))
+            if not self._reset_limiter.hit(actor["id"]):
+                raise UserCreateThrottledError("too many password resets, try again later")
+            changed = self._repo.reset_password(
+                user_id, hash_password(password), actor_id=actor["id"]
+            )
+        _audit(actor["id"], user_id, "reset_password", changed=changed)
 
     def list_users(self) -> list[UserRecord]:
         """Return the users of the current tenant (no password hashes)."""

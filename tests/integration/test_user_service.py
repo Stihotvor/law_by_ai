@@ -23,6 +23,7 @@ from unittest.mock import patch
 import jwt
 import pytest
 from factories.auth import COOKIE, KEY, FakeCookie
+from fakes.users import FakeLimiter
 from streamlit.testing.v1 import AppTest
 from users_helpers import CreateKeys, OwnerSql, app_store, count_email, unique_email
 
@@ -91,14 +92,14 @@ def store(
 
 @pytest.fixture
 def service(store: PostgreSQLStore) -> UserService:
-    return UserService(store, _OpenLimiter())
+    return UserService(store, _OpenLimiter(), FakeLimiter())
 
 
 @pytest.fixture
 def limited(store: PostgreSQLStore, redis_client: CreateKeys) -> UserService:
     """Service with the real create limit (``CREATE_MAX`` per ``CREATE_WINDOW``) on Redis."""
     limiter = ActorThrottle(redis_client.client, CREATE_MAX, CREATE_WINDOW, "user:create:")
-    return UserService(store, limiter)
+    return UserService(store, limiter, FakeLimiter())
 
 
 def _email(prefix: str) -> str:
@@ -332,6 +333,9 @@ class _DeactivatesActorBeforeWrite:
     def set_role(self, user_id: str, role: str, *, actor_id: str) -> bool:
         return self._store.set_role(user_id, role, actor_id=actor_id)
 
+    def reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -> bool:
+        return self._store.reset_password(user_id, password_hash, actor_id=actor_id)
+
 
 def test_actor_deactivated_between_check_and_write_is_refused(
     store: PostgreSQLStore, owner_sql: OwnerSql
@@ -339,7 +343,9 @@ def test_actor_deactivated_between_check_and_write_is_refused(
     """The store re-checks the acting admin in the write transaction."""
     admin_id, admin_email = _seed(store, TENANT_A, "admin")
     user_id, _ = _seed(store, TENANT_A, "user")
-    service = UserService(_DeactivatesActorBeforeWrite(store, owner_sql), _OpenLimiter())
+    service = UserService(
+        _DeactivatesActorBeforeWrite(store, owner_sql), _OpenLimiter(), FakeLimiter()
+    )
     email = _email("late")
 
     with _as(admin_email, "admin"), pytest.raises(PrincipalRequiredError):
@@ -413,3 +419,53 @@ def test_create_limit_is_per_admin(
         limited.create_user(email, NEW_PLAIN, "user", "Other")
 
     assert count_email(owner_sql, TENANT_A, email) == 1
+
+
+# --- reset password ------------------------------------------------------------
+
+
+def test_reset_throttle_real_redis(
+    store: PostgreSQLStore, redis_client: CreateKeys, owner_sql: OwnerSql
+) -> None:
+    """The reset limiter counts under ``user:reset:`` and leaves ``user:create:`` alone."""
+    admin_id, admin_email = _seed(store, TENANT_A, "admin")
+    user_id, _ = _seed(store, TENANT_A, "user")
+    create_key = redis_client.track(admin_id)
+    reset_key = f"user:reset:{admin_id}"
+    redis_client.client.delete(reset_key)
+    reset = ActorThrottle(redis_client.client, CREATE_MAX, CREATE_WINDOW, "user:reset:")
+    svc = UserService(store, _OpenLimiter(), reset)
+    try:
+        with _as(admin_email, "admin"):
+            for _ in range(CREATE_MAX):
+                svc.reset_password(user_id, NEW_PLAIN)
+            with pytest.raises(UserCreateThrottledError):
+                svc.reset_password(user_id, NEW_PLAIN)
+        assert int(cast("bytes", redis_client.client.get(reset_key))) == CREATE_MAX + 1
+        assert redis_client.client.get(create_key) is None
+    finally:
+        redis_client.client.delete(reset_key)
+
+
+def test_reset_then_login(store: PostgreSQLStore, service: UserService) -> None:
+    """After a reset the old password fails and the new one logs in."""
+    _, admin_email = _seed(store, TENANT_A, "admin")
+    user_id, email = _seed(store, TENANT_A, "user")
+
+    with _as(admin_email, "admin"):
+        service.reset_password(user_id, NEW_PLAIN)
+
+    assert "hello" not in _text(_login(email, SEED_PLAIN))
+    assert f"hello user {TENANT_A}" in _text(_login(email, NEW_PLAIN))
+
+
+def test_reset_ends_old_cookie(store: PostgreSQLStore, service: UserService) -> None:
+    """A cookie minted before the reset no longer logs in."""
+    _, admin_email = _seed(store, TENANT_A, "admin")
+    user_id, email = _seed(store, TENANT_A, "user")
+    assert f"hello user {TENANT_A}" in _text(_login(email, SEED_PLAIN))
+
+    with _as(admin_email, "admin"):
+        service.reset_password(user_id, NEW_PLAIN)
+
+    assert "hello" not in _text(_reload())
