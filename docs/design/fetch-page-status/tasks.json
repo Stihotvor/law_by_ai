@@ -1,0 +1,20 @@
+{"tasks": [
+  {
+    "id": "T1",
+    "title": "Pure module fetch_status (failure_text, wait_text, result_text, limit constants) with unit tests",
+    "size": "S",
+    "depends_on": [],
+    "done_when": ".venv/bin/pytest tests/unit/ui/test_fetch_status.py passes: failure_text for the six mapped classes (real and rebuilt stand-in), unmapped, subclass, None, string and no message leak; wait_text at 0, 29.9, 30, 119.9, 120, 500 s; result_text for saved, skipped, invalid, unsupported, unknown, and the (not given) placeholder for missing fields. ruff check, ruff format --check, pyright and .venv/bin/pytest -m \"not integration\" pass.",
+    "files": ["src/ui/components/fetch_status.py", "tests/unit/ui/test_fetch_status.py", "src/ui/components/README.md"],
+    "agent": "python-lead"
+  },
+  {
+    "id": "T2",
+    "title": "Fetch page: polling fragment, stop rule, failure reason, Retry, saved text, with AppTest tests",
+    "size": "M",
+    "depends_on": ["T1"],
+    "done_when": ".venv/bin/pytest tests/unit/test_fetch_page.py passes: each mapped FAILURE class shows its text and one Retry button with no exception message on screen; REVOKED shows Fetch failed. with no Retry; skipped and saved texts in st.text (saved shows document id); PENDING at 10, 45, 125 s shows the three texts with STOPPED_KEY False, False, True; outage and RETRY at 125 s set STOPPED_KEY True; STOPPED_KEY True after SUCCESS and FAILURE with one app rerun; Retry calls send_task again with the first args, stores the new task id and resets STOPPED_KEY; role user with RETRY_KEY preset does not call send_task and shows the no-access warning; Retry with queue outage shows only the outage error, keeps the old task id and clears RETRY_KEY; the updated refresh and status tests and the no tasks.fetch import guard pass. ruff check, ruff format --check, pyright and .venv/bin/pytest -m \"not integration\" pass. scripts/e2e.sh exits 0.",
+    "files": ["src/ui/views/fetch.py", "tests/unit/test_fetch_page.py"],
+    "agent": "python-lead"
+  }
+]}
