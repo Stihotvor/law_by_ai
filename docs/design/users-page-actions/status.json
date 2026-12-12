@@ -2,5 +2,9 @@
   "T1": {
     "state": "done",
     "note": "gate pass, integration by CI only"
+  },
+  "T2": {
+    "state": "done",
+    "note": "gate pass, integration by CI only"
   }
 }

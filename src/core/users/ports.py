@@ -61,6 +61,16 @@ class UserRepository(Protocol):
         """
         ...
 
+    def activate_user(self, user_id: str, *, actor_id: str) -> bool:
+        """Activate a user; ``True`` if a row changed, ``False`` if already active.
+
+        Raises, in check order:
+            PrincipalRequiredError: no tenant is set (before any SQL).
+            UserNotFoundError: the id is missing or in another tenant.
+            PrincipalRequiredError: the actor is not an active admin of the tenant.
+        """
+        ...
+
 
 class CreateRateLimiter(Protocol):
     """Counts user-create attempts per acting admin."""

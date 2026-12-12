@@ -58,7 +58,13 @@ def conformance_report(impl: type) -> dict[str, list[str]]:
 
 
 def test_port_declares_expected_methods() -> None:
-    assert port_methods() == ["deactivate_user", "find_active_admin", "insert_user", "list_users"]
+    assert port_methods() == [
+        "activate_user",
+        "deactivate_user",
+        "find_active_admin",
+        "insert_user",
+        "list_users",
+    ]
 
 
 # Scenario: Signatures match
@@ -79,6 +85,9 @@ class _RenamedParamStore:
         return []
 
     def deactivate_user(self, user_id: str, *, actor: str) -> bool:
+        return False
+
+    def activate_user(self, user_id: str, *, actor_id: str) -> bool:
         return False
 
 

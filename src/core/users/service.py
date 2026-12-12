@@ -130,6 +130,19 @@ class UserService:
         _audit(actor["id"], user_id, "deactivate_user", changed=changed)
         return changed
 
+    def activate_user(self, user_id: str) -> bool:
+        """Activate *user_id*; return ``True`` if the row changed.
+
+        Port errors (not found, actor not an admin) propagate unchanged.
+        Known refusals are logged at WARNING before they propagate.
+        """
+        with _RefusalLog("activate_user") as refusal:
+            actor = self._actor()
+            refusal.actor_id = actor["id"]
+            changed = self._repo.activate_user(user_id, actor_id=actor["id"])
+        _audit(actor["id"], user_id, "activate_user", changed=changed)
+        return changed
+
     def list_users(self) -> list[UserRecord]:
         """Return the users of the current tenant (no password hashes)."""
         with _RefusalLog("list_users"):

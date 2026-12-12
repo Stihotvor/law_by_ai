@@ -40,12 +40,13 @@ def _create(service: UserService, **overrides: str) -> UserRecord:
 CALLS: dict[str, Callable[[UserService], object]] = {
     "create": _create,
     "deactivate": lambda s: s.deactivate_user("U2"),
+    "activate": lambda s: s.activate_user("U2"),
     "list": lambda s: s.list_users(),
 }
 
 
 # Scenario: Role user is refused
-@pytest.mark.parametrize("call", ["create", "deactivate"])
+@pytest.mark.parametrize("call", ["create", "deactivate", "activate"])
 def test_role_user_is_refused(service: UserService, repo: FakeRepo, call: str) -> None:
     principal = RequestPrincipal("a@x.pl", "user")
     with (
@@ -408,3 +409,43 @@ def test_password_rule_names_the_limits(service: UserService) -> None:
         _create(service, password=SHORT_PASSWORD)
     assert str(MIN_PASSWORD_CHARS) in str(caught.value)
     assert str(MAX_PASSWORD_BYTES) in str(caught.value)
+
+
+# Scenario: Service checks tenant then admin actor, then calls the store once
+@pytest.mark.usefixtures("as_admin")
+def test_activate_calls_store_once_with_actor(service: UserService, repo: FakeRepo) -> None:
+    repo.activate_result = False
+    assert service.activate_user("u-2") is False
+    assert [c for c in repo.calls if c[0] == "activate_user"] == [
+        ("activate_user", {"user_id": "u-2", "actor_id": "A1"})
+    ]
+
+
+# Scenario: Service refuses a non-admin caller
+def test_activate_non_admin_is_refused_and_logged(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    with (
+        tenant_context(TENANT),
+        principal_context(RequestPrincipal("a@x.pl", "user")),
+        pytest.raises(PrincipalRequiredError),
+    ):
+        service.activate_user("u-2")
+    assert repo.calls == []
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert [r.__dict__["action"] for r in warnings] == ["activate_user"]
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_activate_audit_and_port_refusal(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    service.activate_user("U2")
+    assert _with_action(caplog.records, "activate_user") == [
+        {"actor_id": "A1", "target_id": "U2", "action": "activate_user", "changed": True}
+    ]
+    repo.activate_result = UserNotFoundError("x")
+    with pytest.raises(UserNotFoundError):
+        service.activate_user("U3")
+    assert len(_with_action(caplog.records, "activate_user")) == 2

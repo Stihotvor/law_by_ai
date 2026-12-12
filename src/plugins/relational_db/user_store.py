@@ -114,12 +114,15 @@ def _lock_target(session: Session, user_id: str, tenant: str) -> None:
     session.execute(stmt)
 
 
-def _set_inactive(session: Session, user_id: str, tenant: str) -> bool:
-    """Flip ``is_active`` off; True when one row changed (the trigger bumps session_version)."""
+def _set_active(session: Session, user_id: str, tenant: str, active: bool) -> bool:
+    """Set ``is_active`` to *active* where it differs; True when one row changed.
+
+    The trigger bumps ``session_version`` on a changed row.
+    """
     stmt = (
         update(User)
-        .where(User.id == user_id, User.tenant_id == tenant, User.is_active)
-        .values(is_active=False)
+        .where(User.id == user_id, User.tenant_id == tenant, User.is_active != active)
+        .values(is_active=active)
         .returning(User.id)
         .execution_options(synchronize_session=False)
     )
@@ -304,13 +307,40 @@ class UserStoreMixin:
             else:
                 _lock_actor(session, actor_id, tenant)
                 _lock_target(session, user_id, tenant)
-            changed = _set_inactive(session, user_id, tenant)
+            changed = _set_active(session, user_id, tenant, False)
             if changed:
                 _record_action(
                     session,
                     tenant=tenant,
                     actor_id=actor_id,
                     action="deactivate_user",
+                    target_id=user_id,
+                )
+            return changed
+
+    def activate_user(self: _StoreHost, user_id: str, *, actor_id: str) -> bool:
+        """Activate *user_id* in the current tenant in one transaction.
+
+        Check order: ``PrincipalRequiredError`` with no tenant (before any SQL),
+        ``UserNotFoundError`` for a missing or foreign id, ``PrincipalRequiredError``
+        when the actor is not an active admin of the tenant (actor locked ``FOR SHARE``).
+        Returns ``True`` when one row changed and ``False`` for an already active
+        target. A changed row appends an ``activate_user`` audit row in the same
+        transaction. Rolls back on every error.
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        with Session(self._engine) as session, session.begin():
+            _read_target_role(session, user_id, tenant)
+            _lock_actor(session, actor_id, tenant)
+            _lock_target(session, user_id, tenant)
+            changed = _set_active(session, user_id, tenant, True)
+            if changed:
+                _record_action(
+                    session,
+                    tenant=tenant,
+                    actor_id=actor_id,
+                    action="activate_user",
                     target_id=user_id,
                 )
             return changed
