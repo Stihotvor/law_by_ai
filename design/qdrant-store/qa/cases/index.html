@@ -1,0 +1,2605 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/qdrant-store/qa/cases/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>QA cases: qdrant-store - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qa-cases-qdrant-store" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              QA cases: qdrant-store
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#qa-001-ten-vectors-are-counted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-001 Ten vectors are counted
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-002-nearest-vector-is-returned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-002 Nearest vector is returned
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-003-tenant-filter-hides-tenant-b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-003 Tenant filter hides tenant B
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-004-facet-areatax-returns-only-tax-points" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-004 Facet area=tax returns only tax points
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-005-repeated-ensure_collection-keeps-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-005 Repeated ensure_collection keeps data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-006-leak-test-search-without-facets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-006 Leak test search without facets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-007-leak-test-search-with-facets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-007 Leak test search with facets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-008-leak-test-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-008 Leak test count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-009-leak-test-with-no-tenant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-009 Leak test with no tenant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-010-quality-gate-passes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-010 Quality gate passes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-011-same-size-ensure_collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-011 Same size ensure_collection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-012-different-size-ensure_collection-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-012 Different size ensure_collection fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-013-parallel-ensure_collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-013 Parallel ensure_collection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-014-search-on-missing-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-014 Search on missing collection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-015-upsert-on-missing-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-015 Upsert on missing collection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-016-count-on-missing-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-016 Count on missing collection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-017-wrong-vector-length-on-upsert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-017 Wrong vector length on upsert
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-018-wrong-vector-length-on-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-018 Wrong vector length on search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-019-non-finite-upsert-vector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-019 Non-finite upsert vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-020-infinite-search-vector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-020 Infinite search vector
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-021-empty-upsert-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-021 Empty upsert list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-022-unknown-facet-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-022 Unknown facet key
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-023-empty-facet-string" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-023 Empty facet string
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-024-empty-facet-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-024 Empty facet list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-025-facet-list-with-empty-string" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-025 Facet list with empty string
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-026-facet-list-matches-any-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-026 Facet list matches any value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-027-facet-non-str-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-027 Facet non-str value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-028-limit-zero" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-028 Limit zero
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-029-limit-above-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-029 Limit above cap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-030-limit-at-the-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-030 Limit at the cap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-031-search-with-no-tenant-returns-shared-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-031 Search with no tenant returns shared only
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-032-upsert-same-id-twice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-032 Upsert same id twice
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-033-tenant-from-context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-033 Tenant from context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-034-argument-beats-context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-034 Argument beats context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-035-upsert-with-no-tenant-raises" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-035 Upsert with no tenant raises
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-036-shared-write-with-explicit-marker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-036 Shared write with explicit marker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-037-caller-payload-holds-tenant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-037 Caller payload holds tenant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-038-caller-payload-holds-chunk_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-038 Caller payload holds chunk_id
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-039-search-with-shared-marker-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-039 Search with SHARED marker refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-040-tenant-id-equals-shared-literal-on-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-040 Tenant id equals shared literal on search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-041-tenant-id-equals-shared-literal-on-upsert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-041 Tenant id equals shared literal on upsert
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-042-invalid-tenant-ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-042 Invalid tenant ids
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-043-valid-tenant-ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-043 Valid tenant ids
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-044-missing-facet-key-never-matches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-044 Missing facet key never matches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-045-empty-facet-value-on-upsert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-045 Empty facet value on upsert
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-046-non-str-facet-value-on-upsert" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-046 Non-str facet value on upsert
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-047-hit-payload-hides-tenant-and-chunk_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-047 Hit payload hides tenant and chunk_id
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-048-stable-point-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-048 Stable point id
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-049-qdrant-is-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-049 Qdrant is down
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-050-error-message-holds-no-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-050 Error message holds no secret
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-051-slow-qdrant-times-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-051 Slow Qdrant times out
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-052-api-key-over-http-to-non-loopback-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-052 API key over http to non-loopback host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-053-api-key-over-http-to-loopback-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-053 API key over http to loopback host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-054-api-key-over-https" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-054 API key over https
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-055-invalid-vector-size-setting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-055 Invalid vector size setting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-056-invalid-timeout-setting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-056 Invalid timeout setting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-057-default-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-057 Default settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-058-points-survive-a-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-058 Points survive a restart
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-059-compose-qdrant-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-059 Compose qdrant service
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-060-services-wait-for-qdrant-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-060 Services wait for Qdrant health
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-061-payload-indexes-exist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-061 Payload indexes exist
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-062-missing-index-is-recreated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-062 Missing index is recreated
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-063-different-distance-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-063 Different distance fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-064-fetch-agent-rejects-a-bad-tenant-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-064 Fetch agent rejects a bad tenant id
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-065-fetch-agent-with-no-tenant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-065 Fetch agent with no tenant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-066-llm-client-key-rule-unchanged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-066 LLM client key rule unchanged
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="qa-cases-qdrant-store">QA cases: qdrant-store<a class="headerlink" href="#qa-cases-qdrant-store" title="Permanent link">&para;</a></h1>
+<h3 id="qa-001-ten-vectors-are-counted">QA-001 Ten vectors are counted<a class="headerlink" href="#qa-001-ten-vectors-are-counted" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 1 (scenario 1)</li>
+<li>Type: functional</li>
+<li>Given an empty collection of vector size 4 and 10 points p1 to p10 for tenant-a</li>
+<li>When I upsert the 10 points and then count for tenant-a</li>
+<li>Then the upsert returns 10 and the count is 10</li>
+</ul>
+<h3 id="qa-002-nearest-vector-is-returned">QA-002 Nearest vector is returned<a class="headerlink" href="#qa-002-nearest-vector-is-returned" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 1 (scenario 2)</li>
+<li>Type: functional</li>
+<li>Given 10 stored points and point 3 has vector [0,0,1,0]</li>
+<li>When I search with vector [0,0,1,0] and limit 1</li>
+<li>Then exactly 1 hit is returned, its chunk id is p3 and its score is near 1.0</li>
+</ul>
+<h3 id="qa-003-tenant-filter-hides-tenant-b">QA-003 Tenant filter hides tenant B<a class="headerlink" href="#qa-003-tenant-filter-hides-tenant-b" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 1 (scenario 3)</li>
+<li>Type: security</li>
+<li>Given 3 points of tenant-a and 3 points of tenant-b with similar vectors</li>
+<li>When I search as tenant-a with limit 10</li>
+<li>Then 0 hits belong to tenant-b and 3 hits belong to tenant-a</li>
+</ul>
+<h3 id="qa-004-facet-areatax-returns-only-tax-points">QA-004 Facet area=tax returns only tax points<a class="headerlink" href="#qa-004-facet-areatax-returns-only-tax-points" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 1 (scenario 4)</li>
+<li>Type: functional</li>
+<li>Given 6 points for tenant-a, 3 with area=tax and 3 with area=family</li>
+<li>When I search with facet area=tax</li>
+<li>Then 3 hits are returned and every hit has area=tax</li>
+</ul>
+<h3 id="qa-005-repeated-ensure_collection-keeps-data">QA-005 Repeated ensure_collection keeps data<a class="headerlink" href="#qa-005-repeated-ensure_collection-keeps-data" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 1 (scenario 5)</li>
+<li>Type: functional</li>
+<li>Given a collection of size 4 that holds 10 points</li>
+<li>When I run ensure_collection a second time</li>
+<li>Then no error is raised and count still returns 10</li>
+</ul>
+<h3 id="qa-006-leak-test-search-without-facets">QA-006 Leak test search without facets<a class="headerlink" href="#qa-006-leak-test-search-without-facets" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 2</li>
+<li>Type: security</li>
+<li>Given tenant-a has 5 points, tenant-b has 5 points and 2 points are shared</li>
+<li>When I search as tenant-a with limit 100</li>
+<li>Then 7 hits are returned and 0 hits belong to tenant-b</li>
+</ul>
+<h3 id="qa-007-leak-test-search-with-facets">QA-007 Leak test search with facets<a class="headerlink" href="#qa-007-leak-test-search-with-facets" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 2</li>
+<li>Type: security</li>
+<li>Given tenant-a and tenant-b each have 3 points with area=tax and 1 shared point has area=tax</li>
+<li>When I search as tenant-a with facet area=tax</li>
+<li>Then 4 hits are returned and 0 hits belong to tenant-b</li>
+</ul>
+<h3 id="qa-008-leak-test-count">QA-008 Leak test count<a class="headerlink" href="#qa-008-leak-test-count" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 2</li>
+<li>Type: security</li>
+<li>Given tenant-a has 5 points, tenant-b has 5 points and 2 points are shared</li>
+<li>When I count as tenant-a</li>
+<li>Then the count is 7</li>
+</ul>
+<h3 id="qa-009-leak-test-with-no-tenant">QA-009 Leak test with no tenant<a class="headerlink" href="#qa-009-leak-test-with-no-tenant" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 2, Edge Case: search with no tenant</li>
+<li>Type: security</li>
+<li>Given tenant-a has 5 points, tenant-b has 5 points, 2 points are shared and the context has no tenant</li>
+<li>When I search with limit 100 and count with no tenant argument</li>
+<li>Then only the 2 shared points are returned and the count is 2</li>
+</ul>
+<h3 id="qa-010-quality-gate-passes">QA-010 Quality gate passes<a class="headerlink" href="#qa-010-quality-gate-passes" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 3</li>
+<li>Type: functional</li>
+<li>Given the finished change on the branch</li>
+<li>When I run ruff, ruff format check, pyright, pytest, and the coverage and mutation gates</li>
+<li>Then every gate passes with no error</li>
+</ul>
+<h3 id="qa-011-same-size-ensure_collection">QA-011 Same size ensure_collection<a class="headerlink" href="#qa-011-same-size-ensure_collection" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: ensure_collection same size</li>
+<li>Type: edge</li>
+<li>Given a collection of size 4 with 3 points</li>
+<li>When I run ensure_collection with the setting 4</li>
+<li>Then no error is raised and the 3 points remain</li>
+</ul>
+<h3 id="qa-012-different-size-ensure_collection-fails">QA-012 Different size ensure_collection fails<a class="headerlink" href="#qa-012-different-size-ensure_collection-fails" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: ensure_collection different size</li>
+<li>Type: failure</li>
+<li>Given a collection of size 4 with 3 points and the setting changed to 8</li>
+<li>When I run ensure_collection</li>
+<li>Then a store error reads "qdrant ensure_collection failed: collection vector size or distance differs" and the 3 points remain</li>
+</ul>
+<h3 id="qa-013-parallel-ensure_collection">QA-013 Parallel ensure_collection<a class="headerlink" href="#qa-013-parallel-ensure_collection" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: two parallel ensure_collection calls</li>
+<li>Type: edge</li>
+<li>Given no collection exists and 2 callers</li>
+<li>When both callers run ensure_collection at the same time</li>
+<li>Then both calls succeed and one collection of size 4 exists</li>
+</ul>
+<h3 id="qa-014-search-on-missing-collection">QA-014 Search on missing collection<a class="headerlink" href="#qa-014-search-on-missing-collection" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: missing collection</li>
+<li>Type: failure</li>
+<li>Given no collection named qa-missing exists</li>
+<li>When I search with a vector of 4 floats</li>
+<li>Then a store error for operation search is raised and no collection is created</li>
+</ul>
+<h3 id="qa-015-upsert-on-missing-collection">QA-015 Upsert on missing collection<a class="headerlink" href="#qa-015-upsert-on-missing-collection" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: missing collection</li>
+<li>Type: failure</li>
+<li>Given no collection named qa-missing exists</li>
+<li>When I upsert 1 valid point for tenant-a</li>
+<li>Then a store error for operation upsert is raised and no collection is created</li>
+</ul>
+<h3 id="qa-016-count-on-missing-collection">QA-016 Count on missing collection<a class="headerlink" href="#qa-016-count-on-missing-collection" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: missing collection</li>
+<li>Type: failure</li>
+<li>Given no collection named qa-missing exists</li>
+<li>When I count</li>
+<li>Then a store error for operation count is raised and no collection is created</li>
+</ul>
+<h3 id="qa-017-wrong-vector-length-on-upsert">QA-017 Wrong vector length on upsert<a class="headerlink" href="#qa-017-wrong-vector-length-on-upsert" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: wrong vector length</li>
+<li>Type: edge</li>
+<li>Given size 4 and a point with the vector [0.1,0.2,0.3]</li>
+<li>When I upsert the point</li>
+<li>Then ValueError is raised and no network call is made</li>
+</ul>
+<h3 id="qa-018-wrong-vector-length-on-search">QA-018 Wrong vector length on search<a class="headerlink" href="#qa-018-wrong-vector-length-on-search" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: wrong vector length</li>
+<li>Type: edge</li>
+<li>Given size 4 and a query vector of 5 floats</li>
+<li>When I search</li>
+<li>Then ValueError is raised and no network call is made</li>
+</ul>
+<h3 id="qa-019-non-finite-upsert-vector">QA-019 Non-finite upsert vector<a class="headerlink" href="#qa-019-non-finite-upsert-vector" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: wrong vector (bad input)</li>
+<li>Type: edge</li>
+<li>Given size 4 and the vector [0.1, NaN, 0.2, 0.3]</li>
+<li>When I upsert the point</li>
+<li>Then ValueError is raised before any network call</li>
+</ul>
+<h3 id="qa-020-infinite-search-vector">QA-020 Infinite search vector<a class="headerlink" href="#qa-020-infinite-search-vector" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: wrong vector (bad input)</li>
+<li>Type: edge</li>
+<li>Given size 4 and the query vector [inf,0,0,0]</li>
+<li>When I search</li>
+<li>Then ValueError is raised before any network call</li>
+</ul>
+<h3 id="qa-021-empty-upsert-list">QA-021 Empty upsert list<a class="headerlink" href="#qa-021-empty-upsert-list" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: empty upsert list</li>
+<li>Type: edge</li>
+<li>Given a collection with 3 points</li>
+<li>When I upsert an empty list</li>
+<li>Then 0 is returned, no network call is made and count is still 3</li>
+</ul>
+<h3 id="qa-022-unknown-facet-key">QA-022 Unknown facet key<a class="headerlink" href="#qa-022-unknown-facet-key" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: unknown facet key</li>
+<li>Type: edge</li>
+<li>Given a search with facet color=red</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-023-empty-facet-string">QA-023 Empty facet string<a class="headerlink" href="#qa-023-empty-facet-string" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: empty facet value</li>
+<li>Type: edge</li>
+<li>Given a search with facet area=""</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-024-empty-facet-list">QA-024 Empty facet list<a class="headerlink" href="#qa-024-empty-facet-list" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: empty facet list</li>
+<li>Type: edge</li>
+<li>Given a search with facet area=[]</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-025-facet-list-with-empty-string">QA-025 Facet list with empty string<a class="headerlink" href="#qa-025-facet-list-with-empty-string" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: facet list holds empty string</li>
+<li>Type: edge</li>
+<li>Given a search with facet area=["tax",""]</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-026-facet-list-matches-any-value">QA-026 Facet list matches any value<a class="headerlink" href="#qa-026-facet-list-matches-any-value" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: facet value list</li>
+<li>Type: functional</li>
+<li>Given tenant-a points with area=tax, area=family and area=housing</li>
+<li>When I search with facet area=["tax","family"]</li>
+<li>Then the hits hold tax and family points and no housing point</li>
+</ul>
+<h3 id="qa-027-facet-non-str-value">QA-027 Facet non-str value<a class="headerlink" href="#qa-027-facet-non-str-value" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: facet value rules</li>
+<li>Type: edge</li>
+<li>Given a search with facet area=5</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-028-limit-zero">QA-028 Limit zero<a class="headerlink" href="#qa-028-limit-zero" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: limit bounds</li>
+<li>Type: edge</li>
+<li>Given a search with limit 0</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-029-limit-above-cap">QA-029 Limit above cap<a class="headerlink" href="#qa-029-limit-above-cap" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: limit bounds</li>
+<li>Type: edge</li>
+<li>Given a search with limit 101</li>
+<li>When I search</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-030-limit-at-the-cap">QA-030 Limit at the cap<a class="headerlink" href="#qa-030-limit-at-the-cap" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: limit bounds</li>
+<li>Type: edge</li>
+<li>Given 20 points of tenant-a</li>
+<li>When I search with limit 100</li>
+<li>Then 20 hits are returned</li>
+</ul>
+<h3 id="qa-031-search-with-no-tenant-returns-shared-only">QA-031 Search with no tenant returns shared only<a class="headerlink" href="#qa-031-search-with-no-tenant-returns-shared-only" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: search with no tenant</li>
+<li>Type: security</li>
+<li>Given 1 shared point, 1 point of tenant-a and no tenant argument or context</li>
+<li>When I search</li>
+<li>Then only the shared point is returned</li>
+</ul>
+<h3 id="qa-032-upsert-same-id-twice">QA-032 Upsert same id twice<a class="headerlink" href="#qa-032-upsert-same-id-twice" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: same id twice</li>
+<li>Type: edge</li>
+<li>Given a stored point with chunk id doc-1#0 and area=tax</li>
+<li>When I upsert doc-1#0 again with area=family</li>
+<li>Then count is 1 and the search hit shows area=family</li>
+</ul>
+<h3 id="qa-033-tenant-from-context">QA-033 Tenant from context<a class="headerlink" href="#qa-033-tenant-from-context" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: tenant resolution</li>
+<li>Type: functional</li>
+<li>Given the context tenant is tenant-a and no argument</li>
+<li>When I upsert 1 point and search with no argument</li>
+<li>Then the point is found for tenant-a and not for tenant-b</li>
+</ul>
+<h3 id="qa-034-argument-beats-context">QA-034 Argument beats context<a class="headerlink" href="#qa-034-argument-beats-context" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: tenant resolution</li>
+<li>Type: functional</li>
+<li>Given the context tenant is tenant-a and the argument is tenant-b</li>
+<li>When I upsert 1 point</li>
+<li>Then the point is visible to tenant-b and not to tenant-a</li>
+</ul>
+<h3 id="qa-035-upsert-with-no-tenant-raises">QA-035 Upsert with no tenant raises<a class="headerlink" href="#qa-035-upsert-with-no-tenant-raises" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: write with no tenant</li>
+<li>Type: security</li>
+<li>Given no argument and no context tenant</li>
+<li>When I upsert 1 valid point</li>
+<li>Then PrincipalRequiredError is raised and nothing is stored</li>
+</ul>
+<h3 id="qa-036-shared-write-with-explicit-marker">QA-036 Shared write with explicit marker<a class="headerlink" href="#qa-036-shared-write-with-explicit-marker" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: SHARED marker</li>
+<li>Type: functional</li>
+<li>Given no context tenant</li>
+<li>When I upsert 1 point with the SHARED marker</li>
+<li>Then a search as tenant-a and a search as tenant-b both return the point</li>
+</ul>
+<h3 id="qa-037-caller-payload-holds-tenant">QA-037 Caller payload holds tenant<a class="headerlink" href="#qa-037-caller-payload-holds-tenant" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: strict tenant write</li>
+<li>Type: security</li>
+<li>Given a point whose payload has tenant="tenant-b" and the context tenant is tenant-a</li>
+<li>When I upsert the point</li>
+<li>Then ValueError is raised and nothing is stored</li>
+</ul>
+<h3 id="qa-038-caller-payload-holds-chunk_id">QA-038 Caller payload holds chunk_id<a class="headerlink" href="#qa-038-caller-payload-holds-chunk_id" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: strict tenant write</li>
+<li>Type: security</li>
+<li>Given a point whose payload has chunk_id="x"</li>
+<li>When I upsert the point</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-039-search-with-shared-marker-refused">QA-039 Search with SHARED marker refused<a class="headerlink" href="#qa-039-search-with-shared-marker-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: SHARED only on upsert</li>
+<li>Type: security</li>
+<li>Given a search that passes the SHARED marker as tenant</li>
+<li>When I search</li>
+<li>Then an error is raised and no result is returned</li>
+</ul>
+<h3 id="qa-040-tenant-id-equals-shared-literal-on-search">QA-040 Tenant id equals shared literal on search<a class="headerlink" href="#qa-040-tenant-id-equals-shared-literal-on-search" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: shared value</li>
+<li>Type: security</li>
+<li>Given the tenant id "<em>shared</em>"</li>
+<li>When I search with it</li>
+<li>Then ValueError is raised before any network call</li>
+</ul>
+<h3 id="qa-041-tenant-id-equals-shared-literal-on-upsert">QA-041 Tenant id equals shared literal on upsert<a class="headerlink" href="#qa-041-tenant-id-equals-shared-literal-on-upsert" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: shared value</li>
+<li>Type: security</li>
+<li>Given the tenant id "<em>shared</em>" as the upsert argument</li>
+<li>When I upsert 1 valid point</li>
+<li>Then ValueError is raised and nothing is stored</li>
+</ul>
+<h3 id="qa-042-invalid-tenant-ids">QA-042 Invalid tenant ids<a class="headerlink" href="#qa-042-invalid-tenant-ids" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: tenant id rule</li>
+<li>Type: edge</li>
+<li>Given the tenant ids "", "a b", "tenant/1", a 65-character string and the integer 7</li>
+<li>When I search with each id</li>
+<li>Then each call raises ValueError</li>
+</ul>
+<h3 id="qa-043-valid-tenant-ids">QA-043 Valid tenant ids<a class="headerlink" href="#qa-043-valid-tenant-ids" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: tenant id rule</li>
+<li>Type: edge</li>
+<li>Given a tenant id of 64 characters "a" and a tenant id "Tenant_1-x"</li>
+<li>When I upsert one point for each id</li>
+<li>Then both writes succeed</li>
+</ul>
+<h3 id="qa-044-missing-facet-key-never-matches">QA-044 Missing facet key never matches<a class="headerlink" href="#qa-044-missing-facet-key-never-matches" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: optional facet keys</li>
+<li>Type: edge</li>
+<li>Given a point with no area key and a point with area=tax</li>
+<li>When I search with facet area=tax</li>
+<li>Then only the point with area=tax is returned</li>
+</ul>
+<h3 id="qa-045-empty-facet-value-on-upsert">QA-045 Empty facet value on upsert<a class="headerlink" href="#qa-045-empty-facet-value-on-upsert" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: facet payload rule</li>
+<li>Type: edge</li>
+<li>Given a point with payload area=""</li>
+<li>When I upsert the point</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-046-non-str-facet-value-on-upsert">QA-046 Non-str facet value on upsert<a class="headerlink" href="#qa-046-non-str-facet-value-on-upsert" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: facet payload rule</li>
+<li>Type: edge</li>
+<li>Given a point with payload status=3</li>
+<li>When I upsert the point</li>
+<li>Then ValueError is raised</li>
+</ul>
+<h3 id="qa-047-hit-payload-hides-tenant-and-chunk_id">QA-047 Hit payload hides tenant and chunk_id<a class="headerlink" href="#qa-047-hit-payload-hides-tenant-and-chunk_id" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: search result shape</li>
+<li>Type: functional</li>
+<li>Given a stored point with chunk id doc-1#0 and area=tax</li>
+<li>When I search</li>
+<li>Then the hit chunk id is doc-1#0 and the hit payload has area=tax but no tenant key and no chunk_id key</li>
+</ul>
+<h3 id="qa-048-stable-point-id">QA-048 Stable point id<a class="headerlink" href="#qa-048-stable-point-id" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: stable point ids</li>
+<li>Type: functional</li>
+<li>Given chunk id <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/doc-9/issues/2" title="GitHub Issue: Stihotvor/doc-9 #2">doc-9#2</a> upserted in two separate empty collections</li>
+<li>When I read the stored point id in each collection</li>
+<li>Then both point ids are identical</li>
+</ul>
+<h3 id="qa-049-qdrant-is-down">QA-049 Qdrant is down<a class="headerlink" href="#qa-049-qdrant-is-down" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: Qdrant down</li>
+<li>Type: failure</li>
+<li>Given the Qdrant service is stopped</li>
+<li>When I search</li>
+<li>Then a store error for operation search is raised within the timeout and the message holds no URL, key or payload</li>
+</ul>
+<h3 id="qa-050-error-message-holds-no-secret">QA-050 Error message holds no secret<a class="headerlink" href="#qa-050-error-message-holds-no-secret" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: no secret in message</li>
+<li>Type: security</li>
+<li>Given API key "sekret-123", URL <a href="https://qdrant.example:6333">https://qdrant.example:6333</a> and a server that refuses the call</li>
+<li>When I upsert a point with payload area=tax</li>
+<li>Then the error text holds neither "sekret-123" nor the URL nor "tax"</li>
+</ul>
+<h3 id="qa-051-slow-qdrant-times-out">QA-051 Slow Qdrant times out<a class="headerlink" href="#qa-051-slow-qdrant-times-out" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: timeout on every call</li>
+<li>Type: performance</li>
+<li>Given QDRANT_TIMEOUT is 1 second and the server delays its reply by 5 seconds</li>
+<li>When I count</li>
+<li>Then a store error is raised after about 1 second and not after 5 seconds</li>
+</ul>
+<h3 id="qa-052-api-key-over-http-to-non-loopback-host">QA-052 API key over http to non-loopback host<a class="headerlink" href="#qa-052-api-key-over-http-to-non-loopback-host" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: API key rule</li>
+<li>Type: security</li>
+<li>Given the URL <a href="http://qdrant.example:6333">http://qdrant.example:6333</a> and API key "k1"</li>
+<li>When I create the store</li>
+<li>Then a store error for operation configure is raised and the URL is not in the message</li>
+</ul>
+<h3 id="qa-053-api-key-over-http-to-loopback-host">QA-053 API key over http to loopback host<a class="headerlink" href="#qa-053-api-key-over-http-to-loopback-host" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: API key rule</li>
+<li>Type: edge</li>
+<li>Given the URL <a href="http://127.0.0.1:6333">http://127.0.0.1:6333</a> and API key "k1"</li>
+<li>When I create the store</li>
+<li>Then the store is created with no error</li>
+</ul>
+<h3 id="qa-054-api-key-over-https">QA-054 API key over https<a class="headerlink" href="#qa-054-api-key-over-https" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: API key rule</li>
+<li>Type: edge</li>
+<li>Given the URL <a href="https://qdrant.example:6333">https://qdrant.example:6333</a> and API key "k1"</li>
+<li>When I create the store</li>
+<li>Then the store is created with no error</li>
+</ul>
+<h3 id="qa-055-invalid-vector-size-setting">QA-055 Invalid vector size setting<a class="headerlink" href="#qa-055-invalid-vector-size-setting" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: settings</li>
+<li>Type: edge</li>
+<li>Given QDRANT_VECTOR_SIZE is 0, then -3, then "abc"</li>
+<li>When I load the settings</li>
+<li>Then each load fails with a clear error</li>
+</ul>
+<h3 id="qa-056-invalid-timeout-setting">QA-056 Invalid timeout setting<a class="headerlink" href="#qa-056-invalid-timeout-setting" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: settings</li>
+<li>Type: edge</li>
+<li>Given QDRANT_TIMEOUT is 0, then -1, then "abc"</li>
+<li>When I load the settings</li>
+<li>Then each load fails with a clear error</li>
+</ul>
+<h3 id="qa-057-default-settings">QA-057 Default settings<a class="headerlink" href="#qa-057-default-settings" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: settings</li>
+<li>Type: functional</li>
+<li>Given QDRANT_VECTOR_SIZE and QDRANT_TIMEOUT are not set</li>
+<li>When I load the settings</li>
+<li>Then the vector size is 1024 and the timeout is 10 seconds</li>
+</ul>
+<h3 id="qa-058-points-survive-a-restart">QA-058 Points survive a restart<a class="headerlink" href="#qa-058-points-survive-a-restart" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: Qdrant memory over limit</li>
+<li>Type: failure</li>
+<li>Given the Qdrant container holds 10 points on its volume</li>
+<li>When I restart the container</li>
+<li>Then after it is healthy, count returns 10</li>
+</ul>
+<h3 id="qa-059-compose-qdrant-service">QA-059 Compose qdrant service<a class="headerlink" href="#qa-059-compose-qdrant-service" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: compose service</li>
+<li>Type: functional</li>
+<li>Given the compose file</li>
+<li>When I run docker compose config</li>
+<li>Then service qdrant shows mem_limit 384m, no published port and network backend only, and app, celery-worker and test have QDRANT_URL <a href="http://qdrant:6333">http://qdrant:6333</a></li>
+</ul>
+<h3 id="qa-060-services-wait-for-qdrant-health">QA-060 Services wait for Qdrant health<a class="headerlink" href="#qa-060-services-wait-for-qdrant-health" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: compose service</li>
+<li>Type: functional</li>
+<li>Given Qdrant is not yet ready</li>
+<li>When I start the test service</li>
+<li>Then it starts only after the Qdrant readiness check passes</li>
+</ul>
+<h3 id="qa-061-payload-indexes-exist">QA-061 Payload indexes exist<a class="headerlink" href="#qa-061-payload-indexes-exist" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: payload indexes</li>
+<li>Type: functional</li>
+<li>Given a new collection after ensure_collection</li>
+<li>When I list the payload indexes of the collection</li>
+<li>Then indexes exist for tenant, area, jurisdiction, type and status</li>
+</ul>
+<h3 id="qa-062-missing-index-is-recreated">QA-062 Missing index is recreated<a class="headerlink" href="#qa-062-missing-index-is-recreated" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: payload indexes</li>
+<li>Type: edge</li>
+<li>Given an existing collection of size 4 with the area index removed and 3 points</li>
+<li>When I run ensure_collection</li>
+<li>Then the area index exists again and the 3 points remain</li>
+</ul>
+<h3 id="qa-063-different-distance-fails">QA-063 Different distance fails<a class="headerlink" href="#qa-063-different-distance-fails" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: ensure_collection different size</li>
+<li>Type: failure</li>
+<li>Given an existing collection of size 4 with dot distance</li>
+<li>When I run ensure_collection</li>
+<li>Then a store error with the size or distance message is raised</li>
+</ul>
+<h3 id="qa-064-fetch-agent-rejects-a-bad-tenant-id">QA-064 Fetch agent rejects a bad tenant id<a class="headerlink" href="#qa-064-fetch-agent-rejects-a-bad-tenant-id" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: one shared tenant id rule</li>
+<li>Type: edge</li>
+<li>Given the fetch agent gets tenant id "bad id!"</li>
+<li>When I run a fetch</li>
+<li>Then an invalid tenant error with the same message as before is raised</li>
+</ul>
+<h3 id="qa-065-fetch-agent-with-no-tenant">QA-065 Fetch agent with no tenant<a class="headerlink" href="#qa-065-fetch-agent-with-no-tenant" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: one shared tenant id rule</li>
+<li>Type: edge</li>
+<li>Given the fetch agent gets no tenant</li>
+<li>When I run a fetch</li>
+<li>Then the fetch saves shared rows as before</li>
+</ul>
+<h3 id="qa-066-llm-client-key-rule-unchanged">QA-066 LLM client key rule unchanged<a class="headerlink" href="#qa-066-llm-client-key-rule-unchanged" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraint: loopback check</li>
+<li>Type: security</li>
+<li>Given an LLM base URL <a href="http://llm.example">http://llm.example</a> and an API key</li>
+<li>When I load the LLM config</li>
+<li>Then it is refused with the same message as before and no URL in it</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

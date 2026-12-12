@@ -1,0 +1,18 @@
+{
+  "T1": {
+    "state": "done",
+    "note": "gate pass, integration by CI only"
+  },
+  "T2": {
+    "state": "done",
+    "note": "gate pass, integration by CI only"
+  },
+  "T3": {
+    "state": "done",
+    "note": "gate pass, integration by CI only"
+  },
+  "T4": {
+    "state": "done",
+    "note": "unit gate pass, e2e not run (needs docker env file)"
+  }
+}

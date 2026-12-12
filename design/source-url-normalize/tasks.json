@@ -1,0 +1,31 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Pure function normalize_source_url with unit tests, invariants and shared corpus",
+      "size": "M",
+      "depends_on": [],
+      "done_when": ".venv/bin/pytest tests/unit/core/test_source_url.py passes: all 9 edge cases of requirements.md, ?id=3 vs ?id=4 distinct, idempotence and len(f(x)) <= len(x.strip()) invariants, ValueError inputs (http://[::1, port 99999) return the trimmed string; ruff check, ruff format --check and pyright pass",
+      "files": ["src/core/source_url.py", "tests/unit/core/test_source_url.py", "tests/factories/source_url_corpus.py"],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T2",
+      "title": "Migration adding rejected_document.source_url_norm with frozen function copy, model column and drift test",
+      "size": "M",
+      "depends_on": ["T1"],
+      "done_when": "Migration test passes: legacy raw rows are backfilled on upgrade, downgrade leaves raw source_url unchanged, upgrade-downgrade-upgrade works on a table with rows, a non-owner role fails early, lawbyai_app still has no UPDATE, DELETE or TRUNCATE; drift test passes (frozen copy equals live normalize_source_url on the T1 corpus); ruff, pyright and pytest pass",
+      "files": ["migrations/versions/", "src/data/models.py", "tests/integration/test_migration_source_url_norm.py", "tests/unit/test_source_url_migration_drift.py"],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T3",
+      "title": "Store reject and is_rejected use source_url_norm, port docstring, integration tests",
+      "size": "M",
+      "depends_on": ["T1", "T2"],
+      "done_when": "Integration tests pass: reject URL A then is_rejected is true for 4 variants (trailing slash, host case, fragment, tracking parameter); an audit row with a raw legacy URL matches the normalized lookup; a malformed URL does not raise from is_rejected; fetch of a rejected URL raises DocumentRejectedError; EXPLAIN with enable_seqscan=off shows ix_rejected_document_source_url_norm and no Seq Scan; ruff check, ruff format --check, pyright, pytest and coverage gates pass",
+      "files": ["src/plugins/relational_db/postgres.py", "src/agents/fetch/", "tests/integration/test_rejected_document_norm.py"],
+      "agent": "python-lead"
+    }
+  ]
+}

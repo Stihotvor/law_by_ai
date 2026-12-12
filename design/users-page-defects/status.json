@@ -1,0 +1,14 @@
+{
+  "T1": {
+    "state": "done",
+    "note": "91 unit tests, gate green"
+  },
+  "T2": {
+    "state": "done",
+    "note": "49 page tests, gate green"
+  },
+  "T3": {
+    "state": "done",
+    "note": "unit 57 pass, cov 98% diff; e2e users case pass; 2 auth e2e fail, checking if pre-existing"
+  }
+}

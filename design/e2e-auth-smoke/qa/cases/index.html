@@ -1,0 +1,2171 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/e2e-auth-smoke/qa/cases/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>QA cases: browser smoke tests for auth (on demand) - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qa-cases-browser-smoke-tests-for-auth-on-demand" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              QA cases: browser smoke tests for auth (on demand)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#qa-001-login-sets-the-cookie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-001 Login sets the cookie
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-002-reload-keeps-the-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-002 Reload keeps the session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-003-deep-link-to-users-as-admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-003 Deep link to Users as admin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-004-logout-deletes-the-cookie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-004 Logout deletes the cookie
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-005-re-login-in-one-context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-005 Re-login in one context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-006-revocation-by-session_version-bump" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-006 Revocation by session_version bump
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-007-rbac-hides-admin-links-from-the-user-role" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-007 RBAC hides admin links from the user role
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-008-user-role-opening-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-008 User role opening /users
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-009-wrong-password-gives-an-error-and-no-cookie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-009 Wrong password gives an error and no cookie
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-010-empty-fields-on-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-010 Empty fields on login
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-011-anonymous-deep-link-to-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-011 Anonymous deep link to /users
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-012-cookie-read-right-after-login-timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-012 Cookie read right after login (timing)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-013-cookie-component-iframe-not-used-by-locators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-013 Cookie component iframe not used by locators
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-014-login-throttle-stays-under-the-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-014 Login throttle stays under the limit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-015-revocation-does-not-break-later-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-015 Revocation does not break later tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-016-tests-run-in-any-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-016 Tests run in any order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-017-unique-user-per-call" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-017 Unique user per call
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-018-logout-then-old-cookie-value-cannot-reopen-the-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-018 Logout then old cookie value cannot reopen the session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-019-success-metric-six-flows-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-019 Success metric: six flows pass
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-020-success-metric-planted-regression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-020 Success metric: planted regression
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-021-success-metric-unit-run-skips-e2e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-021 Success metric: unit run skips e2e
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-022-leaked-variable-without-playwright" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-022 Leaked variable without Playwright
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-023-docker-test-service-skips-e2e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-023 Docker test service skips e2e
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-024-e2e-service-collects-e2e-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-024 e2e service collects e2e tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-025-success-metric-quality-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-025 Success metric: quality gate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-026-lock-and-compose-are-valid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-026 Lock and compose are valid
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-027-stack-not-ready" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-027 Stack not ready
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-028-unhealthy-app-exits-4-with-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-028 Unhealthy app exits 4 with logs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-029-artefacts-on-failure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-029 Artefacts on failure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-030-stale-image-rebuilt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-030 Stale image rebuilt
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-031-missing-dockerenv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-031 Missing docker/.env
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-032-second-concurrent-run-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-032 Second concurrent run refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-033-build-failure-exits-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-033 Build failure exits 3
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-034-ctrl-c-cleanup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-034 Ctrl-C cleanup
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-035-dev-stack-untouched" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-035 Dev stack untouched
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-036-no-secret-on-disk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-036 No secret on disk
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-037-generated-secrets-meet-the-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-037 Generated secrets meet the rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-038-memory-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-038 Memory limit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-039-browser-only-in-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-039 Browser only in image
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-040-no-fixed-sleeps-in-waits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-040 No fixed sleeps in waits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-041-build-time-and-image-size-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-041 Build time and image size recorded
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-042-docs-name-the-command-and-exit-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-042 Docs name the command and exit codes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-043-placeholder-removed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-043 Placeholder removed
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="qa-cases-browser-smoke-tests-for-auth-on-demand">QA cases: browser smoke tests for auth (on demand)<a class="headerlink" href="#qa-cases-browser-smoke-tests-for-auth-on-demand" title="Permanent link">&para;</a></h1>
+<h3 id="qa-001-login-sets-the-cookie">QA-001 Login sets the cookie<a class="headerlink" href="#qa-001-login-sets-the-cookie" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 1 (login), T2</li>
+<li>Type: functional</li>
+<li>Given a healthy stack, a fresh browser context and the generated admin account</li>
+<li>When the admin opens <code>/</code>, fills Email and Password and clicks "Log in"</li>
+<li>Then the heading "Law by AI" shows and the context holds a cookie named <code>law_by_ai_auth</code></li>
+</ul>
+<h3 id="qa-002-reload-keeps-the-session">QA-002 Reload keeps the session<a class="headerlink" href="#qa-002-reload-keeps-the-session" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 2 (reload), T2</li>
+<li>Type: functional</li>
+<li>Given the admin is logged in and the Home heading shows</li>
+<li>When the page reloads</li>
+<li>Then Home shows again and no login form is visible</li>
+</ul>
+<h3 id="qa-003-deep-link-to-users-as-admin">QA-003 Deep link to Users as admin<a class="headerlink" href="#qa-003-deep-link-to-users-as-admin" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 2 (deep link), T2</li>
+<li>Type: functional</li>
+<li>Given the admin is logged in in one context</li>
+<li>When the browser opens <code>/users</code> in the same context</li>
+<li>Then the heading "Users" shows and no login form is visible</li>
+</ul>
+<h3 id="qa-004-logout-deletes-the-cookie">QA-004 Logout deletes the cookie<a class="headerlink" href="#qa-004-logout-deletes-the-cookie" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 3 (logout), T2</li>
+<li>Type: functional</li>
+<li>Given a new unique <code>user</code> account is logged in</li>
+<li>When the user clicks "Log out"</li>
+<li>Then the login form shows and <code>law_by_ai_auth</code> is gone from the context within 5 seconds</li>
+</ul>
+<h3 id="qa-005-re-login-in-one-context">QA-005 Re-login in one context<a class="headerlink" href="#qa-005-re-login-in-one-context" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 4 (re-login), T2</li>
+<li>Type: functional</li>
+<li>Given a unique <code>user</code> account logged in and out in one context</li>
+<li>When the same user logs in again with the same password</li>
+<li>Then Home shows and <code>law_by_ai_auth</code> exists</li>
+</ul>
+<h3 id="qa-006-revocation-by-session_version-bump">QA-006 Revocation by session_version bump<a class="headerlink" href="#qa-006-revocation-by-session_version-bump" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 5 (revocation), T2</li>
+<li>Type: security</li>
+<li>Given a unique <code>user</code> account is logged in and its <code>session_version</code> is raised by exactly 1 in the database</li>
+<li>When the page reloads</li>
+<li>Then the login form shows and the heading "Law by AI" is not visible</li>
+</ul>
+<h3 id="qa-007-rbac-hides-admin-links-from-the-user-role">QA-007 RBAC hides admin links from the user role<a class="headerlink" href="#qa-007-rbac-hides-admin-links-from-the-user-role" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 6 (RBAC), T2</li>
+<li>Type: security</li>
+<li>Given a unique <code>user</code> account is logged in and Home shows</li>
+<li>When the sidebar is inspected</li>
+<li>Then no link named "Users", "Procedures" or "Fetch a document" exists</li>
+</ul>
+<h3 id="qa-008-user-role-opening-users">QA-008 User role opening /users<a class="headerlink" href="#qa-008-user-role-opening-users" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 6 (RBAC), T2</li>
+<li>Type: security</li>
+<li>Given a unique <code>user</code> account is logged in</li>
+<li>When the browser opens <code>/users</code></li>
+<li>Then the headings "Users" and "Create a user" are absent and Home shows</li>
+</ul>
+<h3 id="qa-009-wrong-password-gives-an-error-and-no-cookie">QA-009 Wrong password gives an error and no cookie<a class="headerlink" href="#qa-009-wrong-password-gives-an-error-and-no-cookie" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 1 failure signal, negative case</li>
+<li>Type: failure</li>
+<li>Given a fresh context and the admin email with the password "wrong-pass-123"</li>
+<li>When the form is submitted</li>
+<li>Then the text "Invalid email or password." shows and no <code>law_by_ai_auth</code> cookie exists</li>
+<li>OPEN: the suite plans no wrong-password flow (the throttle counts failures). This case is by hand only and the lockout limit is not stated.</li>
+</ul>
+<h3 id="qa-010-empty-fields-on-login">QA-010 Empty fields on login<a class="headerlink" href="#qa-010-empty-fields-on-login" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 1, negative case</li>
+<li>Type: edge</li>
+<li>Given a fresh context on the login form</li>
+<li>When "Log in" is clicked with Email and Password empty</li>
+<li>Then the login form stays, Home does not show and no cookie exists</li>
+</ul>
+<h3 id="qa-011-anonymous-deep-link-to-users">QA-011 Anonymous deep link to /users<a class="headerlink" href="#qa-011-anonymous-deep-link-to-users" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 2, negative case</li>
+<li>Type: security</li>
+<li>Given a fresh context with no cookie</li>
+<li>When the browser opens <code>/users</code></li>
+<li>Then the login form shows and the heading "Users" is not visible</li>
+</ul>
+<h3 id="qa-012-cookie-read-right-after-login-timing">QA-012 Cookie read right after login (timing)<a class="headerlink" href="#qa-012-cookie-read-right-after-login-timing" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: cookie write one render after login</li>
+<li>Type: edge</li>
+<li>Given the admin submitted the login form</li>
+<li>When the test waits for the Home heading and then reads cookies</li>
+<li>Then <code>law_by_ai_auth</code> is present, with no false fail</li>
+</ul>
+<h3 id="qa-013-cookie-component-iframe-not-used-by-locators">QA-013 Cookie component iframe not used by locators<a class="headerlink" href="#qa-013-cookie-component-iframe-not-used-by-locators" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: iframe</li>
+<li>Type: edge</li>
+<li>Given the six flows run</li>
+<li>When the test file is reviewed by its behavior in a run</li>
+<li>Then every flow passes with no step that targets content inside the cookie component frame</li>
+</ul>
+<h3 id="qa-014-login-throttle-stays-under-the-limit">QA-014 Login throttle stays under the limit<a class="headerlink" href="#qa-014-login-throttle-stays-under-the-limit" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: login throttle</li>
+<li>Type: edge</li>
+<li>Given one run of six flows with 8 successful logins (flows 1 to 6, plus 1 re-login in flow 4 and 1 repeat) and 0 wrong passwords</li>
+<li>When the run ends</li>
+<li>Then no test shows a throttle message and all six pass</li>
+</ul>
+<h3 id="qa-015-revocation-does-not-break-later-tests">QA-015 Revocation does not break later tests<a class="headerlink" href="#qa-015-revocation-does-not-break-later-tests" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: flow 5 bumps session_version</li>
+<li>Type: edge</li>
+<li>Given flow 5 raised the <code>session_version</code> of its own user</li>
+<li>When flows 1 and 2 run after it as the admin</li>
+<li>Then both pass, because they do not use the flow 5 account</li>
+</ul>
+<h3 id="qa-016-tests-run-in-any-order">QA-016 Tests run in any order<a class="headerlink" href="#qa-016-tests-run-in-any-order" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: unique user per run, order independence</li>
+<li>Type: edge</li>
+<li>Given the six flows in reverse order</li>
+<li>When the suite runs</li>
+<li>Then 6 tests pass</li>
+</ul>
+<h3 id="qa-017-unique-user-per-call">QA-017 Unique user per call<a class="headerlink" href="#qa-017-unique-user-per-call" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case: flow 6 needs a unique user</li>
+<li>Type: edge</li>
+<li>Given flows 3, 4, 5 and 6 each create a <code>user</code> account in one run</li>
+<li>When the four emails are compared</li>
+<li>Then the 4 emails differ, each matches <code>e2e-user-</code> plus 8 hex characters at <code>@example.com</code>, and no creation fails</li>
+</ul>
+<h3 id="qa-018-logout-then-old-cookie-value-cannot-reopen-the-session">QA-018 Logout then old cookie value cannot reopen the session<a class="headerlink" href="#qa-018-logout-then-old-cookie-value-cannot-reopen-the-session" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Flow 3, session_version bump on logout</li>
+<li>Type: security</li>
+<li>Given a <code>user</code> logged in and the cookie value saved, then logout done</li>
+<li>When the saved cookie is set again in a new context and <code>/</code> opens</li>
+<li>Then the login form shows and Home does not</li>
+<li>OPEN: the decision states logout raises <code>session_version</code>, but gives no expected result for a replayed cookie. Case assumes it is refused.</li>
+</ul>
+<h3 id="qa-019-success-metric-six-flows-pass">QA-019 Success metric: six flows pass<a class="headerlink" href="#qa-019-success-metric-six-flows-pass" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric: six flows pass in headless Chromium</li>
+<li>Type: functional</li>
+<li>Given <code>docker/.env</code> exists and Docker runs</li>
+<li>When <code>scripts/e2e.sh</code> runs once</li>
+<li>Then the output shows 6 passed, 0 failed, 0 errors and the exit code is 0</li>
+</ul>
+<h3 id="qa-020-success-metric-planted-regression">QA-020 Success metric: planted regression<a class="headerlink" href="#qa-020-success-metric-planted-regression" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric: planted cookie-write regression; Failure Mode: dropped cookie write</li>
+<li>Type: failure</li>
+<li>Given a call to rerun the page is added right after the cookie write in the login code</li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then flow 1 or flow 2 fails (at least 1 failed) and the exit code is 1</li>
+</ul>
+<h3 id="qa-021-success-metric-unit-run-skips-e2e">QA-021 Success metric: unit run skips e2e<a class="headerlink" href="#qa-021-success-metric-unit-run-skips-e2e" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric: unit gate runs no e2e test</li>
+<li>Type: functional</li>
+<li>Given <code>E2E_BASE_URL</code> is not set in a dev venv</li>
+<li>When <code>.venv/bin/pytest -m "not integration"</code> and <code>.venv/bin/pytest -q tests/ --collect-only</code> run</li>
+<li>Then 0 tests under <code>tests/e2e</code> are listed and the exit code is 0</li>
+</ul>
+<h3 id="qa-022-leaked-variable-without-playwright">QA-022 Leaked variable without Playwright<a class="headerlink" href="#qa-022-leaked-variable-without-playwright" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric: unit gate; T1 scenario</li>
+<li>Type: edge</li>
+<li>Given <code>E2E_BASE_URL=http://app:8501</code> is set and Playwright is not installed in the venv</li>
+<li>When <code>.venv/bin/pytest -q tests/ --collect-only</code> runs</li>
+<li>Then 0 e2e tests are listed, there is no import error and the exit code is 0</li>
+</ul>
+<h3 id="qa-023-docker-test-service-skips-e2e">QA-023 Docker test service skips e2e<a class="headerlink" href="#qa-023-docker-test-service-skips-e2e" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric: Docker <code>test</code> service runs no e2e test</li>
+<li>Type: functional</li>
+<li>Given <code>E2E_BASE_URL</code> is not set in the <code>test</code> service</li>
+<li>When <code>docker compose --profile test -f docker/docker-compose.yml run --rm test pytest --collect-only -q</code> runs</li>
+<li>Then 0 tests under <code>tests/e2e</code> are listed</li>
+</ul>
+<h3 id="qa-024-e2e-service-collects-e2e-tests">QA-024 e2e service collects e2e tests<a class="headerlink" href="#qa-024-e2e-service-collects-e2e-tests" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T1 scenario; Technical Constraints: marker e2e</li>
+<li>Type: functional</li>
+<li>Given <code>E2E_BASE_URL=http://app:8501</code> in the e2e image</li>
+<li>When <code>pytest -m e2e tests/e2e --collect-only</code> runs</li>
+<li>Then at least 1 test is collected and the exit code is not 5</li>
+</ul>
+<h3 id="qa-025-success-metric-quality-gate">QA-025 Success metric: quality gate<a class="headerlink" href="#qa-025-success-metric-quality-gate" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric: quality gate</li>
+<li>Type: functional</li>
+<li>Given the finished change in the repo</li>
+<li>When ruff check, ruff format --check, pyright and <code>.venv/bin/pytest -m "not integration"</code> run</li>
+<li>Then all 4 commands exit 0</li>
+</ul>
+<h3 id="qa-026-lock-and-compose-are-valid">QA-026 Lock and compose are valid<a class="headerlink" href="#qa-026-lock-and-compose-are-valid" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: optional extra, overlay</li>
+<li>Type: functional</li>
+<li>Given the repository root</li>
+<li>When <code>uv lock --check</code> and <code>E2E_UID=$(id -u) E2E_GID=$(id -g) INIT_ADMIN_PASSWORD=x REDIS_PASSWORD=x LAWBYAI_APP_PASSWORD=x docker compose -f docker/docker-compose.yml -f docker/docker-compose.e2e.yml config</code> (the overlay requires these variables, which <code>scripts/e2e.sh</code> exports only inside its own process) run</li>
+<li>Then both exit 0 and the dev extra does not list <code>playwright</code></li>
+</ul>
+<h3 id="qa-027-stack-not-ready">QA-027 Stack not ready<a class="headerlink" href="#qa-027-stack-not-ready" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: stack not healthy before timeout</li>
+<li>Type: failure</li>
+<li>Given the e2e service runs with <code>E2E_BASE_URL=http://nonexistent:8501</code></li>
+<li>When the tests start</li>
+<li>Then setup fails after up to 120 seconds with a message holding "stack not ready" and 0 tests are reported as failed</li>
+</ul>
+<h3 id="qa-028-unhealthy-app-exits-4-with-logs">QA-028 Unhealthy app exits 4 with logs<a class="headerlink" href="#qa-028-unhealthy-app-exits-4-with-logs" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: stack unhealthy; script exit codes</li>
+<li>Type: failure</li>
+<li>Given the app container cannot become healthy for a reason that the generated secrets do not replace (for example a temporary extra overlay that sets the <code>app</code> command to <code>["false"]</code>)</li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then the app logs print, the exit code is 4 and no <code>law-by-ai-e2e</code> container or volume remains</li>
+</ul>
+<h3 id="qa-029-artefacts-on-failure">QA-029 Artefacts on failure<a class="headerlink" href="#qa-029-artefacts-on-failure" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: a flow fails, trace and screenshot</li>
+<li>Type: failure</li>
+<li>Given one test is forced to fail</li>
+<li>When <code>scripts/e2e.sh</code> ends</li>
+<li>Then <code>test-results/</code> holds a trace zip and a screenshot for that test, and <code>git status</code> does not list <code>test-results/</code></li>
+</ul>
+<h3 id="qa-030-stale-image-rebuilt">QA-030 Stale image rebuilt<a class="headerlink" href="#qa-030-stale-image-rebuilt" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode: stale e2e image</li>
+<li>Type: failure</li>
+<li>Given a one-line text change in the login page after the last image build</li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then the script rebuilds the image first and the run uses the changed text</li>
+</ul>
+<h3 id="qa-031-missing-dockerenv">QA-031 Missing docker/.env<a class="headerlink" href="#qa-031-missing-dockerenv" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: secrets; exit code 2</li>
+<li>Type: failure</li>
+<li>Given <code>docker/.env</code> is moved aside</li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then it prints "docker/.env not found", exits 2 and starts 0 containers</li>
+</ul>
+<h3 id="qa-032-second-concurrent-run-refused">QA-032 Second concurrent run refused<a class="headerlink" href="#qa-032-second-concurrent-run-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Risk: concurrent runs; exit code 6</li>
+<li>Type: failure</li>
+<li>Given one <code>scripts/e2e.sh</code> run is active</li>
+<li>When a second run starts in another terminal</li>
+<li>Then the second run exits 6 with a message that another run is active, and the first run still ends with 6 passed</li>
+</ul>
+<h3 id="qa-033-build-failure-exits-3">QA-033 Build failure exits 3<a class="headerlink" href="#qa-033-build-failure-exits-3" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Modes; exit code 3</li>
+<li>Type: failure</li>
+<li>Given one line of the e2e image stage is broken</li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then the exit code is 3 and no <code>law-by-ai-e2e</code> container or volume remains</li>
+</ul>
+<h3 id="qa-034-ctrl-c-cleanup">QA-034 Ctrl-C cleanup<a class="headerlink" href="#qa-034-ctrl-c-cleanup" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Risk: failures outside pytest; exit code 130</li>
+<li>Type: failure</li>
+<li>Given a run is in progress</li>
+<li>When Ctrl-C is pressed once</li>
+<li>Then the exit code is 130 and no <code>law-by-ai-e2e</code> container, volume or network remains</li>
+</ul>
+<h3 id="qa-035-dev-stack-untouched">QA-035 Dev stack untouched<a class="headerlink" href="#qa-035-dev-stack-untouched" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: isolation</li>
+<li>Type: security</li>
+<li>Given the dev stack runs and holds data, with host port 8501 published</li>
+<li>When <code>scripts/e2e.sh</code> runs to the end</li>
+<li>Then the dev containers, volumes and port 8501 are unchanged, and the e2e run publishes 0 host ports</li>
+</ul>
+<h3 id="qa-036-no-secret-on-disk">QA-036 No secret on disk<a class="headerlink" href="#qa-036-no-secret-on-disk" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: secrets</li>
+<li>Type: security</li>
+<li>Given a finished run</li>
+<li>When <code>git status --porcelain</code> runs and the repo is searched for the generated admin password</li>
+<li>Then only intended files changed and 0 files hold a generated secret, and the script output does not print one</li>
+</ul>
+<h3 id="qa-037-generated-secrets-meet-the-rules">QA-037 Generated secrets meet the rules<a class="headerlink" href="#qa-037-generated-secrets-meet-the-rules" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: <code>change-me</code> refused; the seven secrets</li>
+<li>Type: edge</li>
+<li>Given a run with <code>docker/.env</code> that holds <code>change-me</code> values</li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then the stack starts, because the 7 secrets are 48-character hex values that override the file, and each of the 7 differs from the others</li>
+</ul>
+<h3 id="qa-038-memory-limit">QA-038 Memory limit<a class="headerlink" href="#qa-038-memory-limit" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: RAM budget</li>
+<li>Type: performance</li>
+<li>Given the e2e service has a 1536 MB limit</li>
+<li>When the six flows run</li>
+<li>Then the service is not killed (no exit 137) and 6 tests pass</li>
+</ul>
+<h3 id="qa-039-browser-only-in-image">QA-039 Browser only in image<a class="headerlink" href="#qa-039-browser-only-in-image" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: browser in a Docker image</li>
+<li>Type: security</li>
+<li>Given a host that never ran <code>playwright install</code></li>
+<li>When <code>scripts/e2e.sh</code> runs</li>
+<li>Then the run passes and no Chromium files appear in the host user cache</li>
+</ul>
+<h3 id="qa-040-no-fixed-sleeps-in-waits">QA-040 No fixed sleeps in waits<a class="headerlink" href="#qa-040-no-fixed-sleeps-in-waits" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints: waits</li>
+<li>Type: edge</li>
+<li>Given the e2e test files</li>
+<li>When they are searched for fixed sleeps or fixed timeouts used as a wait</li>
+<li>Then 0 matches exist</li>
+</ul>
+<h3 id="qa-041-build-time-and-image-size-recorded">QA-041 Build time and image size recorded<a class="headerlink" href="#qa-041-build-time-and-image-size-recorded" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Alternatives Considered (image size); T3</li>
+<li>Type: performance</li>
+<li>Given the e2e image is built once after T1</li>
+<li>When <code>CONTRIBUTING.md</code> is read</li>
+<li>Then it states the build time and the extra image size as numbers</li>
+<li>OPEN: no ceiling is set for image size or build time, so no pass limit exists.</li>
+</ul>
+<h3 id="qa-042-docs-name-the-command-and-exit-codes">QA-042 Docs name the command and exit codes<a class="headerlink" href="#qa-042-docs-name-the-command-and-exit-codes" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T3 and Business Goals: one command documented</li>
+<li>Type: functional</li>
+<li>Given the finished docs</li>
+<li>When <code>grep -n 'scripts/e2e.sh' CONTRIBUTING.md CLAUDE.md</code> runs</li>
+<li>Then both files match, the exit codes 0 to 6 and 130 are listed, and CLAUDE.md names <code>src/ui/</code> and <code>src/core/security/</code> as trigger paths</li>
+</ul>
+<h3 id="qa-043-placeholder-removed">QA-043 Placeholder removed<a class="headerlink" href="#qa-043-placeholder-removed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T2 done_when</li>
+<li>Type: functional</li>
+<li>Given T2 is done</li>
+<li>When the <code>tests/e2e</code> folder is listed</li>
+<li>Then the placeholder test is absent and <code>tests/e2e/test_auth_flows.py</code> exists</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

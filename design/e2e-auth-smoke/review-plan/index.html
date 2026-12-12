@@ -1,0 +1,1952 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/e2e-auth-smoke/review-plan/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Goldfish Review Report - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#goldfish-review-report" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Goldfish Review Report
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reviewer-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reviewer Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#blockers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blockers
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Blockers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#b1-seven-secrets-not-named-in-the-decision-decisionmd21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B1 Seven secrets not named in the decision - decision.md:21
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b2-six-flows-have-no-steps-or-assertions-decisionmd8-23-tasksjson3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B2 Six flows have no steps or assertions - decision.md:8, :23; tasks.json:3
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b3-playwright-pins-left-to-the-implementer-t1md35-also-decisionmd18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B3 Playwright pins left to the implementer - T1.md:35 (also decision.md:18)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b4-host-port-collision-with-the-dev-stack-t1md9-14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B4 Host port collision with the dev stack - T1.md:9, :14
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b5-unresolved-open-items-in-t2-t2md35-36" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B5 Unresolved OPEN items in T2 - T2.md:35-36
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#major" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Major
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Major">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#m1-no-risks-and-mitigations-section-decisionmd-whole" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M1 No Risks and Mitigations section - decision.md (whole)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m2-no-problem-statement-decisionmd3-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M2 No problem statement - decision.md:3-4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m3-regression-detection-never-enforced-decisionmd9-tasksjson3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M3 Regression detection never enforced - decision.md:9; tasks.json:3
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m4-flow-5-depends-on-test-order-decisionmd23-24-t2md28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M4 Flow 5 depends on test order - decision.md:23-24; T2.md:28
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m5-chromium-layer-cost-has-no-numbers-decisionmd29-33" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M5 Chromium layer cost has no numbers - decision.md:29, :33
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m6-userstore-fixtures-underspecified-decisionmd23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M6 UserStore fixtures underspecified - decision.md:23
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m7-streamlit-wait-helper-undefined-decisionmd23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M7 Streamlit wait helper undefined - decision.md:23
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m8-e2e-service-shown-as-prose-only-decisionmd20-t1md9-13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M8 e2e service shown as prose only - decision.md:20; T1.md:9-13
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m9-script-exit-code-handling-not-concrete-decisionmd21-t1md14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M9 Script exit-code handling not concrete - decision.md:21; T1.md:14
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m10-seven-names-absent-from-t1-step-4-t1md14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M10 Seven names absent from T1 step 4 - T1.md:14
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m11-collect_ignore-definition-vague-t1md15-decisionmd22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M11 collect_ignore definition vague - T1.md:15; decision.md:22
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m12-manual-scenarios-counted-as-tests-t1md38-75-t2md72-89" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M12 Manual scenarios counted as tests - T1.md:38-75; T2.md:72-89
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m13-open-up-wait-item-already-answered-t1md34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M13 OPEN up --wait item already answered - T1.md:34
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m14-open-update-grant-item-already-answered-t2md34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M14 OPEN UPDATE-grant item already answered - T2.md:34
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m15-fixture-names-clash-with-pytest-playwright-t2md10-17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M15 Fixture names clash with pytest-playwright - T2.md:10, :17
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m16-hand-built-artefacts-duplicate-the-plugin-t2md17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M16 Hand-built artefacts duplicate the plugin - T2.md:17
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m17-artefact-path-uses-raw-nodeid-t2md17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M17 Artefact path uses raw nodeid - T2.md:17
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m18-store-teardown-left-as-a-check-t2md12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M18 Store teardown left as a check - T2.md:12
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m19-no-shared-login-helper-t2md24-28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M19 No shared login helper - T2.md:24-28
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m20-rbac-assertion-has-no-locator-t2md29-70" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M20 RBAC assertion has no locator - T2.md:29, :70
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m21-t3-conditional-edit-of-current-state-t3md8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M21 T3 conditional edit of Current state - T3.md:8
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m22-t3-depends-on-nothing-but-documents-t1-tasksjson4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M22 T3 depends on nothing but documents T1 - tasks.json:4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m23-docker-test-service-exclusion-not-checked-decisionmd11-tasksjson2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M23 Docker test service exclusion not checked - decision.md:11; tasks.json:2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m24-placeholder-test-fate-unclear-tasksjson2-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M24 Placeholder test fate unclear - tasks.json:2-3
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m25-done_when-not-restated-in-specs-t1md73-74-t2-t3md32-36" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M25 done_when not restated in specs - T1.md:73-74; T2; T3.md:32-36
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="goldfish-review-report">Goldfish Review Report<a class="headerlink" href="#goldfish-review-report" title="Permanent link">&para;</a></h1>
+<p><strong>Targets:</strong> (a) <code>decision.md</code>, <code>tasks.json</code> (feature-spec-standard). (b) <code>specs/T1.md</code>, <code>specs/T2.md</code>, <code>specs/T3.md</code> (implementation-readiness-standard).</p>
+<h2 id="reviewer-status">Reviewer Status<a class="headerlink" href="#reviewer-status" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Reviewer</th>
+<th>Target</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>egm-design</code></td>
+<td>a</td>
+<td>completed</td>
+</tr>
+<tr>
+<td><code>egm-implementation-readiness</code></td>
+<td>a</td>
+<td>completed</td>
+</tr>
+<tr>
+<td><code>egm-implementation-readiness</code></td>
+<td>b</td>
+<td>completed</td>
+</tr>
+<tr>
+<td><code>egm-codebase-details</code></td>
+<td>b</td>
+<td>completed</td>
+</tr>
+</tbody>
+</table>
+<p>Counts after deduplication: 5 Blocker, 25 Major, 17 Nit.</p>
+<p>Triage note: the readiness reviewer rated two OPEN items as Blockers (T1.md:34 <code>up --wait</code> and the T2.md:34 UPDATE grant). The codebase reviewer found that the repo already answers both, so this report lists them as Major.</p>
+<h2 id="blockers">Blockers<a class="headerlink" href="#blockers" title="Permanent link">&para;</a></h2>
+<h3 id="b1-seven-secrets-not-named-in-the-decision-decisionmd21">B1 Seven secrets not named in the decision - decision.md:21<a class="headerlink" href="#b1-seven-secrets-not-named-in-the-decision-decisionmd21" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness, design</li>
+<li>The plan says "the seven refused secrets" but does not name them. Compose has more than seven <code>:?</code> variables.</li>
+<li>PROPOSE FIX: List the seven variable names and the generator for each (for example <code>openssl rand -hex 32</code>). State which values still come from <code>docker/.env</code>.</li>
+</ul>
+<h3 id="b2-six-flows-have-no-steps-or-assertions-decisionmd8-23-tasksjson3">B2 Six flows have no steps or assertions - decision.md:8, :23; tasks.json:3<a class="headerlink" href="#b2-six-flows-have-no-steps-or-assertions-decisionmd8-23-tasksjson3" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>No deep-link URL, no login-success signal, no RBAC negative check, and no observable result after revocation.</li>
+<li>PROPOSE FIX: Add a table for each flow: precondition, actions, expected URL or selector, and failure signal. Or link each flow to its section in specs/T2.md.</li>
+</ul>
+<h3 id="b3-playwright-pins-left-to-the-implementer-t1md35-also-decisionmd18">B3 Playwright pins left to the implementer - T1.md:35 (also decision.md:18)<a class="headerlink" href="#b3-playwright-pins-left-to-the-implementer-t1md35-also-decisionmd18" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness, codebase-details</li>
+<li>PROPOSE FIX: Name exact <code>playwright</code> and <code>pytest-playwright</code> versions. Confirm that they have Python 3.13 wheels and pass pip-audit.</li>
+</ul>
+<h3 id="b4-host-port-collision-with-the-dev-stack-t1md9-14">B4 Host port collision with the dev stack - T1.md:9, :14<a class="headerlink" href="#b4-host-port-collision-with-the-dev-stack-t1md9-14" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details</li>
+<li><code>docker/docker-compose.yml:238-239</code> publishes <code>127.0.0.1:${APP_PORT:-8501}</code>. The <code>-p law-by-ai-e2e</code> project binds the same port, so <code>up --wait app</code> fails when the dev stack runs. T1.md:54 allows the dev stack to run.</li>
+<li>PROPOSE FIX: In <code>docker-compose.e2e.yml</code>, set <code>app: ports: !reset []</code>. Follow the <code>!override</code> precedent in <code>docker/docker-compose.smoke.yml:11</code>.</li>
+</ul>
+<h3 id="b5-unresolved-open-items-in-t2-t2md35-36">B5 Unresolved OPEN items in T2 - T2.md:35-36<a class="headerlink" href="#b5-unresolved-open-items-in-t2-t2md35-36" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>The status-widget locator and the content that <code>/users</code> shows for the <code>user</code> role are open. The DoD forbids open items.</li>
+<li>PROPOSE FIX: Read <code>src/ui/pages/users.py</code> and <code>src/ui/app.py</code>, or run the app once. Record the exact locator and the role-<code>user</code> behaviour.</li>
+</ul>
+<h2 id="major">Major<a class="headerlink" href="#major" title="Permanent link">&para;</a></h2>
+<h3 id="m1-no-risks-and-mitigations-section-decisionmd-whole">M1 No Risks and Mitigations section - decision.md (whole)<a class="headerlink" href="#m1-no-risks-and-mitigations-section-decisionmd-whole" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design, implementation-readiness</li>
+<li>PROPOSE FIX: Add the section. Cover flakiness and timeouts, admin password in env, cookies in <code>test-results/</code> traces, Chromium sandbox as non-root, project-name collisions, and the 1536m / 1 CPU limits.</li>
+</ul>
+<h3 id="m2-no-problem-statement-decisionmd3-4">M2 No problem statement - decision.md:3-4<a class="headerlink" href="#m2-no-problem-statement-decisionmd3-4" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design</li>
+<li>PROPOSE FIX: Name the cookie-loss-on-reload regression (commit e7d7f30). Explain why unit tests did not catch it.</li>
+</ul>
+<h3 id="m3-regression-detection-never-enforced-decisionmd9-tasksjson3">M3 Regression detection never enforced - decision.md:9; tasks.json:3<a class="headerlink" href="#m3-regression-detection-never-enforced-decisionmd9-tasksjson3" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design, implementation-readiness</li>
+<li>PROPOSE FIX: State the accepted risk. Say how someone notices a skipped suite (PR checklist item for <code>src/ui/</code> or <code>src/core/security/</code> changes). Record the planted-regression result in the PR body.</li>
+</ul>
+<h3 id="m4-flow-5-depends-on-test-order-decisionmd23-24-t2md28">M4 Flow 5 depends on test order - decision.md:23-24; T2.md:28<a class="headerlink" href="#m4-flow-5-depends-on-test-order-decisionmd23-24-t2md28" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design, implementation-readiness</li>
+<li>PROPOSE FIX: Give flow 5 its own unique user so that order does not matter. Otherwise, add <code>-p no:randomly</code> and document the order dependency.</li>
+</ul>
+<h3 id="m5-chromium-layer-cost-has-no-numbers-decisionmd29-33">M5 Chromium layer cost has no numbers - decision.md:29, :33<a class="headerlink" href="#m5-chromium-layer-cost-has-no-numbers-decisionmd29-33" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design</li>
+<li>PROPOSE FIX: Install Chromium before the extras sync in the Dockerfile, or state the rebuild time and frequency.</li>
+</ul>
+<h3 id="m6-userstore-fixtures-underspecified-decisionmd23">M6 UserStore fixtures underspecified - decision.md:23<a class="headerlink" href="#m6-userstore-fixtures-underspecified-decisionmd23" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Name the module and methods, the DB URL env var, the tenant source and the cleanup policy. Or link the T2 spec.</li>
+</ul>
+<h3 id="m7-streamlit-wait-helper-undefined-decisionmd23">M7 Streamlit wait helper undefined - decision.md:23<a class="headerlink" href="#m7-streamlit-wait-helper-undefined-decisionmd23" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Give the condition (selector), the timeout and the signature.</li>
+</ul>
+<h3 id="m8-e2e-service-shown-as-prose-only-decisionmd20-t1md9-13">M8 e2e service shown as prose only - decision.md:20; T1.md:9-13<a class="headerlink" href="#m8-e2e-service-shown-as-prose-only-decisionmd20-t1md9-13" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li><code>POSTGRES_USER</code>, <code>REDIS_*</code> and <code>AUTH_COOKIE_NAME</code> needs are unclear. The <code>:?</code> messages are not written.</li>
+<li>PROPOSE FIX: Add a YAML sketch. List every variable that settings needs at import, with the exact <code>:?</code> messages.</li>
+</ul>
+<h3 id="m9-script-exit-code-handling-not-concrete-decisionmd21-t1md14">M9 Script exit-code handling not concrete - decision.md:21; T1.md:14<a class="headerlink" href="#m9-script-exit-code-handling-not-concrete-decisionmd21-t1md14" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li><code>set -e</code> aborts before the script captures the exit code. The missing-<code>docker/.env</code> message is not written.</li>
+<li>PROPOSE FIX: Write the literal script body: <code>set +e</code> around <code>run</code>, <code>rc=$?</code>, trap <code>down -v; exit $rc</code>. Add the exact error text for exit code 2.</li>
+</ul>
+<h3 id="m10-seven-names-absent-from-t1-step-4-t1md14">M10 Seven names absent from T1 step 4 - T1.md:14<a class="headerlink" href="#m10-seven-names-absent-from-t1-step-4-t1md14" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Name the seven variables in the step, not only in the table at lines 21-29.</li>
+</ul>
+<h3 id="m11-collect_ignore-definition-vague-t1md15-decisionmd22">M11 collect_ignore definition vague - T1.md:15; decision.md:22<a class="headerlink" href="#m11-collect_ignore-definition-vague-t1md15-decisionmd22" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: State the exact line <code>collect_ignore = ["e2e"] if not os.environ.get("E2E_BASE_URL") else []</code> at module top of <code>tests/conftest.py</code>. Say that no <code>collect_ignore</code> exists today.</li>
+</ul>
+<h3 id="m12-manual-scenarios-counted-as-tests-t1md38-75-t2md72-89">M12 Manual scenarios counted as tests - T1.md:38-75; T2.md:72-89<a class="headerlink" href="#m12-manual-scenarios-counted-as-tests-t1md38-75-t2md72-89" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Mark each scenario as automated (name the file) or manual (give the exact steps).</li>
+</ul>
+<h3 id="m13-open-up-wait-item-already-answered-t1md34">M13 OPEN <code>up --wait</code> item already answered - T1.md:34<a class="headerlink" href="#m13-open-up-wait-item-already-answered-t1md34" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details (readiness rated Blocker)</li>
+<li>PROPOSE FIX: Replace it with "verified: same pattern as CONTRIBUTING.md:112 (celery-worker after one-shot init)". Drop the polling fallback.</li>
+</ul>
+<h3 id="m14-open-update-grant-item-already-answered-t2md34">M14 OPEN UPDATE-grant item already answered - T2.md:34<a class="headerlink" href="#m14-open-update-grant-item-already-answered-t2md34" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details (readiness rated Blocker)</li>
+<li>PROPOSE FIX: Mark it resolved. Cite migration <code>b7e2d41c9a30</code> line 285 (UPDATE granted to <code>lawbyai_app</code>) and the logout path at <code>src/ui/components/auth.py:294-302</code>. Remove the owner-URL fallback.</li>
+</ul>
+<h3 id="m15-fixture-names-clash-with-pytest-playwright-t2md10-17">M15 Fixture names clash with pytest-playwright - T2.md:10, :17<a class="headerlink" href="#m15-fixture-names-clash-with-pytest-playwright-t2md10-17" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details, implementation-readiness</li>
+<li>pytest-playwright and pytest-base-url already provide <code>base_url</code>, <code>page</code>, <code>context</code>, <code>browser_context_args</code> and <code>--base-url</code>.</li>
+<li>PROPOSE FIX: Rename the fixtures to <code>stack_url</code> and <code>e2e_page</code>, and pass the URL through <code>browser_context_args</code>. Or state the deliberate session-scope override.</li>
+</ul>
+<h3 id="m16-hand-built-artefacts-duplicate-the-plugin-t2md17">M16 Hand-built artefacts duplicate the plugin - T2.md:17<a class="headerlink" href="#m16-hand-built-artefacts-duplicate-the-plugin-t2md17" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details</li>
+<li>PROPOSE FIX: Use <code>--tracing retain-on-failure --screenshot only-on-failure --output test-results</code> in the T1 compose command. Otherwise, state why the spec rejects these flags.</li>
+</ul>
+<h3 id="m17-artefact-path-uses-raw-nodeid-t2md17">M17 Artefact path uses raw nodeid - T2.md:17<a class="headerlink" href="#m17-artefact-path-uses-raw-nodeid-t2md17" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details, implementation-readiness</li>
+<li>PROPOSE FIX: Sanitise the nodeid with <code>re.sub(r"[^A-Za-z0-9_.-]", "_", item.nodeid)</code>, or drop the code (see M16).</li>
+</ul>
+<h3 id="m18-store-teardown-left-as-a-check-t2md12">M18 Store teardown left as a check - T2.md:12<a class="headerlink" href="#m18-store-teardown-left-as-a-check-t2md12" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: codebase-details, implementation-readiness</li>
+<li>PROPOSE FIX: Write "call <code>store.close()</code> at teardown" (<code>src/plugins/relational_db/postgres.py:239</code>).</li>
+</ul>
+<h3 id="m19-no-shared-login-helper-t2md24-28">M19 No shared login helper - T2.md:24-28<a class="headerlink" href="#m19-no-shared-login-helper-t2md24-28" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Define <code>login(page, email, password)</code> and state that each test logs in fresh.</li>
+</ul>
+<h3 id="m20-rbac-assertion-has-no-locator-t2md29-70">M20 RBAC assertion has no locator - T2.md:29, :70<a class="headerlink" href="#m20-rbac-assertion-has-no-locator-t2md29-70" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Give the exact Users page heading text and the create-form locator from the page source.</li>
+</ul>
+<h3 id="m21-t3-conditional-edit-of-current-state-t3md8">M21 T3 conditional edit of Current state - T3.md:8<a class="headerlink" href="#m21-t3-conditional-edit-of-current-state-t3md8" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness, codebase-details</li>
+<li>CLAUDE.md line 35 does not list tests.</li>
+<li>PROPOSE FIX: Write "do not edit Current state", or give the exact clause to add.</li>
+</ul>
+<h3 id="m22-t3-depends-on-nothing-but-documents-t1-tasksjson4">M22 T3 depends on nothing but documents T1 - tasks.json:4<a class="headerlink" href="#m22-t3-depends-on-nothing-but-documents-t1-tasksjson4" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design</li>
+<li>PROPOSE FIX: Set <code>depends_on: ["T1"]</code>.</li>
+</ul>
+<h3 id="m23-docker-test-service-exclusion-not-checked-decisionmd11-tasksjson2">M23 Docker test service exclusion not checked - decision.md:11; tasks.json:2<a class="headerlink" href="#m23-docker-test-service-exclusion-not-checked-decisionmd11-tasksjson2" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design</li>
+<li>PROPOSE FIX: Add "the compose <code>test</code> service collects no e2e test" to T1 done_when.</li>
+</ul>
+<h3 id="m24-placeholder-test-fate-unclear-tasksjson2-3">M24 Placeholder test fate unclear - tasks.json:2-3<a class="headerlink" href="#m24-placeholder-test-fate-unclear-tasksjson2-3" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: design, implementation-readiness</li>
+<li>PROPOSE FIX: Add <code>tests/e2e/test_placeholder.py</code> to T1 files and have T2 delete it. Add <code>tests/e2e/__init__.py</code> to the decision plan.</li>
+</ul>
+<h3 id="m25-done_when-not-restated-in-specs-t1md73-74-t2-t3md32-36">M25 done_when not restated in specs - T1.md:73-74; T2; T3.md:32-36<a class="headerlink" href="#m25-done_when-not-restated-in-specs-t1md73-74-t2-t3md32-36" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Lens: implementation-readiness</li>
+<li>PROPOSE FIX: Copy each task's done_when command into its spec, and name the grep commands that verify T3.</li>
+</ul>
+<h2 id="nits">Nits<a class="headerlink" href="#nits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>N1 tasks.json:4: T3 has no <code>agent</code> field. PROPOSE FIX: Add an agent.</li>
+<li>N2 decision.md:46: the reconcile note cites M1-M12 and B1 with no source. PROPOSE FIX: Link the review file or remove the note.</li>
+<li>N3 T1.md:8: the permission step has no command. PROPOSE FIX: Write <code>chmod -R a+rX /ms-playwright</code>.</li>
+<li>N4 T1.md:31: the overlay interpolates more variables than the spec says. PROPOSE FIX: List <code>LAWBYAI_APP_PASSWORD</code>, <code>POSTGRES_DB</code>, <code>INIT_ADMIN_EMAIL</code> and <code>INIT_ADMIN_PASSWORD</code>.</li>
+<li>N5 T2.md:21: the cookie name source is unclear. PROPOSE FIX: Write <code>os.environ.get("AUTH_COOKIE_NAME", "law_by_ai_auth")</code>.</li>
+<li>N6 T2.md:15: the password generator is not named. PROPOSE FIX: Use <code>secrets.token_urlsafe(16)</code>.</li>
+<li>N7 T2.md:37: the spec names only one <code>users</code> trigger. PROPOSE FIX: Also name the trigger in migration <code>c4a91e7f2b58</code> line 82. Neither trigger fires on <code>session_version</code>.</li>
+<li>N8 T2.md:29, :70: flow 6 does not check the Procedures link. PROPOSE FIX: Assert that there is no Procedures link (<code>src/ui/app.py:28</code>).</li>
+<li>N9 T3.md:7: the insertion point is vague. PROPOSE FIX: Add a <code>###</code> subsection under <code>## Testing</code>, after the fetch smoke bullet (CONTRIBUTING.md:99-114).</li>
+<li>N10 T3.md:7: the "about 400 MB" figure is not verified. PROPOSE FIX: Measure it after T1, or drop the number.</li>
+<li>N11 decision.md:18: the marker description text is not given. PROPOSE FIX: State the exact marker string.</li>
+<li>N12 tasks.json:3 vs decision.md:23-24: <code>tests/e2e/__init__.py</code> appears only in tasks.json. PROPOSE FIX: Add it to the decision plan.</li>
+<li>N13 decision.md:22: the <code>collect_ignore</code> line is not written out. PROPOSE FIX: See M11.</li>
+<li>N14 T2 manual planted regression leaves no record. PROPOSE FIX: Note the result in the PR body.</li>
+<li>N15 T1 scenario at T1.md:38-41 imports Playwright in the dev venv. PROPOSE FIX: State that the ignore must hold during collection.</li>
+<li>N16 T2 <code>item.rep_call</code> hook body not given. PROPOSE FIX: Give the hook body, or drop it per M16.</li>
+<li>N17 T3.md:32-36: "tests exist for every scenario" is unclear for doc checks. PROPOSE FIX: State that grep commands verify them.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>
