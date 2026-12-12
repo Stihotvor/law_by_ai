@@ -315,3 +315,21 @@ def test_14_building_a_second_store_on_the_same_engine_keeps_the_hook(
     PostgresAnswerStore(engine)
     PostgresAnswerStore(engine)
     assert event.contains(engine, "begin", _set_tenant_setting)
+
+
+def test_answer_store_accessor_saves_and_lists(world: World) -> None:
+    from config.settings import get_settings
+    from plugins.relational_db.postgres import PostgreSQLStore
+
+    get_settings.cache_clear()
+    tenant, (user,) = world.tenant()
+    pg = PostgreSQLStore()
+    try:
+        accessor_store = pg.answer_store()
+        saved = _save(accessor_store, tenant, user)
+        with tenant_context(tenant):
+            listed = accessor_store.list_for_user(user)
+    finally:
+        pg.close()
+        get_settings.cache_clear()
+    assert [item.id for item in listed] == [saved.id]
