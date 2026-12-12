@@ -16,7 +16,7 @@ from agents.bureaucracy_assistant.ports import ProcedureRetriever
 from agents.bureaucracy_assistant.text import fold
 from agents.bureaucracy_assistant.types import Candidate, Checklist, Step
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
-from core.llm.errors import LLMError
+from core.llm.errors import LLMConfigError, LLMError
 from core.llm.ports import ChatModel
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import Procedure, ProcedureService, ProcedureStoreError
@@ -130,6 +130,8 @@ class BureaucracyAssistantAgent:
             reply = self._chat.chat(_AGENT_NAME, _messages(question, top, second))
         except LLMError as exc:
             raise BureaucracyAssistantError("language model call failed") from exc
+        except LLMConfigError as exc:
+            raise BureaucracyAssistantError("language model is not configured") from exc
         slug = reply.strip()
         if slug == top.slug:
             return top, second.slug
@@ -177,4 +179,5 @@ class BureaucracyAssistantAgent:
             steps=steps,
             language="pl" if _is_polish(question) else "en",
             notice=NOT_LEGAL_ADVICE_NOTICE,
+            answer=answer,
         )

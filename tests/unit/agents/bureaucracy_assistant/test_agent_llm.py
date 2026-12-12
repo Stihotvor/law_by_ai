@@ -7,7 +7,10 @@ from fakes.procedures import InMemoryProcedureRepository
 
 import agents.bureaucracy_assistant.agent as agent_module
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
-from agents.bureaucracy_assistant.errors import BureaucracyAssistantError
+from agents.bureaucracy_assistant.errors import (
+    BureaucracyAssistantError,
+    QuestionTooLongError,
+)
 from agents.bureaucracy_assistant.types import Candidate, Checklist
 from core.citations import NoReliableAnswer
 from core.llm.errors import LLMConfigError, LLMError, LLMTimeoutError
@@ -143,12 +146,16 @@ def test_llm_failure_raises_assistant_error(error: Exception) -> None:
     assert QUESTION not in str(info.value)
 
 
-def test_config_error_propagates() -> None:
+def test_config_error_raises_assistant_error() -> None:
     error = LLMConfigError("missing")
     agent, _ = _agent(CountingChat(error=error))
-    with pytest.raises(LLMConfigError, match="missing") as info:
+    with pytest.raises(
+        BureaucracyAssistantError, match=r"^language model is not configured$"
+    ) as info:
         agent.answer(QUESTION)
-    assert info.value is error
+    assert not isinstance(info.value, QuestionTooLongError)
+    assert info.value.__cause__ is error
+    assert QUESTION not in str(info.value)
 
 
 def test_at_most_one_call_per_question() -> None:
