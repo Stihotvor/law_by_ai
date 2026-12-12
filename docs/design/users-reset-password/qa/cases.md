@@ -1,6 +1,6 @@
 # QA cases: users reset password
 
-Test data: tenant A has admins ada@a.test (id A1) and cy@a.test, active user bob@a.test (session_version 3, password "OldPass-1234"), inactive user ina@a.test (session_version 2). Tenant B has user eve@b.test (session_version 6). The create limit is 5 per 60 seconds.
+Test data: tenant A has admins ada@a.test (id A1) and cy@a.test, active user bob@a.test (session_version 3, password "OldPass-1234"), inactive user ina@a.test (session_version 2). Tenant B has user eve@b.test (session_version 6). The create limit is 10 per 3600 seconds (USER_CREATE_MAX and USER_CREATE_WINDOW_SECONDS defaults); the reset throttle uses the same values.
 
 ### QA-001 Reset an active user
 - Covers: Acceptance Rule 1, Success Metric 1
@@ -131,14 +131,14 @@ Test data: tenant A has admins ada@a.test (id A1) and cy@a.test, active user bob
 ### QA-019 Own row check runs before rule and throttle
 - Covers: Acceptance Rule 10
 - Type: edge
-- Given ada used 0 of 5 reset attempts
+- Given ada used 0 of 10 reset attempts
 - When ada resets her own id with a 3-character password
 - Then the own row refusal shows, the reset counter stays 0, and no hash is made
 
 ### QA-020 Rule check runs before throttle
 - Covers: Acceptance Rule 10, Acceptance Rule 12
 - Type: edge
-- Given ada used 0 of 5 reset attempts
+- Given ada used 0 of 10 reset attempts
 - When ada submits a 3-character password for bob in the service
 - Then the rule refusal shows and the reset counter stays 0
 
@@ -156,24 +156,24 @@ Test data: tenant A has admins ada@a.test (id A1) and cy@a.test, active user bob
 - When ada creates one user
 - Then "user:create:A1" is 1 and "user:reset:A1" stays 3
 
-### QA-023 Sixth reset in the window is throttled
+### QA-023 Eleventh reset in the window is throttled
 - Covers: Acceptance Rule 11, Acceptance Rule 13
 - Type: edge
-- Given the limit is 5 per 60 seconds and ada made 5 successful resets
-- When ada makes a 6th reset within 60 seconds
-- Then the page shows "Too many password resets in a short time. Try again later." and bob's hash is unchanged from the 5th reset
+- Given the limit is 10 per 3600 seconds and ada made 10 successful resets
+- When ada makes an 11th reset within 3600 seconds
+- Then the page shows "Too many password resets in a short time. Try again later." and bob's hash is unchanged from the 10th reset
 
 ### QA-024 Throttle window ends
 - Covers: Acceptance Rule 11
 - Type: edge
-- Given ada is throttled after 5 resets
-- When 61 seconds pass and ada resets bob again
+- Given ada is throttled after 10 resets
+- When 3601 seconds pass and ada resets bob again
 - Then the reset succeeds
 
 ### QA-025 Rule failures do not use quota
 - Covers: Acceptance Rule 12
 - Type: edge
-- Given the limit is 5 and ada submits 10 passwords of 3 characters
+- Given the limit is 10 and ada submits 20 passwords of 3 characters
 - When ada then submits a valid password
 - Then the reset succeeds and the reset counter is 1
 
