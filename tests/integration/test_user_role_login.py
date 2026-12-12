@@ -32,6 +32,12 @@ def store(postgres_url: str, owner_sql: OwnerSql) -> Iterator[PostgreSQLStore]:
         yield s
 
 
+def _version(store: PostgreSQLStore, email: str) -> int:
+    row = store.get_login_user(email)
+    assert row is not None
+    return int(row["session_version"])
+
+
 def test_promoted_user_gets_new_role_and_old_cookie_fails(
     store: PostgreSQLStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -46,21 +52,23 @@ def test_promoted_user_gets_new_role_and_old_cookie_fails(
 
     with patch.object(auth, "_store", lambda: store):
         before = auth.authenticate(email, SEED_PLAIN)
+        version_before = _version(store, email)
         with tenant_context(TENANT), principal_context(principal):
             assert service.set_role(user, "admin") is True
         after = auth.authenticate(email, SEED_PLAIN)
+        version_after = _version(store, email)
 
     assert before is not None
     assert before["role"] == "user"
     assert after is not None
     assert after["role"] == "admin"
     # The old cookie claims the old version; the guard compares it with the row.
-    assert after["session_version"] != before["session_version"]
+    assert version_after != version_before
     cookie = MagicMock()
     with patch.object(auth, "_store", lambda: store):
-        with patch.object(auth, "_claim", lambda c: (email, before["session_version"])):
+        with patch.object(auth, "_claim", lambda c: (email, version_before)):
             assert auth._session_user(cookie) is None
-        with patch.object(auth, "_claim", lambda c: (email, after["session_version"])):
+        with patch.object(auth, "_claim", lambda c: (email, version_after)):
             current = auth._session_user(cookie)
     assert current is not None
     assert current["role"] == "admin"

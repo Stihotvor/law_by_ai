@@ -77,11 +77,12 @@ def test_activates_inactive_user_with_audit_and_version_bump(
     admin = insert_id(store, TENANT_A, "admin")
     user = _inactive_user(store, TENANT_A, admin)
     _, version = _state(owner_sql, TENANT_A, user)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     assert _activate(store, TENANT_A, user, admin) is True
 
     assert _state(owner_sql, TENANT_A, user) == (True, version + 1)
-    assert _audit_rows(owner_sql, TENANT_A) == 1
+    assert _audit_rows(owner_sql, TENANT_A) == rows + 1
 
 
 def test_already_active_is_noop(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -89,11 +90,12 @@ def test_already_active_is_noop(store: PostgreSQLStore, owner_sql: OwnerSql) -> 
     admin = insert_id(store, TENANT_A, "admin")
     user = insert_id(store, TENANT_A, "user")
     before = _state(owner_sql, TENANT_A, user)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     assert _activate(store, TENANT_A, user, admin) is False
 
     assert _state(owner_sql, TENANT_A, user) == before
-    assert _audit_rows(owner_sql, TENANT_A) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_foreign_or_missing_id_is_not_found(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -120,13 +122,14 @@ def test_non_admin_actor_changes_nothing(store: PostgreSQLStore, owner_sql: Owne
     with tenant_context(TENANT_A):
         assert store.deactivate_user(other_admin, actor_id=admin) is True
     before = _state(owner_sql, TENANT_A, target)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     for actor in (other_admin, plain):
         with pytest.raises(PrincipalRequiredError):
             _activate(store, TENANT_A, target, actor)
 
     assert _state(owner_sql, TENANT_A, target) == before
-    assert _audit_rows(owner_sql, TENANT_A) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_activated_user_logs_in_again(

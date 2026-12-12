@@ -58,13 +58,16 @@ def test_promote_and_demote(store: PostgreSQLStore, owner_sql: OwnerSql) -> None
     user = insert_id(store, TENANT_A, "user")
     user_before = _state(owner_sql, TENANT_A, user)
     other_before = _state(owner_sql, TENANT_A, other)
+    audit = _audit(owner_sql, TENANT_A)
 
     assert _set_role(store, TENANT_A, user, "admin", actor) is True
     assert _set_role(store, TENANT_A, other, "user", actor) is True
 
     assert _state(owner_sql, TENANT_A, user) == ("admin", True, user_before[2] + 1)
     assert _state(owner_sql, TENANT_A, other) == ("user", True, other_before[2] + 1)
-    assert _audit(owner_sql, TENANT_A) == {"promote_user": 1, "demote_user": 1}
+    after = _audit(owner_sql, TENANT_A)
+    assert after.get("promote_user", 0) == audit.get("promote_user", 0) + 1
+    assert after.get("demote_user", 0) == audit.get("demote_user", 0) + 1
 
 
 def test_equal_role_is_noop(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -72,11 +75,12 @@ def test_equal_role_is_noop(store: PostgreSQLStore, owner_sql: OwnerSql) -> None
     actor = insert_id(store, TENANT_A, "admin")
     user = insert_id(store, TENANT_A, "user")
     before = _state(owner_sql, TENANT_A, user)
+    audit = _audit(owner_sql, TENANT_A)
 
     assert _set_role(store, TENANT_A, user, "user", actor) is False
 
     assert _state(owner_sql, TENANT_A, user) == before
-    assert _audit(owner_sql, TENANT_A) == {}
+    assert _audit(owner_sql, TENANT_A) == audit
 
 
 def test_inactive_targets_are_unchanged(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:

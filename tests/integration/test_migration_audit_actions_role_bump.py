@@ -146,7 +146,8 @@ def test_downgrade_without_new_rows(owner: Engine) -> None:
 
     definition = str(_scalar(owner, CHECK_DEF))
     assert "create_user" in definition
-    assert "activate_user" not in definition
+    for name in SIX[1:]:
+        assert f"'{name}'" not in definition
     trigger = str(_scalar(owner, TRIGGER_DEF))
     assert "is_active" in trigger
     assert "password_hash" in trigger
