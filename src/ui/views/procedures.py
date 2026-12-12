@@ -13,7 +13,6 @@ callbacks before the script, so a callback would skip the auth checks of this re
 from __future__ import annotations
 
 import logging
-from urllib.parse import quote, urlparse
 
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
@@ -30,13 +29,10 @@ from core.procedures import (
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
 from ui.components.auth import get_current_user, get_store
+from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
 _log = logging.getLogger(__name__)
 
-_NOTICE = (
-    "These procedures were drafted by an AI and wait for the owner review. "
-    "Verify with the office before you act."
-)
 _NOT_FOUND = "Procedure not found."
 _EMPTY = "No procedures yet."
 _SLUG_KEY = "procedure_slug"
@@ -163,21 +159,13 @@ def _show_table(summaries: list[ProcedureSummary]) -> None:
     )
 
 
-def _show_source(url: str) -> None:
-    """Link an ``https`` URL; show any other value as plain text."""
-    if urlparse(url).scheme.lower() == "https":
-        st.markdown(f"[Source]({quote(url, safe=':/?#[]@!$&*+,;=%~-._')})")
-    else:
-        st.text(f"Source: {url}")
-
-
 def _show_steps(procedure: Procedure) -> None:
     for step in procedure.steps:
         st.text(step.key)
         st.text(step.text)
         st.text(f"Office note: {step.verify_with_office}")
         st.text(f"Last checked: {step.last_checked.isoformat()}")
-        _show_source(step.source_url)
+        show_source(step.source_url)
 
 
 def _show_detail(service: ProcedureService, slug: str) -> None:
@@ -230,5 +218,5 @@ user = get_current_user()
 if user is None:
     st.stop()
 st.title("Procedures")
-st.info(_NOTICE)
+st.info(PROCEDURE_DRAFT_NOTICE)
 _reader(is_admin(user["role"]))
