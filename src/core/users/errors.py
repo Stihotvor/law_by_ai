@@ -26,3 +26,7 @@ class LastAdminError(Exception):
 
 class SelfRoleChangeError(Exception):
     """Raised when an admin tries to change their own role."""
+
+
+class SelfPasswordResetError(Exception):
+    """Raised when an admin tries to reset their own password"""

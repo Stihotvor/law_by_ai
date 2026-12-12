@@ -20,6 +20,13 @@ NAME_RULE = f"name must hold at most {MAX_NAME_CHARS} characters"
 ROLE_RULE = "role is not valid"
 
 
+def password_problems(password: str) -> list[str]:
+    """Return ``[PASSWORD_RULE]`` when the password is too short or too long in bytes."""
+    if len(password) < MIN_PASSWORD_CHARS or len(password.encode()) > MAX_PASSWORD_BYTES:
+        return [PASSWORD_RULE]
+    return []
+
+
 def create_input_problems(email: str, password: str, role: str, name: str) -> list[str]:
     """Return one fixed reason per failed rule, in field order: email, name, role, password.
 
@@ -33,6 +40,5 @@ def create_input_problems(email: str, password: str, role: str, name: str) -> li
         problems.append(NAME_RULE)
     if not valid_role(role):
         problems.append(ROLE_RULE)
-    if len(password) < MIN_PASSWORD_CHARS or len(password.encode()) > MAX_PASSWORD_BYTES:
-        problems.append(PASSWORD_RULE)
+    problems.extend(password_problems(password))
     return problems
