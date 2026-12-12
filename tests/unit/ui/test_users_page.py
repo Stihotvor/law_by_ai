@@ -988,6 +988,26 @@ def test_cancel_changes_nothing(service: FakeService) -> None:
     _assert_cleared(at)
 
 
+def test_rerun_after_success_does_not_repeat_reset(service: FakeService) -> None:
+    """QA-048: a rerun without a click leaves the one reset as it was."""
+    at = _reset(service)
+    assert service.resets == [("u-2", NEW_PW)]
+
+    at = at.run()
+
+    assert not at.exception
+    assert service.resets == [("u-2", NEW_PW)]
+
+
+def test_empty_password_refused_by_rule(service: FakeService) -> None:
+    """QA-049: an empty field shows the rule text, calls nothing, and stays empty."""
+    at = _reset(service, "")
+    assert service.resets == []
+    assert [e.value for e in at.error] == [f"- {PASSWORD_RULE}"]
+    assert at.session_state[CONFIRM_KEY] == ("reset_password", "u-2", "")
+    assert at.text_input(key=RESET_KEY).value == ""
+
+
 def test_cred_cleared_after_success(service: FakeService) -> None:
     _assert_cleared(_reset(service))
 

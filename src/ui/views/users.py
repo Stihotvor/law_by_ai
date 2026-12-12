@@ -217,6 +217,7 @@ def _reset_panel(user: Mapping[str, Any], user_id: str) -> None:
     if cancelled:
         st.session_state.pop(PENDING_KEY, None)
         st.rerun()
+        return
     _confirm_reset(user_id, password)
 
 

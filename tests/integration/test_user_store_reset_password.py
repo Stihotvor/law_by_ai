@@ -9,13 +9,29 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import patch
 
 import pytest
-from users_helpers import HASH, OwnerSql, app_store, insert_id
+from users_helpers import (
+    HASH,
+    SEED_PLAIN,
+    OwnerSql,
+    app_store,
+    insert_id,
+    seed_user,
+    unique_email,
+)
 
-from core.security import PrincipalRequiredError, tenant_context
+from core.security import (
+    PrincipalRequiredError,
+    RequestPrincipal,
+    principal_context,
+    tenant_context,
+)
 from core.users.errors import SelfPasswordResetError, UserNotFoundError
+from core.users.service import UserService
 from plugins.relational_db.postgres import PostgreSQLStore
+from ui.components import auth
 
 pytestmark = pytest.mark.integration
 
@@ -209,3 +225,66 @@ def test_app_role_may_update_password_hash(store: PostgreSQLStore, owner_sql: Ow
     assert _reset(store, TENANT_A, user, admin) is True
 
     assert _state(owner_sql, TENANT_A, user)[0] == NEW_HASH
+
+
+class _OpenLimiter:
+    def hit(self, actor_id: str) -> bool:
+        return True
+
+
+def _service(store: PostgreSQLStore) -> UserService:
+    return UserService(store, _OpenLimiter(), _OpenLimiter())
+
+
+def test_inactive_user_logs_in_only_after_activation(
+    store: PostgreSQLStore, owner_sql: OwnerSql, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QA-010: reset keeps an inactive user out until an admin activates the row."""
+    monkeypatch.setenv("BCRYPT_ROUNDS", "4")
+    admin_email = unique_email("admin")
+    seed_user(store, TENANT_A, admin_email, "admin")
+    email = unique_email("user")
+    user = seed_user(store, TENANT_A, email, "user")
+    service = _service(store)
+    new_password = "NewPass-5678"  # noqa: S105 (test value)
+    principal = RequestPrincipal(email=admin_email, role="admin")
+
+    with patch.object(auth, "_store", lambda: store):
+        with tenant_context(TENANT_A), principal_context(principal):
+            assert service.deactivate_user(user) is True
+            service.reset_password(user, new_password)
+        first = auth.authenticate(email, new_password)
+        with tenant_context(TENANT_A), principal_context(principal):
+            assert service.activate_user(user) is True
+        second = auth.authenticate(email, new_password)
+        old = auth.authenticate(email, SEED_PLAIN)
+
+    assert first is None
+    assert second is not None
+    assert second["email"] == email
+    assert old is None
+
+
+def test_same_password_again_still_changes_hash(
+    store: PostgreSQLStore, owner_sql: OwnerSql, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QA-039: bcrypt salts a new hash, so the same password is a change with an audit row."""
+    monkeypatch.setenv("BCRYPT_ROUNDS", "4")
+    admin_email = unique_email("admin")
+    seed_user(store, TENANT_A, admin_email, "admin")
+    user = insert_id(store, TENANT_A, "user")
+    service = _service(store)
+    password = "OldPass-1234"  # noqa: S105 (test value)
+    principal = RequestPrincipal(email=admin_email, role="admin")
+    with tenant_context(TENANT_A), principal_context(principal):
+        service.reset_password(user, password)
+    hash_before, version_before, _, _ = _state(owner_sql, TENANT_A, user)
+    rows_before = _audit_rows(owner_sql, TENANT_A)
+
+    with tenant_context(TENANT_A), principal_context(principal):
+        service.reset_password(user, password)
+
+    hash_after, version_after, _, _ = _state(owner_sql, TENANT_A, user)
+    assert hash_after != hash_before
+    assert version_after == version_before + 1
+    assert _audit_rows(owner_sql, TENANT_A) == rows_before + 1
