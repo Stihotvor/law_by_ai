@@ -34,6 +34,11 @@ NonEmptyStr = Annotated[str, AfterValidator(_check_not_blank)]
 
 
 MAX_URL_CHARS = 2048
+# Import caps: a procedure is saved as an answer with one citation per step, so
+# these must match the answer caps in core.answers or it could never be saved.
+MAX_STEPS = 100  # must match MAX_CITATIONS (core.answers)
+MAX_STEP_TEXT_CHARS = 4000  # must match MAX_QUOTE_LENGTH (core.answers)
+MAX_STEP_KEY_CHARS = 64  # must match MAX_DOCUMENT_ID_LENGTH (core.answers)
 
 # Printable ASCII without space and backslash: no whitespace, control or non-ASCII.
 _URL_CHARS = re.compile(r"[\x21-\x5b\x5d-\x7e]+")
