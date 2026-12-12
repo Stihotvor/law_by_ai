@@ -73,9 +73,12 @@ def _reset(
         return store.reset_password(user_id, password_hash, actor_id=actor_id)
 
 
-def _audit_values(owner_sql: OwnerSql, tenant: str) -> list[Any]:
-    sql = "SELECT * FROM admin_action_audit WHERE tenant_id = :t AND action = 'reset_password'"
-    return [v for row in owner_sql(tenant, sql, t=tenant) for v in row]
+def _audit_values(owner_sql: OwnerSql, tenant: str, target_id: str) -> list[Any]:
+    sql = (
+        "SELECT * FROM admin_action_audit WHERE tenant_id = :t "
+        "AND action = 'reset_password' AND target_id = :u"
+    )
+    return [v for row in owner_sql(tenant, sql, t=tenant, u=target_id) for v in row]
 
 
 def test_reset_active_user(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -83,13 +86,18 @@ def test_reset_active_user(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     admin = insert_id(store, TENANT_A, "admin")
     user = insert_id(store, TENANT_A, "user")
     _, version, _, _ = _state(owner_sql, TENANT_A, user)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     assert _reset(store, TENANT_A, user, admin) is True
 
     assert _state(owner_sql, TENANT_A, user)[:2] == (NEW_HASH, version + 1)
-    assert _audit_rows(owner_sql, TENANT_A) == 1
-    sql = "SELECT actor_id, target_id FROM admin_action_audit WHERE action = 'reset_password'"
-    assert tuple(owner_sql(TENANT_A, sql)[0]) == (admin, user)
+    assert _audit_rows(owner_sql, TENANT_A) == rows + 1
+    sql = (
+        "SELECT actor_id, target_id FROM admin_action_audit "
+        "WHERE action = 'reset_password' AND actor_id = :a AND target_id = :u"
+    )
+    found = owner_sql(TENANT_A, sql, a=admin, u=user)
+    assert [tuple(row) for row in found] == [(admin, user)]
 
 
 def test_reset_inactive_user_stays_inactive(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -97,25 +105,32 @@ def test_reset_inactive_user_stays_inactive(store: PostgreSQLStore, owner_sql: O
     user = insert_id(store, TENANT_A, "user")
     with tenant_context(TENANT_A):
         assert store.deactivate_user(user, actor_id=admin) is True
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     assert _reset(store, TENANT_A, user, admin) is True
 
     assert _state(owner_sql, TENANT_A, user)[0] == NEW_HASH
     assert _state(owner_sql, TENANT_A, user)[2] is False
-    assert _audit_rows(owner_sql, TENANT_A) == 1
+    assert _audit_rows(owner_sql, TENANT_A) == rows + 1
 
 
 def test_reset_other_admin_keeps_role(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     admin = insert_id(store, TENANT_A, "admin")
     other = insert_id(store, TENANT_A, "admin")
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     assert _reset(store, TENANT_A, other, admin) is True
 
     state = _state(owner_sql, TENANT_A, other)
     assert state[0] == NEW_HASH
     assert state[3] == "admin"
-    sql = "SELECT actor_id FROM admin_action_audit WHERE action = 'reset_password'"
-    assert owner_sql(TENANT_A, sql)[0][0] == admin
+    assert _audit_rows(owner_sql, TENANT_A) == rows + 1
+    sql = (
+        "SELECT actor_id FROM admin_action_audit "
+        "WHERE action = 'reset_password' AND actor_id = :a AND target_id = :u"
+    )
+    found = owner_sql(TENANT_A, sql, a=admin, u=other)
+    assert [row[0] for row in found] == [admin]
 
 
 def test_same_hash_twice_returns_false(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -124,44 +139,48 @@ def test_same_hash_twice_returns_false(store: PostgreSQLStore, owner_sql: OwnerS
     user = insert_id(store, TENANT_A, "user")
     assert _reset(store, TENANT_A, user, admin) is True
     before = _state(owner_sql, TENANT_A, user)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     assert _reset(store, TENANT_A, user, admin) is False
 
     assert _state(owner_sql, TENANT_A, user) == before
-    assert _audit_rows(owner_sql, TENANT_A) == 1
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_no_tenant(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     admin = insert_id(store, TENANT_A, "admin")
     user = insert_id(store, TENANT_A, "user")
     before = _state(owner_sql, TENANT_A, user)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     for tenant in (None, ""):
         with pytest.raises(PrincipalRequiredError):
             _reset(store, tenant, user, admin)
 
     assert _state(owner_sql, TENANT_A, user) == before
-    assert _audit_rows(owner_sql, TENANT_A) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_missing_id(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     admin = insert_id(store, TENANT_A, "admin")
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     with pytest.raises(UserNotFoundError):
         _reset(store, TENANT_A, MISSING_ID, admin)
 
-    assert _audit_rows(owner_sql, TENANT_A) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_own_row_refused(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     admin = insert_id(store, TENANT_A, "admin")
     before = _state(owner_sql, TENANT_A, admin)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     with pytest.raises(SelfPasswordResetError):
         _reset(store, TENANT_A, admin, admin)
 
     assert _state(owner_sql, TENANT_A, admin) == before
-    assert _audit_rows(owner_sql, TENANT_A) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_actor_not_admin(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -173,13 +192,14 @@ def test_actor_not_admin(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     with tenant_context(TENANT_A):
         assert store.deactivate_user(gone, actor_id=admin) is True
     before = _state(owner_sql, TENANT_A, target)
+    rows = _audit_rows(owner_sql, TENANT_A)
 
     for actor in (plain, gone):
         with pytest.raises(PrincipalRequiredError):
             _reset(store, TENANT_A, target, actor)
 
     assert _state(owner_sql, TENANT_A, target) == before
-    assert _audit_rows(owner_sql, TENANT_A) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows
 
 
 def test_tenant_leak(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -188,6 +208,8 @@ def test_tenant_leak(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     user_b = insert_id(store, TENANT_B, "user")
     before_a = _state(owner_sql, TENANT_A, admin_a)
     before_b = _state(owner_sql, TENANT_B, user_b)
+    rows_a = _audit_rows(owner_sql, TENANT_A)
+    rows_b = _audit_rows(owner_sql, TENANT_B)
 
     with pytest.raises(UserNotFoundError):
         _reset(store, TENANT_A, user_b, admin_a)
@@ -200,8 +222,8 @@ def test_tenant_leak(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
     assert _state(owner_sql, TENANT_A, user_a) == before_user_a
     assert _state(owner_sql, TENANT_B, user_b) == before_b
     assert _state(owner_sql, TENANT_A, admin_a) == before_a
-    assert _audit_rows(owner_sql, TENANT_A) == 0
-    assert _audit_rows(owner_sql, TENANT_B) == 0
+    assert _audit_rows(owner_sql, TENANT_A) == rows_a
+    assert _audit_rows(owner_sql, TENANT_B) == rows_b
 
 
 def test_audit_row_holds_no_secret(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
@@ -210,7 +232,7 @@ def test_audit_row_holds_no_secret(store: PostgreSQLStore, owner_sql: OwnerSql) 
 
     assert _reset(store, TENANT_A, user, admin, OTHER_HASH) is True
 
-    values = _audit_values(owner_sql, TENANT_A)
+    values = _audit_values(owner_sql, TENANT_A, user)
     assert values
     assert OTHER_HASH not in values
     assert HASH not in values
