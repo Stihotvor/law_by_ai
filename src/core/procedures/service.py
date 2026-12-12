@@ -28,7 +28,7 @@ _SLUG = re.compile(KEBAB_PATTERN)
 MAX_REVISIONS = 100
 
 
-def _check_caps(procedure: Procedure, source: str) -> None:
+def check_caps(procedure: Procedure, source: str) -> None:
     """Refuse a procedure that could not be saved as an answer. Reasons never hold step text."""
     if len(procedure.steps) > MAX_STEPS:
         raise ProcedureValidationError(source, None, f"too many steps: over {MAX_STEPS}")
@@ -69,7 +69,7 @@ class ProcedureService:
         """
         actor = require_admin_principal().email
         procedure = parse_procedure_yaml(text, self._today(), source=source)
-        _check_caps(procedure, source)
+        check_caps(procedure, source)
         return self._repository.save(procedure, actor, only_if_owner=only_if_owner)
 
     def import_procedure_bytes(self, data: bytes, *, source: str = DEFAULT_SOURCE) -> ImportResult:
