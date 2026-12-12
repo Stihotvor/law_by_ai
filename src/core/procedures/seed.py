@@ -18,7 +18,7 @@ from core.security import ADMIN, RequestPrincipal, principal_context
 from .errors import ProcedureStoreError, ProcedureValidationError
 from .models import ImportResult
 from .parse import parse_procedure_yaml
-from .service import ProcedureService
+from .service import ProcedureService, check_caps
 
 _log = logging.getLogger(__name__)
 
@@ -55,7 +55,9 @@ def _check(files: Sequence[Path], today: date) -> dict[Path, tuple[str, str]]:
     for path in files:
         try:
             text = _read(path)
-            slug = parse_procedure_yaml(text, today, source=path.name).slug
+            procedure = parse_procedure_yaml(text, today, source=path.name)
+            check_caps(procedure, path.name)
+            slug = procedure.slug
         except (SeedError, ProcedureValidationError) as exc:
             problems.append(str(exc))
             continue

@@ -1,9 +1,12 @@
 """ProcedureService with an in-memory fake repository (T2). No database."""
 
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import pytest
 
+from core.answers import MAX_CITATIONS, MAX_DOCUMENT_ID_LENGTH, MAX_QUOTE_LENGTH
+from core.citations import Answer, ScoredHit, decide
 from core.procedures import (
     ImportResult,
     Procedure,
@@ -13,7 +16,13 @@ from core.procedures import (
     ProcedureSummary,
     ProcedureValidationError,
 )
-from core.procedures.models import RevisionInfo
+from core.procedures.models import (
+    MAX_STEP_KEY_CHARS,
+    MAX_STEP_TEXT_CHARS,
+    MAX_STEPS,
+    RevisionInfo,
+)
+from core.procedures.parse import parse_procedure_yaml
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
 
 TODAY = date(2026, 11, 27)
@@ -255,3 +264,97 @@ def test_store_error_propagates_with_cause() -> None:
     with principal_context(_admin()), pytest.raises(ProcedureStoreError) as info:
         _service(repo).import_procedure(_yaml())
     assert info.value.__cause__ is lower
+
+
+SEEDS = sorted((Path(__file__).parents[4] / "data" / "procedures").glob("*.yaml"))
+
+
+def _steps_yaml(keys: list[str], text: str = "Step text.") -> str:
+    steps = "".join(
+        f"  - key: {key}\n    text: {text}\n    source_url: https://example.gov.pl/form\n"
+        "    last_checked: 2026-11-01\n    verify_with_office: Ask the office.\n"
+        for key in keys
+    )
+    return "schema_version: 1\nslug: caps\ntitle: Caps\nsteps:\n" + steps
+
+
+def _import(repo: FakeRepository, text: str) -> ImportResult:
+    with principal_context(_admin()):
+        return _service(repo).import_procedure(text)
+
+
+def test_import_accepts_100_steps_and_refuses_101() -> None:
+    repo = FakeRepository()
+    _import(repo, _steps_yaml([f"step-{i}" for i in range(MAX_STEPS)]))
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, _steps_yaml([f"step-{i}" for i in range(MAX_STEPS + 1)]))
+    assert info.value.reason == "too many steps: over 100"
+    assert info.value.step_key is None
+
+
+def test_import_accepts_4000_text_chars_and_refuses_4001() -> None:
+    repo = FakeRepository()
+    _import(repo, _steps_yaml(["one"], "a" * 4000))
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, _steps_yaml(["one"], "a" * 4001))
+    assert info.value.reason == "step text is too long: over 4000 characters"
+    assert info.value.step_key == "one"
+    assert "aaaa" not in str(info.value)
+
+
+def test_import_accepts_64_key_chars_and_refuses_65() -> None:
+    repo = FakeRepository()
+    _import(repo, _steps_yaml(["a" * 64]))
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, _steps_yaml(["a" * 65]))
+    assert info.value.reason == "step key is too long: over 64 characters"
+    assert info.value.step_key == "a" * 65
+
+
+def test_refusal_stores_nothing() -> None:
+    repo = FakeRepository()
+    for text in (
+        _steps_yaml([f"step-{i}" for i in range(101)]),
+        _steps_yaml(["one"], "a" * 4001),
+        _steps_yaml(["a" * 65]),
+    ):
+        with pytest.raises(ProcedureValidationError):
+            _import(repo, text)
+    assert repo.saved == []
+    assert repo.flags == []
+
+
+def test_longest_seed_imports() -> None:
+    longest = max(
+        SEEDS, key=lambda path: len(parse_procedure_yaml(path.read_text("utf-8"), TODAY).steps)
+    )
+    repo = FakeRepository()
+    _import(repo, longest.read_text("utf-8"))
+    assert len(repo.saved) == 1
+
+
+def test_import_caps_equal_answer_caps() -> None:
+    assert MAX_STEPS == MAX_CITATIONS
+    assert MAX_STEP_TEXT_CHARS == MAX_QUOTE_LENGTH
+    assert MAX_STEP_KEY_CHARS == MAX_DOCUMENT_ID_LENGTH
+
+
+@pytest.mark.parametrize("path", SEEDS, ids=lambda path: path.name)
+def test_seed_step_urls_pass_decide(path: Path) -> None:
+    steps = parse_procedure_yaml(path.read_text("utf-8"), TODAY).steps
+    hits = [
+        ScoredHit(
+            source_url=step.source_url,
+            quote=step.text,
+            retrieval_score=1.0,
+            rerank_score=None,
+            document_id=step.key,
+        )
+        for step in steps
+    ]
+    answer = decide(hits, 0.5)
+    assert isinstance(answer, Answer)
+    assert len(answer.citations) == len(steps)

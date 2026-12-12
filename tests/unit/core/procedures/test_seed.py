@@ -161,6 +161,40 @@ def test_bad_seed_file_writes_nothing(tmp_path: Path) -> None:
     assert repo.saved == []
 
 
+def _yaml_steps(slug: str, count: int = 1, key: str = "get-form", text: str = "Get it.") -> str:
+    head = f"schema_version: 1\nslug: {slug}\ntitle: Title of {slug}\nsteps:\n"
+    step = STEP.replace("get-form", "{key}").replace("Get the form.", "{text}")
+    body = ""
+    for i in range(count):
+        body += step.format(
+            url="https://example.gov.pl/form", key=f"{key}-{i}" if count > 1 else key, text=text
+        )
+    return head + body
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "reason"),
+    [
+        ({"count": 101}, "too many steps"),
+        ({"text": "x" * 4001}, "step text is too long"),
+        ({"key": "k" * 65}, "step key is too long"),
+    ],
+)
+def test_file_over_a_cap_writes_nothing(
+    tmp_path: Path, kwargs: dict[str, Any], reason: str
+) -> None:
+    (tmp_path / "a-good.yaml").write_text(_yaml("a-good"), encoding="utf-8")
+    (tmp_path / "b-big.yaml").write_text(_yaml_steps("b-big", **kwargs), encoding="utf-8")
+    repo = FakeRepository()
+    module = _load()
+    with pytest.raises(module.SeedError) as info:
+        module.seed(tmp_path, _service(repo), TODAY)
+    assert "b-big.yaml" in str(info.value)
+    assert reason in str(info.value)
+    assert "a-good.yaml" not in str(info.value)
+    assert repo.saved == []
+
+
 def test_every_bad_file_is_named(tmp_path: Path) -> None:
     (tmp_path / "one.yaml").write_text("slug: [", encoding="utf-8")
     (tmp_path / "two.yaml").write_text(_yaml("two", url="http://x.pl"), encoding="utf-8")

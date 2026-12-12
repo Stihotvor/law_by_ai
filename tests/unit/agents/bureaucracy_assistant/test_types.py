@@ -10,6 +10,7 @@ from agents.bureaucracy_assistant.errors import (
     QuestionTooLongError,
 )
 from agents.bureaucracy_assistant.types import Candidate, Checklist, Step
+from core.citations import Answer, Citation
 
 
 def _step() -> Step:
@@ -50,6 +51,18 @@ def test_checklist_carries_language_and_runner_up() -> None:
         steps=(_step(),),
         language="pl",
         notice="n",
+        answer=Answer(
+            citations=(
+                Citation(
+                    source_url="https://example.gov.pl/a",
+                    quote="Go to the office",
+                    confidence=0.9,
+                    document_id="s1",
+                ),
+            ),
+            confidence=0.9,
+            notice="n",
+        ),
         runner_up="residence-card",
     )
     assert checklist.language == "pl"

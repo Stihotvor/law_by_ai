@@ -173,6 +173,22 @@ def test_good_match_gives_checklist() -> None:
     assert chat.calls == 0
 
 
+def test_checklist_answer_confidence_equals_candidate_score() -> None:
+    agent, _, _ = _build(steps=(_step("first"), _step("second")), score=0.83)
+    result = agent.answer(QUESTION)
+    assert isinstance(result, Checklist)
+    assert result.answer.confidence == 0.83
+    assert [c.confidence for c in result.answer.citations] == [0.83, 0.83]
+
+
+def test_checklist_citation_document_ids_equal_step_keys_in_order() -> None:
+    agent, _, _ = _good()
+    result = agent.answer(QUESTION)
+    assert isinstance(result, Checklist)
+    assert [c.document_id for c in result.answer.citations] == [s.key for s in result.steps]
+    assert [s.key for s in result.steps] == ["first", "second", "third"]
+
+
 @pytest.mark.parametrize("question", ["Jak zdobyć PESEL", "jak zdobyc pesel", "PESEL łatwo"])
 def test_polish_language_detected(question: str) -> None:
     agent, _, _ = _good()

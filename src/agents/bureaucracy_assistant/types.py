@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
+from core.citations import Answer
+
 
 @dataclass(frozen=True)
 class Step:
@@ -48,4 +50,5 @@ class Checklist:
     steps: tuple[Step, ...]
     language: str
     notice: str
+    answer: Answer
     runner_up: str | None = None

@@ -11,12 +11,36 @@ from datetime import date
 from core.security import require_admin_principal
 
 from .errors import ProcedureValidationError
-from .models import KEBAB_PATTERN, ImportResult, Procedure, ProcedureSummary, RevisionInfo
+from .models import (
+    KEBAB_PATTERN,
+    MAX_STEP_KEY_CHARS,
+    MAX_STEP_TEXT_CHARS,
+    MAX_STEPS,
+    ImportResult,
+    Procedure,
+    ProcedureSummary,
+    RevisionInfo,
+)
 from .parse import DEFAULT_SOURCE, MAX_YAML_BYTES, parse_procedure_yaml
 from .ports import ProcedureRepository
 
 _SLUG = re.compile(KEBAB_PATTERN)
 MAX_REVISIONS = 100
+
+
+def check_caps(procedure: Procedure, source: str) -> None:
+    """Refuse a procedure that could not be saved as an answer. Reasons never hold step text."""
+    if len(procedure.steps) > MAX_STEPS:
+        raise ProcedureValidationError(source, None, f"too many steps: over {MAX_STEPS}")
+    for step in procedure.steps:
+        if len(step.key) > MAX_STEP_KEY_CHARS:
+            raise ProcedureValidationError(
+                source, step.key, f"step key is too long: over {MAX_STEP_KEY_CHARS} characters"
+            )
+        if len(step.text) > MAX_STEP_TEXT_CHARS:
+            raise ProcedureValidationError(
+                source, step.key, f"step text is too long: over {MAX_STEP_TEXT_CHARS} characters"
+            )
 
 
 class ProcedureService:
@@ -39,11 +63,13 @@ class ProcedureService:
 
         Raises:
             PrincipalRequiredError: no admin principal (nothing is parsed or stored).
-            ProcedureValidationError: the YAML is invalid (nothing is stored).
+            ProcedureValidationError: the YAML is invalid or breaks a step, text or key
+                cap (nothing is stored).
             ProcedureStoreError: the store failed (cause chained by the repository).
         """
         actor = require_admin_principal().email
         procedure = parse_procedure_yaml(text, self._today(), source=source)
+        check_caps(procedure, source)
         return self._repository.save(procedure, actor, only_if_owner=only_if_owner)
 
     def import_procedure_bytes(self, data: bytes, *, source: str = DEFAULT_SOURCE) -> ImportResult:

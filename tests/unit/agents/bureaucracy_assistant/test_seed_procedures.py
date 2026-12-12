@@ -4,13 +4,24 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from fakes.procedures import InMemoryProcedureRepository
 
+from agents.bureaucracy_assistant import BureaucracyAssistantAgent
+from agents.bureaucracy_assistant.agent import CANDIDATE_LIMIT, NEAR_TIE_MARGIN
+from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
+from agents.bureaucracy_assistant.types import Checklist
+from core.answers import validate_answer
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
-from core.procedures import Procedure, parse_procedure_yaml
+from core.procedures import Procedure, ProcedureService, parse_procedure_yaml
 
 DATA_DIR = Path(__file__).resolve().parents[4] / "data" / "procedures"
 REQUIRED_SLUGS = {"pesel", "residence-card", "tax-id"}
 MIN_CONFIDENCE = 0.5
+SEED_QUESTIONS: dict[str, str] = {
+    "pesel": "How do I get a PESEL as a non-EU citizen?",
+    "residence-card": "How do I get a residence card?",
+    "tax-id": "How do I get a NIP?",
+}
 
 
 def _load_seeds() -> dict[str, Procedure]:
@@ -58,3 +69,40 @@ def test_long_url_is_caught() -> None:
     hit = ScoredHit(source_url=url, quote="q", retrieval_score=1.0, rerank_score=None)
 
     assert isinstance(decide([hit], MIN_CONFIDENCE), NoReliableAnswer)
+
+
+class _FailingChat:
+    """Chat fake that fails the test when called."""
+
+    def chat(self, agent_name: str, messages: list[dict[str, str]]) -> str:
+        pytest.fail("the model must not be called for a seed question")
+
+
+def _service() -> ProcedureService:
+    return ProcedureService(InMemoryProcedureRepository(dict(SEEDS)))
+
+
+@pytest.mark.parametrize("slug", sorted(SEED_QUESTIONS))
+def test_seed_question_has_no_near_tie(slug: str) -> None:
+    found = LexicalRetriever(_service()).search(SEED_QUESTIONS[slug], limit=CANDIDATE_LIMIT)
+
+    assert found[0].slug == slug
+    assert found[0].score >= MIN_CONFIDENCE
+    if len(found) > 1:
+        gap = found[0].score - found[1].score
+        assert found[1].score < MIN_CONFIDENCE or gap > NEAR_TIE_MARGIN
+
+
+@pytest.mark.parametrize("slug", sorted(SEED_QUESTIONS))
+def test_seed_question_maps_to_valid_answer(slug: str) -> None:
+    service = _service()
+    agent = BureaucracyAssistantAgent(
+        LexicalRetriever(service), service, _FailingChat(), MIN_CONFIDENCE
+    )
+    question = SEED_QUESTIONS[slug]
+
+    result = agent.answer(question)
+
+    assert isinstance(result, Checklist)
+    assert result.slug == slug
+    validate_answer(question, result.answer)
