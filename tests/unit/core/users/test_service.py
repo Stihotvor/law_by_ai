@@ -490,3 +490,35 @@ def test_set_role_self_change_propagates_and_is_logged(
     assert _refusals(caplog) == [
         {"actor_id": "A1", "action": "set_role", "error": "SelfRoleChangeError"}
     ]
+
+
+# QA-049: a refused set_role is logged at WARNING without hash or raw error text
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_refusal_log_has_no_hash_or_raw_text(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    repo.set_role_result = SelfRoleChangeError("detail-R9")
+    with pytest.raises(SelfRoleChangeError):
+        service.set_role("A1", "user")
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert _extras(warnings[0]) == {
+        "actor_id": "A1",
+        "action": "set_role",
+        "error": "SelfRoleChangeError",
+    }
+    assert not any("detail-R9" in t or "password_hash" in t for t in _dumped(caplog))
+
+
+# QA-050: the audit log carries the new role for a promotion and a demotion
+@pytest.mark.parametrize("role", ["admin", "user"])
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_audit_records_the_role(
+    service: UserService, caplog: pytest.LogCaptureFixture, role: str
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    assert service.set_role("u-2", role) is True
+    audit = [r for r in caplog.records if r.__dict__.get("action") == "set_role"]
+    assert len(audit) == 1
+    assert audit[0].__dict__["role"] == role

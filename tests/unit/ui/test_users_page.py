@@ -812,3 +812,24 @@ def test_user_has_no_users_page(service: FakeService) -> None:
         assert not at.exception
     assert [p.title for p in pages if p.visibility == "visible"] == ["Home", "Procedures"]
     assert service.repos == []
+
+
+def test_confirm_role_change_shows_new_role_in_same_rerun(service: FakeService) -> None:
+    def apply(user_id: str, role: str) -> bool:
+        service.role_calls.append((user_id, role))
+        for user in service.users:
+            if user["id"] == user_id:
+                user["role"] = role
+        return True
+
+    service.set_role = apply  # type: ignore[method-assign]
+    at = _page()
+    at.button(key="setrole_u-2").click()
+    at = at.run()
+    at.button(key="confirm_set_role_u-2").click()
+    at = at.run()
+    assert service.role_calls == [("u-2", "admin")]
+    assert "bob@x.com" in _texts(at)
+    row = _texts(at)[_texts(at).index("bob@x.com") :][:3]
+    assert row[2] == "admin"
+    assert at.button(key="setrole_u-2").label == "Make user"
