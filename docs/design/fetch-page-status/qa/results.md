@@ -27,10 +27,10 @@ Run: `.venv/bin/pytest tests/unit/test_fetch_page.py tests/unit/ui -q` gives 330
 | QA-021 | pass | test_wait_text_boundaries[119.9]; page level: test_pending_wait_texts_and_stop_flag |
 | QA-022 | pass | test_wait_text_boundaries[120]; page level: test_pending_wait_texts_and_stop_flag |
 | QA-023 | pass | test_wait_text_boundaries[500]; page level: test_pending_wait_texts_and_stop_flag |
-| QA-024 | not run | manual case: needs a real worker and a 2 s timer |
-| QA-025 | not run | manual case: needs a real worker and a 2 s timer |
-| QA-026 | not run | manual case: needs a real worker and a 2 s timer |
-| QA-027 | not run | manual case: needs a real worker and a 2 s timer |
+| QA-024 | not run | manual case: needs a real worker (final state FAILURE stops the timer); not run here, goes to the follow-up |
+| QA-025 | not run | manual case: needs a real worker (final state FAILURE stops the timer); not run here, goes to the follow-up |
+| QA-026 | not run | manual case: needs a real worker (final state FAILURE stops the timer); not run here, goes to the follow-up |
+| QA-027 | pass | tests/e2e/test_fetch_page.py: PENDING with no worker shows Queued, the waiting text and the expired text with no click, then no websocket frame for 10 s (the timer stopped). 14 of 14 e2e passed. |
 | QA-028 | pass | test_stopped_after_success_and_failure; test_refresh_status_shows_new_state |
 | QA-029 | pass | test_backend_down_on_status_shows_error_and_keeps_refresh; test_refresh_status_shows_new_state |
 | QA-030 | pass | test_new_submit_replaces_session_data_and_retry_uses_it |
