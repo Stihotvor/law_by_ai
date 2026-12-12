@@ -11,7 +11,7 @@ from core.users import (
     PASSWORD_RULE,
     create_input_problems,
 )
-from core.users.rules import EMAIL_RULE, NAME_RULE, ROLE_RULE
+from core.users.rules import EMAIL_RULE, NAME_RULE, ROLE_RULE, password_problems
 
 GOOD_PW = "correct-horse-1"
 GOOD_EMAIL = "new@x.pl"
@@ -88,3 +88,32 @@ def test_public_imports() -> None:
     assert callable(create_input_problems)
     assert MAX_EMAIL_CHARS == MAX_NAME_CHARS == 256
     assert "password" in PASSWORD_RULE
+
+
+def test_password_problems_below_min() -> None:
+    assert password_problems("p" * (MIN_PASSWORD_CHARS - 1)) == [PASSWORD_RULE]
+
+
+def test_password_problems_at_min() -> None:
+    assert password_problems("p" * MIN_PASSWORD_CHARS) == []
+
+
+def test_password_problems_at_max_bytes() -> None:
+    assert password_problems("p" * MAX_PASSWORD_BYTES) == []
+
+
+def test_password_problems_over_max_bytes_multibyte() -> None:
+    password = "p" * (MAX_PASSWORD_BYTES - 1) + "ł"
+    assert len(password.encode()) == MAX_PASSWORD_BYTES + 1
+    assert password_problems(password) == [PASSWORD_RULE]
+
+
+def test_create_input_problems_unchanged() -> None:
+    assert _problems(password="p" * (MIN_PASSWORD_CHARS - 1)) == [PASSWORD_RULE]
+    assert _problems(password="p" * MIN_PASSWORD_CHARS) == []
+    assert create_input_problems("bad", "x", "root", "n" * 300) == [
+        EMAIL_RULE,
+        NAME_RULE,
+        ROLE_RULE,
+        PASSWORD_RULE,
+    ]

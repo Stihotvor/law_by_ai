@@ -1,4 +1,4 @@
-"""Users page: an admin lists, creates, activates, deactivates and sets roles of tenant users.
+"""Users page: an admin lists, creates, activates, deactivates, resets passwords, sets roles.
 
 The page is a thin layer over ``UserService``. The tenant comes from the login
 context, never from a form field. Every known error maps to a fixed message. Field
@@ -27,12 +27,14 @@ from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
     UserService,
     create_input_problems,
+    password_problems,
 )
 from ui.components.auth import get_current_user, get_redis, get_store, require_admin
 
@@ -49,6 +51,9 @@ FLASH_KEY = "users_flash"
 PENDING_KEY = "users_pending_action"
 ROLES = ("user", "admin")
 CREATE_KEY_PREFIX = "user:create:"
+RESET_KEY_PREFIX = "user:reset:"
+RESET_CRED_KEY = "users_reset_cred"
+CLEAR_RESET_CRED_KEY = "users_clear_reset_cred"
 _PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
 # The commit outcome of a failed action can be unknown: ask for a check first.
 _DB_ERROR = (
@@ -64,9 +69,16 @@ _MESSAGES: dict[type[Exception], str] = {
     SelfRoleChangeError: "You cannot change your own role.",
     LastAdminError: "Cannot remove the last admin.",
     PrincipalRequiredError: "Admin role required.",
+    SelfPasswordResetError: "You cannot reset your own password here.",
 }
-_COLUMNS = ("Email", "Name", "Role", "Status", "", "")
-_WIDTHS = (3, 2, 1, 1, 2, 2)
+_RESET_DONE = "Password reset. The user must log in again with the new password."
+_RESET_MESSAGES: dict[type[Exception], str] = {
+    UserCreateRefusedError: "The new password does not meet the rules.",
+    UserCreateThrottledError: "Too many password resets in a short time. Try again later.",
+    RedisError: "Password reset unavailable. Try again later.",
+}
+_COLUMNS = ("Email", "Name", "Role", "Status", "", "", "")
+_WIDTHS = (3, 2, 1, 1, 2, 2, 2)
 
 
 def _service() -> UserService:
@@ -74,22 +86,38 @@ def _service() -> UserService:
     limiter = ActorThrottle(
         get_redis(), s.user_create_max, s.user_create_window_seconds, CREATE_KEY_PREFIX
     )
-    return UserService(get_store(), limiter)
+    reset_limiter = ActorThrottle(
+        get_redis(), s.user_create_max, s.user_create_window_seconds, RESET_KEY_PREFIX
+    )
+    return UserService(get_store(), limiter, reset_limiter)
 
 
-def _message(exc: Exception) -> str:
-    """Return the fixed message for *exc*; any other error logs only its class name."""
+def _message(
+    exc: Exception, label: str = "create", messages: Mapping[type[Exception], str] | None = None
+) -> str:
+    """Return the fixed message for *exc*; any other error logs only its class name.
+
+    Order: Redis errors, the per-action map, the shared map, the database text.
+    """
     if isinstance(exc, RedisError):
-        _log.error("user create throttle unavailable: %s", type(exc).__name__)
-        return _LIMIT_DOWN
-    for kind, text in _MESSAGES.items():
-        if isinstance(exc, kind):
-            return text
+        _log.error("user %s throttle unavailable: %s", label, type(exc).__name__)
+        return (messages or {}).get(RedisError, _LIMIT_DOWN)
+    for table in (messages or {}, _MESSAGES):
+        for kind, text in table.items():
+            if isinstance(exc, kind):
+                return text
     _log.error("user admin action failed: %s", type(exc).__name__)
     return _DB_ERROR
 
 
-def _run(action: Callable[[], object], success: str, *, clears_form: bool = False) -> None:
+def _run(
+    action: Callable[[], object],
+    success: str,
+    *,
+    clears_form: bool = False,
+    label: str = "create",
+    messages: Mapping[type[Exception], str] | None = None,
+) -> None:
     """Run one service action, keep its outcome for the next render and rerun.
 
     Every error becomes a fixed message: raw text and stack traces are never shown
@@ -98,7 +126,7 @@ def _run(action: Callable[[], object], success: str, *, clears_form: bool = Fals
     try:
         action()
     except Exception as exc:
-        st.session_state[FLASH_KEY] = ("error", _message(exc))
+        st.session_state[FLASH_KEY] = ("error", _message(exc, label, messages))
     else:
         st.session_state[FLASH_KEY] = ("success", success)
         if clears_form:
@@ -123,11 +151,13 @@ def _reset_form_state() -> None:
         st.session_state[INITIAL_CRED_KEY] = ""
     if st.session_state.pop(CLEAR_CRED_KEY, False):
         st.session_state[INITIAL_CRED_KEY] = ""
+    if st.session_state.pop(CLEAR_RESET_CRED_KEY, False):
+        st.session_state[RESET_CRED_KEY] = ""
 
 
-def _reject(problems: list[str]) -> None:
+def _reject(problems: list[str], label: str) -> None:
     """Show every failed rule on the next run; the service is not called."""
-    _log.info("user create refused by page check: %d problems", len(problems))
+    _log.info("user %s refused by page check: %d problems", label, len(problems))
     st.session_state[FLASH_KEY] = ("error", "\n".join(f"- {p}" for p in problems))
     st.rerun()
 
@@ -150,7 +180,7 @@ def _create_form() -> None:
     email = normalise_email(email)
     problems = create_input_problems(email, password, role, name)
     if problems:
-        _reject(problems)
+        _reject(problems, "create")
         return
     _run(
         lambda: _service().create_user(email, password, role, name),
@@ -172,9 +202,47 @@ def _run_pending(action: str, user_id: str, new_role: str) -> None:
         _run(lambda: _service().set_role(user_id, new_role), "Role changed.")
 
 
+def _reset_panel(user: Mapping[str, Any], user_id: str) -> None:
+    """Ask for the new password; the pending key never holds it."""
+    st.text(f"Set a new password for {user['email']}.")
+    with st.form(f"reset_password_form_{user_id}", clear_on_submit=True):
+        password = st.text_input(
+            "New password", type="password", key=RESET_CRED_KEY, help=_PASSWORD_HELP
+        )
+        confirmed = st.form_submit_button("Confirm", key=f"confirm_reset_password_{user_id}")
+        cancelled = st.form_submit_button("Cancel", key=f"cancel_reset_password_{user_id}")
+    if not (confirmed or cancelled):
+        return
+    st.session_state[CLEAR_RESET_CRED_KEY] = True
+    if cancelled:
+        st.session_state.pop(PENDING_KEY, None)
+        st.rerun()
+        return
+    _confirm_reset(user_id, password)
+
+
+def _confirm_reset(user_id: str, password: str) -> None:
+    problems = password_problems(password)
+    if problems:
+        _reject(problems, "reset")
+        return
+    if st.session_state.pop(PENDING_KEY, None) is None:
+        st.rerun()
+        return
+    _run(
+        lambda: _service().reset_password(user_id, password),
+        _RESET_DONE,
+        label="reset",
+        messages=_RESET_MESSAGES,
+    )
+
+
 def _confirm_panel(user: Mapping[str, Any], pending: tuple[str, str, str]) -> None:
     """Ask for the second click; the service gets the values held in the pending key."""
     action, user_id, new_role = pending
+    if action == "reset_password":
+        _reset_panel(user, user_id)
+        return
     st.text(_panel_text(action, str(user["email"]), new_role))
     ok, cancel = st.columns(2)
     if ok.button("Confirm", key=f"confirm_{action}_{user_id}"):
@@ -202,14 +270,22 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
     cells[1].text(str(user["name"]))
     cells[2].text(str(user["role"]))
     cells[3].text("active" if active else "inactive")
-    if not active:
-        if cells[4].button("Activate", key=f"activate_{user_id}", width="stretch"):
-            st.session_state.pop(PENDING_KEY, None)
-            _run(lambda: _service().activate_user(user_id), "User activated.")
-        return
     if user_id == own_id:
         cells[4].text("you")
         return
+    if active:
+        _active_buttons(cells, user, user_id)
+    elif cells[4].button("Activate", key=f"activate_{user_id}", width="stretch"):
+        st.session_state.pop(PENDING_KEY, None)
+        _run(lambda: _service().activate_user(user_id), "User activated.")
+    if cells[6].button("Reset password", key=f"reset_password_{user_id}", width="stretch"):
+        _ask("reset_password", user_id, "")
+    pending = _pending()
+    if pending is not None and pending[1] == user_id:
+        _confirm_panel(user, pending)
+
+
+def _active_buttons(cells: list[Any], user: Mapping[str, Any], user_id: str) -> None:
     if cells[4].button("Deactivate", key=f"deactivate_{user_id}", width="stretch"):
         _ask("deactivate", user_id, "")
     is_admin = user["role"] == "admin"
@@ -217,9 +293,6 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
     new_role = "user" if is_admin else "admin"
     if cells[5].button(label, key=f"setrole_{user_id}_{new_role}", width="stretch"):
         _ask("set_role", user_id, new_role)
-    pending = _pending()
-    if pending is not None and pending[1] == user_id:
-        _confirm_panel(user, pending)
 
 
 def _pending() -> tuple[str, str, str] | None:
@@ -230,20 +303,27 @@ def _pending() -> tuple[str, str, str] | None:
     return str(action), str(user_id), str(new_role)
 
 
+def _still_valid(action: str, new_role: str, target: Mapping[str, Any] | None, other: bool) -> bool:
+    if target is None or not other:
+        return False
+    if action == "reset_password":
+        return True
+    return bool(target["is_active"]) and not (action == "set_role" and target["role"] == new_role)
+
+
 def _drop_stale_pending(users: list[Any], own_id: str) -> None:
-    """Drop a pending action whose user is gone, own, inactive or already has the role."""
+    """Drop a pending action whose user is gone, own, inactive or already has the role.
+
+    A pending reset_password is kept for an inactive target and dropped only when the
+    target is gone or is the admin's own account.
+    """
     if PENDING_KEY not in st.session_state:
         return
     pending = _pending()
     if pending is not None:
         action, user_id, new_role = pending
         target = next((u for u in users if str(u["id"]) == user_id), None)
-        if (
-            target is not None
-            and target["is_active"]
-            and user_id != own_id
-            and not (action == "set_role" and target["role"] == new_role)
-        ):
+        if _still_valid(action, new_role, target, user_id != own_id):
             return
     st.session_state.pop(PENDING_KEY, None)
 

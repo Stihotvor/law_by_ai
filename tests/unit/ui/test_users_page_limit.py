@@ -60,8 +60,9 @@ def test_service_gets_store_and_actor_throttle_from_settings(
         at = AppTest.from_file(PAGE)
         at.session_state["user"] = {"role": "admin"}
         at.run()
-    throttle.assert_called_with(REDIS, 7, 120, "user:create:")
-    factory.assert_called_with(STORE, throttle.return_value)
+    throttle.assert_any_call(REDIS, 7, 120, "user:create:")
+    assert throttle.call_count == 2
+    factory.assert_called_with(STORE, throttle.return_value, throttle.return_value)
 
 
 def test_throttled_create_shows_fixed_message(factory: MagicMock) -> None:

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fakes.users import TENANT, FakeLimiter, FakeRepo
+from redis.exceptions import RedisError
 
 from core.security import (
     PrincipalRequiredError,
@@ -18,10 +19,13 @@ from core.security import (
 )
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
+    PASSWORD_RULE,
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
+    UserCreateThrottledError,
     UserNotFoundError,
     UserRecord,
     UserService,
@@ -89,7 +93,7 @@ def test_actor_not_active_admin(call: str) -> None:
     repo = FakeRepo()
     repo.admin = None
     with pytest.raises(PrincipalRequiredError):
-        CALLS[call](UserService(repo, FakeLimiter()))
+        CALLS[call](UserService(repo, FakeLimiter(), FakeLimiter()))
     assert [name for name, _ in repo.calls] == ["find_active_admin"]
 
 
@@ -522,3 +526,186 @@ def test_set_role_audit_records_the_role(
     audit = [r for r in caplog.records if r.__dict__.get("action") == "set_role"]
     assert len(audit) == 1
     assert audit[0].__dict__["role"] == role
+
+
+# --- reset_password --------------------------------------------------------------
+
+NEW_PASSWORD = "brand-new-pass-9"  # noqa: S105
+
+
+def _reset_service(repo: FakeRepo) -> tuple[UserService, FakeLimiter, FakeLimiter]:
+    create, reset = FakeLimiter(log=repo.calls), FakeLimiter(log=repo.calls)
+    return UserService(repo, create, reset), create, reset
+
+
+def _store_calls(repo: FakeRepo) -> list[str]:
+    return [name for name, _ in repo.calls if name == "reset_password"]
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_valid_hits_reset_limiter_only(
+    service: UserService, repo: FakeRepo, limiter: FakeLimiter, reset_limiter: FakeLimiter
+) -> None:
+    assert service.reset_password("U2", NEW_PASSWORD) is None
+    assert reset_limiter.hits == ["A1"]
+    assert limiter.hits == []
+    assert len(repo.writes) == 1
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_create_hits_only_create_limiter(
+    service: UserService, limiter: FakeLimiter, reset_limiter: FakeLimiter
+) -> None:
+    _create(service)
+    assert limiter.hits == ["A1"]
+    assert reset_limiter.hits == []
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_own_row_runs_nothing_after(
+    service: UserService, repo: FakeRepo, reset_limiter: FakeLimiter
+) -> None:
+    with pytest.raises(SelfPasswordResetError):
+        service.reset_password("A1", NEW_PASSWORD)
+    assert reset_limiter.hits == []
+    assert _store_calls(repo) == []
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_broken_rule_not_counted(
+    service: UserService, repo: FakeRepo, reset_limiter: FakeLimiter
+) -> None:
+    with pytest.raises(UserCreateRefusedError) as info:
+        service.reset_password("U2", SHORT_PASSWORD)
+    assert str(info.value) == PASSWORD_RULE
+    assert reset_limiter.hits == []
+    assert _store_calls(repo) == []
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_throttled_no_store_call(
+    service: UserService, repo: FakeRepo, reset_limiter: FakeLimiter
+) -> None:
+    reset_limiter.allow = False
+    with pytest.raises(UserCreateThrottledError):
+        service.reset_password("U2", NEW_PASSWORD)
+    assert reset_limiter.hits == ["A1"]
+    assert _store_calls(repo) == []
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_redis_error_propagates(
+    service: UserService, repo: FakeRepo, reset_limiter: FakeLimiter
+) -> None:
+    reset_limiter.allow = RedisError("down")
+    with pytest.raises(RedisError):
+        service.reset_password("U2", NEW_PASSWORD)
+    assert _store_calls(repo) == []
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_call_order(repo: FakeRepo) -> None:
+    service, _, _ = _reset_service(repo)
+    service.reset_password("U2", NEW_PASSWORD)
+    assert [name for name, _ in repo.calls] == ["find_active_admin", "hit", "reset_password"]
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_store_gets_bcrypt_hash(service: UserService, repo: FakeRepo) -> None:
+    service.reset_password("U2", NEW_PASSWORD)
+    password_hash = repo.writes[0][1]["password_hash"]
+    assert password_hash != NEW_PASSWORD
+    assert password_hash.startswith("$2")
+    assert check_password(NEW_PASSWORD, password_hash)
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_other_admin_passes_actor_id(service: UserService, repo: FakeRepo) -> None:
+    service.reset_password("U7", NEW_PASSWORD)
+    (_, args) = repo.writes[0]
+    assert (args["user_id"], args["actor_id"]) == ("U7", "A1")
+
+
+@pytest.mark.parametrize("tenant", [None, ""])
+def test_reset_no_tenant(service: UserService, repo: FakeRepo, tenant: str | None) -> None:
+    with (
+        tenant_context(tenant),
+        principal_context(RequestPrincipal("a@x.pl", "admin")),
+        pytest.raises(PrincipalRequiredError),
+    ):
+        service.reset_password("U2", NEW_PASSWORD)
+    assert repo.calls == []
+
+
+def test_reset_non_admin(service: UserService, repo: FakeRepo) -> None:
+    with (
+        tenant_context(TENANT),
+        principal_context(RequestPrincipal("a@x.pl", "user")),
+        pytest.raises(PrincipalRequiredError),
+    ):
+        service.reset_password("U2", NEW_PASSWORD)
+    assert _store_calls(repo) == []
+
+
+@pytest.mark.parametrize("error", [UserNotFoundError, SelfPasswordResetError])
+@pytest.mark.usefixtures("as_admin")
+def test_reset_store_errors_propagate(
+    service: UserService, repo: FakeRepo, error: type[Exception]
+) -> None:
+    repo.reset_result = error("x")
+    with pytest.raises(error):
+        service.reset_password("U2", NEW_PASSWORD)
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_reset_audit_has_action_and_changed(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    repo.reset_result = False
+    service.reset_password("U2", NEW_PASSWORD)
+    assert _with_action(caplog.records, "reset_password") == [
+        {"actor_id": "A1", "target_id": "U2", "action": "reset_password", "changed": False}
+    ]
+    assert not [r for r in caplog.records if "role" in r.__dict__]
+
+
+@pytest.mark.parametrize(
+    ("exc_type", "target", "password"),
+    [
+        (SelfPasswordResetError, "A1", NEW_PASSWORD),
+        (UserCreateRefusedError, "U2", SHORT_PASSWORD),
+    ],
+)
+@pytest.mark.usefixtures("as_admin")
+def test_reset_logs_no_secret(
+    service: UserService,
+    repo: FakeRepo,
+    reset_limiter: FakeLimiter,
+    caplog: pytest.LogCaptureFixture,
+    exc_type: type[Exception],
+    target: str,
+    password: str,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    service.reset_password("U2", NEW_PASSWORD)
+    with pytest.raises(exc_type):
+        service.reset_password(target, password)
+    reset_limiter.allow = False
+    with pytest.raises(UserCreateThrottledError):
+        service.reset_password("U2", NEW_PASSWORD)
+    reset_limiter.allow = RedisError("down")
+    with pytest.raises(RedisError):
+        service.reset_password("U2", NEW_PASSWORD)
+    reset_limiter.allow = True
+    repo.reset_result = UserNotFoundError("x")
+    with pytest.raises(UserNotFoundError):
+        service.reset_password("U2", NEW_PASSWORD)
+    hashes = [a["password_hash"] for _, a in repo.calls if "password_hash" in a]
+    assert hashes
+    secrets = (NEW_PASSWORD, SHORT_PASSWORD, *hashes)
+    for record in caplog.records:
+        texts = [record.getMessage(), *(str(v) for v in record.__dict__.values())]
+        assert not any(s in t for s in secrets for t in texts)
+    refused = [r.__dict__["error"] for r in caplog.records if r.levelno == logging.WARNING]
+    assert refused == [exc_type.__name__, "UserCreateThrottledError", "UserNotFoundError"]

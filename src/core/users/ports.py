@@ -85,9 +85,32 @@ class UserRepository(Protocol):
         """
         ...
 
+    def reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -> bool:
+        """Set a new password hash for a user; ``True`` if the hash changed.
+
+        Raises, in check order:
+            PrincipalRequiredError: no tenant is set (before any SQL).
+            UserNotFoundError: the id is missing or in another tenant.
+            SelfPasswordResetError: ``user_id == actor_id``.
+            PrincipalRequiredError: the actor is not an active admin of the tenant.
+        The target may be inactive or an admin. An equal hash returns ``False``.
+        """
+        ...
+
 
 class CreateRateLimiter(Protocol):
     """Counts user-create attempts per acting admin."""
+
+    def hit(self, actor_id: str) -> bool:
+        """Count one attempt of *actor_id*; return ``False`` when the count is above the limit.
+
+        May raise ``RedisError`` (the limiter store is unreachable).
+        """
+        ...
+
+
+class ResetRateLimiter(Protocol):
+    """Counts password-reset attempts per acting admin."""
 
     def hit(self, actor_id: str) -> bool:
         """Count one attempt of *actor_id*; return ``False`` when the count is above the limit.

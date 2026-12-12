@@ -21,6 +21,7 @@ from core.security.emails import normalise_email
 from core.users.errors import (
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
     UserNotFoundError,
@@ -155,6 +156,21 @@ def _set_active(session: Session, user_id: str, tenant: str, active: bool) -> bo
         update(User)
         .where(User.id == user_id, User.tenant_id == tenant, User.is_active != active)
         .values(is_active=active)
+        .returning(User.id)
+        .execution_options(synchronize_session=False)
+    )
+    return session.execute(stmt).scalar_one_or_none() is not None
+
+
+def _set_password_hash(session: Session, user_id: str, tenant: str, password_hash: str) -> bool:
+    """Set ``password_hash`` where it differs; True when one row changed.
+
+    The trigger bumps ``session_version`` on a changed row. The target may be inactive.
+    """
+    stmt = (
+        update(User)
+        .where(User.id == user_id, User.tenant_id == tenant, User.password_hash != password_hash)
+        .values(password_hash=password_hash)
         .returning(User.id)
         .execution_options(synchronize_session=False)
     )
@@ -393,6 +409,38 @@ class UserStoreMixin:
                     tenant=tenant,
                     actor_id=actor_id,
                     action="activate_user",
+                    target_id=user_id,
+                )
+            return changed
+
+    def reset_password(
+        self: _StoreHost, user_id: str, password_hash: str, *, actor_id: str
+    ) -> bool:
+        """Replace the password hash of *user_id* in the current tenant in one transaction.
+
+        Check order: ``PrincipalRequiredError`` with no tenant (before any SQL),
+        ``UserNotFoundError`` for a missing or foreign id, ``SelfPasswordResetError``
+        when ``user_id == actor_id``, ``PrincipalRequiredError`` when the actor is not an
+        active admin of the tenant (actor and target locked ``FOR UPDATE`` in one
+        statement ordered by id). The target may be inactive or an admin. Returns
+        ``True`` when the hash changed and ``False`` for the same hash. A changed row
+        appends a ``reset_password`` audit row (no secret) in the same transaction.
+        Rolls back on every error.
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        with Session(self._engine) as session, session.begin():
+            _read_target_role(session, user_id, tenant)
+            if user_id == actor_id:
+                raise SelfPasswordResetError("You cannot reset your own password.")
+            _lock_actor_and_target(session, user_id, actor_id, tenant)
+            changed = _set_password_hash(session, user_id, tenant, password_hash)
+            if changed:
+                _record_action(
+                    session,
+                    tenant=tenant,
+                    actor_id=actor_id,
+                    action="reset_password",
                     target_id=user_id,
                 )
             return changed

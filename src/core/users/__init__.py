@@ -6,13 +6,20 @@ Imports only ``core.security`` and own modules. No ``plugins.*``, no ``streamlit
 from .errors import (
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
 )
-from .ports import CreateRateLimiter, UserRecord, UserRepository
-from .rules import MAX_EMAIL_CHARS, MAX_NAME_CHARS, PASSWORD_RULE, create_input_problems
+from .ports import CreateRateLimiter, ResetRateLimiter, UserRecord, UserRepository
+from .rules import (
+    MAX_EMAIL_CHARS,
+    MAX_NAME_CHARS,
+    PASSWORD_RULE,
+    create_input_problems,
+    password_problems,
+)
 from .service import UserService
 
 __all__ = [
@@ -21,7 +28,9 @@ __all__ = [
     "PASSWORD_RULE",
     "CreateRateLimiter",
     "LastAdminError",
+    "ResetRateLimiter",
     "SelfDeactivationError",
+    "SelfPasswordResetError",
     "SelfRoleChangeError",
     "UserCreateRefusedError",
     "UserCreateThrottledError",
@@ -30,4 +39,5 @@ __all__ = [
     "UserRepository",
     "UserService",
     "create_input_problems",
+    "password_problems",
 ]

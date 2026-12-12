@@ -28,8 +28,14 @@ def limiter(repo: FakeRepo) -> FakeLimiter:
 
 
 @pytest.fixture
-def service(repo: FakeRepo, limiter: FakeLimiter) -> UserService:
-    return UserService(repo, limiter)
+def reset_limiter() -> FakeLimiter:
+    """Separate limiter for the reset throttle."""
+    return FakeLimiter()
+
+
+@pytest.fixture
+def service(repo: FakeRepo, limiter: FakeLimiter, reset_limiter: FakeLimiter) -> UserService:
+    return UserService(repo, limiter, reset_limiter)
 
 
 @pytest.fixture

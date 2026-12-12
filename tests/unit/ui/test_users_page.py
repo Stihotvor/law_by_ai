@@ -20,6 +20,7 @@ import pytest
 import streamlit as st
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import OperationalError
+from streamlit.proto.TextInput_pb2 import TextInput as TextInputProto
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
@@ -30,8 +31,10 @@ from core.users import (
     PASSWORD_RULE,
     LastAdminError,
     SelfDeactivationError,
+    SelfPasswordResetError,
     SelfRoleChangeError,
     UserCreateRefusedError,
+    UserCreateThrottledError,
     UserNotFoundError,
     UserRecord,
 )
@@ -53,6 +56,8 @@ EMAIL_RULE = "email must hold one @ and at most 256 characters"
 NAME_RULE = "name must hold at most 256 characters"
 ROLE_RULE = "role is not valid"
 CONFIRM_KEY = "users_pending_action"
+RESET_KEY = "users_reset_cred"
+RESET_DONE = "Password reset. The user must log in again with the new password."
 
 
 def _record(uid: str, email: str, role: str = "user", *, active: bool = True) -> UserRecord:
@@ -76,16 +81,20 @@ class FakeService:
     refuse_create: bool = False
     deactivate_error: Exception | None = None
     set_role_error: Exception | None = None
+    reset_error: Exception | None = None
+    resets: list[tuple[str, str]] = field(default_factory=list)
     activated: list[str] = field(default_factory=list)
     role_calls: list[tuple[str, str]] = field(default_factory=list)
     created: list[tuple[str, str, str, str]] = field(default_factory=list)
     deactivated: list[str] = field(default_factory=list)
     repos: list[object] = field(default_factory=list)
     limiters: list[object] = field(default_factory=list)
+    reset_limiters: list[object] = field(default_factory=list)
 
-    def __call__(self, repo: object, limiter: object) -> FakeService:
+    def __call__(self, repo: object, limiter: object, reset_limiter: object) -> FakeService:
         self.repos.append(repo)
         self.limiters.append(limiter)
+        self.reset_limiters.append(reset_limiter)
         return self
 
     def list_users(self) -> list[Any]:
@@ -110,6 +119,11 @@ class FakeService:
     def activate_user(self, user_id: str) -> bool:
         self.activated.append(user_id)
         return True
+
+    def reset_password(self, user_id: str, password: str) -> None:
+        self.resets.append((user_id, password))
+        if self.reset_error is not None:
+            raise self.reset_error
 
     def set_role(self, user_id: str, role: str) -> bool:
         self.role_calls.append((user_id, role))
@@ -487,6 +501,23 @@ def test_page_rejected_input_makes_no_service_call_and_no_limiter_hit(
     assert limiter.mock_calls == []
 
 
+def test_service_gets_two_throttles(service: FakeService, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One throttle per prefix, both with the create limit values."""
+    monkeypatch.setenv("USER_CREATE_MAX", "7")
+    monkeypatch.setenv("USER_CREATE_WINDOW_SECONDS", "120")
+    built: list[tuple[Any, ...]] = []
+
+    def build(*args: Any) -> object:
+        built.append(args[1:])
+        return object()
+
+    with patch("core.security.actor_throttle.ActorThrottle", build):
+        _page()
+    assert built == [(7, 120, "user:create:"), (7, 120, "user:reset:")]
+    assert len(service.reset_limiters) == 1
+    assert service.reset_limiters[0] is not service.limiters[0]
+
+
 def test_create_db_error_shows_generic_message_without_raw_text(service: FakeService) -> None:
     service.create_error = OperationalError(
         "INSERT INTO users (password_hash) VALUES (%(h)s)", {"h": HASH}, Exception("boom")
@@ -853,3 +884,224 @@ def test_confirm_role_change_shows_new_role_in_same_rerun(service: FakeService) 
     row = _texts(at)[_texts(at).index("bob@x.com") :][:3]
     assert row[2] == "admin"
     assert at.button(key="setrole_u-2_user").label == "Make user"
+
+
+# --- reset password -------------------------------------------------------------
+
+NEW_PW = "brand-new-password-9"
+SHORT_PW = "x" * (MIN_PASSWORD_CHARS - 1)
+RESET_MESSAGES = {
+    "own": "You cannot reset your own password here.",
+    "throttle": "Too many password resets in a short time. Try again later.",
+    "rule": "The new password does not meet the rules.",
+    "redis": "Password reset unavailable. Try again later.",
+}
+
+
+def _open_reset(at: AppTest, user_id: str = "u-2") -> AppTest:
+    at.button(key=f"reset_password_{user_id}").click()
+    return at.run()
+
+
+def _confirm_reset(at: AppTest, password: str = NEW_PW, user_id: str = "u-2") -> AppTest:
+    at.text_input(key=RESET_KEY).input(password)
+    at.button(key=f"confirm_reset_password_{user_id}").click()
+    return at.run()
+
+
+def _reset(service: FakeService, password: str = NEW_PW) -> AppTest:
+    return _confirm_reset(_open_reset(_page()), password)
+
+
+def _state_values(at: AppTest) -> list[Any]:
+    return [at.session_state[k] for k in at.session_state]
+
+
+def _assert_cleared(at: AppTest, password: str = NEW_PW) -> None:
+    assert at.session_state[RESET_KEY] == ""
+    assert password not in _state_values(at)
+    assert password not in _all_text(at)
+
+
+def test_row_layout_own_row(service: FakeService) -> None:
+    at = _page()
+    assert "you" in _texts(at)
+    keys = _buttons(at)
+    assert not {k for k in keys if k.endswith("_u-1") or "_u-1_" in k}
+
+
+def test_row_layout_active_other(service: FakeService) -> None:
+    keys = _buttons(_page())
+    assert keys["deactivate_u-2"] == "Deactivate"
+    assert keys["setrole_u-2_admin"] == "Make admin"
+    assert keys["reset_password_u-2"] == "Reset password"  # noqa: S105 (button label)
+
+
+def test_row_layout_inactive_other(service: FakeService) -> None:
+    keys = _buttons(_page())
+    assert keys["activate_u-3"] == "Activate"
+    assert keys["reset_password_u-3"] == "Reset password"  # noqa: S105 (button label)
+    assert not {k for k in keys if k.endswith("u-3") or "_u-3_" in k} - {
+        "activate_u-3",
+        "reset_password_u-3",
+    }
+
+
+def test_click_opens_form(service: FakeService) -> None:
+    at = _open_reset(_page())
+    assert at.session_state[CONFIRM_KEY] == ("reset_password", "u-2", "")
+    assert "Set a new password for bob@x.com." in _texts(at)
+    assert at.text_input(key=RESET_KEY).label == "New password"
+    assert at.text_input(key=RESET_KEY).proto.type == TextInputProto.PASSWORD
+    assert at.button(key="confirm_reset_password_u-2").label == "Confirm"
+    assert at.button(key="cancel_reset_password_u-2").label == "Cancel"
+    assert service.resets == []
+
+
+def test_reset_form_opens_on_inactive_row(service: FakeService) -> None:
+    at = _open_reset(_page(), "u-3")
+    assert at.session_state[CONFIRM_KEY] == ("reset_password", "u-3", "")
+    assert "Set a new password for gone@x.com." in _texts(at)
+    assert at.button(key="confirm_reset_password_u-3").label == "Confirm"
+
+
+def test_confirm_resets_once_and_clears(
+    service: FakeService, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    at = _reset(service)
+    assert NEW_PW not in caplog.text
+    assert not at.exception
+    assert service.resets == [("u-2", NEW_PW)]
+    assert [s.value for s in at.success] == [RESET_DONE]
+    assert CONFIRM_KEY not in at.session_state
+    _assert_cleared(at)
+
+
+def test_cancel_changes_nothing(service: FakeService) -> None:
+    at = _open_reset(_page())
+    at.text_input(key=RESET_KEY).input(NEW_PW)
+    at.button(key="cancel_reset_password_u-2").click()
+    at = at.run()
+    assert service.resets == []
+    assert CONFIRM_KEY not in at.session_state
+    _assert_cleared(at)
+
+
+def test_rerun_after_success_does_not_repeat_reset(service: FakeService) -> None:
+    """QA-048: a rerun without a click leaves the one reset as it was."""
+    at = _reset(service)
+    assert service.resets == [("u-2", NEW_PW)]
+
+    at = at.run()
+
+    assert not at.exception
+    assert service.resets == [("u-2", NEW_PW)]
+
+
+def test_empty_password_refused_by_rule(service: FakeService) -> None:
+    """QA-049: an empty field shows the rule text, calls nothing, and stays empty."""
+    at = _reset(service, "")
+    assert service.resets == []
+    assert [e.value for e in at.error] == [f"- {PASSWORD_RULE}"]
+    assert at.session_state[CONFIRM_KEY] == ("reset_password", "u-2", "")
+    assert at.text_input(key=RESET_KEY).value == ""
+
+
+def test_cred_cleared_after_success(service: FakeService) -> None:
+    _assert_cleared(_reset(service))
+
+
+def test_cred_cleared_after_rule_refusal(service: FakeService) -> None:
+    _assert_cleared(_reset(service, SHORT_PW), SHORT_PW)
+
+
+def test_cred_cleared_after_throttle_refusal(service: FakeService) -> None:
+    service.reset_error = UserCreateThrottledError("limit")
+    _assert_cleared(_reset(service))
+
+
+def test_cred_cleared_after_not_found(service: FakeService) -> None:
+    service.reset_error = UserNotFoundError("u-2")
+    _assert_cleared(_reset(service))
+
+
+def test_rule_refusal_keeps_form_open(service: FakeService) -> None:
+    at = _reset(service, SHORT_PW)
+    assert service.resets == []
+    assert [e.value for e in at.error] == [f"- {PASSWORD_RULE}"]
+    assert at.session_state[CONFIRM_KEY] == ("reset_password", "u-2", "")
+    field_ = at.text_input(key=RESET_KEY)
+    assert field_.label == "New password"
+    assert field_.value == ""
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (SelfPasswordResetError("u-2"), RESET_MESSAGES["own"]),
+        (UserCreateThrottledError("limit"), RESET_MESSAGES["throttle"]),
+        (UserCreateRefusedError("rule"), RESET_MESSAGES["rule"]),
+        (RedisConnectionError("valkey down"), RESET_MESSAGES["redis"]),
+        (UserNotFoundError("u-2"), "User not found."),
+        (PrincipalRequiredError("no admin"), ADMIN_REQUIRED),
+        (RuntimeError(f"bug {HASH}"), DB_ERROR),
+    ],
+)
+def test_messages_per_error(service: FakeService, error: Exception, message: str) -> None:
+    service.reset_error = error
+    at = _reset(service)
+    assert [e.value for e in at.error] == [message]
+    text = _all_text(at)
+    assert NEW_PW not in text
+    assert HASH not in text
+
+
+def test_redis_subclass_reset_vs_create(service: FakeService) -> None:
+    service.reset_error = RedisConnectionError("x")
+    service.create_error = RedisConnectionError("x")
+    assert [e.value for e in _reset(service).error] == [RESET_MESSAGES["redis"]]
+    create = _create(_page())
+    assert [e.value for e in create.error] == ["User creation unavailable. Try again later."]
+
+
+def test_per_action_map_wins(service: FakeService) -> None:
+    service.reset_error = UserCreateRefusedError("rule")
+    service.create_error = UserCreateRefusedError("dup")
+    assert [e.value for e in _reset(service).error] == [RESET_MESSAGES["rule"]]
+    assert [e.value for e in _create(_page()).error] == ["Cannot create this user."]
+
+
+def test_redis_log_names_action(service: FakeService, caplog: pytest.LogCaptureFixture) -> None:
+    service.reset_error = RedisConnectionError("x")
+    service.create_error = RedisConnectionError("x")
+    _reset(service)
+    _create(_page())
+    logged = [r.getMessage() for r in caplog.records]
+    assert "user reset throttle unavailable: ConnectionError" in logged
+    assert "user create throttle unavailable: ConnectionError" in logged
+    assert NEW_PW not in caplog.text
+
+
+def test_rule_refusal_logs_reset_label(
+    service: FakeService, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    _reset(service, SHORT_PW)
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "user reset refused by page check: 1 problems" in logged
+    assert SHORT_PW not in logged
+
+
+@pytest.mark.parametrize(
+    ("target", "kept"), [("u-3", True), ("u-2", True), ("u-missing", False), ("u-1", False)]
+)
+def test_stale_pending_reset(service: FakeService, target: str, kept: bool) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = ("reset_password", target, "")
+    at = at.run()
+    assert (CONFIRM_KEY in at.session_state) is kept
+    assert not at.error
+    assert not at.success
+    assert service.resets == []

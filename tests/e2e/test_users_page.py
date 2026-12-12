@@ -8,7 +8,7 @@ import pytest
 
 from core.security import tenant_context
 
-from .helpers import login, wait_idle
+from .helpers import WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -19,6 +19,8 @@ CLIPPED_JS = (
     "el => { const t = el.querySelector('p') ?? el; return t.scrollWidth > t.clientWidth; }"
 )
 REASON = "email must hold one @"
+WIDE = {"width": 1280, "height": 800}
+RESET_DONE = "Password reset. The user must log in again with the new password."
 
 
 def _open_users(page: Any, creds: Creds) -> None:
@@ -96,3 +98,52 @@ def test_users_page_activate_and_role_change(
     wait_idle(page, page.get_by_text(f"Make {other} an admin?"))
     page.get_by_role("button", name="Confirm", exact=True).click()
     wait_idle(page, page.get_by_text("Role changed."))
+
+
+def _try_login(browser: Any, args: dict[str, Any], email: str, password: str) -> bool:
+    """Log in on a fresh browser context; True when the home heading shows."""
+    context = browser.new_context(**args)
+    try:
+        page = context.new_page()
+        page.goto("/")
+        page.get_by_label("Email", exact=True).fill(email)
+        page.get_by_label("Password", exact=True).fill(password)
+        page.get_by_role("button", name="Log in", exact=True).click()
+        home = page.get_by_role("heading", name="Law by AI")
+        failed = page.get_by_text("Invalid email or password.")
+        home.or_(failed).first.wait_for(state="visible", timeout=WAIT_MS)
+        return home.count() > 0
+    finally:
+        context.close()
+
+
+def test_reset_password_flow(
+    page: Any,
+    browser: Any,
+    browser_context_args: dict[str, Any],
+    admin_credentials: Creds,
+    make_user: MakeUser,
+) -> None:
+    other, old_password = make_user("user")
+    _open_users(page, admin_credentials)
+    button = _row(page, other).get_by_role("button", name="Reset password", exact=True)
+    button.wait_for(state="visible")
+    assert not _clipped(button)
+    page.set_viewport_size(NARROW)
+    assert not _clipped(button)
+    page.set_viewport_size(WIDE)
+
+    button.click()
+    wait_idle(page, page.get_by_text(f"Set a new password for {other}."))
+    new_password = f"pw-{uuid4().hex}"
+    page.get_by_label("New password", exact=True).fill(new_password)
+    page.get_by_role("button", name="Confirm", exact=True).click()
+    wait_idle(page, page.get_by_text(RESET_DONE))
+    assert page.get_by_label("New password", exact=True).count() == 0
+
+    _row(page, other).get_by_role("button", name="Reset password", exact=True).click()
+    wait_idle(page, page.get_by_label("New password", exact=True))
+    assert page.get_by_label("New password", exact=True).input_value() == ""
+
+    assert _try_login(browser, browser_context_args, other, new_password)
+    assert not _try_login(browser, browser_context_args, other, old_password)
