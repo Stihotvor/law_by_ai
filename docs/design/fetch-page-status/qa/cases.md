@@ -110,7 +110,7 @@
 - Type: edge
 - Given a task returned status archived
 - When the page shows the task status
-- Then the page shows "Result: archived"
+- Then the page shows "Fetch finished." and not the status string
 
 ### QA-017 Source URL shown as plain text
 - Covers: Rule 4, Security

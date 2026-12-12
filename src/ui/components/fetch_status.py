@@ -61,4 +61,4 @@ def result_text(payload: Mapping[str, object]) -> tuple[str, bool]:
         document_id = _field(payload, "document_id")
         source_url = _field(payload, "source_url")
         return f"Saved. Document id: {document_id}. Source: {source_url}.", False
-    return f"Result: {_field(payload, 'status')}", False
+    return "Fetch finished.", False

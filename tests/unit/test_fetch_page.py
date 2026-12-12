@@ -406,3 +406,118 @@ def test_submit_queue_outage_with_old_task_shows_one_error(send_task: MagicMock)
         at = _submit(at, EID)
     assert [e.value for e in at.error] == [OUTAGE]
     assert at.session_state["fetch_task_id"] == "task-1"
+
+
+URL_MD = "https://example.org/a_b_c_*x*"
+
+
+def test_source_url_with_markdown_characters_is_plain_text() -> None:
+    """QA-017."""
+    at = _status_page(10)
+    with _async_result("SUCCESS", {**SAVED, "source_url": URL_MD}):
+        at.run()
+    assert f"Saved. Document id: 7. Source: {URL_MD}." in [t.value for t in at.text]
+    assert all(URL_MD not in str(m.value) and "a_b_c" not in str(m.value) for m in at.markdown)
+    assert all("a_b_c" not in str(e.value) for e in [*at.info, *at.error])
+
+
+@pytest.mark.parametrize("state", ["PENDING", "SUCCESS"])
+def test_no_retry_button_on_pending_and_success(state: str) -> None:
+    """QA-032, QA-033."""
+    at = _retry_page()
+    with _async_result(state, SAVED if state == "SUCCESS" else None):
+        at.run()
+    assert _retry_buttons(at) == []
+
+
+def test_new_submit_replaces_session_data_and_retry_uses_it(send_task: MagicMock) -> None:
+    """QA-030."""
+    send_task.return_value.id = "task-2"
+    at = _retry_page()
+    with _async_result("FAILURE", _failure_exc("FetchTransportError")):
+        at.run()
+        at = _submit(at, "DU/2021/5")
+        send_task.assert_called_once_with(FETCH_DOCUMENT, args=[S, "DU/2021/5"])
+        assert at.session_state["fetch_task_id"] == "task-2"
+        assert at.session_state["fetch_external_id"] == "DU/2021/5"
+        send_task.reset_mock()
+        send_task.return_value.id = "task-3"
+        _retry_buttons(at)[0].click()
+        at.run()
+    send_task.assert_called_once_with(FETCH_DOCUMENT, args=[S, "DU/2021/5"])
+
+
+def test_two_fast_retry_clicks_queue_once(send_task: MagicMock) -> None:
+    """QA-037."""
+    send_task.return_value.id = "task-2"
+    at = _retry_page()
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        _two_tasks(mock)
+        at.run()
+        button = _retry_buttons(at)[0]
+        button.click()
+        button.click()
+        at.run()
+    send_task.assert_called_once_with(FETCH_DOCUMENT, args=[S, EXT_ID])
+    assert _retry_buttons(at) == []
+    assert "Queued." in [i.value for i in at.info]
+
+
+def test_retry_click_forces_full_app_rerun(send_task: MagicMock) -> None:
+    """Dropping st.rerun(scope="app") from Retry must fail a test."""
+    send_task.return_value.id = "task-2"
+    at = _retry_page()
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        _two_tasks(mock)
+        at.run()
+        with patch("streamlit.rerun") as rerun:
+            _retry_buttons(at)[0].click()
+            at.run()
+    rerun.assert_called_with(scope="app")
+    assert any(c.kwargs == {"scope": "app"} for c in rerun.call_args_list)
+
+
+def test_missing_start_time_counts_as_zero_seconds() -> None:
+    """QA-043."""
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin"}
+    at.session_state["fetch_task_id"] = "task-1"
+    with _async_result("PENDING"):
+        at.run()
+    assert [i.value for i in at.info] == ["Queued."]
+    assert "fetch_poll_stopped" not in at.session_state
+    assert time.monotonic() - at.session_state["fetch_started_at"] < 5
+
+
+def test_started_state_at_60_seconds_shows_state_only_and_keeps_polling() -> None:
+    """QA-046."""
+    at = _status_page(60)
+    with _async_result("STARTED") as mock:
+        at.run()
+    assert "STARTED" in _text(at)
+    assert len(at.info) == 0
+    assert len(at.error) == 0
+    assert at.session_state["fetch_poll_stopped"] is False
+    assert mock.call_count == 1
+
+
+def test_started_state_stops_once_at_125_seconds() -> None:
+    """QA-046: after 120 s the poll stops with one extra run, then no more."""
+    at = _status_page(125)
+    with _async_result("STARTED") as mock:
+        at.run()
+        assert mock.call_count == 2
+        assert at.session_state["fetch_poll_stopped"] is True
+        at.run()
+        assert mock.call_count == 3
+
+
+def test_outage_keeps_polling_until_120_seconds() -> None:
+    """QA-041, QA-042: an outage alone never stops polling before 120 s."""
+    at = _status_page(119)
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        type(mock.return_value).state = PropertyMock(side_effect=RedisConnectionError("down"))
+        at.run()
+    assert [e.value for e in at.error] == ["Task status is not available. Try again later."]
+    assert at.session_state["fetch_poll_stopped"] is False
+    assert mock.call_count == 1

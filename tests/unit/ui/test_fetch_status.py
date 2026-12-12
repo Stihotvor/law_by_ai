@@ -94,7 +94,7 @@ def test_result_text_unsupported() -> None:
 
 
 def test_result_text_unknown() -> None:
-    assert result_text({"status": "weird"}) == ("Result: weird", False)
+    assert result_text({"status": "weird"}) == ("Fetch finished.", False)
 
 
 def test_result_text_missing_fields() -> None:
@@ -102,4 +102,4 @@ def test_result_text_missing_fields() -> None:
         "Saved. Document id: (not given). Source: (not given).",
         False,
     )
-    assert result_text({}) == ("Result: (not given)", False)
+    assert result_text({}) == ("Fetch finished.", False)
