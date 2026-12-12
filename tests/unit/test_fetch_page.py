@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -56,8 +57,43 @@ def _submit(at: AppTest, external_id: str) -> AppTest:
     return at.run()
 
 
-def _text(at: AppTest) -> str:
-    return " ".join(str(m.value) for m in [*at.markdown, *at.info, *at.success, *at.code])
+def _screen(at: AppTest) -> str:
+    elements = [
+        *at.markdown,
+        *at.text,
+        *at.code,
+        *at.info,
+        *at.success,
+        *at.warning,
+        *at.error,
+        *at.caption,
+    ]
+    return " ".join([*(str(e.value) for e in elements), *(b.label for b in at.button)])
+
+
+_text = _screen
+SAVED = {"status": "saved", "document_id": 7, "source_url": "https://example.org/a"}
+SAVED_TEXT = "Saved. Document id: 7. Source: https://example.org/a."
+S, EXT_ID = "sejm_eli", "DU/2020/1"
+OUTAGE = "Task queue is not available. Try again later."
+NO_RESULT = "No result yet. The task may have expired. Press Refresh status or fetch again."
+
+
+def _status_page(started_ago: float, stopped: bool = False) -> AppTest:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin"}
+    at.session_state["fetch_task_id"] = "task-1"
+    at.session_state["fetch_started_at"] = time.monotonic() - started_ago
+    at.session_state["fetch_poll_stopped"] = stopped
+    return at
+
+
+def _failure_exc(name: str, message: str = "http://internal-host/x") -> Exception:
+    return type(name, (Exception,), {})(message)
+
+
+def _retry_buttons(at: AppTest) -> list[Any]:
+    return [b for b in at.button if b.label == "Retry"]
 
 
 def test_admin_submit_sends_task_with_source_and_id(
@@ -112,6 +148,7 @@ def test_backend_down_on_status_shows_error_and_keeps_refresh(send_task: MagicMo
     assert [e.value for e in at.error] == ["Task status is not available. Try again later."]
     assert "task-1" in _text(at)
     assert any(b.label == "Refresh status" for b in at.button)
+    assert at.session_state["fetch_poll_stopped"] is False
 
 
 def test_page_does_not_import_task_module() -> None:
@@ -142,8 +179,8 @@ def test_non_admin_has_no_submit_button(send_task: MagicMock, role: str | None) 
     ("state", "result", "expected"),
     [
         ("PENDING", None, "PENDING"),
-        ("SUCCESS", {"status": "saved"}, "saved"),
-        ("SUCCESS", {"status": "skipped"}, "skipped"),
+        ("SUCCESS", SAVED, SAVED_TEXT),
+        ("SUCCESS", {"status": "skipped"}, "An admin rejected this document before."),
     ],
 )
 def test_status_shows_task_state_and_result_status(
@@ -155,6 +192,7 @@ def test_status_shows_task_state_and_result_status(
         mock.return_value.get.assert_not_called()
         assert "task-1" in _text(at)
         assert expected in _text(at)
+        assert "PENDING" not in state or "Queued." in [i.value for i in at.info]
 
 
 def test_invalid_result_shows_one_error(send_task: MagicMock) -> None:
@@ -174,9 +212,197 @@ def test_refresh_status_shows_new_state(send_task: MagicMock) -> None:
         at = _submit(_page("admin"), EID)
         assert "PENDING" in _text(at)
         mock.return_value.state = "SUCCESS"
-        mock.return_value.result = {"status": "saved"}
+        mock.return_value.result = SAVED
         refresh = next(b for b in at.button if b.label == "Refresh status")
         at = refresh.click().run()
         assert "SUCCESS" in _text(at)
-        assert "saved" in _text(at)
+        assert SAVED_TEXT in [t.value for t in at.text]
         mock.return_value.get.assert_not_called()
+
+
+_CLASSES = [
+    ("DocumentNotFoundError", "The source has no such document."),
+    ("FetchTransportError", "The source is not reachable."),
+    ("RedirectNotAllowedError", "The source is not reachable."),
+    ("ResponseTooLargeError", "The document is too large."),
+    ("PayloadError", "The source sent data we cannot read."),
+    ("SourceConfigError", "The source is not configured."),
+]
+
+
+@pytest.mark.parametrize(("name", "text"), _CLASSES)
+def test_failure_shows_mapped_text_and_retry(name: str, text: str) -> None:
+    at = _status_page(10)
+    at.session_state["fetch_source"] = S
+    at.session_state["fetch_external_id"] = EXT_ID
+    with _async_result("FAILURE", _failure_exc(name)):
+        at.run()
+    assert [e.value for e in at.error] == [text]
+    assert len(_retry_buttons(at)) == 1
+    assert "internal-host" not in _screen(at)
+    assert not at.exception
+
+
+def test_failure_without_source_keys_hides_retry() -> None:
+    at = _status_page(10)
+    with _async_result("FAILURE", _failure_exc("FetchTransportError")):
+        at.run()
+    assert [e.value for e in at.error] == ["The source is not reachable."]
+    assert _retry_buttons(at) == []
+    assert at.session_state["fetch_poll_stopped"] is True
+
+
+def test_revoked_shows_fetch_failed_without_retry() -> None:
+    at = _status_page(10)
+    at.session_state["fetch_source"] = S
+    at.session_state["fetch_external_id"] = EXT_ID
+    with _async_result("REVOKED"):
+        at.run()
+    assert [e.value for e in at.error] == ["Fetch failed."]
+    assert _retry_buttons(at) == []
+    assert at.session_state["fetch_poll_stopped"] is True
+
+
+def test_skipped_text() -> None:
+    at = _status_page(10)
+    with _async_result("SUCCESS", {"status": "skipped"}):
+        at.run()
+    assert "An admin rejected this document before. It was not fetched again." in [
+        t.value for t in at.text
+    ]
+
+
+def test_saved_text_shows_document_id() -> None:
+    at = _status_page(10)
+    with _async_result("SUCCESS", SAVED):
+        at.run()
+    assert SAVED_TEXT in [t.value for t in at.text]
+    assert all("https://example.org/a" not in str(m.value) for m in at.markdown)
+    assert at.session_state["fetch_poll_stopped"] is True
+
+
+def test_saved_text_missing_fields() -> None:
+    at = _status_page(10)
+    with _async_result("SUCCESS", {"status": "saved"}):
+        at.run()
+    assert "Saved. Document id: (not given). Source: (not given)." in [t.value for t in at.text]
+
+
+def test_pending_wait_texts_and_stop_flag() -> None:
+    texts, flags = [], []
+    for ago in (10, 45, 125):
+        at = _status_page(ago)
+        with _async_result("PENDING"):
+            at.run()
+        texts.append([i.value for i in at.info])
+        flags.append(at.session_state["fetch_poll_stopped"])
+    assert [t[0] for t in texts] == [
+        "Queued.",
+        "Waiting for a worker. If this lasts, the task may have expired.",
+        NO_RESULT,
+    ]
+    assert all(len(t) == 1 for t in texts)
+    assert flags == [False, False, True]
+
+
+def test_outage_stops_at_125_seconds() -> None:
+    at = _status_page(125)
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        type(mock.return_value).state = PropertyMock(side_effect=RedisConnectionError("down"))
+        at.run()
+    assert [e.value for e in at.error] == ["Task status is not available. Try again later."]
+    assert at.session_state["fetch_task_id"] == "task-1"
+    assert at.session_state["fetch_poll_stopped"] is True
+    assert mock.call_count == 2
+
+
+def test_retry_state_stops_at_125_seconds() -> None:
+    at = _status_page(125)
+    with _async_result("RETRY") as mock:
+        at.run()
+    assert len(at.error) == 0
+    assert at.session_state["fetch_poll_stopped"] is True
+    assert mock.call_count == 2
+
+
+def test_non_final_state_keeps_polling_before_120_seconds() -> None:
+    at = _status_page(10)
+    with _async_result("RETRY") as mock:
+        at.run()
+    assert at.session_state["fetch_poll_stopped"] is False
+    assert mock.call_count == 1
+
+
+@pytest.mark.parametrize(
+    ("state", "result", "ago"),
+    [("SUCCESS", SAVED, 10), ("FAILURE", Exception("x"), 10), ("PENDING", None, 125)],
+)
+def test_stopped_after_success_and_failure(state: str, result: Any, ago: float) -> None:
+    at = _status_page(ago)
+    with _async_result(state, result) as mock:
+        at.run()
+        assert at.session_state["fetch_poll_stopped"] is True
+        assert mock.call_count == 2
+        at.run()
+        assert mock.call_count == 3
+
+
+def _two_tasks(mock: MagicMock) -> None:
+    failed, queued = MagicMock(), MagicMock()
+    failed.state, failed.result = "FAILURE", _failure_exc("FetchTransportError")
+    queued.state, queued.result = "PENDING", None
+    mock.side_effect = lambda task_id: {"task-1": failed, "task-2": queued}[task_id]
+
+
+def _retry_page() -> AppTest:
+    at = _status_page(10)
+    at.session_state["fetch_source"] = S
+    at.session_state["fetch_external_id"] = EXT_ID
+    return at
+
+
+def test_retry_sends_task_again_with_first_args(send_task: MagicMock) -> None:
+    send_task.return_value.id = "task-2"
+    at = _retry_page()
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        _two_tasks(mock)
+        at.run()
+        _retry_buttons(at)[0].click()
+        at.run()
+    send_task.assert_called_once_with(FETCH_DOCUMENT, args=[S, EXT_ID])
+    assert at.session_state["fetch_task_id"] == "task-2"
+    assert at.session_state["fetch_poll_stopped"] is False
+    assert "Queued." in [i.value for i in at.info]
+
+
+def test_retry_refused_for_user_role(send_task: MagicMock) -> None:
+    at = _retry_page()
+    at.session_state["user"] = {"role": "user"}
+    at.session_state["fetch_retry"] = True
+    at.run()
+    send_task.assert_not_called()
+    assert len(at.warning) == 1
+
+
+def test_retry_queue_outage_keeps_old_task(send_task: MagicMock) -> None:
+    send_task.side_effect = OperationalError("broker down")
+    at = _retry_page()
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        _two_tasks(mock)
+        at.run()
+        _retry_buttons(at)[0].click()
+        at.run()
+    assert [e.value for e in at.error] == [OUTAGE]
+    assert at.session_state["fetch_task_id"] == "task-1"
+    assert "fetch_retry" not in at.session_state
+
+
+def test_submit_queue_outage_with_old_task_shows_one_error(send_task: MagicMock) -> None:
+    send_task.side_effect = OperationalError("broker down")
+    at = _status_page(10)
+    with patch("tasks.celery_app.app.AsyncResult") as mock:
+        _two_tasks(mock)
+        at.run()
+        at = _submit(at, EID)
+    assert [e.value for e in at.error] == [OUTAGE]
+    assert at.session_state["fetch_task_id"] == "task-1"

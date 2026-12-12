@@ -11,3 +11,4 @@ The AFK report stays local and untracked (owner rule).
 | Title on SUCCESS | Task result has no title. Page shows document id and source URL. The owner decision is replaced by the architect in round 2. |
 | Scope extended | At 2026-12-12 20:41 +01:00 the owner extended /sdlc-to-afk to issues 302 and 303 in this session ("apply afk skill to the rest of issues"). Order: 301, 302, 303. The limits of step 1 stay. Each issue gets its own branch, PR and report. |
 | G1 round 2 | Architect BLOCK on one test step, title decided: id and source URL now, follow-up issue for title. Design review no blockers. All fixed, checked by grep. g1-approved written. Open risk: timer stop after run_every goes to None must be checked by hand before merge. |
+| e2e | 13 of 13 passed on the third run. Run 1 failed test_users_page_activate_and_role_change, run 2 failed test_login_sets_cookie. Different tests each time, none touches the Fetch page. Same flaky auth pattern as in earlier tasks. |
