@@ -74,3 +74,22 @@ def test_users_page_label_own_row_and_create_form(
     wait_idle(page, page.get_by_text("User created."))
     for label in ("Email", "Name", "Password"):
         assert page.get_by_label(label, exact=True).input_value() == ""
+
+
+def test_users_page_activate_and_role_change(
+    page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
+) -> None:
+    inactive, _ = make_user("user")
+    store.deactivate_user(
+        next(u["id"] for u in store.list_users() if u["email"] == inactive),
+        actor_id=admin["id"],
+    )
+    other, _ = make_user("user")
+    _open_users(page, admin_credentials)
+    _row(page, inactive).get_by_role("button", name="Activate", exact=True).click()
+    wait_idle(page, page.get_by_text("User activated."))
+
+    _row(page, other).get_by_role("button", name="Make admin", exact=True).click()
+    wait_idle(page, page.get_by_text(f"Make {other} an admin?"))
+    page.get_by_role("button", name="Confirm", exact=True).click()
+    wait_idle(page, page.get_by_text("Role changed."))

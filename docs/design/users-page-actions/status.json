@@ -12,6 +12,7 @@
     "note": "gate pass, integration by CI only"
   },
   "T4": {
-    "state": "doing"
+    "state": "done",
+    "note": "unit gate pass, e2e not run (needs docker env file)"
   }
 }

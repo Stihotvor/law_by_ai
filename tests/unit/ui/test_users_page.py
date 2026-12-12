@@ -8,6 +8,7 @@ with another sentinel.
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ from core.users import (
     PASSWORD_RULE,
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserNotFoundError,
     UserRecord,
@@ -50,7 +52,7 @@ PW_KEY = "new_user_initial_cred"
 EMAIL_RULE = "email must hold one @ and at most 256 characters"
 NAME_RULE = "name must hold at most 256 characters"
 ROLE_RULE = "role is not valid"
-CONFIRM_KEY = "users_confirm_deactivate"
+CONFIRM_KEY = "users_pending_action"
 
 
 def _record(uid: str, email: str, role: str = "user", *, active: bool = True) -> UserRecord:
@@ -73,6 +75,9 @@ class FakeService:
     create_error: Exception | None = None
     refuse_create: bool = False
     deactivate_error: Exception | None = None
+    set_role_error: Exception | None = None
+    activated: list[str] = field(default_factory=list)
+    role_calls: list[tuple[str, str]] = field(default_factory=list)
     created: list[tuple[str, str, str, str]] = field(default_factory=list)
     deactivated: list[str] = field(default_factory=list)
     repos: list[object] = field(default_factory=list)
@@ -100,6 +105,16 @@ class FakeService:
         self.deactivated.append(user_id)
         if self.deactivate_error is not None:
             raise self.deactivate_error
+        return True
+
+    def activate_user(self, user_id: str) -> bool:
+        self.activated.append(user_id)
+        return True
+
+    def set_role(self, user_id: str, role: str) -> bool:
+        self.role_calls.append((user_id, role))
+        if self.set_role_error is not None:
+            raise self.set_role_error
         return True
 
 
@@ -143,7 +158,7 @@ def _create(at: AppTest, email: str = "new@x.com", role: str = "user") -> AppTes
 def _deactivate(at: AppTest, user_id: str) -> AppTest:
     at.button(key=f"deactivate_{user_id}").click()
     at.run()
-    at.button(key=f"confirm_{user_id}").click()
+    at.button(key=f"confirm_deactivate_{user_id}").click()
     return at.run()
 
 
@@ -192,7 +207,7 @@ def test_demoted_session_cannot_deactivate(service: FakeService) -> None:
     at = _page()
     at.button(key="deactivate_u-2").click()
     at.run()
-    at.button(key="confirm_u-2").click()
+    at.button(key="confirm_deactivate_u-2").click()
     at.session_state["user"] = {"role": "user", "id": "u-1"}
     at = at.run()
     assert service.deactivated == []
@@ -500,7 +515,8 @@ def test_deactivate_calls_service_with_row_id(service: FakeService) -> None:
     [
         (UserNotFoundError("u-2"), "User not found."),
         (SelfDeactivationError("u-2"), "You cannot deactivate yourself."),
-        (LastAdminError("t-1"), "Cannot deactivate the last admin."),
+        (LastAdminError("t-1"), "Cannot remove the last admin."),
+        (SelfRoleChangeError("u-2"), "You cannot change your own role."),
         (PrincipalRequiredError("no tenant is set"), ADMIN_REQUIRED),
         (OperationalError("UPDATE users raw detail", {}, Exception("boom")), DB_ERROR),
     ],
@@ -588,7 +604,7 @@ def test_cancel_drops_the_key(service: FakeService) -> None:
     at = _page()
     at.button(key="deactivate_u-2").click()
     at.run()
-    at.button(key="cancel_u-2").click()
+    at.button(key="cancel_deactivate_u-2").click()
     at.run()
     assert CONFIRM_KEY not in at.session_state
     assert service.deactivated == []
@@ -607,7 +623,7 @@ def test_another_action_drops_the_key(service: FakeService) -> None:
 def test_stale_own_or_inactive_id_drops_the_key(service: FakeService, stale_id: str) -> None:
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"role": "admin", "id": "u-1"}
-    at.session_state[CONFIRM_KEY] = stale_id
+    at.session_state[CONFIRM_KEY] = ("deactivate", stale_id, "")
     at = at.run()
     assert CONFIRM_KEY not in at.session_state
     assert service.deactivated == []
@@ -623,7 +639,7 @@ def test_deactivate_on_another_row_replaces_the_pending_confirm(service: FakeSer
     at.run()
     assert "Deactivate ann@x.com?" in _texts(at)
     assert "Deactivate bob@x.com?" not in _texts(at)
-    at.button(key="confirm_u-4").click()
+    at.button(key="confirm_deactivate_u-4").click()
     at.run()
     assert service.deactivated == ["u-4"]
 
@@ -642,9 +658,119 @@ def test_list_error_drops_the_key(service: FakeService) -> None:
     service.list_error = RuntimeError("x")
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"role": "admin", "id": "u-1"}
-    at.session_state[CONFIRM_KEY] = "u-2"
+    at.session_state[CONFIRM_KEY] = ("deactivate", "u-2", "")
     at = at.run()
     assert CONFIRM_KEY not in at.session_state
+
+
+# --- activate and role change ---------------------------------------------------
+
+
+def _with_users(service: FakeService) -> None:
+    service.users.append(_record("u-4", "ann@x.com", "admin"))
+
+
+def _buttons(at: AppTest) -> dict[str, str]:
+    return {str(b.key): b.label for b in at.button}
+
+
+def test_buttons_per_row_state(service: FakeService) -> None:
+    at = _page()
+    keys = _buttons(at)
+    assert "activate_u-3" in keys
+    assert "deactivate_u-2" in keys
+    assert "setrole_u-2" in keys
+    assert not {"activate_u-1", "deactivate_u-1", "setrole_u-1"} & set(keys)
+    assert "you" in _texts(at)
+
+
+def test_role_button_label(service: FakeService) -> None:
+    _with_users(service)
+    keys = _buttons(_page())
+    assert keys["setrole_u-2"] == "Make admin"
+    assert keys["setrole_u-4"] == "Make user"
+
+
+def test_activate_calls_service_once(service: FakeService) -> None:
+    at = _page()
+    at.button(key="activate_u-3").click()
+    at = at.run()
+    assert service.activated == ["u-3"]
+    assert len(at.success) == 1
+
+
+def test_role_change_needs_confirm(service: FakeService) -> None:
+    at = _page()
+    at.button(key="setrole_u-2").click()
+    at = at.run()
+    assert at.session_state[CONFIRM_KEY] == ("set_role", "u-2", "admin")
+    assert "Make bob@x.com an admin?" in _texts(at)
+    assert service.role_calls == []
+    at.button(key="confirm_set_role_u-2").click()
+    at = at.run()
+    assert service.role_calls == [("u-2", "admin")]
+    assert CONFIRM_KEY not in at.session_state
+
+
+def test_make_user_panel_text(service: FakeService) -> None:
+    _with_users(service)
+    at = _page()
+    at.button(key="setrole_u-4").click()
+    at = at.run()
+    assert "Make ann@x.com a user?" in _texts(at)
+
+
+def test_pending_role_already_applied_is_dropped(service: FakeService) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = ("set_role", "u-2", "user")
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert not any(k.startswith("confirm_") for k in _buttons(at))
+    assert service.role_calls == []
+
+
+def test_cancel_drops_a_role_change(service: FakeService) -> None:
+    at = _page()
+    at.button(key="setrole_u-2").click()
+    at = at.run()
+    at.button(key="cancel_set_role_u-2").click()
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.role_calls == []
+
+
+@pytest.mark.parametrize("target", ["u-missing", "u-3", "u-1", "u-2"])
+def test_stale_pending_role_change(service: FakeService, target: str) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = ("set_role", target, "admin" if target == "u-1" else "user")
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.role_calls == []
+
+
+def test_role_change_error_message(service: FakeService) -> None:
+    service.set_role_error = SelfRoleChangeError("u-2")
+    at = _page()
+    at.button(key="setrole_u-2").click()
+    at = at.run()
+    at.button(key="confirm_set_role_u-2").click()
+    at = at.run()
+    assert [e.value for e in at.error] == ["You cannot change your own role."]
+
+
+def test_columns_match() -> None:
+    """The module renders the page on import, so read the constants from the source."""
+    tree = ast.parse(Path(PAGE).read_text())
+    lengths = {
+        t.id: len(ast.literal_eval(node.value))
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        for t in node.targets
+        if isinstance(t, ast.Name) and t.id in {"_COLUMNS", "_WIDTHS"}
+    }
+    assert lengths["_COLUMNS"] == lengths["_WIDTHS"]
 
 
 # --- registration in app.py -----------------------------------------------------
