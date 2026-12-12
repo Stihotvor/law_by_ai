@@ -145,8 +145,9 @@ def test_downgrade_without_new_rows(owner: Engine) -> None:
     command.downgrade(_alembic_config(), PREVIOUS_REVISION)
 
     definition = str(_scalar(owner, CHECK_DEF))
-    assert "create_user" in definition
-    for name in SIX[1:]:
+    assert "'create_user'" in definition
+    assert "'deactivate_user'" in definition
+    for name in SIX[2:]:
         assert f"'{name}'" not in definition
     trigger = str(_scalar(owner, TRIGGER_DEF))
     assert "is_active" in trigger
