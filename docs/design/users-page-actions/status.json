@@ -6,5 +6,12 @@
   "T2": {
     "state": "done",
     "note": "gate pass, integration by CI only"
+  },
+  "T3": {
+    "state": "done",
+    "note": "gate pass, integration by CI only"
+  },
+  "T4": {
+    "state": "doing"
   }
 }

@@ -64,6 +64,7 @@ def test_port_declares_expected_methods() -> None:
         "find_active_admin",
         "insert_user",
         "list_users",
+        "set_role",
     ]
 
 
@@ -88,6 +89,9 @@ class _RenamedParamStore:
         return False
 
     def activate_user(self, user_id: str, *, actor_id: str) -> bool:
+        return False
+
+    def set_role(self, user_id: str, role: str, *, actor_id: str) -> bool:
         return False
 
 

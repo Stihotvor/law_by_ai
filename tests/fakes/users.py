@@ -23,6 +23,7 @@ class FakeRepo:
         self.writes: Calls = []
         self.deactivate_result: bool | Exception = True
         self.activate_result: bool | Exception = True
+        self.set_role_result: bool | Exception = True
 
     def find_active_admin(self, email: str) -> UserRecord | None:
         self.calls.append(("find_active_admin", {"email": email}))
@@ -65,6 +66,14 @@ class FakeRepo:
             raise self.activate_result
         self.writes.append(("activate_user", args))
         return self.activate_result
+
+    def set_role(self, user_id: str, role: str, *, actor_id: str) -> bool:
+        args = {"user_id": user_id, "role": role, "actor_id": actor_id}
+        self.calls.append(("set_role", args))
+        if isinstance(self.set_role_result, Exception):
+            raise self.set_role_result
+        self.writes.append(("set_role", args))
+        return self.set_role_result
 
 
 class FakeLimiter:
