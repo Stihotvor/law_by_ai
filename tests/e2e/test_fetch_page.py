@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
 from .helpers import WAIT_MS, login, wait_idle
@@ -17,22 +18,18 @@ EXPIRED_TIMEOUT_MS = 110_000
 QUIET_WINDOW_MS = 10_000
 
 
-def _record_frames(page: Any) -> list[str]:
-    """Collect every websocket frame the page receives from now on."""
-    frames: list[str] = []
-
-    def on_socket(ws: Any) -> None:
-        ws.on("framereceived", lambda payload: frames.append(str(payload)[:40]))
-
-    page.on("websocket", on_socket)
-    return frames
+def _track_sockets(page: Any) -> list[Any]:
+    """Keep every websocket the page opens from now on."""
+    sockets: list[Any] = []
+    page.on("websocket", lambda ws: sockets.append(ws))
+    return sockets
 
 
 def test_fetch_page_polls_then_stops_without_worker(
     page: Any, admin_credentials: tuple[str, str]
 ) -> None:
     login(page, *admin_credentials)
-    frames = _record_frames(page)
+    sockets = _track_sockets(page)
     page.goto("/fetch")
     wait_idle(page, page.get_by_role("heading", name="Fetch a document"))
 
@@ -48,9 +45,8 @@ def test_fetch_page_polls_then_stops_without_worker(
 
     # Let the final full rerun finish, then watch for frames from a live timer.
     page.locator('[data-testid="stStatusWidget"]').wait_for(state="detached", timeout=WAIT_MS)
-    frames.clear()
-    page.wait_for_timeout(QUIET_WINDOW_MS)
-    assert frames == [], f"{len(frames)} websocket frames after polling stopped"
+    with pytest.raises(PlaywrightTimeoutError):
+        sockets[-1].wait_for_event("framereceived", timeout=QUIET_WINDOW_MS)
 
     expect(page.get_by_role("button", name="Refresh status", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Retry", exact=True)).to_have_count(0)

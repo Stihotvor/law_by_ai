@@ -521,3 +521,41 @@ def test_outage_keeps_polling_until_120_seconds() -> None:
     assert [e.value for e in at.error] == ["Task status is not available. Try again later."]
     assert at.session_state["fetch_poll_stopped"] is False
     assert mock.call_count == 1
+
+
+def test_pending_read_crossing_120_seconds_shows_expired_text_and_stops() -> None:
+    at = _status_page(118)
+    offset = [0.0]
+    real = time.monotonic
+
+    def _state(_self: Any) -> str:
+        offset[0] += 3
+        return "PENDING"
+
+    with (
+        patch("time.monotonic", lambda: real() + offset[0]),
+        patch("tasks.celery_app.app.AsyncResult") as mock,
+    ):
+        type(mock.return_value).state = property(_state)
+        at.run()
+    assert NO_RESULT in _text(at)
+    assert at.session_state["fetch_poll_stopped"] is True
+
+
+def test_outage_crossing_120_seconds_stops_polling() -> None:
+    at = _status_page(118)
+    offset = [0.0]
+    real = time.monotonic
+
+    def _state(_self: Any) -> str:
+        offset[0] += 3
+        raise RedisConnectionError("down")
+
+    with (
+        patch("time.monotonic", lambda: real() + offset[0]),
+        patch("tasks.celery_app.app.AsyncResult") as mock,
+    ):
+        type(mock.return_value).state = property(_state)
+        at.run()
+    assert [e.value for e in at.error] == ["Task status is not available. Try again later."]
+    assert at.session_state["fetch_poll_stopped"] is True

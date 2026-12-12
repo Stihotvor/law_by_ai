@@ -113,18 +113,18 @@ def _stop_polling() -> None:
 
 def _show_status(task_id: str) -> None:
     """Show the task state without waiting for the result, and stop polling when done."""
-    now = time.monotonic()
-    started = st.session_state.setdefault(STARTED_KEY, now)
-    elapsed = now - started
+    started = st.session_state.setdefault(STARTED_KEY, time.monotonic())
     result = app.AsyncResult(task_id)
     try:
         state = result.state
     except _OUTAGE_ERRORS:
+        elapsed = time.monotonic() - started
         st.markdown(f"Task `{task_id}`")
         st.error(_STATUS_DOWN)
         final = False
     else:
         # Read the result only for the states that show it; never wait for it.
+        elapsed = time.monotonic() - started
         final = state in READY_STATES
         _show_state(
             task_id, state, result.result if state in {"SUCCESS", "FAILURE"} else None, elapsed
