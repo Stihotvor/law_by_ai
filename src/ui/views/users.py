@@ -204,6 +204,7 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
     cells[3].text("active" if active else "inactive")
     if not active:
         if cells[4].button("Activate", key=f"activate_{user_id}", width="stretch"):
+            st.session_state.pop(PENDING_KEY, None)
             _run(lambda: _service().activate_user(user_id), "User activated.")
         return
     if user_id == own_id:
@@ -213,8 +214,9 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
         _ask("deactivate", user_id, "")
     is_admin = user["role"] == "admin"
     label = "Make user" if is_admin else "Make admin"
-    if cells[5].button(label, key=f"setrole_{user_id}", width="stretch"):
-        _ask("set_role", user_id, "user" if is_admin else "admin")
+    new_role = "user" if is_admin else "admin"
+    if cells[5].button(label, key=f"setrole_{user_id}_{new_role}", width="stretch"):
+        _ask("set_role", user_id, new_role)
     pending = _pending()
     if pending is not None and pending[1] == user_id:
         _confirm_panel(user, pending)

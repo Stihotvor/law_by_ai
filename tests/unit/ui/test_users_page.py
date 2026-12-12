@@ -679,16 +679,36 @@ def test_buttons_per_row_state(service: FakeService) -> None:
     keys = _buttons(at)
     assert "activate_u-3" in keys
     assert "deactivate_u-2" in keys
-    assert "setrole_u-2" in keys
-    assert not {"activate_u-1", "deactivate_u-1", "setrole_u-1"} & set(keys)
+    assert "setrole_u-2_admin" in keys
+    assert not {"activate_u-1", "deactivate_u-1", "setrole_u-1_admin"} & set(keys)
     assert "you" in _texts(at)
 
 
 def test_role_button_label(service: FakeService) -> None:
     _with_users(service)
     keys = _buttons(_page())
-    assert keys["setrole_u-2"] == "Make admin"
-    assert keys["setrole_u-4"] == "Make user"
+    assert keys["setrole_u-2_admin"] == "Make admin"
+    assert keys["setrole_u-4_user"] == "Make user"
+
+
+def test_role_button_key_carries_the_new_role(service: FakeService) -> None:
+    _with_users(service)
+    keys = _buttons(_page())
+    assert "setrole_u-2" not in keys
+    assert {"setrole_u-2_admin", "setrole_u-4_user"} <= set(keys)
+    assert "setrole_u-2_user" not in keys
+
+
+def test_activate_abandons_a_pending_action(service: FakeService) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = ("deactivate", "u-2", "")
+    at = at.run()
+    at.button(key="activate_u-3").click()
+    at = at.run()
+    assert service.activated == ["u-3"]
+    assert CONFIRM_KEY not in at.session_state
+    assert not any(k.startswith("confirm_") for k in _buttons(at))
 
 
 def test_activate_calls_service_once(service: FakeService) -> None:
@@ -701,7 +721,7 @@ def test_activate_calls_service_once(service: FakeService) -> None:
 
 def test_role_change_needs_confirm(service: FakeService) -> None:
     at = _page()
-    at.button(key="setrole_u-2").click()
+    at.button(key="setrole_u-2_admin").click()
     at = at.run()
     assert at.session_state[CONFIRM_KEY] == ("set_role", "u-2", "admin")
     assert "Make bob@x.com an admin?" in _texts(at)
@@ -715,7 +735,7 @@ def test_role_change_needs_confirm(service: FakeService) -> None:
 def test_make_user_panel_text(service: FakeService) -> None:
     _with_users(service)
     at = _page()
-    at.button(key="setrole_u-4").click()
+    at.button(key="setrole_u-4_user").click()
     at = at.run()
     assert "Make ann@x.com a user?" in _texts(at)
 
@@ -732,7 +752,7 @@ def test_pending_role_already_applied_is_dropped(service: FakeService) -> None:
 
 def test_cancel_drops_a_role_change(service: FakeService) -> None:
     at = _page()
-    at.button(key="setrole_u-2").click()
+    at.button(key="setrole_u-2_admin").click()
     at = at.run()
     at.button(key="cancel_set_role_u-2").click()
     at = at.run()
@@ -753,7 +773,7 @@ def test_stale_pending_role_change(service: FakeService, target: str) -> None:
 def test_role_change_error_message(service: FakeService) -> None:
     service.set_role_error = SelfRoleChangeError("u-2")
     at = _page()
-    at.button(key="setrole_u-2").click()
+    at.button(key="setrole_u-2_admin").click()
     at = at.run()
     at.button(key="confirm_set_role_u-2").click()
     at = at.run()
@@ -824,7 +844,7 @@ def test_confirm_role_change_shows_new_role_in_same_rerun(service: FakeService) 
 
     service.set_role = apply  # type: ignore[method-assign]
     at = _page()
-    at.button(key="setrole_u-2").click()
+    at.button(key="setrole_u-2_admin").click()
     at = at.run()
     at.button(key="confirm_set_role_u-2").click()
     at = at.run()
@@ -832,4 +852,4 @@ def test_confirm_role_change_shows_new_role_in_same_rerun(service: FakeService) 
     assert "bob@x.com" in _texts(at)
     row = _texts(at)[_texts(at).index("bob@x.com") :][:3]
     assert row[2] == "admin"
-    assert at.button(key="setrole_u-2").label == "Make user"
+    assert at.button(key="setrole_u-2_user").label == "Make user"

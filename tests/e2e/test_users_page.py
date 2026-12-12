@@ -6,6 +6,8 @@ from uuid import uuid4
 
 import pytest
 
+from core.security import tenant_context
+
 from .helpers import login, wait_idle
 
 pytestmark = pytest.mark.e2e
@@ -80,10 +82,11 @@ def test_users_page_activate_and_role_change(
     page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
 ) -> None:
     inactive, _ = make_user("user")
-    store.deactivate_user(
-        next(u["id"] for u in store.list_users() if u["email"] == inactive),
-        actor_id=admin["id"],
-    )
+    with tenant_context(str(admin["tenant_id"])):
+        store.deactivate_user(
+            next(u["id"] for u in store.list_users() if u["email"] == inactive),
+            actor_id=admin["id"],
+        )
     other, _ = make_user("user")
     _open_users(page, admin_credentials)
     _row(page, inactive).get_by_role("button", name="Activate", exact=True).click()

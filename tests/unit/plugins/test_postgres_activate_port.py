@@ -47,9 +47,9 @@ def test_missing_or_foreign_target_raises_not_found(store_with: MakeStore) -> No
     assert not sessions[0].committed
 
 
-def test_inactive_actor_is_refused_before_the_target_lock(store_with: MakeStore) -> None:
+def test_inactive_actor_is_refused_before_the_update(store_with: MakeStore) -> None:
     """Scenario: Non-admin caller at the store level."""
-    store, sessions = store_with(results=[["user"], []])
+    store, sessions = store_with(results=[["user"], [("u-3", "user", False)]])
 
     with pytest.raises(PrincipalRequiredError):
         _activate(store, "u-3")
@@ -59,17 +59,22 @@ def test_inactive_actor_is_refused_before_the_target_lock(store_with: MakeStore)
     assert not sessions[0].committed
 
 
-def test_locks_actor_for_share_then_target_then_updates(store_with: MakeStore) -> None:
+def test_locks_actor_and_target_in_one_ordered_statement(store_with: MakeStore) -> None:
     """Scenario: Store activates an inactive user."""
-    store, sessions = store_with(results=[["user"], [ACTOR], ["u-3"], ["u-3"]])
+    store, sessions = store_with(
+        results=[["user"], [(ACTOR, "admin", True), ("u-3", "user", False)], ["u-3"]]
+    )
 
     assert _activate(store, "u-3") is True
 
-    _read, actor_lock, lock, upd, _audit = sessions[0].statements
-    assert _sql(actor_lock).rstrip().endswith("FOR SHARE")
-    assert _params(actor_lock) == {"id_1": ACTOR, "tenant_id_1": TENANT, "role_1": "admin"}
-    assert _sql(lock).rstrip().endswith("FOR UPDATE")
-    assert _params(lock) == {"id_1": "u-3", "tenant_id_1": TENANT}
+    _read, lock, upd, _audit = sessions[0].statements
+    sql_lock = _sql(lock)
+    assert "ORDER BY users.id" in sql_lock
+    assert sql_lock.rstrip().endswith("FOR UPDATE")
+    assert "FOR SHARE" not in sql_lock
+    params = _params(lock)
+    assert params["tenant_id_1"] == TENANT
+    assert sorted(params["id_1"]) == sorted([ACTOR, "u-3"])
     sql = _sql(upd)
     assert sql.startswith("UPDATE users SET is_active=")
     assert "session_version" not in sql
@@ -81,8 +86,18 @@ def test_locks_actor_for_share_then_target_then_updates(store_with: MakeStore) -
     assert sessions[0].committed
 
 
+def test_self_activation_uses_the_single_row_as_actor_and_target(store_with: MakeStore) -> None:
+    store, sessions = store_with(results=[["admin"], [(ACTOR, "admin", True)], []])
+
+    assert _activate(store, ACTOR) is False
+
+    assert sessions[0].committed
+
+
 def test_changed_row_appends_one_audit_row(store_with: MakeStore) -> None:
-    store, sessions = store_with(results=[["user"], [ACTOR], ["u-3"], ["u-3"]])
+    store, sessions = store_with(
+        results=[["user"], [(ACTOR, "admin", True), ("u-3", "user", False)], ["u-3"]]
+    )
 
     assert _activate(store, "u-3") is True
 
@@ -98,11 +113,13 @@ def test_changed_row_appends_one_audit_row(store_with: MakeStore) -> None:
 
 def test_already_active_is_a_noop_without_audit(store_with: MakeStore) -> None:
     """Scenario: Already active user is a no-op."""
-    store, sessions = store_with(results=[["user"], [ACTOR], ["u-3"], []])
+    store, sessions = store_with(
+        results=[["user"], [(ACTOR, "admin", True), ("u-3", "user", False)], []]
+    )
 
     assert _activate(store, "u-3") is False
 
-    assert len(sessions[0].statements) == 4
+    assert len(sessions[0].statements) == 3
     assert all("admin_action_audit" not in _sql(s) for s in sessions[0].statements)
     assert sessions[0].committed
 

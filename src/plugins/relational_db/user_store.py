@@ -126,6 +126,26 @@ def _lock_target(session: Session, user_id: str, tenant: str) -> None:
     session.execute(stmt)
 
 
+def _lock_actor_and_target(session: Session, user_id: str, actor_id: str, tenant: str) -> None:
+    """Lock the actor and target rows in one statement ordered by id.
+
+    Two admins activating each other would deadlock with two separate locks (one
+    takes the actor first, the other the target first). One ``ORDER BY id`` statement
+    takes both in the same order, which also matches the ordered admin pass of
+    :func:`_lock_admins_or_refuse`. The actor must be an active admin, else
+    ``PrincipalRequiredError``; when actor and target are the same, one row is both.
+    """
+    stmt = (
+        select(User.id, User.role, User.is_active)
+        .where(User.tenant_id == tenant, User.id.in_([actor_id, user_id]))
+        .order_by(User.id)
+        .with_for_update()
+    )
+    rows = session.execute(stmt).all()
+    if not any(r[0] == actor_id and r[1] == "admin" and r[2] for r in rows):
+        raise PrincipalRequiredError("The acting admin is not active.")
+
+
 def _set_active(session: Session, user_id: str, tenant: str, active: bool) -> bool:
     """Set ``is_active`` to *active* where it differs; True when one row changed.
 
@@ -355,7 +375,8 @@ class UserStoreMixin:
 
         Check order: ``PrincipalRequiredError`` with no tenant (before any SQL),
         ``UserNotFoundError`` for a missing or foreign id, ``PrincipalRequiredError``
-        when the actor is not an active admin of the tenant (actor locked ``FOR SHARE``).
+        when the actor is not an active admin of the tenant (actor and target locked
+        ``FOR UPDATE`` in one statement ordered by id).
         Returns ``True`` when one row changed and ``False`` for an already active
         target. A changed row appends an ``activate_user`` audit row in the same
         transaction. Rolls back on every error.
@@ -364,8 +385,7 @@ class UserStoreMixin:
         self._ensure_initialized()
         with Session(self._engine) as session, session.begin():
             _read_target_role(session, user_id, tenant)
-            _lock_actor(session, actor_id, tenant)
-            _lock_target(session, user_id, tenant)
+            _lock_actor_and_target(session, user_id, actor_id, tenant)
             changed = _set_active(session, user_id, tenant, True)
             if changed:
                 _record_action(
