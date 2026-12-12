@@ -20,6 +20,7 @@ from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserNotFoundError,
     UserRecord,
@@ -40,12 +41,14 @@ def _create(service: UserService, **overrides: str) -> UserRecord:
 CALLS: dict[str, Callable[[UserService], object]] = {
     "create": _create,
     "deactivate": lambda s: s.deactivate_user("U2"),
+    "activate": lambda s: s.activate_user("U2"),
+    "set_role": lambda s: s.set_role("U2", "admin"),
     "list": lambda s: s.list_users(),
 }
 
 
 # Scenario: Role user is refused
-@pytest.mark.parametrize("call", ["create", "deactivate"])
+@pytest.mark.parametrize("call", ["create", "deactivate", "activate", "set_role"])
 def test_role_user_is_refused(service: UserService, repo: FakeRepo, call: str) -> None:
     principal = RequestPrincipal("a@x.pl", "user")
     with (
@@ -408,3 +411,114 @@ def test_password_rule_names_the_limits(service: UserService) -> None:
         _create(service, password=SHORT_PASSWORD)
     assert str(MIN_PASSWORD_CHARS) in str(caught.value)
     assert str(MAX_PASSWORD_BYTES) in str(caught.value)
+
+
+# Scenario: Service checks tenant then admin actor, then calls the store once
+@pytest.mark.usefixtures("as_admin")
+def test_activate_calls_store_once_with_actor(service: UserService, repo: FakeRepo) -> None:
+    repo.activate_result = False
+    assert service.activate_user("u-2") is False
+    assert [c for c in repo.calls if c[0] == "activate_user"] == [
+        ("activate_user", {"user_id": "u-2", "actor_id": "A1"})
+    ]
+
+
+# Scenario: Service refuses a non-admin caller
+def test_activate_non_admin_is_refused_and_logged(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    with (
+        tenant_context(TENANT),
+        principal_context(RequestPrincipal("a@x.pl", "user")),
+        pytest.raises(PrincipalRequiredError),
+    ):
+        service.activate_user("u-2")
+    assert repo.calls == []
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert [r.__dict__["action"] for r in warnings] == ["activate_user"]
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_activate_audit_and_port_refusal(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    service.activate_user("U2")
+    assert _with_action(caplog.records, "activate_user") == [
+        {"actor_id": "A1", "target_id": "U2", "action": "activate_user", "changed": True}
+    ]
+    repo.activate_result = UserNotFoundError("x")
+    with pytest.raises(UserNotFoundError):
+        service.activate_user("U3")
+    assert len(_with_action(caplog.records, "activate_user")) == 2
+
+
+# Scenario: Service order
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_checks_actor_then_calls_store_and_audits(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    assert service.set_role("u-2", "admin") is True
+    assert [name for name, _ in repo.calls] == ["find_active_admin", "set_role"]
+    assert repo.writes == [("set_role", {"user_id": "u-2", "role": "admin", "actor_id": "A1"})]
+    audit = [r for r in caplog.records if r.__dict__.get("action") == "set_role"]
+    assert len(audit) == 1
+    assert audit[0].__dict__["changed"] is True
+    assert audit[0].__dict__["role"] == "admin"
+
+
+# Scenario: Invalid role
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_invalid_role_is_refused_before_store(
+    service: UserService, repo: FakeRepo
+) -> None:
+    with pytest.raises(UserCreateRefusedError):
+        service.set_role("u-2", "owner")
+    assert [name for name, _ in repo.calls] == ["find_active_admin"]
+
+
+# Scenario: Self change is a known refusal
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_self_change_propagates_and_is_logged(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    repo.set_role_result = SelfRoleChangeError("x")
+    with pytest.raises(SelfRoleChangeError):
+        service.set_role("A1", "user")
+    assert _refusals(caplog) == [
+        {"actor_id": "A1", "action": "set_role", "error": "SelfRoleChangeError"}
+    ]
+
+
+# QA-049: a refused set_role is logged at WARNING without hash or raw error text
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_refusal_log_has_no_hash_or_raw_text(
+    service: UserService, repo: FakeRepo, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    repo.set_role_result = SelfRoleChangeError("detail-R9")
+    with pytest.raises(SelfRoleChangeError):
+        service.set_role("A1", "user")
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert _extras(warnings[0]) == {
+        "actor_id": "A1",
+        "action": "set_role",
+        "error": "SelfRoleChangeError",
+    }
+    assert not any("detail-R9" in t or "password_hash" in t for t in _dumped(caplog))
+
+
+# QA-050: the audit log carries the new role for a promotion and a demotion
+@pytest.mark.parametrize("role", ["admin", "user"])
+@pytest.mark.usefixtures("as_admin")
+def test_set_role_audit_records_the_role(
+    service: UserService, caplog: pytest.LogCaptureFixture, role: str
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    assert service.set_role("u-2", role) is True
+    audit = [r for r in caplog.records if r.__dict__.get("action") == "set_role"]
+    assert len(audit) == 1
+    assert audit[0].__dict__["role"] == role

@@ -22,3 +22,7 @@ class SelfDeactivationError(Exception):
 
 class LastAdminError(Exception):
     """Raised when the change would leave the tenant without an active admin."""
+
+
+class SelfRoleChangeError(Exception):
+    """Raised when an admin tries to change their own role."""

@@ -21,6 +21,7 @@ from core.security.emails import normalise_email
 from core.users.errors import (
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserNotFoundError,
 )
@@ -53,6 +54,17 @@ def _is_duplicate_email(exc: IntegrityError) -> bool:
     diag = getattr(exc.orig, "diag", None)
     found = (getattr(exc.orig, "sqlstate", None), getattr(diag, "constraint_name", None))
     return found == _DUPLICATE_EMAIL
+
+
+# Only this (SQLSTATE, constraint) pair maps to LastAdminError.
+_LAST_ADMIN_TRIGGER = ("23514", "trg_users_last_admin")
+
+
+def _is_last_admin_trigger(exc: IntegrityError) -> bool:
+    """True only for a check violation (23514) raised by ``trg_users_last_admin``."""
+    diag = getattr(exc.orig, "diag", None)
+    found = (getattr(exc.orig, "sqlstate", None), getattr(diag, "constraint_name", None))
+    return found == _LAST_ADMIN_TRIGGER
 
 
 def _require_tenant() -> str:
@@ -105,7 +117,7 @@ def _lock_admins_or_refuse(session: Session, user_id: str, actor_id: str, tenant
     if actor_id not in locked:
         raise PrincipalRequiredError("The acting admin is not active.")
     if len(locked) <= 1 and user_id in locked:
-        raise LastAdminError("The last active admin cannot be deactivated.")
+        raise LastAdminError("The last active admin cannot be changed.")
 
 
 def _lock_target(session: Session, user_id: str, tenant: str) -> None:
@@ -114,16 +126,59 @@ def _lock_target(session: Session, user_id: str, tenant: str) -> None:
     session.execute(stmt)
 
 
-def _set_inactive(session: Session, user_id: str, tenant: str) -> bool:
-    """Flip ``is_active`` off; True when one row changed (the trigger bumps session_version)."""
+def _lock_actor_and_target(session: Session, user_id: str, actor_id: str, tenant: str) -> None:
+    """Lock the actor and target rows in one statement ordered by id.
+
+    Two admins activating each other would deadlock with two separate locks (one
+    takes the actor first, the other the target first). One ``ORDER BY id`` statement
+    takes both in the same order, which also matches the ordered admin pass of
+    :func:`_lock_admins_or_refuse`. The actor must be an active admin, else
+    ``PrincipalRequiredError``; when actor and target are the same, one row is both.
+    """
+    stmt = (
+        select(User.id, User.role, User.is_active)
+        .where(User.tenant_id == tenant, User.id.in_([actor_id, user_id]))
+        .order_by(User.id)
+        .with_for_update()
+    )
+    rows = session.execute(stmt).all()
+    if not any(r[0] == actor_id and r[1] == "admin" and r[2] for r in rows):
+        raise PrincipalRequiredError("The acting admin is not active.")
+
+
+def _set_active(session: Session, user_id: str, tenant: str, active: bool) -> bool:
+    """Set ``is_active`` to *active* where it differs; True when one row changed.
+
+    The trigger bumps ``session_version`` on a changed row.
+    """
     stmt = (
         update(User)
-        .where(User.id == user_id, User.tenant_id == tenant, User.is_active)
-        .values(is_active=False)
+        .where(User.id == user_id, User.tenant_id == tenant, User.is_active != active)
+        .values(is_active=active)
         .returning(User.id)
         .execution_options(synchronize_session=False)
     )
     return session.execute(stmt).scalar_one_or_none() is not None
+
+
+def _update_role(session: Session, user_id: str, tenant: str, role: str) -> bool:
+    """Set ``role`` of an active user where it differs; True when one row changed.
+
+    Only this UPDATE is mapped: the last-admin trigger becomes ``LastAdminError``.
+    """
+    stmt = (
+        update(User)
+        .where(User.id == user_id, User.tenant_id == tenant, User.is_active, User.role != role)
+        .values(role=role)
+        .returning(User.id)
+        .execution_options(synchronize_session=False)
+    )
+    try:
+        return session.execute(stmt).scalar_one_or_none() is not None
+    except IntegrityError as exc:
+        if _is_last_admin_trigger(exc):
+            raise LastAdminError("The last active admin cannot be changed.") from exc
+        raise
 
 
 def _record_action(
@@ -304,13 +359,73 @@ class UserStoreMixin:
             else:
                 _lock_actor(session, actor_id, tenant)
                 _lock_target(session, user_id, tenant)
-            changed = _set_inactive(session, user_id, tenant)
+            changed = _set_active(session, user_id, tenant, False)
             if changed:
                 _record_action(
                     session,
                     tenant=tenant,
                     actor_id=actor_id,
                     action="deactivate_user",
+                    target_id=user_id,
+                )
+            return changed
+
+    def activate_user(self: _StoreHost, user_id: str, *, actor_id: str) -> bool:
+        """Activate *user_id* in the current tenant in one transaction.
+
+        Check order: ``PrincipalRequiredError`` with no tenant (before any SQL),
+        ``UserNotFoundError`` for a missing or foreign id, ``PrincipalRequiredError``
+        when the actor is not an active admin of the tenant (actor and target locked
+        ``FOR UPDATE`` in one statement ordered by id).
+        Returns ``True`` when one row changed and ``False`` for an already active
+        target. A changed row appends an ``activate_user`` audit row in the same
+        transaction. Rolls back on every error.
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        with Session(self._engine) as session, session.begin():
+            _read_target_role(session, user_id, tenant)
+            _lock_actor_and_target(session, user_id, actor_id, tenant)
+            changed = _set_active(session, user_id, tenant, True)
+            if changed:
+                _record_action(
+                    session,
+                    tenant=tenant,
+                    actor_id=actor_id,
+                    action="activate_user",
+                    target_id=user_id,
+                )
+            return changed
+
+    def set_role(self: _StoreHost, user_id: str, role: str, *, actor_id: str) -> bool:
+        """Set the role of an active user in the current tenant in one transaction.
+
+        Check order: ``PrincipalRequiredError`` with no tenant (before any SQL),
+        ``UserNotFoundError`` for a missing or foreign id, ``SelfRoleChangeError`` when
+        ``user_id == actor_id``, ``PrincipalRequiredError`` when the actor is not an
+        active admin, ``LastAdminError`` (admin target: ordered admin lock, or the
+        trigger ``trg_users_last_admin``). Returns ``True`` when one row changed;
+        an inactive target or an equal role returns ``False``. A changed row appends
+        ``promote_user`` (new role admin) or ``demote_user`` in the same transaction.
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        with Session(self._engine) as session, session.begin():
+            current = _read_target_role(session, user_id, tenant)
+            if user_id == actor_id:
+                raise SelfRoleChangeError("You cannot change your own role.")
+            if current == "admin":
+                _lock_admins_or_refuse(session, user_id, actor_id, tenant)
+            else:
+                _lock_actor(session, actor_id, tenant)
+                _lock_target(session, user_id, tenant)
+            changed = _update_role(session, user_id, tenant, role)
+            if changed:
+                _record_action(
+                    session,
+                    tenant=tenant,
+                    actor_id=actor_id,
+                    action="promote_user" if role == "admin" else "demote_user",
                     target_id=user_id,
                 )
             return changed

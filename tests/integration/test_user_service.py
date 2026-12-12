@@ -326,6 +326,12 @@ class _DeactivatesActorBeforeWrite:
     def deactivate_user(self, user_id: str, *, actor_id: str) -> bool:
         return self._store.deactivate_user(user_id, actor_id=actor_id)
 
+    def activate_user(self, user_id: str, *, actor_id: str) -> bool:
+        return self._store.activate_user(user_id, actor_id=actor_id)
+
+    def set_role(self, user_id: str, role: str, *, actor_id: str) -> bool:
+        return self._store.set_role(user_id, role, actor_id=actor_id)
+
 
 def test_actor_deactivated_between_check_and_write_is_refused(
     store: PostgreSQLStore, owner_sql: OwnerSql

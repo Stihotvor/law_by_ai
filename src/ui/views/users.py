@@ -1,4 +1,4 @@
-"""Users page: an admin lists, creates and deactivates users of the current tenant.
+"""Users page: an admin lists, creates, activates, deactivates and sets roles of tenant users.
 
 The page is a thin layer over ``UserService``. The tenant comes from the login
 context, never from a form field. Every known error maps to a fixed message. Field
@@ -27,6 +27,7 @@ from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
@@ -45,7 +46,7 @@ CLEAR_CRED_KEY = "users_clear_initial_cred"
 CLEAR_FORM_KEY = "users_clear_form"
 DEFAULT_ROLE = "user"
 FLASH_KEY = "users_flash"
-CONFIRM_KEY = "users_confirm_deactivate"
+PENDING_KEY = "users_pending_action"
 ROLES = ("user", "admin")
 CREATE_KEY_PREFIX = "user:create:"
 _PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
@@ -60,11 +61,12 @@ _MESSAGES: dict[type[Exception], str] = {
     UserCreateThrottledError: "Too many new users in a short time. Try again later.",
     UserNotFoundError: "User not found.",
     SelfDeactivationError: "You cannot deactivate yourself.",
-    LastAdminError: "Cannot deactivate the last admin.",
+    SelfRoleChangeError: "You cannot change your own role.",
+    LastAdminError: "Cannot remove the last admin.",
     PrincipalRequiredError: "Admin role required.",
 }
-_COLUMNS = ("Email", "Name", "Role", "Status", "")
-_WIDTHS = (3, 2, 1, 1, 2)
+_COLUMNS = ("Email", "Name", "Role", "Status", "", "")
+_WIDTHS = (3, 2, 1, 1, 2, 2)
 
 
 def _service() -> UserService:
@@ -143,7 +145,7 @@ def _create_form() -> None:
         submitted = st.form_submit_button("Create user")
     if not submitted:
         return
-    st.session_state.pop(CONFIRM_KEY, None)
+    st.session_state.pop(PENDING_KEY, None)
     st.session_state[CLEAR_CRED_KEY] = True
     email = normalise_email(email)
     problems = create_input_problems(email, password, role, name)
@@ -157,21 +159,38 @@ def _create_form() -> None:
     )
 
 
-def _confirm_panel(user: Mapping[str, Any]) -> None:
-    """Ask for the second click; the service gets the id held in the confirm key."""
-    user_id = str(user["id"])
-    st.text(f"Deactivate {user['email']}?")
+def _panel_text(action: str, email: str, new_role: str) -> str:
+    if action == "deactivate":
+        return f"Deactivate {email}?"
+    return f"Make {email} {'an admin' if new_role == 'admin' else 'a user'}?"
+
+
+def _run_pending(action: str, user_id: str, new_role: str) -> None:
+    if action == "deactivate":
+        _run(lambda: _service().deactivate_user(user_id), "User deactivated.")
+    else:
+        _run(lambda: _service().set_role(user_id, new_role), "Role changed.")
+
+
+def _confirm_panel(user: Mapping[str, Any], pending: tuple[str, str, str]) -> None:
+    """Ask for the second click; the service gets the values held in the pending key."""
+    action, user_id, new_role = pending
+    st.text(_panel_text(action, str(user["email"]), new_role))
     ok, cancel = st.columns(2)
-    if ok.button("Confirm", key=f"confirm_{user_id}"):
-        target = st.session_state.pop(CONFIRM_KEY, None)
-        if target is None:
+    if ok.button("Confirm", key=f"confirm_{action}_{user_id}"):
+        stored = st.session_state.pop(PENDING_KEY, None)
+        if stored is None:
             st.rerun()
             return
-        target = str(target)
-        _run(lambda: _service().deactivate_user(target), "User deactivated.")
-    if cancel.button("Cancel", key=f"cancel_{user_id}"):
-        st.session_state.pop(CONFIRM_KEY, None)
+        _run_pending(*stored)
+    if cancel.button("Cancel", key=f"cancel_{action}_{user_id}"):
+        st.session_state.pop(PENDING_KEY, None)
         st.rerun()
+
+
+def _ask(action: str, user_id: str, new_role: str) -> None:
+    st.session_state[PENDING_KEY] = (action, user_id, new_role)
+    st.rerun()
 
 
 def _row(user: Mapping[str, Any], own_id: str) -> None:
@@ -184,25 +203,49 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
     cells[2].text(str(user["role"]))
     cells[3].text("active" if active else "inactive")
     if not active:
+        if cells[4].button("Activate", key=f"activate_{user_id}", width="stretch"):
+            st.session_state.pop(PENDING_KEY, None)
+            _run(lambda: _service().activate_user(user_id), "User activated.")
         return
     if user_id == own_id:
         cells[4].text("you")
         return
     if cells[4].button("Deactivate", key=f"deactivate_{user_id}", width="stretch"):
-        st.session_state[CONFIRM_KEY] = user_id
-        st.rerun()
-    if st.session_state.get(CONFIRM_KEY) == user_id:
-        _confirm_panel(user)
+        _ask("deactivate", user_id, "")
+    is_admin = user["role"] == "admin"
+    label = "Make user" if is_admin else "Make admin"
+    new_role = "user" if is_admin else "admin"
+    if cells[5].button(label, key=f"setrole_{user_id}_{new_role}", width="stretch"):
+        _ask("set_role", user_id, new_role)
+    pending = _pending()
+    if pending is not None and pending[1] == user_id:
+        _confirm_panel(user, pending)
 
 
-def _drop_stale_confirm(users: list[Any], own_id: str) -> None:
-    """Drop a pending confirm whose user is gone, is the own user or is inactive."""
-    pending = st.session_state.get(CONFIRM_KEY)
-    if pending is None:
+def _pending() -> tuple[str, str, str] | None:
+    value = st.session_state.get(PENDING_KEY)
+    if not (isinstance(value, tuple) and len(value) == 3):
+        return None
+    action, user_id, new_role = value
+    return str(action), str(user_id), str(new_role)
+
+
+def _drop_stale_pending(users: list[Any], own_id: str) -> None:
+    """Drop a pending action whose user is gone, own, inactive or already has the role."""
+    if PENDING_KEY not in st.session_state:
         return
-    valid = {str(u["id"]) for u in users if u["is_active"]} - {own_id}
-    if str(pending) not in valid:
-        st.session_state.pop(CONFIRM_KEY, None)
+    pending = _pending()
+    if pending is not None:
+        action, user_id, new_role = pending
+        target = next((u for u in users if str(u["id"]) == user_id), None)
+        if (
+            target is not None
+            and target["is_active"]
+            and user_id != own_id
+            and not (action == "set_role" and target["role"] == new_role)
+        ):
+            return
+    st.session_state.pop(PENDING_KEY, None)
 
 
 def _user_table() -> None:
@@ -210,10 +253,10 @@ def _user_table() -> None:
     try:
         users = _service().list_users()
     except Exception as exc:
-        st.session_state.pop(CONFIRM_KEY, None)
+        st.session_state.pop(PENDING_KEY, None)
         st.error(_message(exc))
         return
-    _drop_stale_confirm(users, own_id)
+    _drop_stale_pending(users, own_id)
     for cell, title in zip(st.columns(_WIDTHS), _COLUMNS, strict=True):
         cell.markdown(f"**{title}**" if title else "")
     for user in users:

@@ -16,10 +16,12 @@ from core.security import (
     require_admin_principal,
 )
 from core.security.emails import normalise_email
+from core.security.rbac import valid_role
 
 from .errors import (
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
@@ -34,6 +36,7 @@ _REFUSALS: tuple[type[Exception], ...] = (
     PrincipalRequiredError,
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
@@ -130,6 +133,35 @@ class UserService:
         _audit(actor["id"], user_id, "deactivate_user", changed=changed)
         return changed
 
+    def activate_user(self, user_id: str) -> bool:
+        """Activate *user_id*; return ``True`` if the row changed.
+
+        Port errors (not found, actor not an admin) propagate unchanged.
+        Known refusals are logged at WARNING before they propagate.
+        """
+        with _RefusalLog("activate_user") as refusal:
+            actor = self._actor()
+            refusal.actor_id = actor["id"]
+            changed = self._repo.activate_user(user_id, actor_id=actor["id"])
+        _audit(actor["id"], user_id, "activate_user", changed=changed)
+        return changed
+
+    def set_role(self, user_id: str, role: str) -> bool:
+        """Set the role of *user_id*; return ``True`` if the row changed.
+
+        Raises ``UserCreateRefusedError`` for an unknown role (before any store call).
+        Port errors (not found, self, last admin) propagate unchanged.
+        Known refusals are logged at WARNING before they propagate.
+        """
+        with _RefusalLog("set_role") as refusal:
+            actor = self._actor()
+            refusal.actor_id = actor["id"]
+            if not valid_role(role):
+                raise UserCreateRefusedError("The role is not valid.")
+            changed = self._repo.set_role(user_id, role, actor_id=actor["id"])
+        _audit(actor["id"], user_id, "set_role", changed=changed, role=role)
+        return changed
+
     def list_users(self) -> list[UserRecord]:
         """Return the users of the current tenant (no password hashes)."""
         with _RefusalLog("list_users"):
@@ -137,9 +169,15 @@ class UserService:
         return self._repo.list_users()
 
 
-def _audit(actor_id: str, target_id: str, action: str, *, changed: bool) -> None:
-    _log.info(
-        "user audit action=%s",
-        action,
-        extra={"actor_id": actor_id, "target_id": target_id, "action": action, "changed": changed},
-    )
+def _audit(
+    actor_id: str, target_id: str, action: str, *, changed: bool, role: str | None = None
+) -> None:
+    extra: dict[str, object] = {
+        "actor_id": actor_id,
+        "target_id": target_id,
+        "action": action,
+        "changed": changed,
+    }
+    if role is not None:
+        extra["role"] = role
+    _log.info("user audit action=%s", action, extra=extra)

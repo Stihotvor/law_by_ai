@@ -6,6 +6,7 @@ Imports only ``core.security`` and own modules. No ``plugins.*``, no ``streamlit
 from .errors import (
     LastAdminError,
     SelfDeactivationError,
+    SelfRoleChangeError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
@@ -21,6 +22,7 @@ __all__ = [
     "CreateRateLimiter",
     "LastAdminError",
     "SelfDeactivationError",
+    "SelfRoleChangeError",
     "UserCreateRefusedError",
     "UserCreateThrottledError",
     "UserNotFoundError",
