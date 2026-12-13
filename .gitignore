@@ -38,3 +38,6 @@ test-results/
 
 # SDLC tooling lock files
 docs/design/**/.status.lock
+
+# AFK delivery reports stay local
+docs/design/*/afk-report.md
