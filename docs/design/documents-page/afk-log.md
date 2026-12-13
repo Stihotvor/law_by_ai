@@ -1,0 +1,16 @@
+# AFK log: documents page (issue 303)
+
+Approval: /sdlc-to-afk 2026-12-12 20:40 +01:00, extended to issue 303 (logged 2026-12-12 20:41 +01:00). Agent reviews replace G1 and G2. This log and afk-report.md stay local, never committed.
+
+Resume state: branch feature/303-documents-page from main fcbb8cb. Design record written by solution-architect (opus, high) with dba. Next: tasks.json (delivery-master), specs (refinement-master), G1 agent review, build. Resume with `/sdlc documents-page`.
+
+| Event | Detail |
+|---|---|
+| Plan | 2 PRs: PR 1 store (list_documents, list_document_sources, approve), PR 2 page. No migration. Filters: source and status only (facets do not exist in data). |
+| Board | First board call failed with HTTP 401 (sandbox on). Retry unsandboxed: planning. |
+| G1 egm-design | No blockers. Majors: recheck readability before approve/reject write; clamp page after last-page reject and show total; decide e2e seed (PR 2) and explicit no-content SQL test. Minors: one rule for offset cap; INFO log with admin email vs logging policy. Waiting for architect, dba, readiness verdicts. |
+| G1 egm-implementation-readiness | Mostly ready, 5 blockers: T3 must depend on T2 in tasks.json; T2/T3 done_when must match spec checks (SQL checks, caplog, no last_updated); T10 e2e seed mechanism must be named; T7/T8 must name import paths and helpers (no-access view, show_source, is_admin, get_store, _gated); name session keys. Minors: fixture names in T4/T5, latency script in T11, page clamp, All maps to None, timestamp format, blank source rule. |
+| G1 dba | PASS, no blockers. Tenant filter and count share one predicate; no RLS on legal_document today (future policy must let approve/reject cross tenants via SECURITY DEFINER); no migration needed; escaping correct. Non-blocking: content search cost grows with content size (note in follow-up with EXPLAIN check), consider statement_timeout. |
+| G1 architect | PASS after one fix (T3 depends on T2). |
+| G1 fix round | refinement-master patched specs and decision for all readiness blockers and design majors. artifact-check OK. g1-approved written (agent review). Open for owner: mutation scope does not cover src/core/documents.py (not widened). |
+Resume state: G1 done. Next: build PR 1 (T1 to T6) on feature/303-documents-page. Read ~/.claude/skills/sdlc/phases/build.md.
