@@ -336,6 +336,15 @@ def test_history_entry_shows_time_kind_confidence_and_citations(env: Env) -> Non
     assert sum(t.startswith("Confidence:") for t in texts) == 1
 
 
+def test_history_entry_shows_its_stored_notice(env: Env) -> None:
+    answer = Answer((_citation(),), 0.9, "Stored notice A")
+    refusal = NoReliableAnswer((_citation("c"),), "Stored notice B")
+    env.answers.entries = [_stored("Asked A", answer), _stored("Asked B", refusal)]
+    texts = _texts(_page())
+    assert "Stored notice A" in texts
+    assert "Stored notice B" in texts
+
+
 def test_history_shows_after_an_answer(env: Env) -> None:
     env.answers.entries = [_stored("Old question", _answer())]
     at = _ask()

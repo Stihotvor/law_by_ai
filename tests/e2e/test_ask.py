@@ -37,7 +37,7 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     expect(source).to_be_visible(timeout=WAIT_MS)
     expect(source).to_have_attribute("href", re.compile(r"^https://"))
     expect(page.get_by_text("Confidence:").first).to_be_visible()
-    expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True)).to_be_visible()
+    expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True).first).to_be_visible()
     expect(page.get_by_text(UNAVAILABLE)).to_have_count(0)
     history = page.get_by_test_id("stExpander")
     history.locator("summary").filter(has_text=re.compile(r"\d{2}:\d{2} Answer$")).first.click()

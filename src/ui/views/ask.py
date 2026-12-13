@@ -158,6 +158,7 @@ def _show_entry(entry: StoredAnswer) -> None:
             st.text(f"Confidence: {result.confidence:.2f}")
         for citation in citations:
             show_citation(citation)
+        st.text(result.notice)
 
 
 def _show_history(answers: AnswerStore, user_id: str) -> None:
