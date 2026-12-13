@@ -27,7 +27,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import Select, create_engine, delete, event, exists, or_, select, text
 from sqlalchemy.orm import Session
@@ -48,6 +48,9 @@ from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from plugins.relational_db.schema_check import check_schema_head as _check_schema_head
 from plugins.relational_db.tenant_models import Tenant, User
 from plugins.relational_db.user_store import UserStoreMixin
+
+if TYPE_CHECKING:
+    from plugins.relational_db.answers import PostgresAnswerStore
 
 _log = logging.getLogger(__name__)
 
@@ -258,6 +261,21 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresProcedureRepository(self._engine)
+
+    def answer_store(self) -> PostgresAnswerStore:
+        """Return an answer store on this store's engine.
+
+        Raises what ``initialize`` raises (``SchemaNotAtHeadError``, ``ValueError``,
+        ``SQLAlchemyError``). Not cached: after ``close()`` a new call uses the new engine.
+        """
+        from plugins.relational_db.answers import (
+            PostgresAnswerStore,
+        )  # local import: answers.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresAnswerStore(self._engine)
 
     # --- documents (issue #9) -----------------------------------------------
 
