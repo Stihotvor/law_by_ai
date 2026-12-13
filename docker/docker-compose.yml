@@ -209,6 +209,36 @@ services:
         condition: service_healthy
     networks: [backend]
 
+  # Demo data: procedures, one regular user and shared documents. Start it by hand
+  # (`run --rm seed-demo`); it is in a profile, so `up` never runs it.
+  seed-demo:
+    <<: *hardening
+    profiles: ["demo"]
+    restart: "no"
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    user: "10001:10001"
+    command: ["sh", "-c", "python scripts/seed_db.py && exec python scripts/seed_demo.py"]
+    volumes:
+      - ../scripts:/app/scripts:ro
+    environment:
+      <<: *db-env
+      HOME: /tmp
+      INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:?set INIT_ADMIN_EMAIL in docker/.env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    networks: [backend]
+
   app:
     <<: *hardening
     build:

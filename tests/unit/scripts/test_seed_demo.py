@@ -1,0 +1,147 @@
+"""Pure parts and call order of scripts/seed_demo.py (a fake store, no database)."""
+
+from __future__ import annotations
+
+import importlib.util
+import secrets
+import uuid
+from dataclasses import replace
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+
+from core.security import ADMIN, USER, get_current_tenant, get_principal
+
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "seed_demo.py"
+ADMIN_EMAIL = "admin@example.com"
+TENANT = "tenant-1"
+FIRST_PW = secrets.token_urlsafe(18)
+OTHER_PW = secrets.token_urlsafe(18)
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("seed_demo", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+seed = _load()
+
+
+class FakeStore:
+    """Records what the seed does. Documents keep status like the real store."""
+
+    def __init__(self, admin: dict[str, Any] | None = None) -> None:
+        self.admin = admin
+        self.users: dict[str, dict[str, Any]] = {}
+        self.documents: dict[str, dict[str, Any]] = {}
+        self.status: dict[str, str] = {}
+        self.save_contexts: list[tuple[str | None, str | None]] = []
+        self.user_tenants: list[str | None] = []
+
+    def get_login_user(self, email: str) -> dict[str, Any] | None:
+        return self.admin
+
+    def get_user_by_email(self, email: str) -> dict[str, Any] | None:
+        self.user_tenants.append(get_current_tenant())
+        return self.users.get(email)
+
+    def create_user(
+        self, *, email: str, password: str, role: str, tenant_id: str, name: str = ""
+    ) -> dict[str, Any]:
+        row = {"email": email, "password": password, "role": role, "tenant_id": tenant_id}
+        self.users[email] = row
+        return row
+
+    def save_document(self, document: dict[str, Any], tenant_id: str | None = None) -> str:
+        principal = get_principal()
+        self.save_contexts.append((get_current_tenant(), principal.email if principal else None))
+        self.documents[document["id"]] = document
+        self.status.setdefault(document["id"], "needs_review")
+        return document["id"]
+
+    def approve(self, document_id: str) -> None:
+        self.status[document_id] = "approved"
+
+
+def _admin(**over: Any) -> dict[str, Any]:
+    return {"role": ADMIN, "is_active": True, "tenant_id": TENANT, **over}
+
+
+def test_demo_documents_meet_the_demo_rules() -> None:
+    seed.check_documents()
+    docs = seed.DEMO_DOCUMENTS
+    assert len(docs) == 8
+    assert sum(not d.approved for d in docs) >= 3
+    assert sum(d.source_url.startswith("https://") for d in docs) == 1
+
+
+def test_document_ids_are_fixed_and_unique() -> None:
+    ids = [seed.document_id(d.slug) for d in seed.DEMO_DOCUMENTS]
+    assert len(set(ids)) == len(ids)
+    assert ids == [seed.document_id(d.slug) for d in seed.DEMO_DOCUMENTS]
+    assert all(uuid.UUID(i) for i in ids)
+
+
+def test_passwords_are_random_and_long_enough() -> None:
+    first, second = seed.new_password(), seed.new_password()
+    assert first != second
+    assert len(first) >= 12
+    assert len(first.encode()) <= 72
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda d: [d[0], replace(d[1], slug=d[0].slug), *d[2:]],
+        lambda d: [replace(d[0], source="Residence guide"), *d[1:]],
+        lambda d: [replace(x, approved=True) for x in d],
+        lambda d: [replace(x, source_url="demo://x") for x in d],
+    ],
+    ids=["duplicate-slug", "no-demo-marker", "too-few-needs-review", "no-https-link"],
+)
+def test_check_documents_rejects_bad_sets(change: Any) -> None:
+    with pytest.raises(seed.SeedError):
+        seed.check_documents(tuple(change(list(seed.DEMO_DOCUMENTS))))
+
+
+@pytest.mark.parametrize(
+    "admin",
+    [None, _admin(role=USER), _admin(is_active=False)],
+    ids=["missing", "not-admin", "inactive"],
+)
+def test_run_needs_an_active_admin(admin: dict[str, Any] | None) -> None:
+    store = FakeStore(admin)
+    with pytest.raises(seed.SeedError) as err:
+        seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    assert FIRST_PW not in str(err.value)
+    assert store.documents == {}
+    assert store.users == {}
+
+
+def test_run_creates_user_in_admin_tenant_and_shared_documents() -> None:
+    store = FakeStore(_admin())
+    created, count = seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    assert (created, count) == (True, 8)
+    assert store.users[seed.DEMO_EMAIL]["role"] == USER
+    assert store.users[seed.DEMO_EMAIL]["tenant_id"] == TENANT
+    assert store.user_tenants == [TENANT]
+    # No tenant context while saving (shared rows), admin principal set for approve.
+    assert set(store.save_contexts) == {(None, ADMIN_EMAIL)}
+    approved = {d for d, s in store.status.items() if s == "approved"}
+    assert approved == {seed.document_id(d.slug) for d in seed.DEMO_DOCUMENTS if d.approved}
+
+
+def test_run_twice_changes_nothing() -> None:
+    store = FakeStore(_admin())
+    seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    before = (dict(store.users), dict(store.status), len(store.documents))
+    created, _ = seed.run(store, ADMIN_EMAIL, OTHER_PW)
+    assert created is False
+    assert (store.users, store.status, len(store.documents)) == before
+    assert store.users[seed.DEMO_EMAIL]["password"] == FIRST_PW
