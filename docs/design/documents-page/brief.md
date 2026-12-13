@@ -49,7 +49,7 @@ Non-goals (not built, follow-ups):
 ## Key Decisions
 - Filters: `source` and `status` only. The page states that legal facets come later.
 - Store contract: `list_documents(...) -> DocumentPage`, `list_document_sources(...) -> list[str]`, `approve(document_id) -> None`. Bad arguments raise `ValueError` before any database access.
-- Approve: admin principal first, global, `needs_review` to `approved` only, idempotent for an `approved` row, `StoreDocumentNotFoundError` for a missing row. No audit table. The store logs one INFO line with the document id and the admin email after the commit. The approve audit row is a follow-up.
+- Approve: admin principal first, global, `needs_review` to `approved` only, idempotent for an `approved` row, `StoreDocumentNotFoundError` for a missing row. No audit table. The store logs one INFO line with the document id only (no admin email) after the commit. The approve audit row is a follow-up.
 - Approve does not change `last_updated`. Reason: it is the fetch time, and the list order must not jump after a review.
 - Total and page come from two statements in one session (READ COMMITTED). Reason: less code. A concurrent insert or reject can make the total differ by one, which is harmless for a UI.
 - The page checks the tenant as the Ask page does. No tenant shows the no-access view.

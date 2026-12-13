@@ -98,6 +98,17 @@ def _ids(page: DocumentPage) -> list[str]:
     return [r.id for r in page.rows]
 
 
+def _expected_sources(owner_sql: Any, tenant: str | None) -> list[str]:
+    """Sources the caller can read, as the store reads them: sorted, at most 100."""
+    rows = owner_sql(
+        tenant or "x",
+        "SELECT DISTINCT source FROM legal_document"
+        " WHERE tenant_id IS NULL OR tenant_id = :t ORDER BY source LIMIT 100",
+        t=tenant,
+    )
+    return [r[0] for r in rows]
+
+
 def test_newest_first_with_id_tie_break(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
     old = add_doc(prefix, minutes=1, doc_id=f"{prefix}-old")
     tie_low = add_doc(prefix, minutes=5, doc_id=f"{prefix}-a")
@@ -182,7 +193,9 @@ def test_source_and_status_filters(store: PostgreSQLStore, add_doc: AddDoc, pref
     assert other_page.total == 1
 
 
-def test_sources_sorted_distinct_and_capped(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+def test_sources_sorted_distinct_and_capped(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, owner_sql: Any
+):
     names = [f"{prefix}-c", f"{prefix}-a", f"{prefix}-b"]
     for name in names:
         add_doc(name)
@@ -190,8 +203,10 @@ def test_sources_sorted_distinct_and_capped(store: PostgreSQLStore, add_doc: Add
 
     sources = store.list_document_sources()
 
+    assert sources == _expected_sources(owner_sql, None)
     mine = [s for s in sources if s.startswith(prefix)]
-    assert mine == sorted(names)
+    assert set(mine) <= set(names)
+    assert mine == sorted(mine)
     assert sources == sorted(sources)
     assert len(sources) <= 100
 
@@ -245,7 +260,12 @@ def test_row_statement_selects_no_content(store: PostgreSQLStore, add_doc: AddDo
 
 
 def test_tenant_a_sees_own_and_shared_not_b(
-    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str, tenant_b: str
+    store: PostgreSQLStore,
+    add_doc: AddDoc,
+    prefix: str,
+    tenant_a: str,
+    tenant_b: str,
+    owner_sql: Any,
 ):
     b_source = f"{prefix}-b-only"
     shared = add_doc(prefix, minutes=1)
@@ -266,11 +286,11 @@ def test_tenant_a_sees_own_and_shared_not_b(
     assert search.rows == ()
     assert search.total == 0
     assert b_source not in sources
-    assert prefix in sources
+    assert sources == _expected_sources(owner_sql, tenant_a)
 
 
 def test_caller_without_tenant_sees_shared_only(
-    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str, owner_sql: Any
 ):
     shared = add_doc(prefix, minutes=1)
     add_doc(prefix, tenant=tenant_a, minutes=2)
@@ -283,3 +303,4 @@ def test_caller_without_tenant_sees_shared_only(
     assert _ids(page) == [shared]
     assert page.total == 1
     assert f"{prefix}-a-only" not in sources
+    assert sources == _expected_sources(owner_sql, None)

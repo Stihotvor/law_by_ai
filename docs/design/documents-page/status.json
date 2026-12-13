@@ -12,7 +12,8 @@
     "note": "14 unit tests"
   },
   "T4": {
-    "state": "doing"
+    "state": "done",
+    "note": "14 integration tests pass in Docker"
   },
   "T5": {
     "state": "done",

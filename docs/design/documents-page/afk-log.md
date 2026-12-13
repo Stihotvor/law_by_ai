@@ -16,3 +16,6 @@ Resume state: branch feature/303-documents-page from main fcbb8cb. Design record
 Resume state: G1 done. Next: build PR 1 (T1 to T6) on feature/303-documents-page. Read ~/.claude/skills/sdlc/phases/build.md.
 | PR 1 build | T1 to T6 done. Fixes found by tests: DocumentSummary.id was int (column is str); src. import in a test; select-list split. Gate: ruff, pyright clean; unit 3586 passed, cov 98.78%, diff 92%; Docker whole suite 4022 passed, only the 2 known local-volume failures. |
 Resume state: PR 1 gate green. Next: G2 agent review of PR 1 range, then push, PR, CodeRabbit, merge. Then PR 2 (T7 to T11).
+| PR 1 G2 | code-reviewer (opus, high) PASS WITH WARNINGS; review-security (opus, high) no critical or high. Mediums (search cost, no index, no statement_timeout, approve audit) accepted by design, follow-up issue 333 (board todo retried). Fixed: test file name in decision. |
+| PR 1 | PR 334 opened, review comment and @coderabbitai review posted. Waiting for CI and CodeRabbit. |
+Resume state: PR 334 open (head 068051f). Next: CI green + CodeRabbit round, squash-merge (git-agent, no --auto), then PR 2 from main (T7 to T11).

@@ -95,8 +95,15 @@
 - Covers: Edge Cases (offset past end)
 - Type: edge
 - Given 25 documents match and the request asks for offset 100
+- When the store lists with that offset
+- Then the rows are empty and the total is 25
+
+### QA-014a Page clamps past the end
+- Covers: Edge Cases (offset past end)
+- Type: edge
+- Given 25 documents match and the page index is past the last page
 - When the page loads
-- Then the page shows "No documents match." and the real total 25
+- Then the page clamps to page 2 and shows the remaining 5 rows and the real total 25
 
 ### QA-015 Total above reachable window
 - Covers: Edge Cases (total above window), Success Metrics (offset 10000)
@@ -221,7 +228,7 @@
 - Covers: Business Goals (approve)
 - Type: functional
 - Given an admin and a "needs_review" document "Doc 1"
-- When the admin clicks Approve
+- When the admin clicks Approve and then Confirm
 - Then "Doc 1" has status "approved" in the list
 
 ### QA-033 Approve is idempotent
@@ -235,7 +242,7 @@
 - Covers: Business Goals (reject), Failure Modes (reject deletes)
 - Type: functional
 - Given an admin and a document "Doc 2"
-- When the admin clicks Reject
+- When the admin clicks Reject and then Confirm
 - Then "Doc 2" is gone from the list after the rerun and one reject audit row exists
 
 ### QA-035 Approve works across tenants
@@ -256,28 +263,28 @@
 - Covers: Failure Modes (expired session)
 - Type: failure
 - Given an admin whose session expired and the detail is open
-- When the admin clicks Approve
+- When the admin clicks Approve and then Confirm
 - Then the page shows "Session expired. Sign in again." and stops
 
 ### QA-038 Non-admin principal on reject
 - Covers: Failure Modes (non-admin principal)
 - Type: failure
 - Given a non-admin principal and the detail is open
-- When the caller clicks Reject
+- When the caller clicks Reject and then Confirm
 - Then the page shows "Session expired. Sign in again." and the row stays
 
 ### QA-039 Row rejected by another admin
 - Covers: Edge Cases (rejected while open), Failure Modes (missing row)
 - Type: failure
 - Given admin 1 has the detail of "Doc 3" open and admin 2 rejects it
-- When admin 1 clicks Approve
+- When admin 1 clicks Approve and then Confirm
 - Then the page shows "Document not found." and the list reloads without "Doc 3"
 
 ### QA-040 Reject of missing row
 - Covers: Failure Modes (missing row)
 - Type: failure
 - Given the detail of "Doc 4" is open and the row is already deleted
-- When the admin clicks Reject
+- When the admin clicks Reject and then Confirm
 - Then the page shows "Document not found."
 
 ### QA-041 Detail of deleted row
@@ -291,7 +298,7 @@
 - Covers: Failure Modes (other error)
 - Type: failure
 - Given the database fails during approve of "Doc 5"
-- When the admin clicks Approve
+- When the admin clicks Approve and then Confirm
 - Then the page shows "The review action failed. Try again later." and the status stays "needs_review"
 
 ### QA-043 Concurrent approve and reject
@@ -339,7 +346,7 @@
 ### QA-049 Repeated approve
 - Covers: Edge Cases (idempotent)
 - Type: edge
-- Given an admin approves "Doc 7" and then clicks Approve a second time
+- Given an admin approves "Doc 7" and then clicks Approve and Confirm a second time
 - When the second request finishes
 - Then the status is "approved" and no error shows
 
