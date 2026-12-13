@@ -19,3 +19,5 @@ Resume state: PR 1 gate green. Next: G2 agent review of PR 1 range, then push, P
 | PR 1 G2 | code-reviewer (opus, high) PASS WITH WARNINGS; review-security (opus, high) no critical or high. Mediums (search cost, no index, no statement_timeout, approve audit) accepted by design, follow-up issue 333 (board todo retried). Fixed: test file name in decision. |
 | PR 1 | PR 334 opened, review comment and @coderabbitai review posted. Waiting for CI and CodeRabbit. |
 Resume state: PR 334 open (head 068051f). Next: CI green + CodeRabbit round, squash-merge (git-agent, no --auto), then PR 2 from main (T7 to T11).
+| PR 1 merged | PR 334 squash-merged as 2c49dd3 (2026-12-13T18:34Z). CodeRabbit round 1: 8 minor findings fixed (plan docs, Docker commands, source test), threads replied and resolved; round 2: rate-limit notice only. Issue 303 stays open (Refs). |
+Resume state: PR 1 merged. Next: PR 2 on branch feature/303-documents-page-ui from main 2c49dd3: T7 (page list), T8 (detail and review), T9 (nav), T10 (e2e), T11 (gate). Resume with `/sdlc documents-page`.

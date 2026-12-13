@@ -22,5 +22,12 @@
   "T6": {
     "state": "done",
     "note": "gate green locally; docker 2 known local failures"
+  },
+  "T7": {
+    "state": "done",
+    "note": "19 unit tests"
+  },
+  "T9": {
+    "state": "doing"
   }
 }
