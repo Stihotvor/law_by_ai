@@ -44,6 +44,7 @@ def _page_list(role: str | None) -> list[st.Page]:
     return [
         st.Page(_home, title="Home", url_path="", default=True),
         _gated("views/procedures.py", "Procedures", "procedures", allowed=anonymous or reader),
+        _gated("views/ask.py", "Ask", "ask", allowed=anonymous or reader),
         _gated("views/fetch.py", "Fetch a document", "fetch", allowed=anonymous or admin),
         _gated("views/users.py", "Users", "users", allowed=anonymous or admin),
     ]

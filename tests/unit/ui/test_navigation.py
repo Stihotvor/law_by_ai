@@ -94,7 +94,7 @@ def test_anonymous_sees_login_only(spy: Spy, home_link: MagicMock) -> None:
 def test_user_menu(spy: Spy) -> None:
     at = _signed_in(USER)
     assert not at.exception
-    assert spy.visible() == ["Home", "Procedures"]
+    assert spy.visible() == ["Home", "Procedures", "Ask"]
     assert spy.hidden() == ["Fetch a document", "Users"]
     assert spy.calls[0][1]["position"] == "sidebar"
 
@@ -102,7 +102,7 @@ def test_user_menu(spy: Spy) -> None:
 def test_admin_menu(spy: Spy) -> None:
     at = _signed_in(ADMIN)
     assert not at.exception
-    assert spy.visible() == ["Home", "Procedures", "Fetch a document", "Users"]
+    assert spy.visible() == ["Home", "Procedures", "Ask", "Fetch a document", "Users"]
     assert spy.hidden() == []
 
 
@@ -111,7 +111,7 @@ def test_unknown_or_missing_role(spy: Spy, role: str | None) -> None:
     at = _signed_in(USER | {"role": role})
     assert not at.exception
     assert spy.visible() == ["Home"]
-    assert spy.hidden() == ["Procedures", "Fetch a document", "Users"]
+    assert spy.hidden() == ["Procedures", "Ask", "Fetch a document", "Users"]
 
 
 def test_return_to_the_asked_page(spy: Spy) -> None:
@@ -136,6 +136,14 @@ def test_user_on_an_admin_url(spy: Spy, home_link: MagicMock) -> None:
     assert home_link.call_args.kwargs == {"label": "Home"}
     assert home_link.call_args.args[0].url_path == ""
     assert spy.users_runs == 0
+
+
+def test_unknown_role_on_the_ask_url(spy: Spy, home_link: MagicMock) -> None:
+    at = _signed_in(USER | {"role": "guest"}, "ask")
+    assert not at.exception
+    assert [w.value for w in at.warning] == [NO_ACCESS]
+    assert _titles(at) == []
+    assert len(at.text_area) == 0
 
 
 def test_anonymous_never_runs_a_page(spy: Spy) -> None:

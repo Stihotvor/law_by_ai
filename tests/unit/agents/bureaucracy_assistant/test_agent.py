@@ -231,3 +231,10 @@ def test_notice_cannot_be_dropped_by_question() -> None:
 def test_all_steps_dropped_gives_refusal_without_sources() -> None:
     agent, _, _ = _build(steps=(_step("a", BAD_URL), _step("b", BAD_URL)))
     assert agent.answer(QUESTION) == NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
+
+
+def test_max_question_length_matches_answer_store() -> None:
+    from agents.bureaucracy_assistant import agent as agent_module
+    from core import answers
+
+    assert agent_module.MAX_QUESTION_LENGTH == answers.MAX_QUESTION_LENGTH

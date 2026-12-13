@@ -1,0 +1,492 @@
+"""Ask page: answer, refusal, blank check, history, tenant check and the error map.
+
+No database and no model. The page script runs in-process by AppTest, so the helpers
+``_answer_store`` and ``_build_agent`` are faked one level down: ``get_store`` (their
+only source of the stores) and the classes ``_build_agent`` constructs. ``llms`` holds one
+entry per ``LLMClient`` built, so an empty list proves ``_build_agent`` did not run.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import patch
+from uuid import uuid4
+
+import pytest
+from sqlalchemy.exc import SQLAlchemyError
+from streamlit.testing.v1 import AppTest
+
+from agents.bureaucracy_assistant import (
+    BureaucracyAssistantError,
+    Checklist,
+    QuestionTooLongError,
+    Step,
+)
+from core.answers import AnswerStoreError, StoredAnswer
+from core.citations import Answer, Citation, NoReliableAnswer
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.security import PrincipalRequiredError
+from plugins.relational_db.schema_check import SchemaNotAtHeadError
+from ui.components.citations import PROCEDURE_DRAFT_NOTICE
+from ui.components.no_access import NO_ACCESS_MESSAGE
+
+PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "ask.py")
+USER_ID = "00000000-0000-0000-0000-000000000042"
+QUESTION = "How do I get a PESEL as a non-EU citizen?"
+WHEN = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+BLANK = "Enter a question."
+TOO_LONG = "The question is too long."
+UNAVAILABLE = "The assistant is not available. Try again later."
+WIRING = "Procedures cannot be read now."
+NOT_SAVED = "History not saved."
+HISTORY_ERROR = "History cannot be read now."
+NO_HISTORY = "No answers yet."
+SECRET = "secret-sql http://internal"  # noqa: S105
+
+
+def _citation(quote: str = "Quote one", url: str = "https://example.org/a") -> Citation:
+    return Citation(source_url=url, quote=quote, confidence=0.8, law="Law A", document_id="k1")
+
+
+def _answer(confidence: float = 0.8) -> Answer:
+    return Answer((_citation(),), confidence, NOT_LEGAL_ADVICE_NOTICE)
+
+
+def _refusal(*quotes: str) -> NoReliableAnswer:
+    return NoReliableAnswer(tuple(_citation(q) for q in quotes), NOT_LEGAL_ADVICE_NOTICE)
+
+
+def _checklist(title: str = "PESEL for non-EU citizens") -> Checklist:
+    steps = (
+        Step("k1", "Go to the office", "https://example.org/a", WHEN.date(), "Call the office"),
+        Step("k2", "Bring the form", "http://example.org/b", WHEN.date(), "Ask at the desk"),
+    )
+    return Checklist("pesel", title, steps, "en", NOT_LEGAL_ADVICE_NOTICE, _answer(0.674))
+
+
+def _stored(question: str, result: Answer | NoReliableAnswer) -> StoredAnswer:
+    return StoredAnswer(uuid4(), USER_ID, question, result, WHEN)
+
+
+class FakeAnswerStore:
+    """Records ``save`` and ``list_for_user`` and raises the configured errors."""
+
+    def __init__(self) -> None:
+        self.entries: list[StoredAnswer] = []
+        self.saved: list[tuple[str, str, object]] = []
+        self.lists: list[tuple[str, int]] = []
+        self.save_error: Exception | None = None
+        self.list_error: Exception | None = None
+
+    def save(self, user_id: str, question: str, result: object) -> None:
+        self.saved.append((user_id, question, result))
+        if self.save_error is not None:
+            raise self.save_error
+
+    def list_for_user(self, user_id: str, limit: int = 20) -> list[StoredAnswer]:
+        self.lists.append((user_id, limit))
+        if self.list_error is not None:
+            raise self.list_error
+        return self.entries[:limit]
+
+
+class FakeAgent:
+    """Fake agent: records questions, returns ``result`` or raises ``error``."""
+
+    def __init__(self) -> None:
+        self.result: Checklist | NoReliableAnswer = _checklist()
+        self.error: Exception | None = None
+        self.questions: list[str] = []
+
+    def answer(self, question: str) -> Checklist | NoReliableAnswer:
+        self.questions.append(question)
+        if self.error is not None:
+            raise self.error
+        return self.result
+
+
+class FakeLLM:
+    """Context manager that records enter and exit, like ``LLMClient``."""
+
+    def __init__(self) -> None:
+        self.entered = 0
+        self.exited = 0
+
+    def __enter__(self) -> FakeLLM:
+        self.entered += 1
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.exited += 1
+
+
+class FakeStore:
+    """Fake ``PostgreSQLStore``: hands out the answer store and a repository sentinel."""
+
+    def __init__(self, answers: FakeAnswerStore) -> None:
+        self.answers = answers
+        self.answer_store_error: Exception | None = None
+        self.repo_error: Exception | None = None
+        self.answer_store_calls = 0
+
+    def answer_store(self) -> FakeAnswerStore:
+        self.answer_store_calls += 1
+        if self.answer_store_error is not None:
+            raise self.answer_store_error
+        return self.answers
+
+    def procedure_repository(self) -> object:
+        if self.repo_error is not None:
+            raise self.repo_error
+        return object()
+
+
+@dataclass
+class Env:
+    store: FakeStore
+    answers: FakeAnswerStore
+    agent: FakeAgent
+    llms: list[FakeLLM] = field(default_factory=list)
+    tenant: str | None = "tenant-a"
+    page_links: list[Any] = field(default_factory=list)
+
+
+def _fake_current_user() -> dict[str, Any] | None:
+    import streamlit as st
+
+    user = st.session_state.get("user")
+    return None if user is None else dict(user)
+
+
+@pytest.fixture
+def env() -> Iterator[Env]:
+    answers = FakeAnswerStore()
+    state = Env(FakeStore(answers), answers, FakeAgent())
+
+    def make_llm(settings: object) -> FakeLLM:
+        llm = FakeLLM()
+        state.llms.append(llm)
+        return llm
+
+    with (
+        patch("ui.components.auth.get_current_user", _fake_current_user),
+        patch("ui.components.auth.get_store", lambda: state.store),
+        patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
+        patch("config.settings.get_settings", lambda: SimpleNamespace(min_confidence=0.5)),
+        patch("core.procedures.ProcedureService", lambda repo: object()),
+        patch(
+            "agents.bureaucracy_assistant.lexical_retriever.LexicalRetriever", lambda s: object()
+        ),
+        patch("core.llm.client.LLMClient", make_llm),
+        patch(
+            "agents.bureaucracy_assistant.BureaucracyAssistantAgent",
+            lambda retriever, service, llm, min_confidence: state.agent,
+        ),
+        patch("streamlit.page_link", lambda *a, **k: state.page_links.append((a, k))),
+    ):
+        yield state
+
+
+def _page(*, signed_in: bool = True) -> AppTest:
+    at = AppTest.from_file(PAGE)
+    if signed_in:
+        at.session_state["user"] = {"id": USER_ID, "role": "user", "email": "u@x.com"}
+    at.run()
+    assert not at.exception
+    return at
+
+
+def _ask(question: str = QUESTION) -> AppTest:
+    at = _page()
+    at.text_area[0].input(question)
+    at.button[0].click()
+    at.run()
+    assert not at.exception
+    return at
+
+
+def _screen(at: AppTest) -> str:
+    elements = [*at.markdown, *at.text, *at.code, *at.info, *at.success, *at.warning, *at.error]
+    return " ".join([*(str(e.value) for e in elements), *(e.label for e in at.expander)])
+
+
+def _texts(at: AppTest) -> list[str]:
+    return [t.value for t in at.text]
+
+
+def _errors(at: AppTest) -> list[str]:
+    return [e.value for e in at.error]
+
+
+# --- answer, refusal ------------------------------------------------------------
+
+
+def test_answer_shows_checklist_confidence_source_and_notice(env: Env) -> None:
+    at = _ask()
+    texts = _texts(at)
+    assert "PESEL for non-EU citizens" in texts
+    assert texts.count("Confidence: 0.67") == 1
+    assert "Go to the office" in texts
+    assert "Verify with the office: Call the office" in texts
+    assert "Verify with the office: Ask at the desk" in texts
+    assert "[Source](https://example.org/a)" in [m.value for m in at.markdown]
+    assert "Source: http://example.org/b" in texts
+    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert env.agent.questions == [QUESTION]
+    assert len(env.answers.saved) == 1
+    assert (env.llms[0].entered, env.llms[0].exited) == (1, 1)
+
+
+def test_refusal_shows_message_and_saves_one_row(env: Env) -> None:
+    env.agent.result = _refusal("Closest one", "Closest two")
+    at = _ask("should I sue my employer")
+    texts = _texts(at)
+    assert "No reliable answer." in texts
+    assert "Closest one" in texts
+    assert "Closest two" in texts
+    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert env.answers.saved == [(USER_ID, "should I sue my employer", env.agent.result)]
+
+
+def test_save_gets_checklist_answer_and_session_user_id(env: Env) -> None:
+    checklist = env.agent.result
+    assert isinstance(checklist, Checklist)
+    _ask()
+    user_id, question, saved = env.answers.saved[0]
+    assert saved is checklist.answer
+    assert user_id == USER_ID
+    assert question == QUESTION
+
+
+def test_draft_notice_shows(env: Env) -> None:
+    at = _page()
+    assert PROCEDURE_DRAFT_NOTICE in [i.value for i in at.info]
+    assert [t.value for t in at.title] == ["Ask"]
+
+
+def test_markup_in_question_and_title_shows_as_text(env: Env) -> None:
+    question = "<b>PESEL</b> [x](http://evil) how?"
+    env.agent.result = _checklist("**bold** <script>x</script>")
+    env.answers.entries = [_stored(question, _answer())]
+    at = _ask(question)
+    texts = _texts(at)
+    assert "**bold** <script>x</script>" in texts
+    assert texts.count(question) == 1  # the history entry; the result does not echo it
+    assert all(question not in m.value for m in at.markdown)
+    assert all("<script>" not in e.label and "evil" not in e.label for e in at.expander)
+
+
+# --- blank question, plain rerun ------------------------------------------------
+
+
+@pytest.mark.parametrize("question", ["", "     "])
+def test_blank_question_shows_message_and_keeps_history(env: Env, question: str) -> None:
+    env.answers.entries = [_stored("Old question", _answer())]
+    at = _ask(question)
+    assert _errors(at) == [BLANK]
+    assert env.llms == []
+    assert env.agent.questions == []
+    assert env.answers.saved == []
+    assert "Old question" in _texts(at)
+
+
+def test_plain_rerun_shows_history_and_builds_no_agent(env: Env) -> None:
+    env.answers.entries = [_stored("Old question", _answer()), _stored("Older", _refusal("c"))]
+    at = _page()
+    assert "Old question" in _texts(at)
+    assert "Older" in _texts(at)
+    assert env.llms == []
+    assert env.agent.questions == []
+    assert env.store.answer_store_calls == 1
+
+
+def test_history_lists_newest_20(env: Env) -> None:
+    env.answers.entries = [_stored(f"q{i}", _answer()) for i in range(25)]
+    at = _page()
+    assert env.answers.lists == [(USER_ID, 20)]
+    assert len(at.expander) == 20
+
+
+def test_history_empty_shows_no_answers_yet(env: Env) -> None:
+    at = _page()
+    assert _texts(at) == [NO_HISTORY]
+
+
+def test_history_entry_shows_time_kind_confidence_and_citations(env: Env) -> None:
+    env.answers.entries = [
+        _stored("Asked A", _answer(0.9)),
+        _stored("Asked B", _refusal("Refusal quote")),
+    ]
+    at = _page()
+    assert [e.label for e in at.expander] == [
+        "2026-01-02 03:04 Answer",
+        "2026-01-02 03:04 No reliable answer",
+    ]
+    texts = _texts(at)
+    assert "Confidence: 0.90" in texts
+    assert "Quote one" in texts
+    assert "Refusal quote" in texts
+    assert "Law A" in texts
+    assert sum(t.startswith("Confidence:") for t in texts) == 1
+
+
+def test_history_entry_shows_its_stored_notice(env: Env) -> None:
+    answer = Answer((_citation(),), 0.9, "Stored notice A")
+    refusal = NoReliableAnswer((_citation("c"),), "Stored notice B")
+    env.answers.entries = [_stored("Asked A", answer), _stored("Asked B", refusal)]
+    texts = _texts(_page())
+    assert "Stored notice A" in texts
+    assert "Stored notice B" in texts
+
+
+def test_history_shows_after_an_answer(env: Env) -> None:
+    env.answers.entries = [_stored("Old question", _answer())]
+    at = _ask()
+    assert "Old question" in _texts(at)
+    assert len(env.answers.lists) == 2  # the first run and the submit run
+
+
+# --- tenant and sign-in ---------------------------------------------------------
+
+
+def test_no_tenant_shows_no_access_view_before_history(env: Env) -> None:
+    env.tenant = None
+    at = _page()
+    assert [w.value for w in at.warning] == [NO_ACCESS_MESSAGE]
+    assert NO_HISTORY not in _screen(at)
+    assert len(at.text_area) == 0
+    assert env.store.answer_store_calls == 0
+    assert env.answers.lists == []
+    assert env.llms == []
+
+
+def test_empty_tenant_shows_no_access_view_and_builds_nothing(env: Env) -> None:
+    env.tenant = ""
+    at = _page()
+    assert [w.value for w in at.warning] == [NO_ACCESS_MESSAGE]
+    assert env.store.answer_store_calls == 0
+    assert env.llms == []
+
+
+def test_unsigned_visitor_is_stopped(env: Env) -> None:
+    at = _page(signed_in=False)
+    assert len(at.text_area) == 0
+    assert env.store.answer_store_calls == 0
+    assert len(at.title) == 0
+
+
+# --- error map ------------------------------------------------------------------
+
+
+def test_too_long_question_caught_before_assistant_error(env: Env) -> None:
+    env.agent.error = QuestionTooLongError()
+    env.answers.entries = [_stored("Old question", _answer())]
+    at = _ask()
+    assert _errors(at) == [TOO_LONG]
+    assert env.answers.saved == []
+    assert env.llms[0].exited == 1
+    assert "Old question" in _texts(at)
+
+
+def test_llm_error_shows_not_available(env: Env) -> None:
+    env.agent.error = BureaucracyAssistantError()
+    at = _ask()
+    assert _errors(at) == [UNAVAILABLE]
+    assert env.answers.saved == []
+    assert env.llms[0].exited == 1
+
+
+@pytest.mark.parametrize("error", [RuntimeError, ValueError])
+def test_unexpected_agent_error_shows_not_available(
+    env: Env, error: type[Exception], caplog: pytest.LogCaptureFixture
+) -> None:
+    env.agent.error = error(SECRET)
+    with caplog.at_level(logging.INFO):
+        at = _ask()
+    assert _errors(at) == [UNAVAILABLE]
+    assert env.answers.saved == []
+    assert env.llms[0].exited == 1
+    assert f"assistant failed: {error.__name__}" in caplog.text
+    assert SECRET not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error",
+    [SQLAlchemyError("x"), RuntimeError("x"), ValueError("x"), SchemaNotAtHeadError("a", "b")],
+)
+def test_wiring_error_shows_procedures_cannot_be_read(env: Env, error: Exception) -> None:
+    env.store.repo_error = error
+    at = _ask()
+    assert _errors(at) == [WIRING]
+    assert env.agent.questions == []
+    assert env.answers.saved == []
+    assert env.llms == []
+
+
+def test_store_wiring_error_on_plain_rerun(env: Env) -> None:
+    env.store.answer_store_error = RuntimeError(SECRET)
+    at = _page()
+    assert _errors(at) == [WIRING]
+    assert len(at.text_area) == 1  # the form is already on the screen
+    assert env.llms == []
+    assert NO_HISTORY not in _screen(at)
+
+
+@pytest.mark.parametrize("error", [AnswerStoreError("save", "40001"), ValueError(SECRET)])
+def test_save_error_keeps_checklist_and_adds_history_not_saved(
+    env: Env, error: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    env.answers.save_error = error
+    with caplog.at_level(logging.INFO):
+        at = _ask()
+    assert _errors(at) == [NOT_SAVED]
+    assert "PESEL for non-EU citizens" in _texts(at)
+    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert type(error).__name__ in caplog.text
+    if isinstance(error, AnswerStoreError):
+        assert "save" in caplog.text
+
+
+def test_history_error_shows_cannot_be_read_and_form_still_works(env: Env) -> None:
+    env.answers.list_error = AnswerStoreError("list", "08006")
+    at = _ask()
+    assert _errors(at) == [HISTORY_ERROR]
+    assert "PESEL for non-EU citizens" in _texts(at)
+    assert len(at.text_area) == 1
+    assert len(env.answers.saved) == 1
+
+
+def test_no_tenant_on_save_shows_no_access_view(env: Env) -> None:
+    env.answers.save_error = PrincipalRequiredError()
+    at = _ask()
+    assert [w.value for w in at.warning] == [NO_ACCESS_MESSAGE]
+    assert NOT_SAVED not in _errors(at)
+    assert len(env.answers.lists) == 1  # the first run only: st.stop() skips the submit's history
+
+
+def test_no_raw_exception_text_on_screen_or_in_log(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    question = "private question text"
+    env.agent.error = RuntimeError(SECRET)
+    env.answers.list_error = AnswerStoreError("list", "08006")
+    env.store.repo_error = None
+    with caplog.at_level(logging.DEBUG):
+        at = _ask(question)
+        env.agent.error = None
+        env.answers.save_error = ValueError(SECRET)
+        at.text_area[0].input(question)
+        at.button[0].click()
+        at.run()
+    assert "secret-sql" not in _screen(at)
+    assert "internal" not in _screen(at)
+    assert "secret-sql" not in caplog.text
+    assert "http://internal" not in caplog.text
+    assert question not in caplog.text
+    assert caplog.text

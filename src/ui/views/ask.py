@@ -1,0 +1,202 @@
+"""Ask page: a question gives a cited checklist or a refusal, saved and listed as history.
+
+The agent runs in the request. The script body does the work after ``app.py`` signed the
+user in (never a widget callback). Question text, titles and stored text can hold markup,
+so they are shown with ``st.text``, never in a markdown label. Every failure shows one
+fixed text. The log holds class names (and the store operation) only, never the question.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import streamlit as st
+
+from agents.bureaucracy_assistant import (
+    BureaucracyAssistantAgent,
+    BureaucracyAssistantError,
+    Checklist,
+    QuestionTooLongError,
+)
+from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
+from config.settings import get_settings
+from core.answers import AnswerStore, AnswerStoreError, StoredAnswer
+from core.citations import NoReliableAnswer
+from core.llm.client import LLMClient
+from core.procedures import ProcedureService
+from core.security import PrincipalRequiredError
+from core.security.tenant import get_current_tenant
+from ui.components.auth import get_current_user, get_store
+from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation, show_source
+from ui.components.no_access import render_no_access
+
+_log = logging.getLogger(__name__)
+
+_HISTORY_LIMIT = 20
+_BLANK = "Enter a question."
+_TOO_LONG = "The question is too long."
+_UNAVAILABLE = "The assistant is not available. Try again later."
+_WIRING = "Procedures cannot be read now."
+_NOT_SAVED = "History not saved."
+_HISTORY_ERROR = "History cannot be read now."
+_REFUSAL = "No reliable answer."
+_NO_HISTORY = "No answers yet."
+
+
+def _answer_store() -> AnswerStore:
+    return get_store().answer_store()
+
+
+def _build_agent() -> tuple[BureaucracyAssistantAgent, LLMClient]:
+    settings = get_settings()
+    min_confidence = settings.min_confidence
+    service = ProcedureService(get_store().procedure_repository())
+    llm = LLMClient(
+        settings
+    )  # lazy httpx client: an error after this leaks nothing; `with llm:` closes it
+    return BureaucracyAssistantAgent(LexicalRetriever(service), service, llm, min_confidence), llm
+
+
+def _wiring_failed(exc: Exception) -> None:
+    _log.error("ask wiring failed: %s", type(exc).__name__)
+    st.error(_WIRING)
+    st.stop()
+
+
+def _store_or_stop() -> AnswerStore:
+    try:
+        return _answer_store()
+    except Exception as exc:
+        _wiring_failed(exc)
+        raise  # unreachable: st.stop() raises
+
+
+def _show_checklist(result: Checklist) -> None:
+    st.text(result.title)
+    st.text(f"Confidence: {result.answer.confidence:.2f}")
+    for step in result.steps:
+        st.text(step.text)
+        show_source(step.source_url)
+        st.text("Verify with the office: " + step.verify_with_office)
+
+
+def _show_refusal(result: NoReliableAnswer) -> None:
+    st.text(_REFUSAL)
+    for citation in result.closest_sources:
+        show_citation(citation)
+
+
+def _show_result(result: Checklist | NoReliableAnswer) -> None:
+    if isinstance(result, Checklist):
+        _show_checklist(result)
+        st.info(result.notice)
+    else:
+        _show_refusal(result)
+        st.info(result.notice)
+
+
+def _call_agent(question: str) -> Checklist | NoReliableAnswer | None:
+    """Run the agent; on failure show the fixed text and return None."""
+    try:
+        agent, llm = _build_agent()
+    except Exception as exc:
+        _wiring_failed(exc)
+        return None
+    try:
+        with llm:
+            return agent.answer(question)
+    except QuestionTooLongError as exc:
+        _log.error("question too long: %s", type(exc).__name__)
+        st.error(_TOO_LONG)
+    except BureaucracyAssistantError as exc:
+        _log.error("assistant failed: %s", type(exc).__name__)
+        st.error(_UNAVAILABLE)
+    except Exception as exc:
+        _log.error("assistant failed: %s", type(exc).__name__)
+        st.error(_UNAVAILABLE)
+    return None
+
+
+def _save(
+    answers: AnswerStore, user_id: str, question: str, result: Checklist | NoReliableAnswer
+) -> None:
+    saved = result.answer if isinstance(result, Checklist) else result
+    try:
+        answers.save(user_id, question, saved)
+    except PrincipalRequiredError as exc:
+        _log.error("answer save failed: %s", type(exc).__name__)
+        render_no_access()
+        st.stop()
+    except AnswerStoreError as exc:
+        _log.error("answer save failed: %s %s", type(exc).__name__, exc.operation)
+        st.error(_NOT_SAVED)
+    except ValueError as exc:
+        _log.error("answer save failed: %s", type(exc).__name__)
+        st.error(_NOT_SAVED)
+
+
+def _submit(answers: AnswerStore, user_id: str, question: str) -> None:
+    if not question.strip():
+        st.error(_BLANK)
+        return
+    result = _call_agent(question)
+    if result is None:
+        return
+    _show_result(result)
+    _save(answers, user_id, question, result)
+
+
+def _show_entry(entry: StoredAnswer) -> None:
+    result = entry.result
+    kind = "No reliable answer" if isinstance(result, NoReliableAnswer) else "Answer"
+    citations = result.closest_sources if isinstance(result, NoReliableAnswer) else result.citations
+    with st.expander(f"{entry.created_at:%Y-%m-%d %H:%M} {kind}"):
+        st.text(entry.question)
+        st.text(kind)
+        if not isinstance(result, NoReliableAnswer):
+            st.text(f"Confidence: {result.confidence:.2f}")
+        for citation in citations:
+            show_citation(citation)
+        st.text(result.notice)
+
+
+def _show_history(answers: AnswerStore, user_id: str) -> None:
+    try:
+        entries = answers.list_for_user(user_id, _HISTORY_LIMIT)
+    except (AnswerStoreError, ValueError) as exc:
+        _log.error("history read failed: %s", type(exc).__name__)
+        st.error(_HISTORY_ERROR)
+        return
+    if not entries:
+        st.text(_NO_HISTORY)
+    for entry in entries:
+        _show_entry(entry)
+
+
+def _form() -> tuple[bool, str]:
+    with st.form("ask_form"):
+        question: Any = st.text_area("Question")
+        submitted = st.form_submit_button("Ask")
+    return bool(submitted), str(question)
+
+
+def _page() -> None:
+    user = get_current_user()
+    if user is None:
+        st.stop()
+        return
+    if not get_current_tenant():
+        render_no_access()
+        st.stop()
+    st.title("Ask")
+    st.info(PROCEDURE_DRAFT_NOTICE)
+    submitted, question = _form()
+    answers = _store_or_stop()
+    user_id = str(user["id"])
+    if submitted:
+        _submit(answers, user_id, question)
+    _show_history(answers, user_id)
+
+
+_page()
