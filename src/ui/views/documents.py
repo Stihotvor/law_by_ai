@@ -102,20 +102,25 @@ def _status_label() -> str:
 
 
 def _filter_form(sources: list[str]) -> None:
-    source_options = [_ALL, *sources]
+    source_options: list[str | None] = [None, *sources]
     current = st.session_state[_SOURCE]
     source_index = source_options.index(current) if current in sources else 0
     status_options = list(_STATUS_LABELS)
     with st.form("documents_form"):
         query: Any = st.text_input("Search", value=st.session_state[_QUERY], max_chars=200)
-        source: Any = st.selectbox("Source", source_options, index=source_index)
+        source: Any = st.selectbox(
+            "Source",
+            source_options,
+            index=source_index,
+            format_func=lambda s: _ALL if s is None else s,
+        )
         status: Any = st.selectbox(
             "Status", status_options, index=status_options.index(_status_label())
         )
         applied = st.form_submit_button("Apply")
     if applied:
         st.session_state[_QUERY] = str(query).strip()
-        st.session_state[_SOURCE] = None if source == _ALL else str(source)
+        st.session_state[_SOURCE] = None if source is None else str(source)
         st.session_state[_STATUS] = _STATUS_LABELS[str(status)]
         st.session_state[_PAGE] = 0
         _reset_selection()

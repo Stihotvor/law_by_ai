@@ -178,11 +178,27 @@ def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
 def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> None:
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_user"] = "u1"
     at.session_state["documents_source"] = "gone"
     at.run()
     assert not at.exception
-    assert at.selectbox[0].value == "All"
+    assert at.selectbox[0].options[0] == "All"
     assert env.store.list_calls()[-1]["source"] is None
+
+
+def test_filter_source_named_all_is_passed_and_unfiltered_is_none(env: Env) -> None:
+    env.store.sources = ["All", "src-a"]
+    at = _page()
+    assert at.selectbox[0].label == "Source"
+    assert at.selectbox[0].options == ["All", "All", "src-a"]
+    at.selectbox[0].select_index(1)
+    _apply(at)
+    assert env.store.list_calls()[-1]["source"] == "All"
+    assert at.session_state["documents_source"] == "All"
+    fresh = _page()
+    _apply(fresh)
+    assert env.store.list_calls()[-1]["source"] is None
+    assert fresh.session_state["documents_source"] is None
 
 
 def test_page_next_and_previous_move_the_offset_by_20(env: Env) -> None:
@@ -209,6 +225,7 @@ def test_page_move_clears_selection_and_pending(env: Env) -> None:
     env.store.total = 100
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "id1"
     at.session_state["documents_pending"] = {"action": "reject", "id": "id1"}
     at.run()
@@ -416,6 +433,7 @@ def test_detail_read_error_shows_fixed_text(renv: Env) -> None:
 def test_detail_pick_not_on_page_is_dropped(renv: Env) -> None:
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "gone"
     at.run()
     assert not at.exception
