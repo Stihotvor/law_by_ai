@@ -9,8 +9,13 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 
+from core.security.principal import (
+    PrincipalRequiredError,
+    RequestPrincipal,
+    principal_context,
+)
 from plugins.relational_db import postgres as pg
-from plugins.relational_db.postgres import PostgreSQLStore
+from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentNotFoundError
 
 
 def _sql(stmt: Any) -> str:
@@ -99,3 +104,104 @@ def test_list_documents_sets_shared_and_hides_tenant(monkeypatch: pytest.MonkeyP
     assert [r.shared for r in page.rows] == [True, False]
     assert page.total == 7
     assert not any(hasattr(r, "tenant_id") for r in page.rows)
+
+
+_LOGGER = "plugins.relational_db.postgres"
+_ADMIN_EMAIL = "boss@example.com"
+
+
+@pytest.mark.parametrize(
+    "principal",
+    [
+        None,
+        RequestPrincipal(email=_ADMIN_EMAIL, role="user"),
+        RequestPrincipal(email="   ", role="admin"),
+    ],
+)
+def test_approve_requires_admin_principal_before_initialize(
+    monkeypatch: pytest.MonkeyPatch, principal: RequestPrincipal | None
+) -> None:
+    store = PostgreSQLStore()
+    calls: list[int] = []
+    monkeypatch.setattr(store, "initialize", lambda: calls.append(1))
+    with principal_context(principal), pytest.raises(PrincipalRequiredError, match="principal"):
+        store.approve("doc-1")
+    assert calls == []
+
+
+class _ApproveSession:
+    """Fake session: UPDATE returns ``updated``; the exists check returns ``found``."""
+
+    def __init__(self, *, updated: bool, found: bool) -> None:
+        self._updated = updated
+        self._found = found
+        self.statements: list[str] = []
+
+    def __enter__(self) -> _ApproveSession:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def begin(self) -> _ApproveSession:
+        return self
+
+    def execute(self, stmt: Any) -> Any:
+        sql = _sql(stmt)
+        self.statements.append(sql)
+        if sql.startswith("UPDATE"):
+            return SimpleNamespace(scalar_one_or_none=lambda: "doc-1" if self._updated else None)
+        return SimpleNamespace(scalar_one=lambda: self._found)
+
+
+def _approve(monkeypatch: pytest.MonkeyPatch, *, updated: bool, found: bool) -> _ApproveSession:
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _ApproveSession(updated=updated, found=found)
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    with principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")):
+        store.approve("doc-1")
+    return fake
+
+
+def test_approve_logs_document_id_without_admin_email(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("INFO", logger=_LOGGER):
+        _approve(monkeypatch, updated=True, found=True)
+    records = [r for r in caplog.records if r.name == _LOGGER]
+    assert len(records) == 1
+    assert "doc-1" in records[0].getMessage()
+    assert _ADMIN_EMAIL not in records[0].getMessage()
+
+
+def test_approve_already_approved_is_silent_noop(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("INFO", logger=_LOGGER):
+        fake = _approve(monkeypatch, updated=False, found=True)
+    assert len(fake.statements) == 2
+    assert [r for r in caplog.records if r.name == _LOGGER] == []
+
+
+def test_approve_missing_document_raises_not_found_without_log(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with (
+        caplog.at_level("INFO", logger=_LOGGER),
+        pytest.raises(StoreDocumentNotFoundError, match="Document not found: doc-1"),
+    ):
+        _approve(monkeypatch, updated=False, found=False)
+    assert [r for r in caplog.records if r.name == _LOGGER] == []
+
+
+def test_approve_stmt_sets_status_only_and_guards_on_needs_review() -> None:
+    stmt = pg._approve_stmt("doc-1")
+    sql = _sql(stmt)
+    assert "last_updated" not in sql
+    assert sql.startswith("UPDATE legal_document SET status=")
+    assert "legal_document.status = " in sql
+    assert "RETURNING legal_document.id" in sql
+    values = list(_params(stmt).values())
+    assert "approved" in values
+    assert "needs_review" in values

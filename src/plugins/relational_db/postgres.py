@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Select,
+    Update,
     create_engine,
     delete,
     event,
@@ -39,6 +40,7 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    update,
 )
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -197,6 +199,20 @@ def _warn_dropped(operation: str, keys: list[str]) -> None:
 def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
     """Equality query behind ``is_rejected``; it uses ``ix_rejected_document_source_url_norm``."""
     return select(exists().where(RejectedDocument.source_url_norm == norm))
+
+
+def _approve_stmt(document_id: str) -> Update:
+    """UPDATE behind ``approve``: sets ``status`` only (not ``last_updated``)."""
+    return (
+        update(LegalDocument)
+        .where(
+            LegalDocument.id == document_id,
+            LegalDocument.status == DocumentStatus.NEEDS_REVIEW.value,
+        )
+        .values(status=DocumentStatus.APPROVED.value)
+        .returning(LegalDocument.id)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _list_predicates(
@@ -536,6 +552,27 @@ class PostgreSQLStore(UserStoreMixin):
                 )
             )
         self._notify_document_deleted(document_id)
+
+    def approve(self, document_id: str) -> None:
+        """Set a ``needs_review`` document to ``approved`` (admin only, global).
+
+        Raises ``PrincipalRequiredError`` before any database access when no principal is
+        set, the principal is not an admin, or its email is blank. An already approved row
+        is a silent no-op. An unknown id raises :class:`StoreDocumentNotFoundError`.
+        ``last_updated`` is not touched. A real change logs the document id only.
+        """
+        require_admin_principal()
+        self._ensure_initialized()
+        with Session(self._engine) as session, session.begin():
+            changed = session.execute(_approve_stmt(document_id)).scalar_one_or_none()
+            if changed is None:
+                found = session.execute(
+                    select(exists().where(LegalDocument.id == document_id))
+                ).scalar_one()
+                if not found:
+                    raise _not_found(document_id)
+                return
+        _log.info("document approved: %s", document_id)
 
     def _notify_document_deleted(self, document_id: str) -> None:
         """Call the deletion hook; log and swallow its errors (the reject is done)."""
