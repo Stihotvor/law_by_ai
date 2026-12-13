@@ -98,8 +98,8 @@ def test_compose_prod_services_use_lean_runtime_target():
         assert service in services
     assert "service_healthy" in text
     assert "service_completed_successfully" in text
-    # init, app and celery-worker build the lean `runtime` target (no dev extras)
-    assert text.count("target: runtime") == 3
+    # init, seed-demo, app and celery-worker build the lean `runtime` target (no dev extras)
+    assert text.count("target: runtime") == 4
     assert text.count("target: test") == 1
     assert ":latest" not in text
 
