@@ -188,14 +188,24 @@ def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> Non
 
 
 def test_filter_source_named_all_is_passed_and_unfiltered_is_none(env: Env) -> None:
-    env.store.sources = ["All", "src-a"]
+    env.store.sources = ["All", "Source: All", "src-a"]
     at = _page()
     assert at.selectbox[0].label == "Source"
-    assert at.selectbox[0].options == ["All", "Source: All", "src-a"]
-    at.selectbox[0].select_index(1)
+    assert at.selectbox[0].options == [
+        "All",
+        "Source: All",
+        "Source: Source: All",
+        "Source: src-a",
+    ]
+    at.selectbox[0].select("All")
     _apply(at)
     assert env.store.list_calls()[-1]["source"] == "All"
     assert at.session_state["documents_source"] == "All"
+    at = _page()
+    at.selectbox[0].select("Source: All")
+    _apply(at)
+    assert env.store.list_calls()[-1]["source"] == "Source: All"
+    assert at.session_state["documents_source"] == "Source: All"
     fresh = _page()
     _apply(fresh)
     assert env.store.list_calls()[-1]["source"] is None

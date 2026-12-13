@@ -104,7 +104,7 @@ def _status_label() -> str:
 def _source_label(source: str | None) -> str:
     if source is None:
         return _ALL
-    return f"Source: {source}" if source == _ALL else source
+    return f"Source: {source}"
 
 
 def _filter_form(sources: list[str]) -> None:
