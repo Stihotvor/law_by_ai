@@ -1,0 +1,283 @@
+"""Documents page list: order, paging, total, search, filters, sources, tenant leak.
+
+Marked ``integration``: needs a live PostgreSQL. Skipped if it is unreachable.
+The table is shared with other tests, so every test uses a unique source and
+asserts on its own rows and on totals filtered by that source.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from factories.db_probe import can_connect
+from sqlalchemy import event
+
+from config.settings import get_settings
+from core.documents import DocumentPage, DocumentSummary
+from core.security import tenant_context
+from plugins.relational_db.postgres import PostgreSQLStore
+
+pytestmark = pytest.mark.integration
+
+BASE_TIME = datetime(2030, 1, 1, tzinfo=UTC)
+AddDoc = Callable[..., str]
+
+
+@pytest.fixture
+def store() -> Iterator[PostgreSQLStore]:
+    if not can_connect(get_settings().postgres_url):
+        pytest.skip("PostgreSQL unavailable")
+    s = PostgreSQLStore()
+    s.initialize()
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def prefix() -> str:
+    """Leading digit: sorts early, so the 100-source cap does not cut it off."""
+    return f"0{uuid.uuid4().hex}"
+
+
+@pytest.fixture
+def tenant_a() -> str:
+    return f"tenant-a-{uuid.uuid4().hex}"
+
+
+@pytest.fixture
+def tenant_b() -> str:
+    return f"tenant-b-{uuid.uuid4().hex}"
+
+
+@pytest.fixture
+def add_doc(store: PostgreSQLStore, owner_sql: Any) -> Iterator[AddDoc]:
+    """Insert a row; set status and ``last_updated`` as the owner; delete at the end."""
+    ids: list[str] = []
+
+    def add(
+        source: str,
+        *,
+        tenant: str | None = None,
+        title: str = "Title",
+        content: str = "Body",
+        status: str = "needs_review",
+        minutes: int = 0,
+        doc_id: str | None = None,
+    ) -> str:
+        new_id = doc_id or uuid.uuid4().hex
+        store.save_document(
+            {
+                "id": new_id,
+                "title": title,
+                "content": content,
+                "source": source,
+                "source_url": f"https://example.invalid/{new_id}",
+            },
+            tenant_id=tenant,
+        )
+        ids.append(new_id)
+        owner_sql(
+            "x",
+            "UPDATE legal_document SET status = :s, last_updated = :t WHERE id = :id",
+            s=status,
+            t=BASE_TIME + timedelta(minutes=minutes),
+            id=new_id,
+        )
+        return new_id
+
+    yield add
+    owner_sql("x", "DELETE FROM legal_document WHERE id = ANY(:ids)", ids=ids)
+
+
+def _ids(page: DocumentPage) -> list[str]:
+    return [r.id for r in page.rows]
+
+
+def test_newest_first_with_id_tie_break(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    old = add_doc(prefix, minutes=1, doc_id=f"{prefix}-old")
+    tie_low = add_doc(prefix, minutes=5, doc_id=f"{prefix}-a")
+    tie_high = add_doc(prefix, minutes=5, doc_id=f"{prefix}-b")
+    new = add_doc(prefix, minutes=9, doc_id=f"{prefix}-new")
+
+    page = store.list_documents(source=prefix)
+
+    assert _ids(page) == [new, tie_high, tie_low, old]
+    assert page.total == 4
+
+
+def test_offset_and_limit(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    ids = [add_doc(prefix, minutes=i) for i in range(5)]
+    newest_first = list(reversed(ids))
+
+    page = store.list_documents(source=prefix, offset=1, limit=2)
+
+    assert _ids(page) == newest_first[1:3]
+    assert page.total == 5
+
+
+def test_offset_past_the_end_keeps_total(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    for i in range(3):
+        add_doc(prefix, minutes=i)
+
+    page = store.list_documents(source=prefix, offset=100, limit=20)
+
+    assert page.rows == ()
+    assert page.total == 3
+
+
+def test_limit_caps_rows(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    for i in range(4):
+        add_doc(prefix, minutes=i)
+
+    page = store.list_documents(source=prefix, limit=3)
+
+    assert len(page.rows) == 3
+    assert page.total == 4
+
+
+def test_search_title_and_content(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    word = uuid.uuid4().hex
+    in_title = add_doc(prefix, title=f"Ustawa {word.upper()}")
+    in_content = add_doc(prefix, content=f"tekst {word} koniec")
+    add_doc(prefix, title="Inna", content="Nic")
+
+    page = store.list_documents(query=word, source=prefix)
+
+    assert set(_ids(page)) == {in_title, in_content}
+    assert page.total == 2
+
+
+@pytest.mark.parametrize("char", ["%", "_", "/"])
+def test_wildcard_characters_match_literally(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, char: str
+):
+    hit = add_doc(prefix, title=f"a{char}b")
+    add_doc(prefix, title="axb")
+    add_doc(prefix, title="plain")
+
+    page = store.list_documents(query=char, source=prefix)
+
+    assert _ids(page) == [hit]
+    assert page.total == 1
+
+
+def test_source_and_status_filters(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    other = f"{prefix}-other"
+    review = add_doc(prefix, status="needs_review", minutes=1)
+    approved = add_doc(prefix, status="approved", minutes=2)
+    add_doc(other, status="approved", minutes=3)
+
+    approved_page = store.list_documents(source=prefix, status="approved")
+    review_page = store.list_documents(source=prefix, status="needs_review")
+    other_page = store.list_documents(source=other)
+
+    assert _ids(approved_page) == [approved]
+    assert approved_page.total == 1
+    assert _ids(review_page) == [review]
+    assert other_page.total == 1
+
+
+def test_sources_sorted_distinct_and_capped(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    names = [f"{prefix}-c", f"{prefix}-a", f"{prefix}-b"]
+    for name in names:
+        add_doc(name)
+    add_doc(names[0])
+
+    sources = store.list_document_sources()
+
+    mine = [s for s in sources if s.startswith(prefix)]
+    assert mine == sorted(names)
+    assert sources == sorted(sources)
+    assert len(sources) <= 100
+
+
+def test_summary_has_no_content_or_tenant_and_marks_shared(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str
+):
+    shared = add_doc(prefix, minutes=1)
+    owned = add_doc(prefix, tenant=tenant_a, minutes=2)
+
+    with tenant_context(tenant_a):
+        page = store.list_documents(source=prefix)
+
+    by_id = {r.id: r for r in page.rows}
+    assert all(isinstance(r, DocumentSummary) for r in page.rows)
+    assert all(not hasattr(r, "content") and not hasattr(r, "tenant_id") for r in page.rows)
+    assert by_id[shared].shared is True
+    assert by_id[owned].shared is False
+
+
+def _captured_statements(store: PostgreSQLStore, call: Callable[[], object]) -> list[str]:
+    statements: list[str] = []
+
+    def capture(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        statements.append(statement)
+
+    event.listen(store._engine, "before_cursor_execute", capture)
+    try:
+        call()
+    finally:
+        event.remove(store._engine, "before_cursor_execute", capture)
+    return statements
+
+
+def test_row_statement_selects_no_content(store: PostgreSQLStore, add_doc: AddDoc, prefix: str):
+    add_doc(prefix, content="secret body")
+
+    with_query = _captured_statements(
+        store, lambda: store.list_documents(query="secret", source=prefix)
+    )
+    no_query = _captured_statements(store, lambda: store.list_documents(source=prefix))
+
+    row_stmts = [s for s in with_query if "legal_document" in s and "count(" not in s.lower()]
+    assert row_stmts
+    for stmt in row_stmts:
+        assert "content" not in stmt.split(" FROM ", 1)[0]
+    plain_rows = [s for s in no_query if "legal_document" in s and "count(" not in s.lower()]
+    assert plain_rows
+    assert all("content" not in s for s in plain_rows)
+
+
+def test_tenant_a_sees_own_and_shared_not_b(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str, tenant_b: str
+):
+    b_source = f"{prefix}-b-only"
+    shared = add_doc(prefix, minutes=1)
+    own = add_doc(prefix, tenant=tenant_a, minutes=2)
+    add_doc(prefix, tenant=tenant_b, minutes=3)
+    add_doc(b_source, tenant=tenant_b, title="Tajny tytul B", minutes=4)
+
+    with tenant_context(tenant_a):
+        page = store.list_documents(source=prefix)
+        b_source_page = store.list_documents(source=b_source)
+        search = store.list_documents(query="Tajny tytul B")
+        sources = store.list_document_sources()
+
+    assert _ids(page) == [own, shared]
+    assert page.total == 2
+    assert b_source_page.rows == ()
+    assert b_source_page.total == 0
+    assert search.rows == ()
+    assert search.total == 0
+    assert b_source not in sources
+    assert prefix in sources
+
+
+def test_caller_without_tenant_sees_shared_only(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str
+):
+    shared = add_doc(prefix, minutes=1)
+    add_doc(prefix, tenant=tenant_a, minutes=2)
+    add_doc(f"{prefix}-a-only", tenant=tenant_a, minutes=3)
+
+    with tenant_context(None):
+        page = store.list_documents(source=prefix)
+        sources = store.list_document_sources()
+
+    assert _ids(page) == [shared]
+    assert page.total == 1
+    assert f"{prefix}-a-only" not in sources

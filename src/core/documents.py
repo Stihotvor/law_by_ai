@@ -28,7 +28,7 @@ ALLOWED_STATUSES: frozenset[str] = frozenset(s.value for s in DocumentStatus)
 class DocumentSummary:
     """One row of the document list (no tenant id by design)."""
 
-    id: int
+    id: str
     title: str
     source: str
     status: str

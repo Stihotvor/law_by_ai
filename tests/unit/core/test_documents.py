@@ -95,7 +95,7 @@ def test_summary_has_no_tenant_id() -> None:
 
 
 def test_page_is_frozen() -> None:
-    row = DocumentSummary(1, "t", "s", "approved", datetime.now(UTC), True)
+    row = DocumentSummary("1", "t", "s", "approved", datetime.now(UTC), True)
     page = DocumentPage(rows=(row,), total=1)
     with pytest.raises(dataclasses.FrozenInstanceError):
         page.total = 2  # type: ignore[misc]
