@@ -287,3 +287,268 @@ def test_tenant_id_is_never_passed_to_the_store(env: Env) -> None:
     _apply(at)
     assert env.store.calls
     assert all("tenant_id" not in kwargs for _, kwargs in env.store.calls)
+
+
+# --- T8: detail and admin review ------------------------------------------------------
+
+NOT_FOUND = "Document not found."
+FAILED = "The review action failed. Try again later."
+EXPIRED = "Session expired. Sign in again."
+
+
+class ReviewStore(FakeStore):
+    """Adds get_document, approve and reject; ``order`` records the call sequence."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.doc: dict[str, Any] | None = {
+            "id": "id1",
+            "title": "Title 1",
+            "content": "body",
+            "source": "src-a",
+            "source_url": "https://example.org/a",
+            "last_updated": WHEN.isoformat(),
+            "metadata": {"k": "v"},
+            "status": "needs_review",
+        }
+        self.order: list[str] = []
+        self.write_error: Exception | None = None
+        self.recheck_none = False
+        self.reads = 0
+
+    def get_document(self, document_id: str, **kwargs: Any) -> dict[str, Any] | None:
+        self.calls.append(("get", {"id": document_id, **kwargs}))
+        self.order.append("get")
+        self.reads += 1
+        if self.recheck_none and self.reads > 2:
+            return None
+        return self.doc
+
+    def approve(self, document_id: str) -> None:
+        self.order.append("approve")
+        if self.write_error is not None:
+            raise self.write_error
+
+    def reject(self, document_id: str) -> None:
+        self.order.append("reject")
+        if self.write_error is not None:
+            raise self.write_error
+        self.rows = tuple(r for r in self.rows if r.id != document_id)
+        self.total = len(self.rows)
+
+
+@pytest.fixture
+def renv() -> Iterator[Env]:
+    state = Env(ReviewStore())
+    with (
+        patch("ui.components.auth._store", lambda: state.store),
+        patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
+        patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
+    ):
+        yield state
+
+
+def _rs(env: Env) -> ReviewStore:
+    assert isinstance(env.store, ReviewStore)
+    return env.store
+
+
+def _open(role: str = "admin", pending: dict[str, str] | None = None) -> AppTest:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
+    at.session_state["documents_selected"] = "id1"
+    if pending is not None:
+        at.session_state["documents_pending"] = pending
+    at.run()
+    assert not at.exception
+    return at
+
+
+def _click(at: AppTest, key: str) -> AppTest:
+    at.button(key=key).click()
+    at.run()
+    assert not at.exception
+    return at
+
+
+def _store_calls(env: Env) -> list[str]:
+    return [n for n in _rs(env).order if n != "get"]
+
+
+def test_detail_shows_fields_as_plain_text(renv: Env) -> None:
+    _rs(renv).doc = {
+        **(_rs(renv).doc or {}),
+        "title": "**<b>T</b>**",
+        "content": "<script>x</script> [l](javascript:1)",
+        "metadata": {"m": "<i>z</i>", "n": 1},
+    }
+    at = _open("user")
+    texts = _texts(at)
+    assert "**<b>T</b>**" in texts
+    assert "<script>x</script> [l](javascript:1)" in texts
+    assert "Source: src-a" in texts
+    assert "Status: needs_review" in texts
+    assert "Updated 2026-01-02 03:04 UTC" in texts
+    assert at.code[0].language == "json"
+    assert '"m": "<i>z</i>"' in at.code[0].value
+    assert any("[Source](https://example.org/a)" in m.value for m in at.markdown)
+    assert all("tenant_id" not in kw for _, kw in renv.store.calls)
+
+
+def test_detail_missing_document_shows_not_found(renv: Env) -> None:
+    _rs(renv).doc = None
+    at = _open("user")
+    assert [e.value for e in at.error] == [NOT_FOUND]
+
+
+def test_detail_read_error_shows_fixed_text(renv: Env) -> None:
+    def boom(*a: Any, **k: Any) -> None:
+        raise RuntimeError(SECRET)
+
+    _rs(renv).get_document = boom  # type: ignore[method-assign]
+    at = _open("user")
+    assert [e.value for e in at.error] == ["Documents cannot be read now."]
+
+
+def test_detail_pick_not_on_page_is_dropped(renv: Env) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_selected"] = "gone"
+    at.run()
+    assert not at.exception
+    assert at.session_state["documents_selected"] is None
+    assert not [c for c in renv.store.calls if c[0] == "get"]
+
+
+def test_detail_pick_selectbox_opens_document(renv: Env) -> None:
+    at = _page()
+    pick = at.selectbox(key="documents_pick")
+    assert pick.value is None
+    pick.select("id1")
+    at.run()
+    assert at.session_state["documents_selected"] == "id1"
+    assert "Status: needs_review" in _texts(at)
+
+
+def test_http_source_shows_as_text_not_link(renv: Env) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "source_url": "http://example.org/a"}
+    at = _open("user")
+    assert "Source: http://example.org/a" in _texts(at)
+    assert not any("](http" in m.value for m in at.markdown)
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "source_url": "javascript:alert(1)"}
+    at = _open("user")
+    assert "Source: javascript:alert(1)" in _texts(at)
+
+
+def test_shortened_text_cut_with_note(renv: Env) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "content": "a" * 100001}
+    at = _open("user")
+    assert "a" * 100000 in _texts(at)
+    assert "a" * 100001 not in _texts(at)
+    assert "Text shortened. Open the source for the full text." in _texts(at)
+
+
+def test_shortened_exact_limit_has_no_note(renv: Env) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "content": "a" * 100000}
+    at = _open("user")
+    assert "a" * 100000 in _texts(at)
+    assert "Text shortened. Open the source for the full text." not in _texts(at)
+
+
+def test_approve_user_sees_no_review_buttons(renv: Env) -> None:
+    at = _open("user")
+    keys = [b.key for b in at.button]
+    assert "documents_approve" not in keys
+    assert "documents_reject" not in keys
+
+
+def test_approve_hidden_for_approved_row_reject_stays(renv: Env) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "status": "approved"}
+    at = _open("admin")
+    keys = [b.key for b in at.button]
+    assert "documents_approve" not in keys
+    assert "documents_reject" in keys
+
+
+def test_approve_click_asks_then_confirm_recheck_before_write(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    assert "Approve this document?" in _texts(at)
+    assert _store_calls(renv) == []
+    renv.store.calls.clear()
+    _rs(renv).order.clear()
+    _click(at, "documents_confirm")
+    order = _rs(renv).order
+    assert order.index("approve") > 0
+    assert order[order.index("approve") - 1] == "get"
+    assert [s.value for s in at.success] == ["Document approved."]
+    assert at.session_state["documents_pending"] is None
+    at.run()
+    assert len(at.success) == 0
+
+
+def test_reject_confirm_removes_row_and_flashes_once(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_reject")
+    assert "Reject this document? The document is deleted." in _texts(at)
+    _click(at, "documents_confirm")
+    assert _store_calls(renv) == ["reject"]
+    assert [s.value for s in at.success] == ["Document rejected."]
+    assert at.session_state["documents_selected"] is None
+    assert "Title 1" not in [r["Title"] for r in at.dataframe[0].value.to_dict("records")]
+    at.run()
+    assert len(at.success) == 0
+
+
+def test_cancel_clears_pending_and_calls_nothing(renv: Env) -> None:
+    at = _open("admin", {"action": "reject", "id": "id1"})
+    _click(at, "documents_cancel")
+    assert at.session_state["documents_pending"] is None
+    assert _store_calls(renv) == []
+
+
+def test_confirm_pending_for_other_id_is_not_shown(renv: Env) -> None:
+    at = _open("admin", {"action": "reject", "id": "other"})
+    assert "documents_confirm" not in [b.key for b in at.button]
+    assert _store_calls(renv) == []
+
+
+def test_confirm_recheck_none_shows_not_found_and_writes_nothing(renv: Env) -> None:
+    _rs(renv).recheck_none = True
+    at = _open("admin", {"action": "reject", "id": "id1"})
+    assert [e.value for e in at.error] == []
+    _click(at, "documents_confirm")
+    assert [e.value for e in at.error] == [NOT_FOUND]
+    assert _store_calls(renv) == []
+    assert at.session_state["documents_pending"] is None
+    assert at.session_state["documents_selected"] is None
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+@pytest.mark.parametrize(
+    ("error", "text"),
+    [
+        ("principal", EXPIRED),
+        ("missing", NOT_FOUND),
+        ("other", FAILED),
+    ],
+)
+def test_confirm_error_map_shows_fixed_text(
+    renv: Env, action: str, error: str, text: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    from core.security import PrincipalRequiredError
+    from plugins.relational_db.postgres import StoreDocumentNotFoundError
+
+    errors: dict[str, Exception] = {
+        "principal": PrincipalRequiredError(SECRET),
+        "missing": StoreDocumentNotFoundError(SECRET),
+        "other": RuntimeError(SECRET),
+    }
+    _rs(renv).write_error = errors[error]
+    at = _open("admin", {"action": action, "id": "id1"})
+    with caplog.at_level(logging.DEBUG):
+        _click(at, "documents_confirm")
+    assert [e.value for e in at.error] == [text]
+    assert "secret-sql" not in caplog.text
+    assert "secret-sql" not in str([e.value for e in at.error])
+    assert len(at.success) == 0

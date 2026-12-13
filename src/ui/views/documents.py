@@ -8,15 +8,20 @@ The page never passes a tenant id: the store reads it from the session context.
 
 from __future__ import annotations
 
+import json
 import logging
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Any
 
 import streamlit as st
 
 from core.documents import MAX_OFFSET, DocumentPage, DocumentSummary
+from core.security import PrincipalRequiredError
+from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
+from plugins.relational_db.postgres import StoreDocumentNotFoundError
 from ui.components.auth import get_current_user, get_store
+from ui.components.citations import show_source
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -38,6 +43,7 @@ _PAGE = "documents_page"
 _SELECTED = "documents_selected"
 _PENDING = "documents_pending"
 _FLASH = "documents_flash"
+_PICK = "documents_pick"
 _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
@@ -77,6 +83,7 @@ def _load_sources(store: Any) -> list[str]:
 
 
 def _reset_selection() -> None:
+    st.session_state.pop(_PICK, None)
     st.session_state[_SELECTED] = None
     st.session_state[_PENDING] = None
 
@@ -185,8 +192,157 @@ def _show_list(result: DocumentPage) -> None:
 # --- detail and review (T8) region below the list helpers ---------------------------
 
 
+_NOT_FOUND = "Document not found."
+_EXPIRED = "Session expired. Sign in again."
+_REVIEW_FAILED = "The review action failed. Try again later."
+_SHORTENED = "Text shortened. Open the source for the full text."
+_MAX_TEXT = 100000
+_APPROVE = "approve"
+_REJECT = "reject"
+_QUESTIONS = {
+    _APPROVE: "Approve this document?",
+    _REJECT: "Reject this document? The document is deleted.",
+}
+_DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
+
+
+def _label(doc: DocumentSummary) -> str:
+    return f"{doc.title} | {doc.source} | {_stamp(doc.last_updated)}"
+
+
+def _stamp(when: datetime) -> str:
+    return "Updated " + when.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _pick(rows: tuple[DocumentSummary, ...]) -> str | None:
+    ids = [doc.id for doc in rows]
+    labels = {doc.id: _label(doc) for doc in rows}
+    selected = st.session_state[_SELECTED]
+    if selected is not None and selected not in ids:
+        selected = None
+        _reset_selection()
+    picked = st.selectbox(
+        "Document",
+        ids,
+        index=ids.index(selected) if selected is not None else None,
+        format_func=lambda doc_id: labels.get(doc_id, ""),
+        key=_PICK,
+    )
+    st.session_state[_SELECTED] = picked
+    return str(picked) if picked is not None else None
+
+
+def _read_document(store: Any, doc_id: str) -> dict[str, Any] | None:
+    try:
+        doc = store.get_document(doc_id)
+    except Exception as exc:
+        _read_failed(exc)
+        raise  # unreachable: st.stop() raises
+    return doc if doc is None else dict(doc)
+
+
+def _updated_text(value: Any) -> str:
+    try:
+        return _stamp(datetime.fromisoformat(str(value)))
+    except ValueError:
+        return "Updated " + str(value)
+
+
+def _show_detail(doc: dict[str, Any]) -> None:
+    st.text(str(doc["title"]))
+    st.text(f"Source: {doc['source']}")
+    st.text(f"Status: {doc['status']}")
+    st.text(_updated_text(doc["last_updated"]))
+    show_source(str(doc["source_url"]))
+    meta = json.dumps(doc["metadata"], indent=2, sort_keys=True, ensure_ascii=False, default=str)
+    st.code(meta, language="json")
+    text = str(doc["content"])
+    with st.container(height=400):
+        st.text(text[:_MAX_TEXT])
+    if len(text) > _MAX_TEXT:
+        st.text(_SHORTENED)
+
+
+def _start(action: str, doc_id: str) -> None:
+    st.session_state[_PENDING] = {"action": action, "id": doc_id}
+    st.rerun()
+
+
+def _review_buttons(doc: dict[str, Any]) -> None:
+    doc_id = str(doc["id"])
+    if doc["status"] == "needs_review" and st.button("Approve", key="documents_approve"):
+        _start(_APPROVE, doc_id)
+    if st.button("Reject", key="documents_reject"):
+        _start(_REJECT, doc_id)
+
+
+def _write(action: str, doc_id: str) -> bool:
+    try:
+        store = get_store()
+        if action == _APPROVE:
+            store.approve(doc_id)
+        else:
+            store.reject(doc_id)
+    except PrincipalRequiredError as exc:
+        _log.error("documents review failed: %s", type(exc).__name__)
+        st.error(_EXPIRED)
+        st.stop()
+    except StoreDocumentNotFoundError as exc:
+        _log.error("documents review failed: %s", type(exc).__name__)
+        st.error(_NOT_FOUND)
+        return False
+    except Exception as exc:
+        _log.error("documents review failed: %s", type(exc).__name__)
+        st.error(_REVIEW_FAILED)
+        return False
+    return True
+
+
+def _confirm(store: Any, action: str, doc_id: str) -> None:
+    if _read_document(store, doc_id) is None:
+        st.error(_NOT_FOUND)
+        _reset_selection()
+        return
+    if not _write(action, doc_id):
+        return
+    st.session_state[_FLASH] = _DONE[action]
+    st.session_state[_PENDING] = None
+    if action == _REJECT:
+        _reset_selection()
+    st.rerun()
+
+
+def _confirmation(store: Any, pending: dict[str, Any]) -> None:
+    action = str(pending["action"])
+    st.text(_QUESTIONS[action])
+    if st.button("Confirm", key="documents_confirm"):
+        _confirm(store, action, str(pending["id"]))
+    elif st.button("Cancel", key="documents_cancel"):
+        st.session_state[_PENDING] = None
+        st.rerun()
+
+
+def _review(store: Any, doc: dict[str, Any]) -> None:
+    pending = st.session_state[_PENDING]
+    valid = isinstance(pending, dict) and pending.get("action") in _QUESTIONS
+    if valid and pending["id"] == doc["id"]:
+        _confirmation(store, pending)
+    else:
+        _review_buttons(doc)
+
+
 def _detail_and_review(rows: tuple[DocumentSummary, ...], user: dict[str, Any]) -> None:
-    """Placeholder: T8 adds the document pick, the detail and the review here."""
+    doc_id = _pick(rows)
+    if doc_id is None:
+        return
+    store = get_store()
+    doc = _read_document(store, doc_id)
+    if doc is None:
+        st.error(_NOT_FOUND)
+        return
+    _show_detail(doc)
+    if is_admin(user["role"]):
+        _review(store, doc)
 
 
 def _page() -> None:

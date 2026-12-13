@@ -28,6 +28,14 @@
     "note": "19 unit tests"
   },
   "T9": {
+    "state": "done",
+    "note": "nav tests pass"
+  },
+  "T8": {
+    "state": "done",
+    "note": "40 page tests"
+  },
+  "T10": {
     "state": "doing"
   }
 }
