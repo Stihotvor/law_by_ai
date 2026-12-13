@@ -120,7 +120,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "return can be filed online with the trusted profile.",
         DEMO_SOURCE_PREFIX + "Tax guide",
         "demo://annual-tax-return",
-        True,
+        False,
     ),
 )
 
