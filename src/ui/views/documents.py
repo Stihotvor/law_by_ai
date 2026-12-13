@@ -1,4 +1,4 @@
-"""Documents page, list part: search, source and status filters, paging, table.
+"""Documents page: search, filters, paging, table, document detail and admin review.
 
 The script body does the work after ``app.py`` signed the user in (never a widget
 callback). Titles and sources can hold markup, so the table shows them as data. Every
@@ -44,6 +44,8 @@ _SELECTED = "documents_selected"
 _PENDING = "documents_pending"
 _FLASH = "documents_flash"
 _PICK = "documents_pick"
+_USER = "documents_user"
+_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK)
 _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
@@ -55,7 +57,11 @@ _DEFAULTS: dict[str, Any] = {
 }
 
 
-def _init_state() -> None:
+def _init_state(user: dict[str, Any]) -> None:
+    if st.session_state.get(_USER) != user["id"]:
+        for key in _KEYS:
+            st.session_state.pop(key, None)
+        st.session_state[_USER] = user["id"]
     for key, value in _DEFAULTS.items():
         st.session_state.setdefault(key, value)
 
@@ -189,7 +195,7 @@ def _show_list(result: DocumentPage) -> None:
         st.text(_NARROW)
 
 
-# --- detail and review (T8) region below the list helpers ---------------------------
+# --- detail and review ---------------------------------------------------------------
 
 
 _NOT_FOUND = "Document not found."
@@ -276,9 +282,8 @@ def _review_buttons(doc: dict[str, Any]) -> None:
         _start(_REJECT, doc_id)
 
 
-def _write(action: str, doc_id: str) -> bool:
+def _write(store: Any, action: str, doc_id: str) -> bool:
     try:
-        store = get_store()
         if action == _APPROVE:
             store.approve(doc_id)
         else:
@@ -298,12 +303,14 @@ def _write(action: str, doc_id: str) -> bool:
     return True
 
 
-def _confirm(store: Any, action: str, doc_id: str) -> None:
+def _confirm(store: Any, user: dict[str, Any], action: str, doc_id: str) -> None:
+    if not is_admin(user["role"]):
+        return
     if _read_document(store, doc_id) is None:
         st.error(_NOT_FOUND)
         _reset_selection()
         return
-    if not _write(action, doc_id):
+    if not _write(store, action, doc_id):
         return
     st.session_state[_FLASH] = _DONE[action]
     st.session_state[_PENDING] = None
@@ -312,37 +319,36 @@ def _confirm(store: Any, action: str, doc_id: str) -> None:
     st.rerun()
 
 
-def _confirmation(store: Any, pending: dict[str, Any]) -> None:
+def _confirmation(store: Any, user: dict[str, Any], pending: dict[str, Any]) -> None:
     action = str(pending["action"])
     st.text(_QUESTIONS[action])
     if st.button("Confirm", key="documents_confirm"):
-        _confirm(store, action, str(pending["id"]))
+        _confirm(store, user, action, str(pending["id"]))
     elif st.button("Cancel", key="documents_cancel"):
         st.session_state[_PENDING] = None
         st.rerun()
 
 
-def _review(store: Any, doc: dict[str, Any]) -> None:
+def _review(store: Any, user: dict[str, Any], doc: dict[str, Any]) -> None:
     pending = st.session_state[_PENDING]
     valid = isinstance(pending, dict) and pending.get("action") in _QUESTIONS
     if valid and pending["id"] == doc["id"]:
-        _confirmation(store, pending)
+        _confirmation(store, user, pending)
     else:
         _review_buttons(doc)
 
 
-def _detail_and_review(rows: tuple[DocumentSummary, ...], user: dict[str, Any]) -> None:
+def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict[str, Any]) -> None:
     doc_id = _pick(rows)
     if doc_id is None:
         return
-    store = get_store()
     doc = _read_document(store, doc_id)
     if doc is None:
         st.error(_NOT_FOUND)
         return
     _show_detail(doc)
     if is_admin(user["role"]):
-        _review(store, doc)
+        _review(store, user, doc)
 
 
 def _page() -> None:
@@ -353,7 +359,7 @@ def _page() -> None:
     if not get_current_tenant():
         render_no_access()
         st.stop()
-    _init_state()
+    _init_state(user)
     st.title(_TITLE)
     st.caption(_CAPTION)
     flash = st.session_state.pop(_FLASH, None)
@@ -365,8 +371,7 @@ def _page() -> None:
     result = _fetch(store, sources)
     _clamp_page(result.total)
     _show_list(result)
-    # --- detail and review (T8) ---
-    _detail_and_review(result.rows, user)
+    _detail_and_review(store, result.rows, user)
 
 
 _page()

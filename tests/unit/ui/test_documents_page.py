@@ -81,6 +81,7 @@ def _page(*, signed_in: bool = True, page: int | None = None) -> AppTest:
     at = AppTest.from_file(PAGE)
     if signed_in:
         at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_user"] = "u1"
     if page is not None:
         at.session_state["documents_page"] = page
     at.run()
@@ -118,6 +119,7 @@ def test_list_shows_page_line_total_and_table(env: Env) -> None:
 
 def test_list_shows_caption_and_flash_once(env: Env) -> None:
     at = AppTest.from_file(PAGE)
+    at.session_state["documents_user"] = "u1"
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_flash"] = "Document approved."
     at.run()
@@ -356,6 +358,7 @@ def _rs(env: Env) -> ReviewStore:
 def _open(role: str = "admin", pending: dict[str, str] | None = None) -> AppTest:
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
+    at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "id1"
     if pending is not None:
         at.session_state["documents_pending"] = pending
@@ -552,3 +555,43 @@ def test_confirm_error_map_shows_fixed_text(
     assert "secret-sql" not in caplog.text
     assert "secret-sql" not in str([e.value for e in at.error])
     assert len(at.success) == 0
+
+
+def test_other_user_does_not_see_previous_search_or_pending(renv: Env) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"id": "u2", "role": "admin", "email": "b@x.com"}
+    at.session_state["documents_user"] = "u1"
+    at.session_state["documents_query"] = "private"
+    at.session_state["documents_selected"] = "id1"
+    at.session_state["documents_pending"] = {"action": "reject", "id": "id1"}
+    at.run()
+    assert not at.exception
+    assert at.session_state["documents_query"] == ""
+    assert at.session_state["documents_pending"] is None
+    assert at.session_state["documents_user"] == "u2"
+    assert "documents_confirm" not in [b.key for b in at.button]
+    assert _rs(renv).list_calls()[-1]["query"] == ""
+
+
+def test_absent_user_key_resets_state(renv: Env) -> None:
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_query"] = "stale"
+    at.run()
+    assert not at.exception
+    assert at.session_state["documents_query"] == ""
+
+
+def test_non_admin_crafted_pending_does_not_write(renv: Env) -> None:
+    at = _open("user", {"action": "reject", "id": "id1"})
+    assert "documents_confirm" not in [b.key for b in at.button]
+    assert _store_calls(renv) == []
+
+
+def test_confirm_itself_refuses_a_non_admin() -> None:
+    source = Path(PAGE).read_text(encoding="utf-8").replace("\n_page()\n", "\n")
+    namespace: dict[str, Any] = {"__name__": "documents_under_test"}
+    exec(compile(source, PAGE, "exec"), namespace)  # noqa: S102
+    store = ReviewStore()
+    namespace["_confirm"](store, {"id": "u1", "role": "user"}, "reject", "id1")
+    assert store.order == []
