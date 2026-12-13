@@ -14,3 +14,5 @@ Resume state: branch feature/303-documents-page from main fcbb8cb. Design record
 | G1 architect | PASS after one fix (T3 depends on T2). |
 | G1 fix round | refinement-master patched specs and decision for all readiness blockers and design majors. artifact-check OK. g1-approved written (agent review). Open for owner: mutation scope does not cover src/core/documents.py (not widened). |
 Resume state: G1 done. Next: build PR 1 (T1 to T6) on feature/303-documents-page. Read ~/.claude/skills/sdlc/phases/build.md.
+| PR 1 build | T1 to T6 done. Fixes found by tests: DocumentSummary.id was int (column is str); src. import in a test; select-list split. Gate: ruff, pyright clean; unit 3586 passed, cov 98.78%, diff 92%; Docker whole suite 4022 passed, only the 2 known local-volume failures. |
+Resume state: PR 1 gate green. Next: G2 agent review of PR 1 range, then push, PR, CodeRabbit, merge. Then PR 2 (T7 to T11).

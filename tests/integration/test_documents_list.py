@@ -7,6 +7,7 @@ asserts on its own rows and on totals filtered by that source.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
@@ -236,7 +237,8 @@ def test_row_statement_selects_no_content(store: PostgreSQLStore, add_doc: AddDo
     row_stmts = [s for s in with_query if "legal_document" in s and "count(" not in s.lower()]
     assert row_stmts
     for stmt in row_stmts:
-        assert "content" not in stmt.split(" FROM ", 1)[0]
+        select_list = re.split(r"\sFROM\s", stmt, maxsplit=1)[0]
+        assert "content" not in select_list
     plain_rows = [s for s in no_query if "legal_document" in s and "count(" not in s.lower()]
     assert plain_rows
     assert all("content" not in s for s in plain_rows)

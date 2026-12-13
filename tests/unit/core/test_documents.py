@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from core import documents
 from core.documents import (
     DocumentPage,
     DocumentSummary,
@@ -72,8 +73,6 @@ def test_status() -> None:
 
 
 def test_allowed_statuses_match_enum() -> None:
-    from src.core import documents
-
     assert set(documents.ALLOWED_STATUSES) == {s.value for s in DocumentStatus}
 
 

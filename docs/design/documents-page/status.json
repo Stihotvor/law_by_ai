@@ -19,6 +19,7 @@
     "note": "8 tests collected, run in T6"
   },
   "T6": {
-    "state": "doing"
+    "state": "done",
+    "note": "gate green locally; docker 2 known local failures"
   }
 }
