@@ -4,6 +4,7 @@
     "note": "17 unit tests, lint clean"
   },
   "T2": {
-    "state": "doing"
+    "state": "done",
+    "note": "7 unit tests, lint clean"
   }
 }
