@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -99,3 +100,28 @@ def bump_session_version(store: PostgreSQLStore, admin: dict[str, Any]) -> Calla
         assert after["session_version"] == before["session_version"] + 1
 
     return _bump
+
+
+DOC_IDS = ("e2e-doc-approve", "e2e-doc-reject", "e2e-doc-link")
+_DOC_TITLES = ("E2E approve me", "E2E reject me", "E2E link row")
+
+
+@pytest.fixture
+def seeded_documents(store: PostgreSQLStore) -> Iterator[tuple[str, ...]]:
+    """Three shared `needs_review` rows; deleted first so a re-run starts clean."""
+    for doc_id in DOC_IDS:
+        store.delete_document(doc_id)
+    for doc_id, title in zip(DOC_IDS, _DOC_TITLES, strict=True):
+        store.save_document(
+            {
+                "id": doc_id,
+                "title": title,
+                "content": "E2E text.",
+                "source": "e2e-source",
+                "source_url": f"https://example.invalid/e2e/{doc_id.removeprefix('e2e-doc-')}",
+                "last_updated": datetime.now(UTC),
+            }
+        )
+    yield DOC_IDS
+    for doc_id in DOC_IDS:
+        store.delete_document(doc_id)
