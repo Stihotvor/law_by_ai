@@ -101,6 +101,12 @@ def _status_label() -> str:
     return _ALL
 
 
+def _source_label(source: str | None) -> str:
+    if source is None:
+        return _ALL
+    return f"Source: {source}" if source == _ALL else source
+
+
 def _filter_form(sources: list[str]) -> None:
     source_options: list[str | None] = [None, *sources]
     current = st.session_state[_SOURCE]
@@ -112,7 +118,7 @@ def _filter_form(sources: list[str]) -> None:
             "Source",
             source_options,
             index=source_index,
-            format_func=lambda s: _ALL if s is None else s,
+            format_func=_source_label,
         )
         status: Any = st.selectbox(
             "Status", status_options, index=status_options.index(_status_label())

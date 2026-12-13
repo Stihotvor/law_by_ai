@@ -168,7 +168,7 @@ def test_filter_apply_passes_stripped_values_and_resets_page(env: Env) -> None:
 def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
     at = _page()
     at.text_input[0].input("   ")
-    at.selectbox[0].select("All")
+    at.selectbox[0].select(None)
     at.selectbox[1].select("All")
     _apply(at)
     last = env.store.list_calls()[-1]
@@ -183,6 +183,7 @@ def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> Non
     at.run()
     assert not at.exception
     assert at.selectbox[0].options[0] == "All"
+    assert at.selectbox[0].value is None
     assert env.store.list_calls()[-1]["source"] is None
 
 
@@ -190,7 +191,7 @@ def test_filter_source_named_all_is_passed_and_unfiltered_is_none(env: Env) -> N
     env.store.sources = ["All", "src-a"]
     at = _page()
     assert at.selectbox[0].label == "Source"
-    assert at.selectbox[0].options == ["All", "All", "src-a"]
+    assert at.selectbox[0].options == ["All", "Source: All", "src-a"]
     at.selectbox[0].select_index(1)
     _apply(at)
     assert env.store.list_calls()[-1]["source"] == "All"
