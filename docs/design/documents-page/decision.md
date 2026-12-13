@@ -126,7 +126,7 @@ Test files:
 
 ### PR 2: page
 Source files:
-- `src/ui/views/documents.py` (new): the page flow and the error map above. Helpers: tenant check, filter form, list and paging, table, document pick, detail, review buttons with confirmation, the action runner. Session keys use the prefix `documents_` (`documents_query`, `documents_source`, `documents_status`, `documents_page`, `documents_selected`, `documents_pending`, `documents_flash`). Fixed texts are module constants. Reason: one page module, the same structure as `ask.py` and `procedures.py`.
+- `src/ui/views/documents.py` (new): the page flow and the error map above. Helpers: tenant check, filter form, list and paging, table, document pick, detail, review buttons with confirmation, the action runner. Session keys use the prefix `documents_` (`documents_query`, `documents_source`, `documents_status`, `documents_page`, `documents_selected`, `documents_pending`, `documents_flash`, `documents_pick`, `documents_prev`, `documents_next`, `documents_user`; all are reset when the signed-in user id differs from `documents_user`). Fixed texts are module constants. Reason: one page module, the same structure as `ask.py` and `procedures.py`.
 - `src/ui/app.py`: add `_gated("views/documents.py", "Documents", "documents", allowed=anonymous or reader)` after Ask in `_page_list`. Reason: `user` and `admin` see the page, other roles get the no-access view.
 
 Test files:
