@@ -141,10 +141,6 @@ class Store(Protocol):
         """Return the login row for this email in any tenant, or None."""
         ...
 
-    def get_user_by_email(self, email: str) -> dict[str, Any] | None:
-        """Return the user in the current tenant, or None."""
-        ...
-
     def create_user(
         self, *, email: str, password: str, role: str, tenant_id: str, name: str = ""
     ) -> dict[str, Any]:
@@ -215,12 +211,19 @@ def find_admin(store: Store, admin_email: str) -> dict[str, Any]:
 
 
 def _existing_demo_user(store: Store, tenant_id: str) -> dict[str, Any] | None:
-    """Return the demo user of *tenant_id*, or None. ``SeedError`` if its role is not user."""
-    with tenant_context(tenant_id):
-        existing = store.get_user_by_email(DEMO_EMAIL)
-    if existing is not None and existing["role"] != USER:
+    """Return the demo user, or None. ``SeedError`` if it cannot be the demo user.
+
+    The lookup spans all tenants: the email is unique across them, so a user of another
+    tenant would make ``create_user`` fail after the documents are written.
+    """
+    existing = store.get_login_user(DEMO_EMAIL)
+    if existing is None:
+        return None
+    if existing["role"] != USER:
         # For example INIT_ADMIN_EMAIL is the demo email: the seed would make no demo user.
         raise SeedError(f"{DEMO_EMAIL} belongs to a user with another role; use a different email")
+    if str(existing["tenant_id"]) != str(tenant_id):
+        raise SeedError(f"{DEMO_EMAIL} belongs to another tenant; use a different email")
     return existing
 
 

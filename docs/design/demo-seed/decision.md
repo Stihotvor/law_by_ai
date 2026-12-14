@@ -7,7 +7,7 @@ command. No new product feature.
 ## Decision
 - `scripts/seed_demo.py` finds the admin that the init service made from `INIT_ADMIN_*`.
   In the admin tenant it creates one regular user, `demo.user@example.com`, with the
-  password from `DEMO_USER_PASSWORD` (12 to 72 bytes, set in the stack settings file).
+  password from `DEMO_USER_PASSWORD` (at least 12 characters, at most 72 bytes, set in the stack settings file).
   The script prints no password and stores none. A missing or invalid value stops the
   script before any write. The error names the variable, never the value.
 - It saves 8 shared documents (no tenant) through `PostgreSQLStore.save_document` and

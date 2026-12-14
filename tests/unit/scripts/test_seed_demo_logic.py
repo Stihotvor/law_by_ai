@@ -47,15 +47,12 @@ class FakeStore:
         self.fail_save = False
 
     def get_login_user(self, email: str) -> dict[str, Any] | None:
-        return self.admin if email == ADMIN_EMAIL else None
-
-    def get_user_by_email(self, email: str) -> dict[str, Any] | None:
-        self.user_tenants.append(get_current_tenant())
-        return self.users.get(email)
+        return self.admin if email == ADMIN_EMAIL else self.users.get(email)
 
     def create_user(
         self, *, email: str, password: str, role: str, tenant_id: str, name: str = ""
     ) -> dict[str, Any]:
+        self.user_tenants.append(get_current_tenant())
         row = {"email": email, "password": password, "role": role, "tenant_id": tenant_id}
         self.users[email] = row
         return row
@@ -174,6 +171,15 @@ def test_demo_email_owned_by_another_role_fails_before_any_write(role: str) -> N
     with pytest.raises(seed.SeedError) as err:
         seed.run(store, ADMIN_EMAIL, FIRST_PW)
     assert seed.DEMO_EMAIL in str(err.value)
+    assert store.documents == {}
+
+
+def test_demo_email_owned_by_another_tenant_fails_before_any_write() -> None:
+    store = FakeStore(_admin())
+    store.users[seed.DEMO_EMAIL] = {"role": USER, "tenant_id": "other-tenant"}
+    with pytest.raises(seed.SeedError) as err:
+        seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    assert "another tenant" in str(err.value)
     assert store.documents == {}
 
 
