@@ -23,6 +23,8 @@ from ui.components.no_access import NO_ACCESS_MESSAGE
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "documents.py")
 WHEN = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+# AppTest limit per run: the default 3 s is too short on a loaded machine (parallel gate).
+_RUN_TIMEOUT = 30
 UNREADABLE = "Documents cannot be read now."
 BAD_QUERY = "Search text is not valid."
 SECRET = "secret-sql http://internal"  # noqa: S105
@@ -78,7 +80,7 @@ def env() -> Iterator[Env]:
 
 
 def _page(*, signed_in: bool = True, page: int | None = None) -> AppTest:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     if signed_in:
         at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
@@ -118,7 +120,7 @@ def test_list_shows_page_line_total_and_table(env: Env) -> None:
 
 
 def test_list_shows_caption_and_flash_once(env: Env) -> None:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["documents_user"] = "u1"
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_flash"] = "Document approved."
@@ -176,7 +178,7 @@ def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
 
 
 def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> None:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_source"] = "gone"
@@ -234,7 +236,7 @@ def test_page_next_disabled_on_last_page(env: Env) -> None:
 
 def test_page_move_clears_selection_and_pending(env: Env) -> None:
     env.store.total = 100
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "id1"
@@ -384,7 +386,7 @@ def _rs(env: Env) -> ReviewStore:
 
 
 def _open(role: str = "admin", pending: dict[str, str] | None = None) -> AppTest:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "id1"
@@ -452,7 +454,7 @@ def test_detail_read_error_shows_fixed_text(renv: Env) -> None:
 
 
 def test_detail_pick_not_on_page_is_dropped(renv: Env) -> None:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "gone"
@@ -597,7 +599,7 @@ def test_confirm_error_map_shows_fixed_text(
 
 
 def test_other_user_does_not_see_previous_search_or_pending(renv: Env) -> None:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u2", "role": "admin", "email": "b@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_query"] = "private"
@@ -613,7 +615,7 @@ def test_other_user_does_not_see_previous_search_or_pending(renv: Env) -> None:
 
 
 def test_absent_user_key_resets_state(renv: Env) -> None:
-    at = AppTest.from_file(PAGE)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_query"] = "stale"
     at.run()
