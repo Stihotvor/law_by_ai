@@ -64,6 +64,18 @@ Ruff has no rule for these two points, so this text is the enforcement.
 - Tests requiring external services (PostgreSQL, Qdrant, Memgraph, Redis) are
   marked `integration` and are excluded from default runs.
 
+### Fast gate and fast loop
+
+- `scripts/gate.sh` runs lint, types, security, the unit tests (with `pytest-xdist`, `-n auto`) and the Docker suite as parallel jobs. Each job has a time limit and its own log. It prints one PASS or FAIL line per job and exits 1 when any job fails. Use `--no-docker` to skip the Docker job. Run it once on the final code, before the push.
+- Every test has a 3-minute limit (`timeout` in `pyproject.toml`, from `pytest-timeout`). A hung test fails instead of blocking the run.
+- The Docker suite in `scripts/gate.sh` runs in parallel (`docker/docker-compose.parallel.yml`): one `pytest-xdist` worker per CPU, a PostgreSQL database per worker (a copy of the migrated main database, made by the session fixture in `tests/integration/conftest.py`), and a Redis database number per worker. Set `TEST_WORKERS` and `TEST_CPUS` for your machine (default 6). CI keeps the serial run with the tight production limits.
+- Fast loop: run the tests on the working tree with no image rebuild after each edit. Rebuild the image only after a change to `pyproject.toml`, `uv.lock` or migrations.
+
+  ```bash
+  docker compose -p lawtest --profile test -f docker/docker-compose.yml -f docker/docker-compose.fast.yml run --rm test
+  docker compose -p lawtest --profile test -f docker/docker-compose.yml down -v --remove-orphans
+  ```
+
 ### Coverage and mutation gates
 
 The gate agent reads its checks from `.claude/quality-gates.json` (lint, format, types, security, tests, lock, audit); run the gate with `--with-network`, because a skipped audit check counts as not run.

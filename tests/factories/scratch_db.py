@@ -8,6 +8,7 @@ database is owned by ``lawbyai_owner``, which migrates it. Assertions connect as
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -62,6 +63,63 @@ def superuser_url() -> str:
 
 def _with_database(url: str, name: str) -> str:
     return make_url(url).set(database=name).render_as_string(hide_password=False)
+
+
+# One advisory lock key for all workers: CREATE DATABASE ... TEMPLATE needs a template
+# with no other session on it, so the workers clone one after the other.
+_CLONE_LOCK_KEY = 0x6C617762  # "lawb"
+_CLONE_WAIT_SECONDS = 60
+
+
+def clone_worker_database(worker: str) -> str:
+    """Create the database of one xdist *worker* as a copy of the migrated main database.
+
+    Returns the new name. Roles are cluster-wide, so the copy keeps working grants. The
+    caller sets ``POSTGRES_DB`` to the name and drops the database with
+    :func:`drop_database`. Raises when the host is unreachable (the caller decides).
+    """
+    settings = get_settings()
+    main = settings.postgres_db
+    name = f"{main}_{worker}"
+    # A session on the "postgres" database, not on the template itself.
+    admin_url = _with_database(superuser_url(), "postgres")
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _CLONE_LOCK_KEY})
+            try:
+                conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+                deadline = time.monotonic() + _CLONE_WAIT_SECONDS
+                while True:
+                    try:
+                        conn.execute(
+                            text(f'CREATE DATABASE "{name}" TEMPLATE "{main}" OWNER {OWNER_ROLE}')
+                        )
+                        break
+                    except OperationalError as error:
+                        # "source database is being accessed by other users": wait and retry.
+                        if time.monotonic() > deadline or "being accessed" not in str(error):
+                            raise
+                        time.sleep(0.5)
+            finally:
+                conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _CLONE_LOCK_KEY})
+    finally:
+        admin.dispose()
+    return name
+
+
+def drop_database(name: str) -> None:
+    """Drop database *name*, also while a session is still open on it."""
+    admin = create_engine(_with_database(superuser_url(), "postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        _autocommit(admin, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    finally:
+        admin.dispose()
+
+
+def with_database(url: str, name: str) -> str:
+    """Return *url* with its database name replaced by *name*."""
+    return _with_database(url, name)
 
 
 def _autocommit(engine: Engine, sql: str) -> None:
