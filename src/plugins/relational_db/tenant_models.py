@@ -21,12 +21,13 @@ from sqlalchemy import (
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.elements import conv
 
 from data.models import Base
 
-__all__ = ["AdminActionAudit", "AnswerRow", "CitationRow", "Tenant", "User"]
+__all__ = ["AdminActionAudit", "AnswerRow", "CitationRow", "FailedTaskRow", "Tenant", "User"]
 
 
 class Tenant(Base):
@@ -164,3 +165,58 @@ class CitationRow(Base):
     article: Mapped[str | None] = mapped_column(Text)
     paragraph: Mapped[str | None] = mapped_column(Text)
     document_id: Mapped[str | None] = mapped_column(String(64))
+
+
+class FailedTaskRow(Base):
+    """A failed Celery task (migration ``b7d2e4f9a613``). Forced tenant RLS.
+
+    ``lawbyai_app`` has SELECT, INSERT and UPDATE of ``state`` and ``retried_at``
+    only; the retention purge runs in ``public.purge_failed_tasks``.
+    """
+
+    __tablename__ = "failed_tasks"
+    __table_args__ = (
+        PrimaryKeyConstraint("id", name=conv("failed_tasks_pkey")),
+        UniqueConstraint("task_id", name=conv("uq_failed_tasks_task_id")),
+        ForeignKeyConstraint(["tenant_id"], ["tenants.id"], name=conv("failed_tasks_tenant_fk")),
+        CheckConstraint("task_name IN ('fetch_document')", name=conv("ck_failed_tasks_task_name")),
+        CheckConstraint(
+            "jsonb_typeof(args) = 'object' AND octet_length(args::text) <= 4096",
+            name=conv("ck_failed_tasks_args"),
+        ),
+        CheckConstraint(
+            "error_class ~ '^[A-Za-z_][A-Za-z0-9_.]{0,127}$'",
+            name=conv("ck_failed_tasks_error_class"),
+        ),
+        CheckConstraint(
+            "reason_code IN ('retries_exhausted', 'permanent')",
+            name=conv("ck_failed_tasks_reason_code"),
+        ),
+        CheckConstraint("state IN ('failed', 'requeued')", name=conv("ck_failed_tasks_state")),
+        CheckConstraint(
+            "(state = 'failed' AND retried_at IS NULL) "
+            "OR (state = 'requeued' AND retried_at IS NOT NULL)",
+            name=conv("ck_failed_tasks_retried"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, server_default=text("gen_random_uuid()"))
+    task_id: Mapped[str] = mapped_column(String(64))
+    task_name: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    args: Mapped[dict[str, str]] = mapped_column(JSONB)
+    error_class: Mapped[str] = mapped_column(String(128))
+    reason_code: Mapped[str] = mapped_column(String(32))
+    state: Mapped[str] = mapped_column(String(16), server_default=text("'failed'"))
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("now()")
+    )
+    retried_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+
+
+Index(
+    "ix_failed_tasks_tenant_created",
+    FailedTaskRow.tenant_id,
+    FailedTaskRow.created_at.desc(),
+)
+Index("ix_failed_tasks_created_at", FailedTaskRow.created_at)
