@@ -13,7 +13,7 @@ from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from agents.fetch.sources import SOURCES
 from tasks.celery_app import FETCH_DOCUMENT, app
-from ui.components.auth import require_admin
+from ui.components.auth import admin_only, require_admin
 from ui.components.fetch_status import POLL_SECONDS, failure_text, result_text, wait_text
 
 TASK_KEY = "fetch_task_id"
@@ -26,6 +26,7 @@ _OUTAGE_ERRORS = (OperationalError, RedisConnectionError, RedisTimeoutError)
 _STATUS_DOWN = "Task status is not available. Try again later."
 
 
+@admin_only
 def _queue(source: str, external_id: str) -> bool:
     """Send the fetch task and store its data.
 

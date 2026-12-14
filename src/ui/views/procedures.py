@@ -28,7 +28,7 @@ from core.procedures import (
 )
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
-from ui.components.auth import get_current_user, get_store
+from ui.components.auth import admin_only, get_current_user, get_store
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
 _log = logging.getLogger(__name__)
@@ -109,6 +109,7 @@ def _show_history(slug: str) -> None:
     )
 
 
+@admin_only
 def _upload_form() -> None:
     with st.form("upload_procedure"):
         file = st.file_uploader("Procedure YAML file", type=["yaml", "yml"])

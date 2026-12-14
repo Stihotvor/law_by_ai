@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import time
 from collections.abc import Callable
@@ -19,7 +20,7 @@ from config.settings import get_settings
 from core.security.login_throttle import LoginThrottle, normalise_email
 from core.security.passwords import DUMMY_HASH, check_password
 from core.security.principal import RequestPrincipal, reset_principal, set_principal
-from core.security.rbac import is_admin, valid_role
+from core.security.rbac import check_privilege_escalation, is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
 from ui.components.no_access import render_no_access
@@ -387,3 +388,14 @@ def require_admin() -> None:
     if not is_admin(current_role()):
         render_no_access()
         st.stop()
+
+
+def admin_only[**P, R](func: Callable[P, R]) -> Callable[P, R]:
+    """Guard a write function: raise ``PrivilegeEscalationError`` unless the role is admin."""
+
+    @functools.wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        check_privilege_escalation(current_role())
+        return func(*args, **kwargs)
+
+    return wrapper
