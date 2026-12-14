@@ -56,7 +56,7 @@ class _FakeSession:
     def begin(self) -> Iterator[None]:
         yield
 
-    def execute(self, stmt: object) -> _FakeResult:
+    def execute(self, stmt: object, params: object = None) -> _FakeResult:
         return _FakeResult(self.value)
 
     def add(self, obj: Any) -> None:

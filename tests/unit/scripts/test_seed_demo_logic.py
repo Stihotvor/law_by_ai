@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from core.security import ADMIN, USER, get_current_tenant, get_principal
+from plugins.relational_db.postgres import StoreDocumentRejectedError
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "seed_demo.py"
 ADMIN_EMAIL = "admin@example.com"
@@ -57,10 +58,9 @@ class FakeStore:
         self.users[email] = row
         return row
 
-    def is_rejected(self, source_url: str) -> bool:
-        return source_url in self.rejected
-
     def save_document(self, document: dict[str, Any], tenant_id: str | None = None) -> str:
+        if document["source_url"] in self.rejected:
+            raise StoreDocumentRejectedError(document["id"])
         if self.fail_save:
             raise RuntimeError("database down")
         principal = get_principal()
@@ -289,3 +289,11 @@ def test_main_refuses_without_the_demo_switch(
     assert seed.ENABLE_VAR in capsys.readouterr().err
     assert store.users == {}
     assert store.documents == {}
+
+
+def test_rejected_save_is_not_counted_or_approved() -> None:
+    store = FakeStore(_admin())
+    skipped = seed.DEMO_DOCUMENTS[0]
+    store.rejected.add(skipped.source_url)
+    seed.ensure_documents(store, ADMIN_EMAIL)
+    assert seed.document_id(skipped.slug) not in store.status

@@ -260,7 +260,7 @@ def test_failed_upsert_keeps_row_and_payload(store: PostgreSQLStore, rows: dict[
 class _Hold:
     """Per-test state: the first commit sets *flushed*, then waits for *release*.
 
-    *pids* holds the backend pid of each committing session, in commit order.
+    *pids* holds the backend pid of each session, in transaction start order.
     """
 
     flushed: threading.Event = field(default_factory=threading.Event)
@@ -272,18 +272,13 @@ class _Hold:
 def hold(monkeypatch: pytest.MonkeyPatch) -> _Hold:
     """Patch ``postgres.Session``: the first commit flushes, signals, then waits.
 
-    Every commit first records its backend pid. Later commits run as usual.
+    Every transaction start records its backend pid. Later commits run as usual.
     ``monkeypatch`` restores ``Session`` at teardown.
     """
     state = _Hold()
 
     class _HoldingSession(Session):
         def commit(self) -> None:
-            # No autoflush: the second worker must record its pid before its
-            # INSERT blocks on the first worker's uncommitted row.
-            with self.no_autoflush:
-                pid = self.execute(text("SELECT pg_backend_pid()")).scalar_one()
-            state.pids.append(pid)
             if not state.flushed.is_set():
                 self.flush()
                 state.flushed.set()
@@ -292,6 +287,9 @@ def hold(monkeypatch: pytest.MonkeyPatch) -> _Hold:
 
     @event.listens_for(_HoldingSession, "after_begin")
     def _bound_db_calls(_session: Session, _transaction: Any, connection: Any) -> None:
+        # The pid is recorded at the start: the second worker may block on the first
+        # worker's URL lock before it reaches commit.
+        state.pids.append(connection.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
         # PostgreSQL cancels a stalled call, so every worker ends before its join limit.
         connection.exec_driver_sql(f"SET LOCAL lock_timeout = '{_DB_TIMEOUT}'")
         connection.exec_driver_sql(f"SET LOCAL statement_timeout = '{_DB_TIMEOUT}'")

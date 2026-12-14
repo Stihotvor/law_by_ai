@@ -123,6 +123,12 @@ class CountingSession:
     def get(self, _model: object, _key: str, **_kwargs: object) -> LegalDocument:
         return self._row
 
+    def execute(self, _stmt: object, _params: object = None) -> CountingSession:
+        return self
+
+    def scalar(self) -> None:
+        return None
+
     def commit(self) -> None:
         return None
 
