@@ -46,6 +46,8 @@ volume, so it holds no leftovers from the test suite and it never touches your d
 1. Set the secrets in `docker/.env`. Replace every `change-me` value. The init service
    stops with exit code 2 when `INIT_ADMIN_PASSWORD`, `MINIO_SECRET_KEY` or
    `REDIS_PASSWORD` still starts with `change-me`. Set `INIT_ADMIN_EMAIL` too.
+   Add `DEMO_USER_PASSWORD` with a password of 12 to 72 bytes. The seed gives it to the
+   demo user. Nothing prints it.
 2. Start the stack. The worker is needed for the Fetch page.
 
    ```bash
@@ -60,12 +62,12 @@ volume, so it holds no leftovers from the test suite and it never touches your d
    docker compose -p law-by-ai-demo --profile demo -f docker/docker-compose.yml run --rm seed-demo
    ```
 
-   The script prints the demo password once and does not store it. Copy it from the
-   output. A second run changes nothing and prints no password. If you lose it, an admin
-   resets it on the Users page.
+   The script stops with a message when `DEMO_USER_PASSWORD` is missing or invalid. It
+   prints no password. A second run changes nothing and keeps the first password. To
+   change it later, an admin resets it on the Users page.
 4. Open <http://127.0.0.1:8501> (or your `APP_PORT`) and sign in:
    - Admin: `INIT_ADMIN_EMAIL` with `INIT_ADMIN_PASSWORD` from `docker/.env`.
-   - Demo user (role `user`): `demo.user@example.com` with the printed password.
+   - Demo user (role `user`): `demo.user@example.com` with `DEMO_USER_PASSWORD` from `docker/.env`.
 5. Stop the stack. Add `-v` to delete the demo data too. The `-v` flag removes only the
    volumes of the `law-by-ai-demo` project.
 

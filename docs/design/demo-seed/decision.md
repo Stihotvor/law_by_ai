@@ -6,13 +6,15 @@ command. No new product feature.
 
 ## Decision
 - `scripts/seed_demo.py` finds the admin that the init service made from `INIT_ADMIN_*`.
-  In the admin tenant it creates one regular user, `demo.user@example.com`, with a random
-  password. The script prints the password once and never stores it.
+  In the admin tenant it creates one regular user, `demo.user@example.com`, with the
+  password from `DEMO_USER_PASSWORD` (12 to 72 bytes, set in the stack settings file).
+  The script prints no password and stores none. A missing or invalid value stops the
+  script before any write. The error names the variable, never the value.
 - It saves 8 shared documents (no tenant) through `PostgreSQLStore.save_document` and
   approves 4 of them through `approve` with the admin principal. 4 stay in `needs_review`.
   One has an https source link. Each source name starts with `DEMO DATA - `.
 - Each document id comes from a fixed UUID5 of its slug. A rerun updates the same rows,
-  keeps their status, creates no user and prints no password.
+  keeps their status and creates no user. The demo user keeps its first password.
 - The demo runs in its own Compose project (`law-by-ai-demo`), because the test suite writes
   rows into the default database volume.
 - The runtime image holds no `scripts/`. A compose service `seed-demo` in the `demo`
@@ -29,11 +31,14 @@ command. No new product feature.
 - The script runs only when `DEMO_SEED=1`. The compose service sets it. A hand run against a real
   environment stops with a message.
 - A document that an admin rejected stays rejected: the seed skips its source URL.
-- The user is created after the documents, so a failed document step does not use up the
-  one-time password.
+- The user is created after the documents, so a failed document step leaves no half-made
+  demo.
+- The password comes from the environment because a printed password is a clear-text
+  secret sink, and the code scanner blocks it. The owner chose this option.
 - `seed_db.py` runs before `seed_demo.py`, so it writes the procedures even when there is no
   admin.
-- A lost demo password needs an admin reset on the Users page.
+- Changing `DEMO_USER_PASSWORD` later does not change an existing demo user. An admin
+  resets the password on the Users page.
 - The seed uses the store's seed-only `create_user`, which writes no audit row. An audit
   row for seed users is a follow-up.
 

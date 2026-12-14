@@ -2,19 +2,19 @@
 
 Run after the stack is up (the init service creates the tenant and the admin from
 ``INIT_*``). The script finds that admin, then in the admin tenant it creates the demo
-user ``DEMO_EMAIL`` with a random password. It prints the password once and never stores
-it. It saves ``DEMO_DOCUMENTS`` as shared rows (no tenant) and approves those marked
-approved. Every document has a fixed id, so a rerun updates the same rows, keeps their
-status and creates nothing new. A rerun prints no password: the user keeps the old one.
-If the demo user lost its password, an admin resets it on the Users page.
+user ``DEMO_EMAIL`` with the password from ``DEMO_USER_PASSWORD``. The script prints no
+password and stores none. It saves ``DEMO_DOCUMENTS`` as shared rows (no tenant) and
+approves those marked approved. Every document has a fixed id, so a rerun updates the same
+rows, keeps their status and creates nothing new. A rerun keeps the old password of the
+demo user. If it is lost, an admin resets it on the Users page.
 
 Usage: DEMO_SEED=1 python scripts/seed_demo.py (the seed-demo compose service sets it)
 """
 
 import os
-import secrets
 import sys
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -26,6 +26,7 @@ from core.security import (
     principal_context,
     tenant_context,
 )
+from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from plugins.relational_db.postgres import PostgreSQLStore
 
 # The seed runs only when this variable is "1". It stops an accidental run against a real
@@ -36,8 +37,8 @@ DEMO_NAME = "Demo User"
 DEMO_SOURCE_PREFIX = "DEMO DATA - "
 # Fixed namespace: the same slug always gives the same document id.
 _NAMESPACE = uuid.UUID("6f1c2d0e-3b8a-4c57-9e41-5d2a7b9c1e30")
-# Password length in bytes of randomness; the text is longer than the 12-char minimum.
-_PASSWORD_BYTES = 18
+# The demo user password comes from this variable (set in the stack settings file).
+CREDENTIAL_VAR = "DEMO_USER_PASSWORD"
 
 
 @dataclass(frozen=True)
@@ -168,9 +169,18 @@ def document_id(slug: str) -> str:
     return str(uuid.uuid5(_NAMESPACE, slug))
 
 
-def new_password() -> str:
-    """Return a random URL-safe password."""
-    return secrets.token_urlsafe(_PASSWORD_BYTES)
+def read_password(environ: Mapping[str, str]) -> str:
+    """Return the demo user password from *environ* or raise ``SeedError``.
+
+    The message names the variable and the rule, never the value.
+    """
+    password = environ.get(CREDENTIAL_VAR, "")
+    if len(password) < MIN_PASSWORD_CHARS or len(password.encode()) > MAX_PASSWORD_BYTES:
+        raise SeedError(
+            f"set {CREDENTIAL_VAR}: {MIN_PASSWORD_CHARS} characters at least, "
+            f"{MAX_PASSWORD_BYTES} bytes at most"
+        )
+    return password
 
 
 def check_documents(documents: tuple[DemoDocument, ...] = DEMO_DOCUMENTS) -> None:
@@ -258,7 +268,11 @@ def main() -> int:
     if os.environ.get(ENABLE_VAR) != "1":
         print(f"set {ENABLE_VAR}=1 to confirm that this is a demo environment", file=sys.stderr)
         return 1
-    password = new_password()
+    try:
+        password = read_password(os.environ)
+    except SeedError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     store = PostgreSQLStore()
     try:
         created, count = run(store, get_settings().init_admin_email, password)
@@ -273,8 +287,7 @@ def main() -> int:
         store.close()
     print(f"documents={count}")
     if created:
-        print(f"demo user: {DEMO_EMAIL}")
-        print(f"password (shown once): {password}")
+        print(f"demo user created: {DEMO_EMAIL}")
     else:
         print(f"demo user {DEMO_EMAIL} exists; password unchanged")
     return 0

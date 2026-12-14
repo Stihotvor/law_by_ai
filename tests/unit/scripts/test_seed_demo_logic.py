@@ -95,11 +95,18 @@ def test_document_ids_are_fixed_and_unique() -> None:
     assert all(uuid.UUID(i) for i in ids)
 
 
-def test_passwords_are_random_and_long_enough() -> None:
-    first, second = seed.new_password(), seed.new_password()
-    assert first != second
-    assert len(first) >= 12
-    assert len(first.encode()) <= 72
+def test_read_password_returns_a_valid_value() -> None:
+    assert seed.read_password({seed.CREDENTIAL_VAR: FIRST_PW}) == FIRST_PW
+
+
+@pytest.mark.parametrize("value", [None, "", "short", "x" * 73])
+def test_read_password_rejects_missing_or_bad_values(value: str | None) -> None:
+    environ = {} if value is None else {seed.CREDENTIAL_VAR: value}
+    with pytest.raises(seed.SeedError) as err:
+        seed.read_password(environ)
+    assert seed.CREDENTIAL_VAR in str(err.value)
+    if value:
+        assert value not in str(err.value)
 
 
 @pytest.mark.parametrize(
@@ -202,20 +209,41 @@ def _patch_main(monkeypatch: pytest.MonkeyPatch, store: _Closable) -> None:
     monkeypatch.setattr(seed, "PostgreSQLStore", lambda: store)
     monkeypatch.setattr(seed, "get_settings", _Settings)
     monkeypatch.setenv(seed.ENABLE_VAR, "1")
+    monkeypatch.setenv(seed.CREDENTIAL_VAR, FIRST_PW)
 
 
-def test_main_prints_the_password_once(
+def test_main_creates_the_user_and_prints_no_password(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     store = _Closable(_admin())
     _patch_main(monkeypatch, store)
     assert seed.main() == 0
-    first = capsys.readouterr().out
-    assert "documents=8" in first
-    assert "password (shown once): " in first
+    first = capsys.readouterr()
+    assert "documents=8" in first.out
+    assert "demo user created" in first.out
+    assert FIRST_PW not in first.out + first.err
+    assert store.users[seed.DEMO_EMAIL]["password"] == FIRST_PW
     assert store.closed
     assert seed.main() == 0
-    assert "password (shown once)" not in capsys.readouterr().out
+    second = capsys.readouterr()
+    assert "exists; password unchanged" in second.out
+    assert FIRST_PW not in second.out + second.err
+
+
+@pytest.mark.parametrize("value", [None, "short"])
+def test_main_refuses_a_missing_or_weak_password_before_any_write(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], value: str | None
+) -> None:
+    store = _Closable(_admin())
+    _patch_main(monkeypatch, store)
+    if value is None:
+        monkeypatch.delenv(seed.CREDENTIAL_VAR)
+    else:
+        monkeypatch.setenv(seed.CREDENTIAL_VAR, value)
+    assert seed.main() == 1
+    assert seed.CREDENTIAL_VAR in capsys.readouterr().err
+    assert store.users == {}
+    assert store.documents == {}
 
 
 def test_main_reports_a_missing_admin_without_secrets(

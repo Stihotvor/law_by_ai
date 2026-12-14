@@ -30,6 +30,7 @@ SCRIPT = REPO_ROOT / "scripts" / "seed_demo.py"
 ADMIN_EMAIL = "demo-admin@example.com"
 TENANT = "demo-tenant"
 ADMIN_PW = secrets.token_urlsafe(18)
+DEMO_PW = secrets.token_urlsafe(18)
 DOCS_SQL = "SELECT id, status, tenant_id, source_url FROM legal_document ORDER BY id"
 
 
@@ -59,6 +60,7 @@ def stack(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Scratc
         monkeypatch.setenv("POSTGRES_OWNER_URL", db.owner_url)
         monkeypatch.setenv("INIT_ADMIN_EMAIL", ADMIN_EMAIL)
         monkeypatch.setenv("DEMO_SEED", "1")
+        monkeypatch.setenv("DEMO_USER_PASSWORD", DEMO_PW)
         get_settings.cache_clear()
         cfg = Config(str(REPO_ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
@@ -83,7 +85,8 @@ def test_seed_twice(stack: ScratchDb, capsys: pytest.CaptureFixture[str]) -> Non
     module = _load()
     assert module.main() == 0
     first_out = capsys.readouterr().out
-    password = first_out.split("password (shown once): ")[1].strip()
+    assert "demo user created" in first_out
+    assert DEMO_PW not in first_out
     first = _rows(stack.app_url, DOCS_SQL)
 
     assert len(first) == 8
@@ -102,12 +105,12 @@ def test_seed_twice(stack: ScratchDb, capsys: pytest.CaptureFixture[str]) -> Non
     assert user is not None
     assert user["role"] == "user"
     assert login is not None
-    assert check_password(password, login["password_hash"])
+    assert check_password(DEMO_PW, login["password_hash"])
 
     assert module.main() == 0
     second_out = capsys.readouterr().out
-    assert "password (shown once)" not in second_out
-    assert password not in second_out
+    assert "exists; password unchanged" in second_out
+    assert DEMO_PW not in second_out
     assert _rows(stack.app_url, DOCS_SQL) == first
 
 
