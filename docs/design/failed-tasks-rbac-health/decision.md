@@ -9,6 +9,15 @@
 - **RBAC.** `admin_only` in `ui/components/auth.py`; audit existing views; `tests/unit/ui/test_ui_rbac.py` drives each view with `AppTest`.
 - **Health.** `probe_qdrant` uses `QdrantStore` readiness with the 2 s limit; added to `_default_probes`.
 
+## DBA fixes (G1 round 1, all accepted)
+1. Tenant leak: the handler validates the header first (str, 1 to 64 chars), sets the tenant context with a token and resets it in `finally`. Test: a failing task, then a no-tenant task in the same process, writes no row for the first tenant.
+2. Double re-run: `mark_requeued` is `UPDATE ... SET state='requeued', retried_at=now() WHERE id=:id AND state='failed' RETURNING`; the page sends the task only when one row returns. CHECK `(state='failed' AND retried_at IS NULL) OR (state='requeued' AND retried_at IS NOT NULL)`.
+3. `UNIQUE (task_id)` (a repeated signal writes one row, `ON CONFLICT DO NOTHING`). `error_class` CHECK `~ '^[A-Za-z_][A-Za-z0-9_.]{0,127}$'`. `args` is `jsonb` with CHECK object type and `octet_length(args::text) <= 4096`.
+4. Purge as for answers: `GRANT SELECT (id, created_at), DELETE ON failed_tasks TO lawbyai_auth`, index `ix_failed_tasks_created_at`, function with `search_path=pg_catalog, pg_temp`, `lock_timeout`, batch cap 10000, retention floor 30; order create, REVOKE EXECUTE FROM PUBLIC, GRANT EXECUTE TO lawbyai_app, ALTER OWNER TO lawbyai_auth; copy the prerequisite check. `down_revision` is the current head `845ec83746a4`.
+5. Downgrade: `SET LOCAL lock_timeout='5s'`, `SET LOCAL ROLE lawbyai_auth` to drop the function, `RESET ROLE`, revoke grants, drop the table. Losing registry rows on downgrade is accepted (they are re-creatable failure records) and stated in the migration docstring.
+- Tenant precedence: when the fetch task has both a `tenant_id` argument and a header, the argument wins. A UI fetch with only the header still saves shared rows.
+- Test uses a real Celery worker path, not eager mode (integration, CI only).
+
 ## Cuts (follow-up issues)
 - Stuck-task sweep: needs a running-task record (new data, task hooks). `stuck` is not in the CHECK, so no dead state.
 - ADR-0006 `accepted`: own ADR PR.
