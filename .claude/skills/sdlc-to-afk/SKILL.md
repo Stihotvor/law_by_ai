@@ -25,7 +25,7 @@ Each of these is a blocker (step 6). Never treat it as approved.
 1. Ask the app to keep the computer awake (`mcp__ccd_host__request_keep_awake`), if the tool exists.
 2. Find the current state with the **Resume** rule of `~/.claude/skills/sdlc/SKILL.md`. Read the issue number, slug, branch and open PR.
 3. Commit any uncommitted work on the branch (local commit only).
-4. Write `docs/design/<slug>/afk-log.md`: start time, phase, remaining steps, and a table for decisions, blockers and follow-ups. Append one line per event from now on. This file is the handoff. Chat is not.
+4. Write `docs/design/<slug>/afk-log.md`: start time, phase, remaining steps, and a table for decisions, blockers and follow-ups. Append one line per event from now on. This file is the handoff. Chat is not. The file is gitignored: never commit it and never push it. The repo is public.
 5. Tell the user in 3 lines: the phase, the remaining steps, and that you continue alone. Do not wait for an answer.
 
 Then continue the sdlc phases (`phases/plan.md`, `build.md`, `verify.md`) from the resume point, with the changes below. All other sdlc rules stay: one session, verify-then-trust, file handoffs, token rules, 2-round fix limits.
@@ -102,6 +102,6 @@ Follow the project rules: no issue numbers in docs or code comments.
 ## 8. End: delivery report
 When the delivery ends (merged, or stopped by a blocker):
 1. Write `docs/design/<slug>/afk-report.md`: start and end time, the result (merged SHA or draft PR), the phases done, the review verdicts with effort levels, the decisions with reasons, the QA counts, the CI rounds, and a table of follow-ups (issue link, board state, one-line reason).
-2. Commit the report. After a merge, put it on a `docs/` branch with a small PR and leave that PR open for the user. Do not merge it.
+2. Keep the report local. It is gitignored: never commit it, never push it, never open a PR for it. The repo is public. Name its path in the final chat message.
 3. git-agent posts a short comment on the parent issue with the result and the follow-up links.
 4. Final chat message (the user reads it on return): the result, the report path, the follow-up issue links, and the first thing the user must decide.

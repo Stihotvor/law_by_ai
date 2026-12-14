@@ -41,5 +41,6 @@ test-results/
 # SDLC tooling lock files
 docs/design/**/.status.lock
 
-# AFK delivery reports stay local
+# AFK logs and delivery reports stay local, never in the public repo
+docs/design/*/afk-log.md
 docs/design/*/afk-report.md
