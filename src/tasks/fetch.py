@@ -17,12 +17,20 @@ from celery.signals import worker_process_shutdown
 
 from agents.fetch.contracts import DocumentRef, FetchedDocument
 from agents.fetch.document_fetcher import DocumentFetcherAgent, RejectionChecker
-from agents.fetch.errors import DocumentRejectedError, InvalidReferenceError
+from agents.fetch.errors import (
+    DocumentRejectedError,
+    FetchTransportError,
+    InvalidReferenceError,
+    RedirectNotAllowedError,
+)
 from config.settings import get_settings
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
 from tasks.celery_app import FETCH_DOCUMENT, app
 
 _log = logging.getLogger(__name__)
+
+MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
+RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
 
 
 _store: PostgreSQLStore | None = None
@@ -82,7 +90,15 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, text: str) -> dict[
     }
 
 
-@app.task(name=FETCH_DOCUMENT)
+@app.task(
+    name=FETCH_DOCUMENT,
+    autoretry_for=(FetchTransportError,),
+    dont_autoretry_for=(RedirectNotAllowedError,),
+    retry_backoff=True,
+    retry_backoff_max=RETRY_BACKOFF_MAX,
+    retry_jitter=True,
+    max_retries=MAX_RETRIES,
+)
 def fetch_document(source: str, external_id: str, tenant_id: str | None = None) -> dict[str, str]:
     """Fetch *external_id* from *source* and save it; skip it if an admin rejected it."""
     store = _make_store()

@@ -21,12 +21,15 @@ from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
 from sqlalchemy import create_engine
 from sqlalchemy.exc import DBAPIError
 
+from agents.fetch.contracts import DocumentRef
 from core.failed_tasks import FailedTaskStoreError
-from core.security import PrincipalRequiredError, tenant_context
+from core.security import PrincipalRequiredError, get_current_tenant, tenant_context
 from data.autogen import AUTOGEN_COMPARE_OPTS
 from data.models import Base
 from plugins.relational_db import tenant_models  # noqa: F401  (registers the tables on Base)
 from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+from tasks import failures, fetch
+from tasks.celery_app import FETCH_DOCUMENT
 
 pytestmark = pytest.mark.integration
 
@@ -349,3 +352,79 @@ def test_round_trip_and_no_metadata_difference(migrating: ScratchDb) -> None:
     assert _tables(migrating.app_url) == 0
     command.upgrade(cfg, "head")
     assert _tables(migrating.app_url) == 1
+
+
+# --- fetch task failure path (T3) ---------------------------------------------------------
+
+SECRET_MESSAGE = "secret-network-message"  # noqa: S105  (test text, not a password)
+ROWS = "SELECT task_id, args::text, error_class, reason_code FROM failed_tasks"
+
+
+class _BrokenAgent:
+    """The network edge: building a ref works, the fetch raises a message we must not store."""
+
+    def make_ref(self, source: str, external_id: str) -> DocumentRef:
+        return DocumentRef(source=source, external_id=external_id, url="https://example.gov.pl/x")
+
+    def fetch_document(self, *_: Any, **__: Any) -> None:
+        raise ValueError(SECRET_MESSAGE)
+
+    def close(self) -> None:
+        return None
+
+
+@pytest.fixture
+def worker_path(scratch: ScratchDb, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Eager Celery app on the real stores; only the fetch agent is replaced."""
+    from tasks.celery_app import app
+
+    old = (app.conf.task_always_eager, app.conf.task_eager_propagates)
+    app.conf.task_always_eager = True
+    app.conf.task_eager_propagates = True
+    monkeypatch.setattr(fetch, "_store", None)
+    monkeypatch.setattr(failures, "_store", None)
+    monkeypatch.setattr(failures, "_engine", None)
+    monkeypatch.setattr(fetch, "_make_agent", lambda _rejection: _BrokenAgent())
+    try:
+        yield
+    finally:
+        app.conf.task_always_eager, app.conf.task_eager_propagates = old
+        fetch._close_store()
+        failures._close_store()
+
+
+def _run_fetch(headers: dict[str, str] | None) -> None:
+    task: Any = fetch.fetch_document
+    with pytest.raises(ValueError, match=SECRET_MESSAGE):
+        task.apply(args=("sejm_eli", "DU/2020/1"), headers=headers).get()
+
+
+@pytest.mark.usefixtures("worker_path")
+def test_failing_fetch_writes_one_row_for_its_tenant_only(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant]
+) -> None:
+    a, b = pair
+    _run_fetch({"tenant_id": a.id})
+    rows = tenant_sql(scratch.owner_url, a.id, ROWS)
+    assert len(rows) == 1
+    _, args, error_class, reason = tuple(rows[0])
+    assert (error_class, reason) == ("ValueError", "permanent")
+    assert "DU/2020/1" in args
+    assert SECRET_MESSAGE not in " ".join(str(v) for v in rows[0])
+    assert b.count() == 0
+    assert get_current_tenant() is None
+
+
+@pytest.mark.usefixtures("worker_path")
+def test_no_tenant_fetch_after_a_failure_saves_nothing_for_the_first_tenant(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant]
+) -> None:
+    a, b = pair
+    _run_fetch({"tenant_id": a.id})
+    assert a.count() == 1
+    _run_fetch(None)
+    _run_fetch({"tenant_id": "x" * 65})
+    assert a.count() == 1
+    assert b.count() == 0
+    task: Any = fetch.fetch_document
+    assert task.name == FETCH_DOCUMENT

@@ -15,13 +15,14 @@ from sqlalchemy import Engine, create_engine
 
 from config.settings import get_settings
 from plugins.relational_db.answers import PostgresAnswerStore
-from tasks.celery_app import PURGE_EXPIRED_ANSWERS, app
+from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+from tasks.celery_app import PURGE_EXPIRED_ANSWERS, PURGE_EXPIRED_FAILED_TASKS, app
 
 _log = logging.getLogger(__name__)
 
-__all__ = ["BATCH", "purge_expired_answers"]
+__all__ = ["BATCH", "purge_expired_answers", "purge_expired_failed_tasks"]
 
-BATCH = 10000
+BATCH = 10000  # the purge functions accept at most 10000 rows per call
 
 
 def _make_engine() -> Engine:
@@ -39,4 +40,17 @@ def purge_expired_answers() -> int:
     finally:
         engine.dispose()
     _log.info("answer purge done: deleted=%d retention_days=%d", deleted, days)
+    return deleted
+
+
+@app.task(name=PURGE_EXPIRED_FAILED_TASKS)
+def purge_expired_failed_tasks() -> int:
+    """Delete up to ``BATCH`` failed-task rows older than the retention; return the count."""
+    days = get_settings().failed_task_retention_days
+    engine = _make_engine()
+    try:
+        deleted = PostgresFailedTaskStore(engine).purge_expired(days, batch=BATCH)
+    finally:
+        engine.dispose()
+    _log.info("failed task purge done: deleted=%d retention_days=%d", deleted, days)
     return deleted

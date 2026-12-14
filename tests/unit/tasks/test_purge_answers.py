@@ -12,10 +12,10 @@ from tasks.celery_app import PURGE_EXPIRED_ANSWERS, app
 DAYS = 45
 
 
-def test_beat_schedule_has_one_daily_entry() -> None:
+def test_beat_schedule_has_the_daily_answer_entry() -> None:
     schedule = app.conf.beat_schedule
-    assert len(schedule) == 1
-    entry = next(iter(schedule.values()))
+    assert len(schedule) == 2
+    entry = schedule["purge-expired-answers"]
     assert entry["task"] == PURGE_EXPIRED_ANSWERS
     assert entry["schedule"].hour == {3}
     assert entry["schedule"].minute == {0}
@@ -84,3 +84,19 @@ def test_make_engine_is_small_and_uses_settings(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(purge, "get_settings", lambda: type("S", (), {"postgres_url": "pg://x"})())
     assert purge._make_engine() == "engine"  # type: ignore[comparison-overlap]
     assert captured == {"url": "pg://x", "future": True, "pool_size": 1, "max_overflow": 0}
+
+
+def test_failed_task_purge_makes_one_call_logs_and_disposes_engine(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    engine, store = FakeEngine(), FakeStore(7)
+    monkeypatch.setattr(purge, "_make_engine", lambda: engine)
+    monkeypatch.setattr(purge, "PostgresFailedTaskStore", lambda _engine: store)
+    monkeypatch.setattr(
+        purge, "get_settings", lambda: type("S", (), {"failed_task_retention_days": 31})()
+    )
+    with caplog.at_level(logging.INFO, logger=purge.__name__):
+        assert purge.purge_expired_failed_tasks() == 7
+    assert store.calls == [(31, 10000)]
+    assert engine.disposed
+    assert "deleted=7 retention_days=31" in caplog.text

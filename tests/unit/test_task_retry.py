@@ -1,0 +1,18 @@
+"""Retry options of the fetch task (failed-tasks T3)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from agents.fetch.errors import FetchTransportError, RedirectNotAllowedError
+from tasks.fetch import fetch_document
+
+
+def test_retry_options_are_exact() -> None:
+    task: Any = fetch_document
+    assert task.autoretry_for == (FetchTransportError,)
+    assert task.dont_autoretry_for == (RedirectNotAllowedError,)
+    assert task.retry_backoff is True
+    assert task.retry_backoff_max == 600
+    assert task.retry_jitter is True
+    assert task.max_retries == 3
