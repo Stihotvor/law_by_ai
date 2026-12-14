@@ -18,6 +18,13 @@
 - Tenant precedence: when the fetch task has both a `tenant_id` argument and a header, the argument wins. A UI fetch with only the header still saves shared rows.
 - Test uses a real Celery worker path, not eager mode (integration, CI only).
 
+## Architect fixes (G1 round 1, all accepted)
+- Retry set is exactly `(FetchTransportError,)` minus `RedirectNotAllowedError` (permanent): implemented as `autoretry_for=(FetchTransportError,)` with `dont_autoretry_for=(RedirectNotAllowedError,)`. Database `OperationalError` is not retried here (the store handles its own pool). Handler rule: the error is a `FetchTransportError` that is not a redirect error gives `retries_exhausted`; anything else gives `permanent`. The handler skips any task not named `fetch_document`.
+- Header read: `sender.request.get("tenant_id")`, checked with `validate_tenant_id`, store call inside `tenant_context(...)` (token reset in `finally`). A missing or bad header writes nothing and logs one warning.
+- Qdrant probe (issue 120, built before the review): `GET /readyz` over httpx with a 2 s timeout, no key sent, no redirects, `trust_env=False`. This avoids the `QdrantStore` timeout and compatibility check, and needs no change to `QdrantStore`. Accepted.
+- `rerun` uses `require_admin_principal()` as the procedure writes do; `admin_only` raises `PrivilegeEscalationError` (a `PermissionError`).
+- The stuck sweep and the ADR-0006 status change go to follow-up issues written with the cut reason.
+
 ## Cuts (follow-up issues)
 - Stuck-task sweep: needs a running-task record (new data, task hooks). `stuck` is not in the CHECK, so no dead state.
 - ADR-0006 `accepted`: own ADR PR.
@@ -27,5 +34,5 @@
 
 ## Alternatives considered
 1. Store traceback and full args (issue text): rejected, personal data risk (DBA refinement of 2026-12-11).
-2. Tenant as task argument: rejected, the fetch signature must not change; header used.
+2. Tenant as task argument: rejected for the UI queue call, because an argument makes the fetched documents tenant-owned and they must stay shared. The header carries the registry tenant only. If both exist, the argument wins for the document and the header for the registry row.
 3. Shared rows with NULL tenant: rejected, the registry is per-tenant admin data.

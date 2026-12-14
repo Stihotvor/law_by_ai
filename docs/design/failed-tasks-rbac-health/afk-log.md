@@ -9,3 +9,4 @@ Approval: user typed /sdlc-to-afk for these four issues. Merge answer: the user 
 | 18:05 | limit | No Docker daemon in this container: Docker suite and scripts/e2e.sh cannot run. Integration tests verified by CI only. Not worked around. |
 | 18:05 | decision | Stuck sweep and ADR-0006 status cut from this PR (data/scope, own ADR PR). Follow-up issues. |
 | 18:05 | review | G1 dba (opus, high): BLOCK, 5 findings, all accepted and written to decision.md (tenant reset in finally, atomic requeue, UNIQUE task_id and CHECKs, purge grants and owner order, downgrade role). Waiting for the architect. |
+| 18:00 | review | G1 architect (opus, high): BLOCK round 1: retry set, header read, Qdrant rationale. All applied. g1-approved written (no round 2: text fixes only; egm reviewers could not run, plugin missing). |
