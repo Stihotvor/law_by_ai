@@ -83,6 +83,7 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = SimpleNamespace(
         postgres_url=f"postgresql+psycopg://admin:{SECRET}@db.internal:5432/law",
         redis_url=f"redis://admin:{SECRET}@cache.internal:6379/0",
+        qdrant_url="http://vec.internal:6333",
     )
     monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
 
@@ -170,10 +171,15 @@ def test_no_secret_leaks(
 ) -> None:
     monkeypatch.setattr(health_mod, "create_engine", lambda url, **kw: _Engine(True))
     monkeypatch.setattr(health_mod.redis.Redis, "from_url", lambda url, **kw: _Redis(True))
+
+    def refuse(url: str, **kw: Any) -> None:
+        raise RuntimeError(SECRET)
+
+    monkeypatch.setattr(health_mod.httpx, "get", refuse)
     with caplog.at_level(logging.DEBUG):
         result = health()
-    assert result == {"postgres": "down", "redis": "down", "status": "degraded"}
-    for leaked in (SECRET, "admin", "db.internal", "cache.internal"):
+    assert result == {"postgres": "down", "redis": "down", "qdrant": "down", "status": "degraded"}
+    for leaked in (SECRET, "admin", "db.internal", "cache.internal", "vec.internal"):
         assert leaked not in str(result)
         assert leaked not in repr(result)
         assert leaked not in caplog.text
@@ -182,13 +188,19 @@ def test_no_secret_leaks(
         assert record.getMessage() in {
             "health probe failed: postgres RuntimeError",
             "health probe failed: redis RuntimeError",
+            "health probe failed: qdrant RuntimeError",
         }
 
 
 def test_malformed_urls_are_down(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = SimpleNamespace(postgres_url="not-a-url", redis_url="")
+    fake = SimpleNamespace(postgres_url="not-a-url", redis_url="", qdrant_url="not-a-url")
     monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
-    assert health() == {"postgres": "down", "redis": "down", "status": "degraded"}
+    assert health() == {
+        "postgres": "down",
+        "redis": "down",
+        "qdrant": "down",
+        "status": "degraded",
+    }
 
 
 def test_submit_failure_is_down(
