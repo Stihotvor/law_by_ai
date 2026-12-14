@@ -356,7 +356,13 @@ def test_concurrent_insert_of_same_new_id_lets_one_win(
         workers.append(_start(results, "first", lambda: store.save_document(_payload(id=doc_id))))
         assert hold.flushed.wait(_WAIT_SECONDS)
         workers.append(
-            _start(results, "second", lambda: other_store.save_document(_payload(id=doc_id)))
+            _start(
+                results,
+                "second",
+                lambda: other_store.save_document(
+                    _payload(id=doc_id, source_url="https://example.invalid/second")
+                ),
+            )
         )
         _wait_until_second_blocked_by_first(hold)
     finally:

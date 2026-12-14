@@ -179,7 +179,7 @@ def test_update_locks_only_row_of_caller_tenant(monkeypatch: pytest.MonkeyPatch)
     session = FakeSession(row)
     make_store(monkeypatch, session).update_document("d1", {"title": "x"}, tenant_id="A")
     assert session.get_kwargs == []
-    assert len(session.statements) == 1
+    assert len(session.statements) == 3  # row lock, URL lock, rejected check
     sql = session.statements[0]
     assert "legal_document.id = " in sql
     assert "legal_document.tenant_id IS NOT DISTINCT FROM " in sql

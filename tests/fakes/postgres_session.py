@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import Delete, Select
+from sqlalchemy.sql.elements import TextClause
 
 from data.models import LegalDocument
 from plugins.relational_db import postgres
@@ -26,6 +27,10 @@ class FakeResult:
 
     def scalar_one_or_none(self) -> LegalDocument | None:
         return self.row
+
+    def scalar(self) -> None:
+        """The rejected check: nothing is rejected (falsy)."""
+        pass
 
     def scalars(self) -> FakeResult:
         return self
@@ -73,11 +78,15 @@ class FakeSession:
         self.get_kwargs.append(kwargs)
         return self.row
 
-    def execute(self, stmt: Select[Any] | Delete) -> FakeResult:
+    def execute(
+        self, stmt: Select[Any] | Delete | TextClause, params: dict[str, Any] | None = None
+    ) -> FakeResult:
         compiled = stmt.compile(dialect=postgresql.dialect())
         self.statements.append(str(compiled))
-        params = compiled.params
+        params = {**compiled.params, **(params or {})}
         self.params.append(dict(params))
+        if isinstance(stmt, TextClause):  # the advisory lock
+            return FakeResult(None)
         row = self.row
         if row is None or ("id_1" in params and row.id != params["id_1"]):
             return FakeResult(None)

@@ -18,6 +18,7 @@ from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument
 from agents.fetch.document_fetcher import DocumentFetcherAgent
 from agents.fetch.errors import DocumentRejectedError, FetchTransportError
 from agents.fetch.formats.base import FormatError
+from plugins.relational_db.postgres import StoreDocumentRejectedError
 from tasks import fetch
 from tasks.celery_app import app
 
@@ -241,3 +242,10 @@ def test_no_comment_claims_store_migrates() -> None:
         assert "runs Alembic migrations" not in line
         assert "would migrate" not in line
         assert "store runs" not in line
+
+
+def test_store_rejection_at_save_gives_skipped(store: MagicMock, agent: MagicMock) -> None:
+    store.save_document.side_effect = StoreDocumentRejectedError("doc-1")
+
+    assert _run() == {"status": "skipped", "source_url": URL}
+    agent.close.assert_called_once()

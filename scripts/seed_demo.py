@@ -27,7 +27,7 @@ from core.security import (
     tenant_context,
 )
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
-from plugins.relational_db.postgres import PostgreSQLStore
+from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
 
 # The seed runs only when this variable is "1". It stops an accidental run against a real
 # environment: the script creates a user with a fixed public email.
@@ -148,15 +148,14 @@ class Store(Protocol):
         ...
 
     def save_document(self, document: dict[str, Any], tenant_id: str | None = None) -> str:
-        """Insert or update a document and return its id."""
+        """Insert or update a document and return its id.
+
+        Raises StoreDocumentRejectedError when an admin rejected its source URL.
+        """
         ...
 
     def approve(self, document_id: str) -> None:
         """Approve a document (admin principal needed)."""
-        ...
-
-    def is_rejected(self, source_url: str) -> bool:
-        """Return True when an admin rejected a document with this source URL."""
         ...
 
 
@@ -249,9 +248,10 @@ def ensure_documents(store: Store, admin_email: str) -> int:
     # No tenant context: a new row is shared (no tenant), so every tenant can read it.
     with principal_context(RequestPrincipal(admin_email, ADMIN)):
         for doc in DEMO_DOCUMENTS:
-            if store.is_rejected(doc.source_url):
+            try:
+                doc_id = store.save_document(_payload(doc))
+            except StoreDocumentRejectedError:
                 continue
-            doc_id = store.save_document(_payload(doc))
             saved += 1
             if doc.approved:
                 store.approve(doc_id)

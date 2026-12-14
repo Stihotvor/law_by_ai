@@ -19,7 +19,7 @@ from agents.fetch.contracts import DocumentRef, FetchedDocument
 from agents.fetch.document_fetcher import DocumentFetcherAgent, RejectionChecker
 from agents.fetch.errors import DocumentRejectedError, InvalidReferenceError
 from config.settings import get_settings
-from plugins.relational_db.postgres import PostgreSQLStore
+from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
 from tasks.celery_app import FETCH_DOCUMENT, app
 
 _log = logging.getLogger(__name__)
@@ -101,5 +101,8 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
         text = agent.parse(fetched.content, ref.url, fetched.content_type)
     finally:
         _close_quietly(agent)
-    document_id = store.save_document(_to_document(ref, fetched, text), tenant_id)
+    try:
+        document_id = store.save_document(_to_document(ref, fetched, text), tenant_id)
+    except StoreDocumentRejectedError:
+        return {"status": "skipped", "source_url": ref.url}
     return {"status": "saved", "document_id": document_id, "source_url": ref.url}

@@ -22,6 +22,7 @@ Errors:
 - `NotFound`: `StaleDataError` on flush. The session rolls back.
 - `KeyError` (bare): a required insert field is missing (unchanged).
 - `sqlalchemy.exc.IntegrityError`: concurrent insert of the same new id (unchanged, kept by a test).
+- `StoreDocumentRejectedError` (derives from `Exception`; message holds the document id, never the URL): the effective `source_url` is rejected. It is checked under a transaction-scoped advisory lock on the normalised URL, taken after the row lock. No write; `document["id"]` is not written back. `update_document` raises it when the call sets a rejected `source_url`.
 
 ## `PostgreSQLStore.update_document(document_id: str, document: dict[str, Any], tenant_id: str | None = None) -> None`
 Load: `_owned_row_for_update(session, document_id, T)`. It runs `SELECT ... WHERE id = :id AND tenant_id IS NOT DISTINCT FROM :T FOR UPDATE`. It locks only an eligible row, so a foreign update never waits on the lock of the owner.

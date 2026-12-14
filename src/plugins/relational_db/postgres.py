@@ -23,6 +23,7 @@ which runs before a tenant is known, calls the ``auth_lookup_user`` function.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from collections.abc import Callable
@@ -76,6 +77,7 @@ __all__ = [
     "PostgreSQLStore",
     "SchemaNotAtHeadError",
     "StoreDocumentNotFoundError",
+    "StoreDocumentRejectedError",
     "Tenant",
     "User",
     "apply_tenant_rls",
@@ -85,6 +87,9 @@ __all__ = [
 TENANT_SETTING = "app.current_tenant"
 # Seconds a caller waits for a free pool connection before the pool raises.
 POOL_TIMEOUT_SECONDS = 30
+# First key of the two-int advisory lock on a source URL. It must differ from
+# MIGRATION_LOCK_KEY (migrations/env.py) so a URL lock never meets the migration lock.
+URL_LOCK_NAMESPACE = 0x75726C6B
 
 
 class StoreDocumentNotFoundError(KeyError):
@@ -95,6 +100,17 @@ class StoreDocumentNotFoundError(KeyError):
 
     def __str__(self) -> str:
         return str(self.args[0]) if self.args else ""
+
+
+class StoreDocumentRejectedError(Exception):
+    """The document source URL was rejected by an admin; nothing was written.
+
+    The message holds the document id, never the URL.
+    """
+
+
+def _rejected(document_id: str) -> StoreDocumentRejectedError:
+    return StoreDocumentRejectedError(f"Document source is rejected: {document_id}")
 
 
 def _not_found(document_id: str) -> StoreDocumentNotFoundError:
@@ -194,6 +210,33 @@ def _warn_dropped(operation: str, keys: list[str]) -> None:
 # ---------------------------------------------------------------------------
 # Data store class
 # ---------------------------------------------------------------------------
+
+
+def _url_lock_key(norm: str) -> int:
+    """First 4 bytes of sha256(*norm*) as a signed int32; a collision only adds a wait."""
+    return int.from_bytes(hashlib.sha256(norm.encode()).digest()[:4], "big", signed=True)
+
+
+def _lock_url(session: Session, norm: str) -> None:
+    """Take the transaction-scoped advisory lock for a normalised URL (never session-level)."""
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:ns, :key)"),
+        {"ns": URL_LOCK_NAMESPACE, "key": _url_lock_key(norm)},
+    )
+
+
+def _lock_url_and_check(session: Session, document_id: str, source_url: str) -> None:
+    """Take the URL lock, then raise when that URL is rejected.
+
+    Call it after the row lock, before the write (one order, so no deadlock). A value that
+    is not a string is left to the database NOT NULL check, as before the lock existed.
+    """
+    if not isinstance(source_url, str):
+        return
+    norm = normalize_source_url(source_url)
+    _lock_url(session, norm)
+    if session.execute(_rejected_by_norm_stmt(norm)).scalar():
+        raise _rejected(document_id)
 
 
 def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
@@ -370,9 +413,13 @@ class PostgreSQLStore(UserStoreMixin):
         tenant owns it (a shared row only with no tenant); it keeps its
         ``status``, ``tenant_id`` and ``id``. Otherwise
         :class:`StoreDocumentNotFoundError` is raised, nothing is written and
-        *document* is not changed. Dropped key names (never values) are logged
-        as one warning. Guard limit: a caller with no tenant can write every
-        shared row; caller RBAC (``admin``) is the only guard until RLS exists.
+        *document* is not changed. Lock order: row lock, then the advisory lock on
+        the normalised source URL (payload URL if present, else the stored one),
+        then the rejected check, then the write. A rejected URL raises
+        :class:`StoreDocumentRejectedError`; nothing is written and ``id`` is not
+        written back. Dropped key names (never values) are logged as one warning.
+        Guard limit: a caller with no tenant can write every shared row; caller RBAC
+        (``admin``) is the only guard until RLS exists.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
@@ -380,11 +427,15 @@ class PostgreSQLStore(UserStoreMixin):
         with Session(self._engine) as session:
             row = session.get(LegalDocument, doc_id, with_for_update=True)
             if row is None:
+                new_row = _new_document(doc_id, document, tenant)
+                _lock_url_and_check(session, doc_id, document["source_url"])
                 document["id"] = doc_id
-                session.add(_new_document(doc_id, document, tenant))
+                session.add(new_row)
                 dropped = sorted(k for k in ("status", "tenant_id") if k in document)
             else:
-                dropped = _apply_update(_require_writable(row, doc_id, tenant), document)
+                writable = _require_writable(row, doc_id, tenant)
+                _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
+                dropped = _apply_update(writable, document)
             _commit(session, doc_id)
         _warn_dropped("save_document", dropped)
         return doc_id
@@ -506,7 +557,10 @@ class PostgreSQLStore(UserStoreMixin):
         (never values) are logged as one warning. Guard limit: a caller with no
         tenant can write every shared row; caller RBAC is the only guard.
         Only a row the caller owns is locked, so a foreign update never waits
-        on the owner's lock.
+        on the owner's lock. The effective ``source_url`` (the payload value, else the stored one)
+        is checked after the row lock and the advisory lock on its normalised form. A rejected URL
+        raises :class:`StoreDocumentRejectedError` and nothing is written. A same-URL row
+        that was saved before the reject therefore cannot be updated.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
@@ -514,6 +568,7 @@ class PostgreSQLStore(UserStoreMixin):
             row = session.execute(_owned_row_for_update(document_id, tenant)).scalar_one_or_none()
             if row is None:
                 raise _not_found(document_id)
+            _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
             dropped = _apply_update(row, document)
             _commit(session, document_id)
         _warn_dropped("update_document", dropped)
@@ -528,7 +583,9 @@ class PostgreSQLStore(UserStoreMixin):
         audit insert share one transaction, so only one concurrent reject wins. The audit row
         keeps the raw ``source_url`` and the normalized ``source_url_norm``. The hook runs
         once after the commit. An unknown id raises :class:`StoreDocumentNotFoundError`; then
-        nothing is written and the hook does not run. Review state is global (no tenant check).
+        nothing is written and the hook does not run. After the DELETE it takes the advisory
+        lock on the normalised URL, before the audit insert. Review state is global
+        (no tenant check).
         """
         principal = require_admin_principal()
         self._ensure_initialized()
@@ -542,6 +599,7 @@ class PostgreSQLStore(UserStoreMixin):
             source_url = session.execute(stmt).scalar_one_or_none()
             if source_url is None:
                 raise StoreDocumentNotFoundError(f"Document not found: {document_id}")
+            _lock_url(session, normalize_source_url(source_url))
             session.add(
                 RejectedDocument(
                     document_id=document_id,
