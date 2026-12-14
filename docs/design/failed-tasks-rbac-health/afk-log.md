@@ -10,3 +10,5 @@ Approval: user typed /sdlc-to-afk for these four issues. Merge answer: the user 
 | 18:05 | decision | Stuck sweep and ADR-0006 status cut from this PR (data/scope, own ADR PR). Follow-up issues. |
 | 18:05 | review | G1 dba (opus, high): BLOCK, 5 findings, all accepted and written to decision.md (tenant reset in finally, atomic requeue, UNIQUE task_id and CHECKs, purge grants and owner order, downgrade role). Waiting for the architect. |
 | 18:00 | review | G1 architect (opus, high): BLOCK round 1: retry set, header read, Qdrant rationale. All applied. g1-approved written (no round 2: text fixes only; egm reviewers could not run, plugin missing). |
+| 18:15 | progress | T1 to T5 built and committed. Gate on the combined head: ruff, format, pyright, bandit clean, 3782 unit tests pass, cov 98.36%, one alembic head. Next: reviews, push, PR, CodeRabbit, CI. |
+| 18:20 | pr | Draft PR 356 opened (not merged: no Docker for integration and e2e, owner chose open-only). CodeRabbit requested. G2 security and structure reviews running. |
