@@ -11,12 +11,17 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Iterator
 from typing import Any
-from urllib.parse import urlsplit
 
 import pytest
 import redis
 from factories.db_probe import can_connect, is_unreachable
-from factories.scratch_db import clone_worker_database, drop_database, tenant_sql, with_database
+from factories.scratch_db import (
+    clone_worker_database,
+    drop_database,
+    tenant_sql,
+    with_database,
+    worker_redis_url,
+)
 from redis.exceptions import AuthenticationError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -57,10 +62,8 @@ def _worker_stores(monkeypatch_session: pytest.MonkeyPatch) -> Iterator[None]:
                 monkeypatch_session.setenv(var, with_database(os.environ[var], name))
     monkeypatch_session.setenv("REDIS_DB", str(index))
     if redis_url := os.environ.get("REDIS_URL"):
-        # An explicit URL wins over REDIS_DB: put the worker's database number in its path.
-        monkeypatch_session.setenv(
-            "REDIS_URL", urlsplit(redis_url)._replace(path=f"/{index}").geturl()
-        )
+        # An explicit URL wins over REDIS_DB: put the worker's database number in it.
+        monkeypatch_session.setenv("REDIS_URL", worker_redis_url(redis_url, index))
     get_settings.cache_clear()
     try:
         yield

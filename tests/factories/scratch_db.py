@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import pytest
 from sqlalchemy import Engine, Row, create_engine, make_url, text
@@ -71,6 +72,41 @@ _CLONE_LOCK_KEY = 0x6C617762  # "lawb"
 _CLONE_WAIT_SECONDS = 60
 
 
+_MAX_IDENTIFIER_BYTES = 63  # PostgreSQL NAMEDATALEN - 1: longer names are cut silently
+
+
+def worker_database_name(main: str, run_id: str, worker: str) -> str:
+    """Return ``<main>_<run_id>_<worker>``, cut inside *main* to fit 63 bytes.
+
+    PostgreSQL cuts a longer identifier at 63 bytes. A cut at the end would remove the
+    run id, and the name could equal *main*, which the worker teardown force-drops.
+    The cut therefore removes bytes of *main*, never of the suffix.
+    """
+    suffix = f"_{run_id}_{worker}".encode()
+    room = _MAX_IDENTIFIER_BYTES - len(suffix)
+    if room < 1:
+        raise ValueError("run id and worker name are too long for a database name")
+    name = main.encode()[:room].decode(errors="ignore") + suffix.decode()
+    if name == main:
+        raise ValueError("worker database name equals the main database name")
+    return name
+
+
+def worker_redis_url(url: str, index: int) -> str:
+    """Return the Redis *url* with database number *index*, keeping its other parts.
+
+    ``redis://`` and ``rediss://``: the path holds the number and a ``db`` query parameter
+    wins over it, so the parameter is dropped. ``unix://``: the path is the socket, so the
+    number goes in the ``db`` parameter.
+    """
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "db"]
+    if parts.scheme == "unix":
+        # geturl() would turn "unix:///sock" into "unix:/sock", so build the URL by hand.
+        return f"unix://{parts.netloc}{parts.path}?{urlencode([*query, ('db', str(index))])}"
+    return parts._replace(path=f"/{index}", query=urlencode(query)).geturl()
+
+
 def clone_worker_database(worker: str, run_id: str) -> str:
     """Create the database of one xdist *worker* as a copy of the migrated main database.
 
@@ -82,7 +118,7 @@ def clone_worker_database(worker: str, run_id: str) -> str:
     """
     settings = get_settings()
     main = make_url(settings.postgres_owner_url).database or settings.postgres_db
-    name = f"{main}_{run_id}_{worker}"
+    name = worker_database_name(main, run_id, worker)
     # A session on the "postgres" database, not on the template itself.
     admin_url = _with_database(superuser_url(), "postgres")
     admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
