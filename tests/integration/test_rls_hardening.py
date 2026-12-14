@@ -234,12 +234,13 @@ def test_app_cannot_set_role_auth(postgres_url: str) -> None:
         _app_tuples(postgres_url, "SET ROLE lawbyai_auth")
 
 
-def test_auth_role_owns_exactly_two_objects(postgres_url: str) -> None:
-    """lawbyai_auth owns auth_lookup_user and purge_expired_answers, nothing else."""
+def test_auth_role_owns_exactly_three_objects(postgres_url: str) -> None:
+    """lawbyai_auth owns auth_lookup_user and the two purge functions, nothing else."""
     owned = sorted(row[0] for row in _app_tuples(postgres_url, AUTH_OWNED_SQL))
     assert owned == [
         "public.auth_lookup_user(p_email text)",
         "public.purge_expired_answers(p_retention_days integer, p_batch integer)",
+        "public.purge_failed_tasks(p_retention_days integer, p_batch integer)",
     ]
 
 

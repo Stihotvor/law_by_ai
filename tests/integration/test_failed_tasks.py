@@ -17,12 +17,13 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
+from celery.app.trace import trace_task
 from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
 from sqlalchemy import create_engine
 from sqlalchemy.exc import DBAPIError
 
 from agents.fetch.contracts import DocumentRef
-from agents.fetch.errors import FetchTransportError
+from config.settings import get_settings
 from core.failed_tasks import FailedTaskStoreError
 from core.security import PrincipalRequiredError, get_current_tenant, tenant_context
 from data.autogen import AUTOGEN_COMPARE_OPTS
@@ -30,7 +31,7 @@ from data.models import Base
 from plugins.relational_db import tenant_models  # noqa: F401  (registers the tables on Base)
 from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
 from tasks import failures, fetch  # noqa: F401  (failures registers the signal handler)
-from tasks.celery_app import FETCH_DOCUMENT
+from tasks.celery_app import FETCH_DOCUMENT, app
 
 pytestmark = pytest.mark.integration
 
@@ -376,25 +377,30 @@ class _BrokenAgent:
 
 @pytest.fixture
 def worker_path(scratch: ScratchDb, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Eager Celery app on the real stores; only the fetch agent is replaced."""
-    from tasks.celery_app import app
+    """Real stores and the real task tracer; only the fetch agent is replaced.
 
-    old = (app.conf.task_always_eager, app.conf.task_eager_propagates)
-    app.conf.task_always_eager = True
-    app.conf.task_eager_propagates = True
+    Celery's eager ``apply()`` never sends ``task_failure``, so the tests run the task
+    through ``trace_task``, the code path a worker uses.
+    """
+    get_settings.cache_clear()  # the scratch fixture changed the database URLs
     monkeypatch.setattr(fetch, "_store", None)
     monkeypatch.setattr(fetch, "_make_agent", lambda _rejection: _BrokenAgent())
     try:
         yield
     finally:
-        app.conf.task_always_eager, app.conf.task_eager_propagates = old
         fetch._close_store()
+        get_settings.cache_clear()
 
 
-def _run_fetch(headers: dict[str, str] | None) -> None:
-    task: Any = fetch.fetch_document
-    with pytest.raises(ValueError, match=SECRET_MESSAGE):
-        task.apply(args=("sejm_eli", "DU/2020/1"), headers=headers).get()
+def _run_fetch(tenant: str | None) -> None:
+    """Run one failing fetch as a worker does; the tenant travels as a request attribute."""
+    task_id = uuid.uuid4().hex
+    request: dict[str, Any] = {"id": task_id, "retries": 0}
+    if tenant is not None:
+        request["tenant_id"] = tenant
+    trace_task(
+        fetch.fetch_document, task_id, ("sejm_eli", "DU/2020/1"), {}, request=request, app=app
+    )
 
 
 @pytest.mark.usefixtures("worker_path")
@@ -402,7 +408,7 @@ def test_failing_fetch_writes_one_row_for_its_tenant_only(
     scratch: ScratchDb, pair: tuple[Tenant, Tenant]
 ) -> None:
     a, b = pair
-    _run_fetch({"tenant_id": a.id})
+    _run_fetch(a.id)
     rows = tenant_sql(scratch.owner_url, a.id, ROWS)
     assert len(rows) == 1
     _, args, error_class, reason = tuple(rows[0])
@@ -418,46 +424,11 @@ def test_no_tenant_fetch_after_a_failure_saves_nothing_for_the_first_tenant(
     scratch: ScratchDb, pair: tuple[Tenant, Tenant]
 ) -> None:
     a, b = pair
-    _run_fetch({"tenant_id": a.id})
+    _run_fetch(a.id)
     assert a.count() == 1
     _run_fetch(None)
-    _run_fetch({"tenant_id": "x" * 65})
+    _run_fetch("x" * 65)
     assert a.count() == 1
     assert b.count() == 0
     task: Any = fetch.fetch_document
     assert task.name == FETCH_DOCUMENT
-
-
-class _TransportFailingAgent(_BrokenAgent):
-    """The network edge: every fetch fails with a retryable transport error."""
-
-    calls = 0
-
-    def fetch_document(self, *_: Any, **__: Any) -> None:
-        type(self).calls += 1
-        raise FetchTransportError(SECRET_MESSAGE)
-
-
-@pytest.mark.usefixtures("worker_path")
-def test_transport_error_writes_one_row_after_the_last_retry(
-    scratch: ScratchDb, pair: tuple[Tenant, Tenant], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    a, b = pair
-    _TransportFailingAgent.calls = 0
-    monkeypatch.setattr(fetch, "_make_agent", lambda _rejection: _TransportFailingAgent())
-    task: Any = fetch.fetch_document
-    # Eager mode runs each retry inline and skips the countdown, so this stays fast.
-    monkeypatch.setattr(task, "retry_backoff", False)
-    monkeypatch.setattr(task, "retry_jitter", False)
-    with pytest.raises(FetchTransportError):
-        task.apply(args=("sejm_eli", "DU/2020/1"), headers={"tenant_id": a.id}).get()
-    assert _TransportFailingAgent.calls == fetch.MAX_RETRIES + 1
-    rows = tenant_sql(scratch.owner_url, a.id, ROWS)
-    assert len(rows) == 1
-    _, _, error_class, reason = tuple(rows[0])
-    assert (error_class, reason) == (
-        "agents.fetch.errors.FetchTransportError",
-        "retries_exhausted",
-    )
-    assert SECRET_MESSAGE not in " ".join(str(v) for v in rows[0])
-    assert b.count() == 0

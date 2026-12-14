@@ -237,4 +237,11 @@ def test_rls_only_on_tenant_tables(engine: Engine) -> None:
                 "AND c.relrowsecurity"
             )
         ).scalars()
-        assert set(rows) == {"tenants", "users", "admin_action_audit", "answer", "citation"}
+        assert set(rows) == {
+            "tenants",
+            "users",
+            "admin_action_audit",
+            "answer",
+            "citation",
+            "failed_tasks",
+        }
