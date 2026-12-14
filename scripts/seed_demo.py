@@ -8,9 +8,10 @@ approved. Every document has a fixed id, so a rerun updates the same rows, keeps
 status and creates nothing new. A rerun prints no password: the user keeps the old one.
 If the demo user lost its password, an admin resets it on the Users page.
 
-Usage: python scripts/seed_demo.py
+Usage: DEMO_SEED=1 python scripts/seed_demo.py (the seed-demo compose service sets it)
 """
 
+import os
 import secrets
 import sys
 import uuid
@@ -27,6 +28,9 @@ from core.security import (
 )
 from plugins.relational_db.postgres import PostgreSQLStore
 
+# The seed runs only when this variable is "1". It stops an accidental run against a real
+# environment: the script creates a user with a fixed public email.
+ENABLE_VAR = "DEMO_SEED"
 DEMO_EMAIL = "demo.user@example.com"
 DEMO_NAME = "Demo User"
 DEMO_SOURCE_PREFIX = "DEMO DATA - "
@@ -154,6 +158,10 @@ class Store(Protocol):
         """Approve a document (admin principal needed)."""
         ...
 
+    def is_rejected(self, source_url: str) -> bool:
+        """Return True when an admin rejected a document with this source URL."""
+        ...
+
 
 def document_id(slug: str) -> str:
     """Return the fixed id of the demo document *slug*."""
@@ -208,31 +216,47 @@ def ensure_demo_user(store: Store, tenant_id: str, password: str) -> bool:
 
 
 def ensure_documents(store: Store, admin_email: str) -> int:
-    """Save the shared demo documents and approve those marked approved. Return the count."""
+    """Save the shared demo documents and approve those marked approved.
+
+    A document that an admin rejected stays rejected: the seed skips it. Return the
+    number of documents saved.
+    """
     check_documents()
+    saved = 0
     # No tenant context: a new row is shared (no tenant), so every tenant can read it.
     with principal_context(RequestPrincipal(admin_email, ADMIN)):
         for doc in DEMO_DOCUMENTS:
+            if store.is_rejected(doc.source_url):
+                continue
             doc_id = store.save_document(_payload(doc))
+            saved += 1
             if doc.approved:
                 store.approve(doc_id)
-    return len(DEMO_DOCUMENTS)
+    return saved
 
 
 def run(store: Store, admin_email: str, password: str) -> tuple[bool, int]:
     """Seed the demo user and documents. Return (user created, document count)."""
     admin = find_admin(store, admin_email)
-    created = ensure_demo_user(store, admin["tenant_id"], password)
-    return created, ensure_documents(store, admin_email)
+    # The user comes last: a failed document step must not use up the one-time password.
+    count = ensure_documents(store, admin_email)
+    return ensure_demo_user(store, admin["tenant_id"], password), count
 
 
 def main() -> int:
+    if os.environ.get(ENABLE_VAR) != "1":
+        print(f"set {ENABLE_VAR}=1 to confirm that this is a demo environment", file=sys.stderr)
+        return 1
     password = new_password()
     store = PostgreSQLStore()
     try:
         created, count = run(store, get_settings().init_admin_email, password)
     except SeedError as exc:
         print(exc, file=sys.stderr)
+        return 1
+    except Exception as exc:
+        # The class name only: a database error text can hold a URL or a value.
+        print(f"seed failed: {type(exc).__name__}", file=sys.stderr)
         return 1
     finally:
         store.close()

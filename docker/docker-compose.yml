@@ -226,6 +226,7 @@ services:
     environment:
       <<: *db-env
       HOME: /tmp
+      DEMO_SEED: "1"
       INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:?set INIT_ADMIN_EMAIL in docker/.env}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
     tmpfs:

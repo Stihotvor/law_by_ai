@@ -43,9 +43,11 @@ class FakeStore:
         self.status: dict[str, str] = {}
         self.save_contexts: list[tuple[str | None, str | None]] = []
         self.user_tenants: list[str | None] = []
+        self.rejected: set[str] = set()
+        self.fail_save = False
 
     def get_login_user(self, email: str) -> dict[str, Any] | None:
-        return self.admin
+        return self.admin if email == ADMIN_EMAIL else None
 
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         self.user_tenants.append(get_current_tenant())
@@ -58,7 +60,12 @@ class FakeStore:
         self.users[email] = row
         return row
 
+    def is_rejected(self, source_url: str) -> bool:
+        return source_url in self.rejected
+
     def save_document(self, document: dict[str, Any], tenant_id: str | None = None) -> str:
+        if self.fail_save:
+            raise RuntimeError("database down")
         principal = get_principal()
         self.save_contexts.append((get_current_tenant(), principal.email if principal else None))
         self.documents[document["id"]] = document
@@ -145,3 +152,95 @@ def test_run_twice_changes_nothing() -> None:
     assert created is False
     assert (store.users, store.status, len(store.documents)) == before
     assert store.users[seed.DEMO_EMAIL]["password"] == FIRST_PW
+
+
+def test_run_looks_up_the_configured_admin() -> None:
+    with pytest.raises(seed.SeedError):
+        seed.run(FakeStore(_admin()), "other@example.com", FIRST_PW)
+
+
+def test_rejected_document_stays_rejected() -> None:
+    store = FakeStore(_admin())
+    skipped = seed.DEMO_DOCUMENTS[0]
+    store.rejected.add(skipped.source_url)
+    _, count = seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    assert count == 7
+    assert seed.document_id(skipped.slug) not in store.documents
+
+
+def test_failed_documents_do_not_use_up_the_password() -> None:
+    store = FakeStore(_admin())
+    store.fail_save = True
+    with pytest.raises(RuntimeError):
+        seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    assert store.users == {}
+
+
+class _Closable(FakeStore):
+    closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class _Settings:
+    init_admin_email = ADMIN_EMAIL
+
+
+def _patch_main(monkeypatch: pytest.MonkeyPatch, store: _Closable) -> None:
+    monkeypatch.setattr(seed, "PostgreSQLStore", lambda: store)
+    monkeypatch.setattr(seed, "get_settings", _Settings)
+    monkeypatch.setenv(seed.ENABLE_VAR, "1")
+
+
+def test_main_prints_the_password_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store = _Closable(_admin())
+    _patch_main(monkeypatch, store)
+    assert seed.main() == 0
+    first = capsys.readouterr().out
+    assert "documents=8" in first
+    assert "password (shown once): " in first
+    assert store.closed
+    assert seed.main() == 0
+    assert "password (shown once)" not in capsys.readouterr().out
+
+
+def test_main_reports_a_missing_admin_without_secrets(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _patch_main(monkeypatch, _Closable(None))
+    assert seed.main() == 1
+    captured = capsys.readouterr()
+    assert "no active admin" in captured.err
+    assert "password" not in captured.out
+
+
+def test_main_prints_only_the_class_name_of_a_store_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store = _Closable(_admin())
+    store.fail_save = True
+    _patch_main(monkeypatch, store)
+    assert seed.main() == 1
+    captured = capsys.readouterr()
+    assert captured.err.strip() == "seed failed: RuntimeError"
+    assert "database down" not in captured.err
+    assert store.closed
+
+
+@pytest.mark.parametrize("value", [None, "", "0", "yes"])
+def test_main_refuses_without_the_demo_switch(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], value: str | None
+) -> None:
+    store = _Closable(_admin())
+    _patch_main(monkeypatch, store)
+    if value is None:
+        monkeypatch.delenv(seed.ENABLE_VAR)
+    else:
+        monkeypatch.setenv(seed.ENABLE_VAR, value)
+    assert seed.main() == 1
+    assert seed.ENABLE_VAR in capsys.readouterr().err
+    assert store.users == {}
+    assert store.documents == {}

@@ -58,6 +58,7 @@ def stack(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Scratc
         monkeypatch.setenv("POSTGRES_URL", db.app_url)
         monkeypatch.setenv("POSTGRES_OWNER_URL", db.owner_url)
         monkeypatch.setenv("INIT_ADMIN_EMAIL", ADMIN_EMAIL)
+        monkeypatch.setenv("DEMO_SEED", "1")
         get_settings.cache_clear()
         cfg = Config(str(REPO_ROOT / "alembic.ini"))
         cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
