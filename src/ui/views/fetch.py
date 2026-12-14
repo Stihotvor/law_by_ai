@@ -12,6 +12,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from agents.fetch.sources import SOURCES
+from core.security.tenant import get_current_tenant
 from tasks.celery_app import FETCH_DOCUMENT, app
 from ui.components.auth import admin_only, require_admin
 from ui.components.fetch_status import POLL_SECONDS, failure_text, result_text, wait_text
@@ -33,7 +34,13 @@ def _queue(source: str, external_id: str) -> bool:
     Return False and show an error if the queue is down.
     """
     try:
-        result = app.send_task(FETCH_DOCUMENT, args=[source, external_id])
+        tenant = get_current_tenant()
+        # The header lets the failure hook file the failure under this tenant.
+        headers = {"tenant_id": tenant} if tenant else None
+        if headers is None:
+            result = app.send_task(FETCH_DOCUMENT, args=[source, external_id])
+        else:
+            result = app.send_task(FETCH_DOCUMENT, args=[source, external_id], headers=headers)
     except _OUTAGE_ERRORS:
         st.error("Task queue is not available. Try again later.")
         return False

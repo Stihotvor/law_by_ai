@@ -65,6 +65,7 @@ from plugins.relational_db.user_store import UserStoreMixin
 
 if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
+    from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
 
 _log = logging.getLogger(__name__)
 
@@ -399,6 +400,17 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresAnswerStore(self._engine)
+
+    def failed_task_store(self) -> PostgresFailedTaskStore:
+        """Return a failed-task store on this store's engine (not cached, like ``answer_store``)."""
+        from plugins.relational_db.failed_tasks import (
+            PostgresFailedTaskStore,
+        )  # local import: failed_tasks.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresFailedTaskStore(self._engine)
 
     # --- documents (issue #9) -----------------------------------------------
 

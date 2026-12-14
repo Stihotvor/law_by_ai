@@ -12,11 +12,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
+from uuid import UUID
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from core.documents import DocumentPage, DocumentSummary
+from core.failed_tasks import FailedTask
 from core.security.rbac import PrivilegeEscalationError
 from core.users import UserRecord
 from ui.components import auth
@@ -28,6 +30,7 @@ WHEN = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
 WRITE_KEYS = {
     "fetch": {"FormSubmitter:fetch-Fetch"},
     "documents": {"documents_approve", "documents_reject"},
+    "failed_tasks": {"failed_rerun_00000000-0000-0000-0000-000000000001"},
     "procedures": {"FormSubmitter:upload_procedure-Import"},
     "users": {"deactivate_u-2", "setrole_u-2_admin", "reset_password_u-2"},
 }
@@ -44,6 +47,24 @@ class _DocStore:
 
     def procedure_repository(self) -> object:
         return object()
+
+    def failed_task_store(self) -> MagicMock:
+        store = MagicMock()
+        store.list_failed.return_value = [
+            FailedTask(
+                UUID(int=1),
+                "t-1",
+                "fetch_document",
+                "tenant-a",
+                {"source": "s", "external_id": "e"},
+                "Boom",
+                "fetch_error",
+                "failed",
+                WHEN,
+                None,
+            )
+        ]
+        return store
 
     def list_document_sources(self, **kwargs: Any) -> list[str]:
         return ["src-a"]

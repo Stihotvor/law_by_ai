@@ -95,14 +95,22 @@ def test_user_menu(spy: Spy) -> None:
     at = _signed_in(USER)
     assert not at.exception
     assert spy.visible() == ["Home", "Procedures", "Ask", "Documents"]
-    assert spy.hidden() == ["Fetch a document", "Users"]
+    assert spy.hidden() == ["Fetch a document", "Failed tasks", "Users"]
     assert spy.calls[0][1]["position"] == "sidebar"
 
 
 def test_admin_menu(spy: Spy) -> None:
     at = _signed_in(ADMIN)
     assert not at.exception
-    assert spy.visible() == ["Home", "Procedures", "Ask", "Documents", "Fetch a document", "Users"]
+    assert spy.visible() == [
+        "Home",
+        "Procedures",
+        "Ask",
+        "Documents",
+        "Fetch a document",
+        "Failed tasks",
+        "Users",
+    ]
     assert spy.hidden() == []
 
 
@@ -111,7 +119,14 @@ def test_unknown_or_missing_role(spy: Spy, role: str | None) -> None:
     at = _signed_in(USER | {"role": role})
     assert not at.exception
     assert spy.visible() == ["Home"]
-    assert spy.hidden() == ["Procedures", "Ask", "Documents", "Fetch a document", "Users"]
+    assert spy.hidden() == [
+        "Procedures",
+        "Ask",
+        "Documents",
+        "Fetch a document",
+        "Failed tasks",
+        "Users",
+    ]
 
 
 def test_return_to_the_asked_page(spy: Spy) -> None:
