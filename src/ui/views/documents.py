@@ -271,8 +271,11 @@ def _show_detail(doc: dict[str, Any]) -> None:
     st.text(f"Status: {doc['status']}")
     st.text(_updated_text(doc["last_updated"]))
     show_source(str(doc["source_url"]))
-    meta = json.dumps(doc["metadata"], indent=2, sort_keys=True, ensure_ascii=False, default=str)
-    st.code(meta, language="json")
+    if doc["metadata"]:
+        meta = json.dumps(
+            doc["metadata"], indent=2, sort_keys=True, ensure_ascii=False, default=str
+        )
+        st.code(meta, language="json")
     text = str(doc["content"])
     with st.container(height=400):
         st.text(text[:_MAX_TEXT])

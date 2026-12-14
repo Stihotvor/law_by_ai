@@ -426,6 +426,16 @@ def test_detail_shows_fields_as_plain_text(renv: Env) -> None:
     assert all("tenant_id" not in kw for _, kw in renv.store.calls)
 
 
+@pytest.mark.parametrize("empty", [None, {}])
+def test_detail_without_metadata_shows_no_json_block(
+    renv: Env, empty: dict[str, Any] | None
+) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "metadata": empty}
+    at = _open("user")
+    assert len(at.code) == 0
+    assert "body" in _texts(at)
+
+
 def test_detail_missing_document_shows_not_found(renv: Env) -> None:
     _rs(renv).doc = None
     at = _open("user")
