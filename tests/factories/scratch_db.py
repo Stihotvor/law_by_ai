@@ -71,16 +71,18 @@ _CLONE_LOCK_KEY = 0x6C617762  # "lawb"
 _CLONE_WAIT_SECONDS = 60
 
 
-def clone_worker_database(worker: str) -> str:
+def clone_worker_database(worker: str, run_id: str) -> str:
     """Create the database of one xdist *worker* as a copy of the migrated main database.
 
-    Returns the new name. Roles are cluster-wide, so the copy keeps working grants. The
-    caller sets ``POSTGRES_DB`` to the name and drops the database with
+    The main database is the one the owner URL names, the same one the serial tests use.
+    *run_id* separates two test sessions on one cluster, so neither drops the database of
+    the other. Returns the new name. Roles are cluster-wide, so the copy keeps working
+    grants. The caller sets ``POSTGRES_DB`` to the name and drops the database with
     :func:`drop_database`. Raises when the host is unreachable (the caller decides).
     """
     settings = get_settings()
-    main = settings.postgres_db
-    name = f"{main}_{worker}"
+    main = make_url(settings.postgres_owner_url).database or settings.postgres_db
+    name = f"{main}_{run_id}_{worker}"
     # A session on the "postgres" database, not on the template itself.
     admin_url = _with_database(superuser_url(), "postgres")
     admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")

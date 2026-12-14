@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Iterator
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 import redis
@@ -45,7 +46,7 @@ def _worker_stores(monkeypatch_session: pytest.MonkeyPatch) -> Iterator[None]:
     index = int(worker.removeprefix("gw"))
     name: str | None = None
     try:
-        name = clone_worker_database(worker)
+        name = clone_worker_database(worker, os.environ.get("PYTEST_XDIST_TESTRUNUID", "run")[:8])
     except OperationalError as error:
         if not is_unreachable(error):
             raise
@@ -55,6 +56,11 @@ def _worker_stores(monkeypatch_session: pytest.MonkeyPatch) -> Iterator[None]:
             if os.environ.get(var):
                 monkeypatch_session.setenv(var, with_database(os.environ[var], name))
     monkeypatch_session.setenv("REDIS_DB", str(index))
+    if redis_url := os.environ.get("REDIS_URL"):
+        # An explicit URL wins over REDIS_DB: put the worker's database number in its path.
+        monkeypatch_session.setenv(
+            "REDIS_URL", urlsplit(redis_url)._replace(path=f"/{index}").geturl()
+        )
     get_settings.cache_clear()
     try:
         yield

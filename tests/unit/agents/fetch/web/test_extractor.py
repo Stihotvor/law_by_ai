@@ -1,3 +1,4 @@
+import os
 import time
 from pathlib import Path
 
@@ -73,6 +74,16 @@ def test_large_page_is_fast() -> None:
     assert len(large) >= 4 * 1024 * 1024
     # 8x the data: linear gives about 8x, quadratic about 64x.
     assert _best_time(large) < 20 * _best_time(small)
+
+
+def test_one_mib_page_is_under_200_ms_on_the_ci_runner() -> None:
+    """QA-040: a 1 MiB page parses in under 200 ms. Checked on the CI runner only.
+
+    A loaded developer machine or the parallel gate (coverage tracing) can be slower.
+    """
+    if not os.environ.get("CI"):
+        pytest.skip("absolute time is checked on the CI runner only")
+    assert _best_time(_page_of(1024 * 1024)) < 0.2
 
 
 def test_demo_parser_untouched() -> None:
