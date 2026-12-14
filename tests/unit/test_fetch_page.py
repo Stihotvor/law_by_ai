@@ -515,7 +515,12 @@ def test_started_state_stops_once_at_125_seconds() -> None:
 def test_outage_keeps_polling_until_120_seconds() -> None:
     """QA-041, QA-042: an outage alone never stops polling before 120 s."""
     at = _status_page(119)
-    with patch("tasks.celery_app.app.AsyncResult") as mock:
+    # Freeze the clock at 119 s: a slow machine must not push the run past 120 s.
+    frozen = at.session_state["fetch_started_at"] + 119
+    with (
+        patch("time.monotonic", return_value=frozen),
+        patch("tasks.celery_app.app.AsyncResult") as mock,
+    ):
         type(mock.return_value).state = PropertyMock(side_effect=RedisConnectionError("down"))
         at.run()
     assert [e.value for e in at.error] == ["Task status is not available. Try again later."]

@@ -39,6 +39,8 @@ dev = [
     "pip-audit==2.10.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
+    "pytest-timeout==2.4.0",
+    "pytest-xdist==3.9.0",
     "pyright==1.1.414",
     "ruff==0.17.3",
     "pre-commit==4.7.0",
@@ -76,6 +78,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "ASYNC", "PT", "RET
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-ra --strict-markers"
+# Per-test limit: a hung test fails after 3 minutes instead of blocking the run.
+timeout = 180
 markers = [
     "integration: integration tests that need external services",
     "security: auth, RBAC, and tenant isolation tests",

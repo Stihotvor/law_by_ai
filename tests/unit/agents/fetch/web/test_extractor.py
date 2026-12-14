@@ -1,3 +1,4 @@
+import os
 import time
 from pathlib import Path
 
@@ -49,13 +50,40 @@ def test_cp1250_polish_letters() -> None:
     assert LETTERS in extract(data, None)[1]
 
 
-def test_large_page_is_fast() -> None:
+def _page_of(size: int) -> bytes:
     row = b"<p>" + b"Lorem ipsum dolor sit amet " * 20 + b"</p>\n"
-    data = b"<html><body>" + row * (1024 * 1024 // len(row) + 1) + b"</body></html>"
-    assert len(data) >= 1024 * 1024
-    start = time.perf_counter()
-    extract(data, "utf-8")
-    assert time.perf_counter() - start < 0.2
+    return b"<html><body>" + row * (size // len(row) + 1) + b"</body></html>"
+
+
+def _best_time(data: bytes) -> float:
+    best = float("inf")
+    for _ in range(3):
+        start = time.perf_counter()
+        extract(data, "utf-8")
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+def test_large_page_is_fast() -> None:
+    """Time grows about linearly with the page size: a quadratic extractor fails this.
+
+    Compare two sizes instead of one absolute limit, so a loaded machine or coverage
+    tracing does not fail the test.
+    """
+    small, large = _page_of(512 * 1024), _page_of(4 * 1024 * 1024)
+    assert len(large) >= 4 * 1024 * 1024
+    # 8x the data: linear gives about 8x, quadratic about 64x.
+    assert _best_time(large) < 20 * _best_time(small)
+
+
+def test_one_mib_page_is_under_200_ms_on_the_ci_runner() -> None:
+    """QA-040: a 1 MiB page parses in under 200 ms. Checked on the CI runner only.
+
+    A loaded developer machine or the parallel gate (coverage tracing) can be slower.
+    """
+    if not os.environ.get("CI"):
+        pytest.skip("absolute time is checked on the CI runner only")
+    assert _best_time(_page_of(1024 * 1024)) < 0.2
 
 
 def test_demo_parser_untouched() -> None:

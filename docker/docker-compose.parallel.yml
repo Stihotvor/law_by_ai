@@ -1,0 +1,24 @@
+# Parallel test run: one pytest-xdist worker per CPU, one PostgreSQL database per worker.
+# Use it on top of docker-compose.yml. CI keeps the serial run (tight limits, as production).
+#   docker compose -p lawtest --profile test -f docker/docker-compose.yml \
+#     -f docker/docker-compose.parallel.yml run --rm test
+# Set TEST_WORKERS and TEST_CPUS to match the machine (defaults: 6).
+services:
+  postgres:
+    command: ["postgres", "-c", "max_connections=400", "-c", "shared_buffers=128MB", "-c", "fsync=off", "-c", "synchronous_commit=off"]
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: ${TEST_CPUS:-6}
+    pids_limit: 400
+  redis:
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 2.0
+  qdrant:
+    cpus: 2.0
+  test:
+    mem_limit: 6g
+    memswap_limit: 6g
+    cpus: ${TEST_CPUS:-6}
+    pids_limit: 1000
+    command: ["sh", "-c", "alembic upgrade head && exec pytest -q -p no:cacheprovider -n ${TEST_WORKERS:-6}"]

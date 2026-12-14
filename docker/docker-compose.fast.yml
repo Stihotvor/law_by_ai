@@ -1,0 +1,10 @@
+# Fast test loop: runs the tests on the working tree, with no image rebuild per edit.
+# Rebuild the image only after a change to pyproject.toml, uv.lock or migrations.
+#   docker compose -p lawtest --profile test -f docker/docker-compose.yml \
+#     -f docker/docker-compose.fast.yml run --rm test
+# The full gate (scripts/gate.sh) and CI always use the built image.
+services:
+  test:
+    volumes:
+      - ../src:/app/src:ro
+      - ../tests:/app/tests:ro
