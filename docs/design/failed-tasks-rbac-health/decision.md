@@ -15,7 +15,7 @@
 3. `UNIQUE (task_id)` (a repeated signal writes one row, `ON CONFLICT DO NOTHING`). `error_class` CHECK `~ '^[A-Za-z_][A-Za-z0-9_.]{0,127}$'`. `args` is `jsonb` with CHECK object type and `octet_length(args::text) <= 4096`.
 4. Purge as for answers: `GRANT SELECT (id, created_at), DELETE ON failed_tasks TO lawbyai_auth`, index `ix_failed_tasks_created_at`, function with `search_path=pg_catalog, pg_temp`, `lock_timeout`, batch cap 10000, retention floor 30; order create, REVOKE EXECUTE FROM PUBLIC, GRANT EXECUTE TO lawbyai_app, ALTER OWNER TO lawbyai_auth; copy the prerequisite check. `down_revision` is the current head `845ec83746a4`.
 5. Downgrade: `SET LOCAL lock_timeout='5s'`, `SET LOCAL ROLE lawbyai_auth` to drop the function, `RESET ROLE`, revoke grants, drop the table. Losing registry rows on downgrade is accepted (they are re-creatable failure records) and stated in the migration docstring.
-- Tenant precedence: when the fetch task has both a `tenant_id` argument and a header, the argument wins. A UI fetch with only the header still saves shared rows.
+- Tenant precedence: the registry takes the tenant from the request header only. The UI never passes a `tenant_id` argument. A fetch queued with an argument and no header writes no registry row. A UI fetch with only the header still saves shared rows.
 - Test uses a real Celery worker path, not eager mode (integration, CI only).
 
 ## Architect fixes (G1 round 1, all accepted)
@@ -34,5 +34,10 @@
 
 ## Alternatives considered
 1. Store traceback and full args (issue text): rejected, personal data risk (DBA refinement of 2026-12-11).
-2. Tenant as task argument: rejected for the UI queue call, because an argument makes the fetched documents tenant-owned and they must stay shared. The header carries the registry tenant only. If both exist, the argument wins for the document and the header for the registry row.
+2. Tenant as task argument: rejected for the UI queue call, because an argument makes the fetched documents tenant-owned and they must stay shared. The header carries the registry tenant only. The argument sets the document tenant and the header sets the registry tenant; the registry never reads the argument.
 3. Shared rows with NULL tenant: rejected, the registry is per-tenant admin data.
+
+## Known limits
+- `lawbyai_app` can execute the purge function for rows older than the retention floor (same as answers).
+- The tenant header is trusted as far as broker access is.
+- Moving `_set_tenant_setting` to a shared `rls.py` is a follow-up refactor.

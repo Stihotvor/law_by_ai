@@ -17,7 +17,11 @@ from uuid import UUID
 # ValueError and not a database error. The migration repeats the same rules as
 # CHECK constraints for writers that skip the store. Change both together.
 TASK_NAMES: frozenset[str] = frozenset({"fetch_document"})  # ck_failed_tasks_task_name
-REASON_CODES: frozenset[str] = frozenset({"retries_exhausted", "permanent"})  # ck_..._reason_code
+REASON_RETRIES_EXHAUSTED = "retries_exhausted"  # ck_failed_tasks_reason_code
+REASON_PERMANENT = "permanent"  # ck_failed_tasks_reason_code
+REASON_CODES: frozenset[str] = frozenset({REASON_RETRIES_EXHAUSTED, REASON_PERMANENT})
+STATE_FAILED = "failed"  # ck_failed_tasks_state
+STATE_REQUEUED = "requeued"  # ck_failed_tasks_state
 ARG_KEYS: frozenset[str] = frozenset({"source", "external_id"})  # allowlist, no CHECK
 MAX_ARGS_BYTES: int = 4096  # ck_failed_tasks_args_size: octet_length(args::text)
 MAX_TASK_ID_LENGTH: int = 64  # failed_tasks.task_id varchar(64)

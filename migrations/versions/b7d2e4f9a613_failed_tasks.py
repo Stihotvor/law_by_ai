@@ -119,7 +119,7 @@ def upgrade() -> None:
     op.execute(FAILED_TASKS_SQL)
     op.execute(
         "CREATE INDEX ix_failed_tasks_tenant_created "
-        "ON public.failed_tasks (tenant_id, created_at DESC)"
+        "ON public.failed_tasks (tenant_id, created_at DESC, id DESC)"
     )
     op.execute("CREATE INDEX ix_failed_tasks_created_at ON public.failed_tasks (created_at)")
     _enable_rls()

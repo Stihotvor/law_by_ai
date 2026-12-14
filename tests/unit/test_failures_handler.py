@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -48,7 +49,8 @@ class Store:
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> Store:
     fake = Store()
-    monkeypatch.setattr(failures, "_make_store", lambda: fake)
+    holder = SimpleNamespace(failed_task_store=lambda: fake)
+    monkeypatch.setattr(failures.fetch, "_make_store", lambda: holder)
     return fake
 
 
@@ -144,7 +146,7 @@ def test_make_store_failure_is_swallowed(
     def boom() -> Store:
         raise ValueError(SECRET)
 
-    monkeypatch.setattr(failures, "_make_store", boom)
+    monkeypatch.setattr(failures.fetch, "_make_store", boom)
     with caplog.at_level(logging.ERROR, logger=failures.__name__):
         _fire(Sender())
     assert SECRET not in caplog.text

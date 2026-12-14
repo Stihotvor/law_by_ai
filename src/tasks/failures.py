@@ -16,60 +16,21 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from celery.signals import task_failure, worker_process_shutdown
-from sqlalchemy import Engine, create_engine
+from celery.signals import task_failure
 
 from agents.fetch.errors import FetchTransportError, RedirectNotAllowedError
-from config.settings import get_settings
-from core.failed_tasks import ERROR_CLASS_PATTERN
+from core.failed_tasks import ERROR_CLASS_PATTERN, REASON_PERMANENT, REASON_RETRIES_EXHAUSTED
 from core.security import tenant_context
 from core.security.tenant import validate_tenant_id
-from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+from tasks import fetch
 from tasks.celery_app import FETCH_DOCUMENT
 
 _log = logging.getLogger(__name__)
 
 MAX_ERROR_CLASS_LENGTH = 128  # ck_failed_tasks_error_class: 1 + {0,127} characters
 FALLBACK_ERROR_CLASS = "Exception"
-REASON_RETRIES_EXHAUSTED = "retries_exhausted"  # ck_failed_tasks_reason_code
-REASON_PERMANENT = "permanent"  # ck_failed_tasks_reason_code
 _POSITIONAL = ("source", "external_id")  # fetch_document positional parameters, in order
 _BAD_CHARS = re.compile(r"[^A-Za-z0-9_.]")
-
-_engine: Engine | None = None
-_store: PostgresFailedTaskStore | None = None
-
-
-def _make_store() -> PostgresFailedTaskStore:
-    """Return this worker process's registry store, built on first call."""
-    # One engine per worker process, sized by the worker pool settings.
-    # Call only inside a handler: never at import time or in the parent process.
-    global _engine, _store
-    if _store is None:
-        settings = get_settings()
-        pool = settings.worker_pool_config()
-        engine = create_engine(
-            settings.postgres_url,
-            future=True,
-            pool_size=pool.size,
-            max_overflow=pool.max_overflow,
-            pool_pre_ping=True,
-        )
-        _engine, _store = engine, PostgresFailedTaskStore(engine)
-    return _store
-
-
-@worker_process_shutdown.connect
-def _close_store(**_: object) -> None:
-    """Dispose this worker process's engine at child exit; build nothing if there is none."""
-    global _engine, _store
-    engine, _engine, _store = _engine, None, None
-    if engine is None:
-        return
-    try:
-        engine.dispose()
-    except Exception as exc:
-        _log.warning("failed task engine close failed: %s", type(exc).__name__)
 
 
 def error_class_of(exception: BaseException) -> str:
@@ -119,7 +80,7 @@ def _record(task_id: str, args: dict[str, str], exception: BaseException, tenant
     """Write one row inside the tenant context; log a store error by class name only."""
     try:
         with tenant_context(tenant):
-            _make_store().record(
+            fetch._make_store().failed_task_store().record(
                 task_id, FETCH_DOCUMENT, args, error_class_of(exception), reason_code_of(exception)
             )
     except Exception as exc:

@@ -218,5 +218,6 @@ Index(
     "ix_failed_tasks_tenant_created",
     FailedTaskRow.tenant_id,
     FailedTaskRow.created_at.desc(),
+    FailedTaskRow.id.desc(),
 )
 Index("ix_failed_tasks_created_at", FailedTaskRow.created_at)

@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from core.failed_tasks import FailedTask
+from core.security import require_admin_principal
 from ui.components.auth import admin_only
 
 _log = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ def rerun(store: _Store, send: Any, task_id: UUID) -> bool:
     Raises ``PermissionError`` for a non-admin before any store or queue call, and
     ``RequeueSendError`` when the send fails after the row was marked.
     """
+    require_admin_principal()
     row = store.mark_requeued(task_id)
     if row is None:
         return False

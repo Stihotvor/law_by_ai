@@ -22,13 +22,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import DBAPIError
 
 from agents.fetch.contracts import DocumentRef
+from agents.fetch.errors import FetchTransportError
 from core.failed_tasks import FailedTaskStoreError
 from core.security import PrincipalRequiredError, get_current_tenant, tenant_context
 from data.autogen import AUTOGEN_COMPARE_OPTS
 from data.models import Base
 from plugins.relational_db import tenant_models  # noqa: F401  (registers the tables on Base)
 from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
-from tasks import failures, fetch
+from tasks import failures, fetch  # noqa: F401  (failures registers the signal handler)
 from tasks.celery_app import FETCH_DOCUMENT
 
 pytestmark = pytest.mark.integration
@@ -382,15 +383,12 @@ def worker_path(scratch: ScratchDb, monkeypatch: pytest.MonkeyPatch) -> Iterator
     app.conf.task_always_eager = True
     app.conf.task_eager_propagates = True
     monkeypatch.setattr(fetch, "_store", None)
-    monkeypatch.setattr(failures, "_store", None)
-    monkeypatch.setattr(failures, "_engine", None)
     monkeypatch.setattr(fetch, "_make_agent", lambda _rejection: _BrokenAgent())
     try:
         yield
     finally:
         app.conf.task_always_eager, app.conf.task_eager_propagates = old
         fetch._close_store()
-        failures._close_store()
 
 
 def _run_fetch(headers: dict[str, str] | None) -> None:
@@ -428,3 +426,38 @@ def test_no_tenant_fetch_after_a_failure_saves_nothing_for_the_first_tenant(
     assert b.count() == 0
     task: Any = fetch.fetch_document
     assert task.name == FETCH_DOCUMENT
+
+
+class _TransportFailingAgent(_BrokenAgent):
+    """The network edge: every fetch fails with a retryable transport error."""
+
+    calls = 0
+
+    def fetch_document(self, *_: Any, **__: Any) -> None:
+        type(self).calls += 1
+        raise FetchTransportError(SECRET_MESSAGE)
+
+
+@pytest.mark.usefixtures("worker_path")
+def test_transport_error_writes_one_row_after_the_last_retry(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b = pair
+    _TransportFailingAgent.calls = 0
+    monkeypatch.setattr(fetch, "_make_agent", lambda _rejection: _TransportFailingAgent())
+    task: Any = fetch.fetch_document
+    # Eager mode runs each retry inline and skips the countdown, so this stays fast.
+    monkeypatch.setattr(task, "retry_backoff", False)
+    monkeypatch.setattr(task, "retry_jitter", False)
+    with pytest.raises(FetchTransportError):
+        task.apply(args=("sejm_eli", "DU/2020/1"), headers={"tenant_id": a.id}).get()
+    assert _TransportFailingAgent.calls == fetch.MAX_RETRIES + 1
+    rows = tenant_sql(scratch.owner_url, a.id, ROWS)
+    assert len(rows) == 1
+    _, _, error_class, reason = tuple(rows[0])
+    assert (error_class, reason) == (
+        "agents.fetch.errors.FetchTransportError",
+        "retries_exhausted",
+    )
+    assert SECRET_MESSAGE not in " ".join(str(v) for v in rows[0])
+    assert b.count() == 0

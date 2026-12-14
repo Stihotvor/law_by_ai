@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import UUID
 
@@ -16,6 +17,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from core.failed_tasks import FailedTask, FailedTaskStoreError
+from core.security.principal import RequestPrincipal, principal_context
 from ui.components import auth
 from ui.components.no_access import NO_ACCESS_MESSAGE
 from ui.failed_tasks_service import RequeueSendError, rerun
@@ -66,8 +68,21 @@ def env() -> Iterator[Env]:
         patch("ui.components.auth._store", lambda: state.store),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("tasks.celery_app.app.send_task", state.send),
+        # AppTest runs the page in a thread without the context vars: stand in for enter_session.
+        patch("ui.failed_tasks_service.require_admin_principal", MagicMock()),
     ):
         yield state
+
+
+def _admin() -> Any:
+    return principal_context(RequestPrincipal(email="a@x.com", role="admin"))
+
+
+def test_rerun_without_principal_raises_before_store_call() -> None:
+    store, send = MagicMock(), MagicMock()
+    with patch.object(auth, "current_role", lambda: "admin"), pytest.raises(PermissionError):
+        rerun(store, send, UUID(int=1))
+    store.mark_requeued.assert_not_called()
 
 
 def _page(role: str | None = "admin") -> AppTest:
@@ -149,6 +164,17 @@ def test_list_error_text_is_fixed(env: Env) -> None:
     assert len(at.button) == 0
 
 
+def test_click_permission_error_shows_no_access_and_no_store_call(env: Env) -> None:
+    at = _page()
+    with patch("ui.failed_tasks_service.rerun", side_effect=PermissionError):
+        at.button(key=KEY).click()
+        at.run()
+    assert not at.exception
+    assert [w.value for w in at.warning] == [NO_ACCESS_MESSAGE]
+    assert env.store.marks == []
+    env.send.assert_not_called()
+
+
 def test_rerun_for_user_role_raises_before_any_call() -> None:
     store, send = MagicMock(), MagicMock()
     with patch.object(auth, "current_role", lambda: "user"), pytest.raises(PermissionError):
@@ -160,7 +186,7 @@ def test_rerun_for_user_role_raises_before_any_call() -> None:
 def test_rerun_returns_false_and_does_not_send_when_not_failed() -> None:
     store, send = MagicMock(), MagicMock()
     store.mark_requeued.return_value = None
-    with patch.object(auth, "current_role", lambda: "admin"):
+    with patch.object(auth, "current_role", lambda: "admin"), _admin():
         assert rerun(store, send, UUID(int=1)) is False
     send.assert_not_called()
 
@@ -168,7 +194,11 @@ def test_rerun_returns_false_and_does_not_send_when_not_failed() -> None:
 def test_rerun_send_failure_raises_without_chaining() -> None:
     store, send = MagicMock(), MagicMock(side_effect=OSError(SECRET))
     store.mark_requeued.return_value = FAILED
-    with patch.object(auth, "current_role", lambda: "admin"), pytest.raises(RequeueSendError) as e:
+    with (
+        patch.object(auth, "current_role", lambda: "admin"),
+        _admin(),
+        pytest.raises(RequeueSendError) as e,
+    ):
         rerun(store, send, FAILED.id)
     assert e.value.__cause__ is None
     assert SECRET not in repr(e.value.args)

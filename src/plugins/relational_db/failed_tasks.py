@@ -26,6 +26,8 @@ from sqlalchemy.sql import func, select
 from sqlalchemy.sql.dml import ReturningUpdate
 
 from core.failed_tasks import (
+    STATE_FAILED,
+    STATE_REQUEUED,
     FailedTask,
     FailedTaskStoreError,
     validate_list_limit,
@@ -41,8 +43,6 @@ __all__ = ["PostgresFailedTaskStore"]
 
 ISOLATION = {"isolation_level": "READ COMMITTED"}
 LOCK_TIMEOUT = "5s"
-STATE_FAILED = "failed"
-STATE_REQUEUED = "requeued"
 _SET_LOCK_TIMEOUT = text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
 _PURGE = text("SELECT public.purge_failed_tasks(:days, :batch)")
 

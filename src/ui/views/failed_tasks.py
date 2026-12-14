@@ -11,7 +11,7 @@ from typing import Any
 
 import streamlit as st
 
-from core.failed_tasks import FailedTask
+from core.failed_tasks import STATE_FAILED, FailedTask
 from core.security.tenant import get_current_tenant
 from tasks.celery_app import app
 from ui.components.auth import get_store, require_admin
@@ -48,7 +48,8 @@ def _click(store: Any, row: FailedTask) -> None:
     except RequeueSendError:
         _flash("error", _QUEUE_DOWN)
     except PermissionError:
-        raise
+        render_no_access()
+        st.stop()
     except Exception as exc:
         _log.error("failed task rerun failed: %s", type(exc).__name__)
         _flash("error", _RERUN_ERROR)
@@ -70,7 +71,7 @@ def _show_row(store: Any, row: FailedTask) -> None:
     )
     for col, value in zip(cols, values, strict=False):
         col.text(value)
-    if row.state == "failed" and cols[7].button("Re-run", key=f"failed_rerun_{row.id}"):
+    if row.state == STATE_FAILED and cols[7].button("Re-run", key=f"failed_rerun_{row.id}"):
         _click(store, row)
 
 
