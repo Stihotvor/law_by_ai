@@ -121,7 +121,7 @@ services:
 
   s3:
     <<: *hardening
-    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     # UID 1000 owns /data in the image. The default entrypoint fails without capabilities.
     user: "1000:1000"
     entrypoint: ["/usr/bin/weed"]
