@@ -20,7 +20,7 @@ from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
 from plugins.relational_db.postgres import StoreDocumentNotFoundError
-from ui.components.auth import get_current_user, get_store
+from ui.components.auth import admin_only, get_current_user, get_store
 from ui.components.citations import show_source
 from ui.components.no_access import render_no_access
 
@@ -296,6 +296,7 @@ def _review_buttons(doc: dict[str, Any]) -> None:
         _start(_REJECT, doc_id)
 
 
+@admin_only
 def _write(store: Any, action: str, doc_id: str) -> bool:
     try:
         if action == _APPROVE:

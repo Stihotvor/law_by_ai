@@ -104,6 +104,16 @@ def test_admin_submit_sends_task_with_source_and_id(
     assert at.session_state["fetch_task_id"] == "task-1"
 
 
+def test_submit_sends_tenant_header_when_session_has_a_tenant(
+    send_task: MagicMock, pending: MagicMock
+) -> None:
+    with patch("core.security.tenant.get_current_tenant", lambda: "tenant-a"):
+        _submit(_page("admin"), EID)
+    send_task.assert_called_once_with(
+        FETCH_DOCUMENT, args=[SOURCES.names()[0], EID], headers={"tenant_id": "tenant-a"}
+    )
+
+
 def test_broker_down_shows_one_error_and_stores_no_task_id(send_task: MagicMock) -> None:
     send_task.side_effect = OperationalError("broker down")
     at = _submit(_page("admin"), EID)

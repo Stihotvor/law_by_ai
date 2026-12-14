@@ -7,18 +7,23 @@ settings = get_settings()
 
 FETCH_DOCUMENT = "fetch_document"
 PURGE_EXPIRED_ANSWERS = "purge_expired_answers"
+PURGE_EXPIRED_FAILED_TASKS = "purge_expired_failed_tasks"
 
 app = Celery(
     "law_by_ai",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend_url,
-    include=["tasks.fetch", "tasks.purge"],
+    include=["tasks.fetch", "tasks.purge", "tasks.failures"],
 )
 
-# One daily entry; the worker runs beat (``celery worker --beat``).
+# Two daily entries; the worker runs beat (``celery worker --beat``).
 app.conf.beat_schedule = {
     "purge-expired-answers": {
         "task": PURGE_EXPIRED_ANSWERS,
         "schedule": crontab(hour=3, minute=0),
+    },
+    "purge-expired-failed-tasks": {
+        "task": PURGE_EXPIRED_FAILED_TASKS,
+        "schedule": crontab(hour=3, minute=10),
     },
 }

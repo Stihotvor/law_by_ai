@@ -13,6 +13,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from celery.exceptions import Retry
 
 from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument
 from agents.fetch.document_fetcher import DocumentFetcherAgent
@@ -117,10 +118,12 @@ def test_agent_gets_canonical_ref_tenant_and_parse_args(store: MagicMock, agent:
     agent.parse.assert_called_once_with(b"raw", URL, "text/plain")
 
 
-def test_fetch_error_reaches_caller_and_saves_nothing(store: MagicMock, agent: MagicMock) -> None:
+def test_transport_error_schedules_a_retry_and_saves_nothing(
+    store: MagicMock, agent: MagicMock
+) -> None:
     agent.fetch_document.side_effect = FetchTransportError("down")
 
-    with pytest.raises(FetchTransportError):
+    with pytest.raises(Retry):
         _run()
 
     store.save_document.assert_not_called()

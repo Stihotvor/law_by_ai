@@ -1,4 +1,4 @@
-"""Admin-only sidebar line with the app health (PostgreSQL and Redis)."""
+"""Admin-only sidebar line with the app health (PostgreSQL, Redis and Qdrant)."""
 
 from __future__ import annotations
 
