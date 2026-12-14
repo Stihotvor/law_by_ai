@@ -123,6 +123,28 @@ def test_task_skips_rejected_url(store: PostgreSQLStore, source_url: str) -> Non
     assert FakeStrategy.reads == []
 
 
+def test_task_skips_url_rejected_after_the_pre_check(
+    store: PostgreSQLStore, source_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc_id = store.save_document(
+        {"title": "Do odrzucenia", "content": "Treść", "source": "test", "source_url": source_url}
+    )
+    original_read = FakeStrategy.read
+
+    def read_then_reject(self: FakeStrategy, ref: DocumentRef) -> bytes:
+        # The network edge: an admin rejects the URL after the pre-check and before the save.
+        with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+            store.reject(doc_id)
+        return original_read(self, ref)
+
+    monkeypatch.setattr(FakeStrategy, "read", read_then_reject)
+
+    result = _run(source_url)
+
+    assert result == {"status": "skipped", "source_url": source_url}
+    assert _rows(source_url) == []
+
+
 def test_task_without_tenant_saves_shared_document(store: PostgreSQLStore, source_url: str) -> None:
     result = _run(source_url, tenant_id=None)
 

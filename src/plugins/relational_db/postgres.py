@@ -228,8 +228,11 @@ def _lock_url(session: Session, norm: str) -> None:
 def _lock_url_and_check(session: Session, document_id: str, source_url: str) -> None:
     """Take the URL lock, then raise when that URL is rejected.
 
-    Call it after the row lock, before the write (one order, so no deadlock).
+    Call it after the row lock, before the write (one order, so no deadlock). A value that
+    is not a string is left to the database NOT NULL check, as before the lock existed.
     """
+    if not isinstance(source_url, str):
+        return
     norm = normalize_source_url(source_url)
     _lock_url(session, norm)
     if session.execute(_rejected_by_norm_stmt(norm)).scalar():
@@ -554,9 +557,10 @@ class PostgreSQLStore(UserStoreMixin):
         (never values) are logged as one warning. Guard limit: a caller with no
         tenant can write every shared row; caller RBAC is the only guard.
         Only a row the caller owns is locked, so a foreign update never waits
-        on the owner's lock. A call that sets ``source_url`` takes the advisory lock
-        on the normalised URL after the row lock and raises
-        :class:`StoreDocumentRejectedError` for a rejected URL; nothing is written.
+        on the owner's lock. The effective ``source_url`` (the payload value, else the stored one)
+        is checked after the row lock and the advisory lock on its normalised form. A rejected URL
+        raises :class:`StoreDocumentRejectedError` and nothing is written. A same-URL row
+        that was saved before the reject therefore cannot be updated.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
@@ -564,8 +568,7 @@ class PostgreSQLStore(UserStoreMixin):
             row = session.execute(_owned_row_for_update(document_id, tenant)).scalar_one_or_none()
             if row is None:
                 raise _not_found(document_id)
-            if "source_url" in document:
-                _lock_url_and_check(session, document_id, document["source_url"])
+            _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
             dropped = _apply_update(row, document)
             _commit(session, document_id)
         _warn_dropped("update_document", dropped)

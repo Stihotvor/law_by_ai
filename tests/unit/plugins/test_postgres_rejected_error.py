@@ -30,3 +30,15 @@ def test_lock_key_is_the_signed_int32_of_the_sha256_prefix() -> None:
     assert _url_lock_key(norm) == expected
     assert -(2**31) <= _url_lock_key(norm) < 2**31
     assert -(2**31) <= URL_LOCK_NAMESPACE < 2**31
+
+
+def test_lock_and_check_leaves_a_non_string_url_to_the_database() -> None:
+    from unittest.mock import MagicMock
+
+    from plugins.relational_db.postgres import _lock_url_and_check
+
+    session = MagicMock()
+
+    _lock_url_and_check(session, "doc-1", None)  # type: ignore[arg-type]
+
+    session.execute.assert_not_called()

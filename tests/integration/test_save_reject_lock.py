@@ -223,3 +223,18 @@ def test_update_to_a_rejected_url_raises_and_keeps_the_row(
     store.update_document(keep_id, {"title": "Y"})  # no URL change: no check
     other = store.save_document(_doc(source_url + "/other"))
     _reject(store, other)
+
+
+def test_update_without_source_url_checks_the_stored_url(
+    store: PostgreSQLStore, source_url: str
+) -> None:
+    rejected_id = store.save_document(_doc(source_url))
+    sibling_id = store.save_document(_doc(source_url))  # same URL, saved before the reject
+    _reject(store, rejected_id)
+
+    with pytest.raises(StoreDocumentRejectedError):
+        store.update_document(sibling_id, {"title": "Z"})
+
+    stored = store.get_document(sibling_id)
+    assert stored is not None
+    assert stored["title"] == "T"
