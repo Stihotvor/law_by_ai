@@ -137,7 +137,8 @@ def test_run_creates_user_in_admin_tenant_and_shared_documents() -> None:
     assert (created, count) == (True, 8)
     assert store.users[seed.DEMO_EMAIL]["role"] == USER
     assert store.users[seed.DEMO_EMAIL]["tenant_id"] == TENANT
-    assert store.user_tenants == [TENANT]
+    assert store.user_tenants
+    assert set(store.user_tenants) == {TENANT}
     # No tenant context while saving (shared rows), admin principal set for approve.
     assert set(store.save_contexts) == {(None, ADMIN_EMAIL)}
     approved = {d for d, s in store.status.items() if s == "approved"}
@@ -157,6 +158,16 @@ def test_run_twice_changes_nothing() -> None:
 def test_run_looks_up_the_configured_admin() -> None:
     with pytest.raises(seed.SeedError):
         seed.run(FakeStore(_admin()), "other@example.com", FIRST_PW)
+
+
+@pytest.mark.parametrize("role", [ADMIN, "other"])
+def test_demo_email_owned_by_another_role_fails_before_any_write(role: str) -> None:
+    store = FakeStore(_admin())
+    store.users[seed.DEMO_EMAIL] = {"role": role, "tenant_id": TENANT}
+    with pytest.raises(seed.SeedError) as err:
+        seed.run(store, ADMIN_EMAIL, FIRST_PW)
+    assert seed.DEMO_EMAIL in str(err.value)
+    assert store.documents == {}
 
 
 def test_rejected_document_stays_rejected() -> None:

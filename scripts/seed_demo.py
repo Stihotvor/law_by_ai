@@ -204,11 +204,21 @@ def find_admin(store: Store, admin_email: str) -> dict[str, Any]:
     return admin
 
 
+def _existing_demo_user(store: Store, tenant_id: str) -> dict[str, Any] | None:
+    """Return the demo user of *tenant_id*, or None. ``SeedError`` if its role is not user."""
+    with tenant_context(tenant_id):
+        existing = store.get_user_by_email(DEMO_EMAIL)
+    if existing is not None and existing["role"] != USER:
+        # For example INIT_ADMIN_EMAIL is the demo email: the seed would make no demo user.
+        raise SeedError(f"{DEMO_EMAIL} belongs to a user with another role; use a different email")
+    return existing
+
+
 def ensure_demo_user(store: Store, tenant_id: str, password: str) -> bool:
     """Create the demo user in *tenant_id*. Return False when it exists already."""
+    if _existing_demo_user(store, tenant_id) is not None:
+        return False
     with tenant_context(tenant_id):
-        if store.get_user_by_email(DEMO_EMAIL) is not None:
-            return False
         store.create_user(
             email=DEMO_EMAIL, password=password, role=USER, tenant_id=tenant_id, name=DEMO_NAME
         )
@@ -238,6 +248,7 @@ def ensure_documents(store: Store, admin_email: str) -> int:
 def run(store: Store, admin_email: str, password: str) -> tuple[bool, int]:
     """Seed the demo user and documents. Return (user created, document count)."""
     admin = find_admin(store, admin_email)
+    _existing_demo_user(store, admin["tenant_id"])  # fail before any write
     # The user comes last: a failed document step must not use up the one-time password.
     count = ensure_documents(store, admin_email)
     return ensure_demo_user(store, admin["tenant_id"], password), count
