@@ -35,6 +35,8 @@ test-results/
 /.idea
 /.claude/*
 !/.claude/quality-gates.json
+!/.claude/skills/
+!/.claude/agents/
 
 # SDLC tooling lock files
 docs/design/**/.status.lock
