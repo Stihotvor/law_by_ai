@@ -42,20 +42,40 @@ def _clipped(button: Any) -> bool:
     return bool(button.evaluate(CLIPPED_JS))
 
 
-def _check_label(page: Any, email: str) -> None:
-    button = _deactivate_button(_row(page, email))
-    button.wait_for(state="visible")
-    assert not _clipped(button)
+HEADERS = ("Email", "Name", "Role", "Status")
+
+
+def _check_labels(page: Any, emails: tuple[str, ...]) -> None:
+    """No header and no visible button of the given rows is clipped."""
+    header = page.locator('[data-testid="stHorizontalBlock"]').filter(has_text="Status").first
+    for title in HEADERS:
+        cell = header.get_by_text(title, exact=True)
+        cell.wait_for(state="visible")
+        assert not _clipped(cell), title
+    for email in emails:
+        buttons = _row(page, email).get_by_role("button")
+        buttons.first.wait_for(state="visible")
+        for i in range(buttons.count()):
+            assert not _clipped(buttons.nth(i)), (email, i)
 
 
 def test_users_page_label_own_row_and_create_form(
-    page: Any, admin_credentials: Creds, make_user: MakeUser
+    page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
 ) -> None:
     other, _ = make_user("user")
+    other_admin, _ = make_user("admin")
+    inactive, _ = make_user("user")
+    with tenant_context(str(admin["tenant_id"])):
+        store.deactivate_user(
+            next(u["id"] for u in store.list_users() if u["email"] == inactive),
+            actor_id=admin["id"],
+        )
+    rows = (other, other_admin, inactive)
     _open_users(page, admin_credentials)
-    _check_label(page, other)
+    page.set_viewport_size(WIDE)
+    _check_labels(page, rows)
     page.set_viewport_size(NARROW)
-    _check_label(page, other)
+    _check_labels(page, rows)
 
     own = _row(page, admin_credentials[0])
     assert _deactivate_button(own).count() == 0

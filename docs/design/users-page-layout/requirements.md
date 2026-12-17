@@ -12,6 +12,7 @@ On the Users page, button labels and table headers are cut or wrapped at 1280 px
 - R2. At 768 px width, the same holds, or the gap is reported at G2.
 - R3. Create, deactivate, activate, role change, reset password and the "you" mark keep their behavior.
 - R4. The e2e Users test checks every label, not only Deactivate.
+- R5. Other pages keep the centered layout.
 
 ## Technical Constraints
 - Streamlit columns with weights. The centered layout is set in `src/ui/app.py`.

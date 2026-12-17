@@ -78,7 +78,7 @@ _RESET_MESSAGES: dict[type[Exception], str] = {
     RedisError: "Password reset unavailable. Try again later.",
 }
 _COLUMNS = ("Email", "Name", "Role", "Status", "", "", "")
-_WIDTHS = (3, 2, 1, 1, 2, 2, 2)
+_WIDTHS = (4, 3, 2, 2, 3, 3, 3)
 
 
 def _service() -> UserService:
@@ -343,6 +343,7 @@ def _user_table() -> None:
         _row(user, own_id)
 
 
+st.set_page_config(layout="wide")
 require_admin()
 st.title("Users")
 _show_flash()
