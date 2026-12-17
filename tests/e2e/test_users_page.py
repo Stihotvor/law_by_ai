@@ -7,11 +7,14 @@ from uuid import uuid4
 
 import pytest
 
+from config.settings import Settings
 from core.security import tenant_context
 
 from .helpers import WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
+
+COOKIE = Settings().auth_cookie_name
 
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
@@ -38,6 +41,7 @@ RESET_DONE = "Password reset. The user must log in again with the new password."
 
 def _open_users(page: Any, creds: Creds) -> None:
     login(page, *creds)
+    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/users")
     wait_idle(page, page.get_by_role("heading", name="Users", exact=True))
 
