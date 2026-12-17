@@ -1,0 +1,1596 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/ask-page/decision/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Decision: Ask page with cited answers - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#decision-ask-page-with-cited-answers" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Decision: Ask page with cited answers
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals-and-non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals and Non-Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#technical-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Technical Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives Considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detailed-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detailed Implementation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Detailed Implementation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pr-1-agent-and-caps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PR 1: agent and caps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pr-2-store-accessor-and-citation-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PR 2: store accessor and citation component
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pr-3-ask-page-history-e2e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PR 3: Ask page, history, e2e
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="decision-ask-page-with-cited-answers">Decision: Ask page with cited answers<a class="headerlink" href="#decision-ask-page-with-cited-answers" title="Permanent link">&para;</a></h1>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>Add an Ask page for <code>user</code> and <code>admin</code>. The page sends a question to the bureaucracy assistant, shows a cited checklist or a refusal, saves the result in the answer store and lists the last 20 answers of the user. No migration. Size L (agents, storage, UI). The 4-path divergence is skipped. The brief holds the alternatives.</p>
+<p>Owner questions, decided with the issue defaults:
+1. The agent runs in the request, not in Celery.
+2. Refusals are saved as <code>no_reliable_answer</code> rows. A refusal row stores the question text, also for an advice question. The retention window (<code>ANSWER_RETENTION_DAYS</code>, default 90 days) and the daily purge cover these rows as any answer row.
+3. A near tie with no reachable or no configured model (default <code>LLM_BASE_URL</code> is <code>http://localhost:11434/v1</code>) shows "The assistant is not available. Try again later."</p>
+<p>Delivery: 3 PRs, in this order. Each PR builds and passes its tests alone.
+1. PR 1, agent and caps: <code>Checklist.answer</code>, the agent maps <code>LLMConfigError</code> to <code>BureaucracyAssistantError</code> (the existing test <code>test_config_error_propagates</code> changes to assert the new error), the import caps <code>MAX_STEPS</code>, <code>MAX_STEP_TEXT_CHARS</code> and <code>MAX_STEP_KEY_CHARS</code> in <code>import_procedure</code>, a seed check against the caps and against the URL check of <code>decide</code>, and mapping tests for the 3 seeds with one clear question each (no near tie). This code is in the mutation scope.
+2. PR 2, store accessor and citation component: <code>PostgreSQLStore.answer_store()</code> and a shared citation component (https-only link rule, plain-text rendering, the shared draft notice constant). The Procedures page uses the component.
+3. PR 3, Ask page: the page, the history list, the navigation entry, unit tests, one integration test and the e2e case.</p>
+<h2 id="goals-and-non-goals">Goals and Non-Goals<a class="headerlink" href="#goals-and-non-goals" title="Permanent link">&para;</a></h2>
+<p>Goals:
+- A checklist shows its title, one confidence, and per step the text, a source link and "verify with the office". Every result shows the not-legal-advice notice.
+- An advice question shows the refusal and saves one <code>no_reliable_answer</code> row.
+- Fixed messages for every error. No raw exception text.
+- History shows the newest 20 answers of the user in the current tenant, on every rerun.
+- The import refuses more than 100 steps, a step text over 4000 characters and a step key over 64 characters.</p>
+<p>Non-goals: checklist progress, legal-document search, a migration, a Celery task, a full checklist from history, LLM host allowlist, a change of <code>MAX_URL_CHARS</code>, a URL check in the import.</p>
+<h2 id="technical-plan">Technical Plan<a class="headerlink" href="#technical-plan" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+    U[Ask page] --&gt;|1 tenant check| U
+    U --&gt;|2 answer_store| AS[PostgresAnswerStore]
+    U --&gt;|3 non-blank submit only: build agent| A[BureaucracyAssistantAgent]
+    A --&gt; R[LexicalRetriever]
+    R --&gt; S[ProcedureService]
+    S --&gt; P[(procedure tables)]
+    A -.near tie only.-&gt; L[LLMClient]
+    A --&gt;|Checklist with answer, or NoReliableAnswer| U
+    U --&gt;|4 save checklist.answer or refusal| AS
+    AS --&gt; D[(answer, citation, RLS)]
+    U --&gt;|5 list_for_user 20, every rerun| AS
+    U --&gt; C[citation component]</code></pre>
+<p>Page flow, in the script body after <code>app.py</code> signed the user in and set the tenant (<code>enter_session</code>):
+1. Read the session user. No user: stop.
+2. Check the tenant with <code>get_current_tenant()</code>. No tenant: show the shared no-access view and stop. Reason: <code>list_for_user</code> returns <code>[]</code> with no tenant, so the page would show "No answers yet." instead of the no-access view.
+3. Show the title "Ask", the draft notice (<code>PROCEDURE_DRAFT_NOTICE</code> from the citation component) and the question form.
+4. Build the answer store (<code>_answer_store()</code>), once on each rerun. It serves the save and the history.
+5. On submit: a blank question shows "Enter a question." and skips the agent and the save. It does not stop the page.
+6. On a submit with a question that is not blank: build the service, the agent and the LLM client (<code>_build_agent()</code>). Only this step builds an <code>LLMClient</code>, so a plain rerun and a blank submit open no httpx client. The client opens as a context manager around <code>agent.answer(question)</code> and closes at the end of the request. Catch <code>QuestionTooLongError</code> before <code>BureaucracyAssistantError</code>, because it is a subclass, then any other <code>Exception</code>.
+7. Show the result. Then call <code>store.save(str(user["id"]), question, result)</code>, where <code>result</code> is <code>checklist.answer</code> or the <code>NoReliableAnswer</code>. The page never passes a tenant.
+8. Show the history (<code>list_for_user(str(user["id"]), 20)</code>) on every rerun: with no submit, after a blank submit and after an answer.</p>
+<p>Error map (fixed texts):</p>
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Where</th>
+<th>Text</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no tenant</td>
+<td>page check (<code>get_current_tenant()</code>), before the agent and the history</td>
+<td>shared no-access view</td>
+</tr>
+<tr>
+<td>blank question</td>
+<td>page check</td>
+<td>Enter a question.</td>
+</tr>
+<tr>
+<td><code>QuestionTooLongError</code></td>
+<td>agent</td>
+<td>The question is too long.</td>
+</tr>
+<tr>
+<td><code>BureaucracyAssistantError</code></td>
+<td>agent (store failed, model failed, model not configured)</td>
+<td>The assistant is not available. Try again later.</td>
+</tr>
+<tr>
+<td>any other <code>Exception</code></td>
+<td>agent call (retriever, <code>get_procedure</code>, <code>decide</code>)</td>
+<td>The assistant is not available. Try again later.</td>
+</tr>
+<tr>
+<td>any <code>Exception</code></td>
+<td>wiring: <code>_answer_store()</code> (every rerun) and <code>_build_agent()</code> (submit only: <code>procedure_repository()</code>, <code>min_confidence</code>, <code>LLMClient</code>), same rule as <code>_service()</code> of the Procedures page</td>
+<td>Procedures cannot be read now.</td>
+</tr>
+<tr>
+<td><code>PrincipalRequiredError</code></td>
+<td><code>save</code> (no tenant)</td>
+<td>shared no-access view</td>
+</tr>
+<tr>
+<td><code>AnswerStoreError</code> or <code>ValueError</code></td>
+<td><code>save</code></td>
+<td>checklist stays, plus: History not saved.</td>
+</tr>
+<tr>
+<td><code>AnswerStoreError</code> or <code>ValueError</code></td>
+<td><code>list_for_user</code></td>
+<td>History cannot be read now.</td>
+</tr>
+</tbody>
+</table>
+<p>Every caught error logs one line with the class name (and the operation for <code>AnswerStoreError</code>). No question text and no quote goes to the log. T5 builds the page flow and lets wiring errors propagate (its tests use fakes that raise nothing). T6 adds every handler of this table.</p>
+<p>Accepted limits:
+- History is lossy: quote, source link and confidence only. The follow-up issue adds <code>answer.procedure_slug</code> and <code>answer.procedure_revision</code> (nullable, set together, no foreign key).
+- <code>decide</code> drops a step whose URL fails <code>_valid_url</code> in <code>core/citations.py</code>: longer than 1024 characters, a scheme other than http or https, a private or internal host, userinfo in the netloc, a non-ASCII netloc, a bad port, whitespace, a control character or a backslash. The import accepts step URLs up to 2048 characters and does not run this check. So such a procedure imports fine, and the agent then always refuses it. The import validation does not change in this slice. A PR 1 test checks that every step URL of the 3 seeds passes <code>decide</code>.
+- The retriever reads every procedure on each question (one list query plus one read per procedure). This is fine for 3 seeds. A search index replaces it later.
+- A double submit saves two rows.
+- Refusal rows hold the question text until the retention purge removes them.</p>
+<h2 id="alternatives-considered">Alternatives Considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The page rebuilds the <code>Answer</code> from the steps. Rejected: the page would compute a confidence that the agent did not decide.</li>
+<li>Store the full checklist now (migration). Rejected for this slice: it needs a migration and a DBA review. It is the follow-up issue.</li>
+<li>Caps in the model validators. Rejected: <code>get_procedure</code> would fail on stored rows over a cap.</li>
+<li>Agent call in a Celery task. Rejected: a lexical answer takes milliseconds. A queue and polling add more delay and code than they save.</li>
+<li>One link helper per page. Rejected: two copies of the https rule drift apart.</li>
+<li>The page catches <code>LLMConfigError</code> itself. Rejected: the agent owns the near-tie call, so the agent maps every model failure to its own error.</li>
+<li>One <code>_build()</code> for the store, the agent and the LLM client on each rerun. Rejected (design review): it opens an httpx client on every rerun, also when only the history is needed.</li>
+<li>The draft notice copied into the Ask page. Rejected: one shared constant in the citation component, so the owner removes it in one place.</li>
+</ul>
+<h2 id="detailed-implementation">Detailed Implementation<a class="headerlink" href="#detailed-implementation" title="Permanent link">&para;</a></h2>
+<h3 id="pr-1-agent-and-caps">PR 1: agent and caps<a class="headerlink" href="#pr-1-agent-and-caps" title="Permanent link">&para;</a></h3>
+<p>Source files:
+- <code>src/agents/bureaucracy_assistant/types.py</code>: add <code>answer: Answer</code> (no default) to <code>Checklist</code>, before <code>runner_up</code>. Reason: the result carries the decided confidence and citations to the page.
+- <code>src/agents/bureaucracy_assistant/agent.py</code>: <code>_checklist</code> passes the <code>Answer</code> from <code>_decide</code>. Reason: the agent already computes it at line 153 and drops it. The confidence equals the candidate score, because every hit has <code>retrieval_score=candidate.score</code> and no rerank score.
+- <code>src/agents/bureaucracy_assistant/agent.py</code>: <code>_pick</code> also catches <code>LLMConfigError</code> and raises <code>BureaucracyAssistantError</code>. Reason: <code>LLMConfigError</code> is not a subclass of <code>LLMError</code>, and <code>LLMClient.chat</code> raises it when the model, base URL or key is missing or bad. Without the change a near tie shows a raw exception.
+- <code>src/core/procedures/models.py</code>: add <code>MAX_STEPS = 100</code>, <code>MAX_STEP_TEXT_CHARS = 4000</code> and <code>MAX_STEP_KEY_CHARS = 64</code> next to <code>MAX_URL_CHARS</code>. Each has a short comment that names the answer cap it must match (<code>MAX_CITATIONS</code>, <code>MAX_QUOTE_LENGTH</code>, <code>MAX_DOCUMENT_ID_LENGTH</code> in <code>src/core/answers.py</code>). Reason: a checklist must always fit the answer store.
+- <code>src/core/procedures/service.py</code>: <code>import_procedure</code> checks the 3 caps after the parse and before the repository call. A break raises <code>ProcedureValidationError</code> with the source, the step key (or none for the step count) and a short reason. Reason: the write path refuses bad data. Reads stay tolerant. The parser refuses a file over <code>MAX_YAML_BYTES</code> (256 KiB) first, so the cap tests keep each file small.
+- No change to <code>src/core/procedures/parse.py</code> and the model validators.</p>
+<p>Test files:
+- <code>tests/unit/agents/bureaucracy_assistant/test_types.py</code>: the <code>Checklist(</code> call at line 47 gets an <code>answer</code>. Reason: the field has no default.
+- <code>tests/unit/agents/bureaucracy_assistant/test_agent.py</code>: a checklist has <code>answer.confidence</code> equal to the candidate score, and the citation <code>document_id</code> values equal the step keys in order. Reason: guards that the checklist and the answer stay equal.
+- <code>tests/unit/agents/bureaucracy_assistant/test_agent_llm.py</code>: <code>test_config_error_propagates</code> (line 146) is replaced by <code>test_config_error_raises_assistant_error</code>: a near tie with <code>LLMConfigError</code> raises <code>BureaucracyAssistantError</code>.
+- <code>tests/unit/agents/bureaucracy_assistant/test_seed_procedures.py</code>: <code>SEED_QUESTIONS</code> holds one question per seed: "How do I get a PESEL as a non-EU citizen?", "How do I get a residence card?" and "How do I get a NIP?". A test proves for every question that the top score is at least 0.5 and that there is no near tie. Then the question gives a <code>Checklist</code> with no model call, and <code>validate_answer(question, checklist.answer)</code> raises no <code>ValueError</code>. Reason: the mapping acceptance of the issue. "How do I get a PESEL number?" is not used: it is a near tie (<code>pesel</code> 0.674, <code>tax-id</code> 0.660) and calls the model.
+- <code>tests/unit/core/procedures/test_procedure_service.py</code>: boundary tests (100 and 101 steps with short text, 4000 and 4001 characters in one step, 64 and 65 characters in one step). A test imports the longest seed. A test pins each import cap equal to its answer cap. A test checks that every seed step URL passes <code>decide</code>. Nothing is stored on a refusal. Reason: the caps and their match are checked by tests, not only by comments.</p>
+<h3 id="pr-2-store-accessor-and-citation-component">PR 2: store accessor and citation component<a class="headerlink" href="#pr-2-store-accessor-and-citation-component" title="Permanent link">&para;</a></h3>
+<p>Source files:
+- <code>src/plugins/relational_db/postgres.py</code>: add <code>answer_store()</code> with the same body shape as <code>procedure_repository()</code> (lines 251-260): ensure the engine, fail if it is missing, return a new <code>PostgresAnswerStore(self._engine)</code>. The return type is the concrete <code>PostgresAnswerStore</code> (<code>procedure_repository()</code> annotates the port <code>ProcedureRepository</code>, so only the body shape is the same). Not cached. Reason: the engine is private and <code>close()</code> resets it. <code>answers.py</code> imports <code>postgres.py</code> at module level, so the accessor imports <code>PostgresAnswerStore</code> inside the method, and the return annotation uses a <code>TYPE_CHECKING</code> import. Reason: no import cycle.
+- <code>src/ui/components/citations.py</code> (new): <code>PROCEDURE_DRAFT_NOTICE</code> (the text of <code>_NOTICE</code> from <code>views/procedures.py</code>, moved). <code>show_source(url)</code> links an <code>https</code> URL (the quoting rule now at <code>views/procedures.py:166-171</code>) and shows any other value as plain text. <code>show_citation(citation)</code> shows the quote, law, article and paragraph with <code>st.text</code>, then the source. Reason: one link rule, one escaping rule and one draft notice for all answer surfaces. <code>core/citations.py</code> requires the renderer to escape <code>quote</code> and <code>law</code>.
+- <code>src/ui/views/procedures.py</code>: replace <code>_show_source</code> with <code>show_source</code> and <code>_NOTICE</code> with <code>PROCEDURE_DRAFT_NOTICE</code> from the component. Reason: the Procedures page and the Ask page share the rule and the notice.</p>
+<p>Test files:
+- <code>tests/unit/ui/test_citation_component.py</code> (new): https link, http as text, <code>javascript:</code> as text, markdown and HTML in the quote shown as text. Reason: the rule moves, so its tests move with it.
+- <code>tests/unit/ui/test_procedures_page.py</code>: the source-link and notice cases still pass. Reason: no behavior change.
+- <code>tests/integration/test_answer_store.py</code>: one case saves and lists through <code>PostgreSQLStore.answer_store()</code>. Reason: the accessor wires the real engine and the RLS hook.
+- <code>tests/unit/plugins/test_postgres_answer_store_accessor.py</code> (new): a missing engine raises <code>RuntimeError</code>, as <code>test_postgres_procedure_repository.py</code> does. Reason: diff-cover counts unit tests only.</p>
+<h3 id="pr-3-ask-page-history-e2e">PR 3: Ask page, history, e2e<a class="headerlink" href="#pr-3-ask-page-history-e2e" title="Permanent link">&para;</a></h3>
+<p>Source files:
+- <code>src/ui/views/ask.py</code> (new): the page flow and the error map above. Helpers: <code>_answer_store()</code> (every rerun), <code>_build_agent()</code> (service, agent, LLM client, only on a submit with a question that is not blank), ask, show the checklist, show the refusal, save, show the history. The checklist shows the title with <code>st.text</code>, one confidence, and per step the text, <code>show_source</code> and "Verify with the office:" with the office note. A refusal shows "No reliable answer." and up to 3 closest sources with <code>show_citation</code>. The notice shows on every result. History entries show the time, the question with <code>st.text</code>, the kind, the confidence and the citations. No user text goes into a markdown label (expander, button, header). Reason: the core MVP flow with fixed messages and safe rendering.
+- <code>src/ui/app.py</code>: add <code>_gated("views/ask.py", "Ask", "ask", allowed=anonymous or reader)</code> after Procedures in <code>_page_list</code>. Reason: <code>user</code> and <code>admin</code> see the page. Others get the no-access view.</p>
+<p>Test files:
+- <code>tests/unit/ui/test_ask_page.py</code> (new): AppTest with a fake agent and a fake store (patch <code>_answer_store</code>, <code>_build_agent</code>, <code>get_current_tenant</code> and <code>ui.components.auth._store</code>, as <code>test_procedures_page.py</code> does). Cases: answer, refusal (row saved), blank (history still shows, no agent built), plain rerun (no agent built), too long, LLM error, unexpected agent error, wiring error (on submit and on a plain rerun), save error (checklist stays, "History not saved."), history list (limit 20), history error, no tenant (no-access view, no history). Reason: the 6 acceptance cases plus the error map.
+- <code>tests/unit/ui/test_navigation.py</code>: <code>test_user_menu</code>, <code>test_admin_menu</code> and <code>test_unknown_or_missing_role</code> compare exact page lists. Add Ask after Procedures in each. Reason: navigation by role, and the tests break without the update.
+- <code>tests/integration/test_ask_flow.py</code> (new): real <code>PostgreSQLStore</code>, seeds imported with <code>ProcedureService</code>, the real agent with <code>LexicalRetriever</code> and <code>LLMClient(settings, transport=httpx.MockTransport(...))</code>, a tenant in the context. The PESEL seed question saves an <code>answer</code> row with one citation per step and 0 model calls. An advice question saves a <code>no_reliable_answer</code> row. <code>list_for_user</code> returns both, newest first. Reason: production collaborators, network edge mocked only.
+- <code>tests/e2e/test_ask.py</code> (new, run by <code>scripts/e2e.sh</code>): a <code>user</code> signs in, opens Ask, asks "How do I get a PESEL as a non-EU citizen?", sees a source link, the confidence and the notice. The e2e stack already seeds the procedures: the <code>init</code> service runs the bootstrap step <code>procedures</code>, and the runtime image holds <code>data/procedures</code>. Reason: the change touches <code>src/ui/</code>.</p>
+<p>Not changed: migrations, <code>src/config/settings.py</code>, <code>docker/.env.example</code>, <code>src/core/llm/</code>, <code>scripts/e2e.sh</code>, <code>docker/docker-compose.e2e.yml</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

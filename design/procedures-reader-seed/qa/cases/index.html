@@ -1,0 +1,2149 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/procedures-reader-seed/qa/cases/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>QA cases: procedures reader page and init seed - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qa-cases-procedures-reader-page-and-init-seed" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              QA cases: procedures reader page and init seed
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#qa-001-fresh-stack-seeds-3-procedures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-001 Fresh stack seeds 3 procedures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-002-second-init-run-changes-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-002 Second init run changes nothing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-003-changed-seed-file-adds-a-revision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-003 Changed seed file adds a revision
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-004-partly-seeded-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-004 Partly seeded stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-005-admin-upload-survives-init" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-005 Admin upload survives init
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-006-missing-data-directory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-006 Missing data directory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-007-data-directory-with-no-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-007 Data directory with no YAML
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-008-one-invalid-file-blocks-all-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-008 One invalid file blocks all writes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-009-duplicate-slug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-009 Duplicate slug
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-010-postgres-fails-mid-seed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-010 Postgres fails mid-seed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-011-log-holds-no-content" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-011 Log holds no content
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-012-runtime-image-has-the-seed-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-012 Runtime image has the seed data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-013-seed-script-prints-skipped-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-013 Seed script prints skipped count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-014-init-uses-the-app-role" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-014 Init uses the app role
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-015-user-reads-3-procedures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-015 User reads 3 procedures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-016-admin-sees-history-and-upload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-016 Admin sees history and upload
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-017-fixed-ai-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-017 Fixed AI notice
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-018-steps-shown-in-full" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-018 Steps shown in full
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-019-non-https-link-is-not-a-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-019 Non-https link is not a link
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-020-markdown-and-html-stay-plain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-020 Markdown and HTML stay plain
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-021-empty-table-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-021 Empty table, user
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-022-empty-table-admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-022 Empty table, admin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-023-slug-vanishes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-023 Slug vanishes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-024-store-error-on-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-024 Store error on page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-025-session-lost-during-admin-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-025 Session lost during admin action
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-026-upload-changed-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-026 Upload changed YAML
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-027-upload-identical-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-027 Upload identical YAML
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-028-upload-invalid-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-028 Upload invalid YAML
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-029-upload-by-user-rejected" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-029 Upload by user rejected
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-030-unsigned-visitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-030 Unsigned visitor
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-031-user-sees-page-in-navigation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-031 User sees page in navigation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-032-performance-of-seed-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-032 Performance of seed step
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-033-first-run-logs-skipped-zero-and-exit-0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-033 First run logs skipped zero and exit 0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-034-postgres-down-before-the-procedures-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-034 Postgres down before the procedures step
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-035-default-data-directory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-035 Default data directory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-036-store-error-shows-seederror-in-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-036 Store error shows SeedError in log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-037-list-shows-revision-1-and-stored-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-037 List shows revision 1 and stored time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-038-revision-grows-in-the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-038 Revision grows in the list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-039-summary-without-revision-is-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-039 Summary without revision is refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-040-no-schema-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-040 No schema change
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-041-seed-error-names-the-file-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-041 Seed error names the file only
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-042-seed-script-on-identical-rerun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-042 Seed script on identical rerun
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="qa-cases-procedures-reader-page-and-init-seed">QA cases: procedures reader page and init seed<a class="headerlink" href="#qa-cases-procedures-reader-page-and-init-seed" title="Permanent link">&para;</a></h1>
+<h3 id="qa-001-fresh-stack-seeds-3-procedures">QA-001 Fresh stack seeds 3 procedures<a class="headerlink" href="#qa-001-fresh-stack-seeds-3-procedures" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: R1, M1, C1</li>
+<li>Type: functional</li>
+<li>Given a new stack with an empty procedure table and the 3 seed files (PESEL, residence card, tax ID)</li>
+<li>When the init program runs to the end</li>
+<li>Then the procedure table holds exactly 3 rows, the revision table holds exactly 3 rows, and the log shows <code>step=procedures result=created</code></li>
+</ul>
+<h3 id="qa-002-second-init-run-changes-nothing">QA-002 Second init run changes nothing<a class="headerlink" href="#qa-002-second-init-run-changes-nothing" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: M2, E1</li>
+<li>Type: functional</li>
+<li>Given a stack that init already seeded (3 procedures, 3 revisions) and unchanged files</li>
+<li>When the init program runs again</li>
+<li>Then the revision table still holds 3 rows and the log shows <code>step=procedures result=exists</code></li>
+</ul>
+<h3 id="qa-003-changed-seed-file-adds-a-revision">QA-003 Changed seed file adds a revision<a class="headerlink" href="#qa-003-changed-seed-file-adds-a-revision" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E2</li>
+<li>Type: functional</li>
+<li>Given a seeded stack where the PESEL file has a changed office note and its latest revision is by <code>system:seed</code></li>
+<li>When the init program runs</li>
+<li>Then PESEL goes from revision 1 to revision 2 and the log shows <code>result=created</code></li>
+</ul>
+<h3 id="qa-004-partly-seeded-stack">QA-004 Partly seeded stack<a class="headerlink" href="#qa-004-partly-seeded-stack" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E3</li>
+<li>Type: edge</li>
+<li>Given a stack where only PESEL exists and the residence card and tax ID rows are missing</li>
+<li>When the init program runs</li>
+<li>Then 2 new procedures are written and the log shows <code>result=created</code></li>
+</ul>
+<h3 id="qa-005-admin-upload-survives-init">QA-005 Admin upload survives init<a class="headerlink" href="#qa-005-admin-upload-survives-init" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E9, C1</li>
+<li>Type: edge</li>
+<li>Given the PESEL latest revision was uploaded by admin "anna.admin" and the PESEL seed file differs</li>
+<li>When the init program runs</li>
+<li>Then PESEL keeps its revision number and content, and the log shows <code>step=procedures skipped=1</code> with no slug in it</li>
+</ul>
+<h3 id="qa-006-missing-data-directory">QA-006 Missing data directory<a class="headerlink" href="#qa-006-missing-data-directory" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E4, F2</li>
+<li>Type: failure</li>
+<li>Given an image where the procedures data directory does not exist</li>
+<li>When the init program runs</li>
+<li>Then it exits with code 4 and the log names only the cause class</li>
+</ul>
+<h3 id="qa-007-data-directory-with-no-yaml">QA-007 Data directory with no YAML<a class="headerlink" href="#qa-007-data-directory-with-no-yaml" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E4</li>
+<li>Type: failure</li>
+<li>Given a procedures directory with 0 files ending in <code>.yaml</code></li>
+<li>When the init program runs</li>
+<li>Then it exits with code 4</li>
+</ul>
+<h3 id="qa-008-one-invalid-file-blocks-all-writes">QA-008 One invalid file blocks all writes<a class="headerlink" href="#qa-008-one-invalid-file-blocks-all-writes" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E5, F2</li>
+<li>Type: failure</li>
+<li>Given 3 seed files where the tax ID file has a step with a <code>http://</code> source link</li>
+<li>When the init program runs on an empty procedure table</li>
+<li>Then 0 procedures are written, the exit code is 4, and the log shows <code>result=failed error=&lt;class&gt;</code> with no URL or file text</li>
+</ul>
+<h3 id="qa-009-duplicate-slug">QA-009 Duplicate slug<a class="headerlink" href="#qa-009-duplicate-slug" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E5</li>
+<li>Type: failure</li>
+<li>Given 2 seed files that both use the slug "pesel"</li>
+<li>When the init program runs</li>
+<li>Then nothing is written and the exit code is 4</li>
+</ul>
+<h3 id="qa-010-postgres-fails-mid-seed">QA-010 Postgres fails mid-seed<a class="headerlink" href="#qa-010-postgres-fails-mid-seed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: F1</li>
+<li>Type: failure</li>
+<li>Given the database rejects the write of the second file after the first file was saved</li>
+<li>When the init program runs</li>
+<li>Then the exit code is 4, and a rerun after the database recovers writes the remaining files and reports the first file as unchanged</li>
+</ul>
+<h3 id="qa-011-log-holds-no-content">QA-011 Log holds no content<a class="headerlink" href="#qa-011-log-holds-no-content" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: F2, security</li>
+<li>Type: security</li>
+<li>Given a seed file whose office note is "SECRET-NOTE-123" and which fails the store write</li>
+<li>When the init program runs</li>
+<li>Then the log contains no "SECRET-NOTE-123" and no URL</li>
+</ul>
+<h3 id="qa-012-runtime-image-has-the-seed-data">QA-012 Runtime image has the seed data<a class="headerlink" href="#qa-012-runtime-image-has-the-seed-data" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C3</li>
+<li>Type: functional</li>
+<li>Given the built runtime image</li>
+<li>When the folder <code>/app/data/procedures</code> is listed</li>
+<li>Then it holds 3 YAML files</li>
+</ul>
+<h3 id="qa-013-seed-script-prints-skipped-count">QA-013 Seed script prints skipped count<a class="headerlink" href="#qa-013-seed-script-prints-skipped-count" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C2</li>
+<li>Type: functional</li>
+<li>Given the PESEL latest revision is by an admin and the CLI seed script runs</li>
+<li>When the script finishes</li>
+<li>Then it prints a skipped count of 1</li>
+</ul>
+<h3 id="qa-014-init-uses-the-app-role">QA-014 Init uses the app role<a class="headerlink" href="#qa-014-init-uses-the-app-role" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C4</li>
+<li>Type: security</li>
+<li>Given a fresh stack</li>
+<li>When init seeds procedures</li>
+<li>Then the first revision of each procedure shows actor <code>system:seed</code>, and the seed connects as the app role, not the owner role</li>
+</ul>
+<h3 id="qa-015-user-reads-3-procedures">QA-015 User reads 3 procedures<a class="headerlink" href="#qa-015-user-reads-3-procedures" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: R2, M3, E7, C5</li>
+<li>Type: functional</li>
+<li>Given 3 procedures and a signed-in user "marek" with role user</li>
+<li>When he opens the Procedures page</li>
+<li>Then the table has 3 rows with title, slug, revision and update time, the page shows 0 upload widgets and no history table, and no revision list call is made</li>
+</ul>
+<h3 id="qa-016-admin-sees-history-and-upload">QA-016 Admin sees history and upload<a class="headerlink" href="#qa-016-admin-sees-history-and-upload" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: R3, M3</li>
+<li>Type: functional</li>
+<li>Given 3 procedures and a signed-in admin "anna.admin"</li>
+<li>When she opens the page and selects PESEL</li>
+<li>Then the table has 3 rows, 1 upload form is shown, and a history table lists each revision of PESEL</li>
+</ul>
+<h3 id="qa-017-fixed-ai-notice">QA-017 Fixed AI notice<a class="headerlink" href="#qa-017-fixed-ai-notice" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Decided notice</li>
+<li>Type: functional</li>
+<li>Given a signed-in user or admin</li>
+<li>When the page renders</li>
+<li>Then the text "These procedures were drafted by an AI and wait for the owner review. Verify with the office before you act." is shown</li>
+</ul>
+<h3 id="qa-018-steps-shown-in-full">QA-018 Steps shown in full<a class="headerlink" href="#qa-018-steps-shown-in-full" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: R2</li>
+<li>Type: functional</li>
+<li>Given PESEL is selected and its step 1 has an office note, a last checked date and an <code>https</code> source link</li>
+<li>When the page renders</li>
+<li>Then each step shows its key as the heading, text, office note, last checked date, and the source link as a link</li>
+</ul>
+<h3 id="qa-019-non-https-link-is-not-a-link">QA-019 Non-https link is not a link<a class="headerlink" href="#qa-019-non-https-link-is-not-a-link" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C6</li>
+<li>Type: security</li>
+<li>Given a step whose source URL is <code>http://example.pl/x</code> (bypassing the model by a fake)</li>
+<li>When the page renders</li>
+<li>Then no clickable link is shown for that step</li>
+</ul>
+<h3 id="qa-020-markdown-and-html-stay-plain">QA-020 Markdown and HTML stay plain<a class="headerlink" href="#qa-020-markdown-and-html-stay-plain" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C6</li>
+<li>Type: security</li>
+<li>Given a step text <code>**bold** &lt;script&gt;alert(1)&lt;/script&gt;</code> and an office note <code>&lt;b&gt;x&lt;/b&gt;</code></li>
+<li>When the page renders</li>
+<li>Then the exact characters are shown as plain text with no bold and no script element</li>
+</ul>
+<h3 id="qa-021-empty-table-user">QA-021 Empty table, user<a class="headerlink" href="#qa-021-empty-table-user" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E6</li>
+<li>Type: edge</li>
+<li>Given 0 procedures and a signed-in user</li>
+<li>When the page renders</li>
+<li>Then "No procedures yet." is shown and no upload form exists</li>
+</ul>
+<h3 id="qa-022-empty-table-admin">QA-022 Empty table, admin<a class="headerlink" href="#qa-022-empty-table-admin" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E6</li>
+<li>Type: edge</li>
+<li>Given 0 procedures and a signed-in admin</li>
+<li>When the page renders</li>
+<li>Then "No procedures yet." and 1 upload form are shown</li>
+</ul>
+<h3 id="qa-023-slug-vanishes">QA-023 Slug vanishes<a class="headerlink" href="#qa-023-slug-vanishes" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: E8</li>
+<li>Type: edge</li>
+<li>Given "pesel" is in the list but <code>get_procedure</code> returns nothing for it</li>
+<li>When the page renders</li>
+<li>Then "Procedure not found." is shown and no error trace appears</li>
+</ul>
+<h3 id="qa-024-store-error-on-page">QA-024 Store error on page<a class="headerlink" href="#qa-024-store-error-on-page" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: F3</li>
+<li>Type: failure</li>
+<li>Given the store raises an error when the list is loaded</li>
+<li>When the page renders</li>
+<li>Then "Procedure store error. Try again later." is shown and the log holds only the exception class name</li>
+</ul>
+<h3 id="qa-025-session-lost-during-admin-action">QA-025 Session lost during admin action<a class="headerlink" href="#qa-025-session-lost-during-admin-action" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: F4</li>
+<li>Type: failure</li>
+<li>Given an admin whose session expires before she uploads</li>
+<li>When she submits the upload</li>
+<li>Then "Session expired. Sign in again." is shown and the page stops</li>
+</ul>
+<h3 id="qa-026-upload-changed-yaml">QA-026 Upload changed YAML<a class="headerlink" href="#qa-026-upload-changed-yaml" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: M4</li>
+<li>Type: functional</li>
+<li>Given an admin and PESEL at revision 1</li>
+<li>When she uploads a PESEL YAML with one changed step text</li>
+<li>Then PESEL is at revision 2</li>
+</ul>
+<h3 id="qa-027-upload-identical-yaml">QA-027 Upload identical YAML<a class="headerlink" href="#qa-027-upload-identical-yaml" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: M4, negative</li>
+<li>Type: edge</li>
+<li>Given an admin and PESEL at revision 2</li>
+<li>When she uploads the same YAML again</li>
+<li>Then PESEL stays at revision 2</li>
+</ul>
+<h3 id="qa-028-upload-invalid-yaml">QA-028 Upload invalid YAML<a class="headerlink" href="#qa-028-upload-invalid-yaml" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C6, negative</li>
+<li>Type: failure</li>
+<li>Given an admin and a file with a missing title</li>
+<li>When she uploads it</li>
+<li>Then a fixed error message appears with no file content and no revision changes</li>
+</ul>
+<h3 id="qa-029-upload-by-user-rejected">QA-029 Upload by user rejected<a class="headerlink" href="#qa-029-upload-by-user-rejected" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: C4, C5, security</li>
+<li>Type: security</li>
+<li>Given a signed-in user "marek"</li>
+<li>When he calls the import without the admin principal</li>
+<li>Then it is refused and no revision is written</li>
+</ul>
+<h3 id="qa-030-unsigned-visitor">QA-030 Unsigned visitor<a class="headerlink" href="#qa-030-unsigned-visitor" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Auth</li>
+<li>Type: security</li>
+<li>Given no session</li>
+<li>When a visitor opens the Procedures page</li>
+<li>Then the login form is shown and no procedure data appears</li>
+</ul>
+<h3 id="qa-031-user-sees-page-in-navigation">QA-031 User sees page in navigation<a class="headerlink" href="#qa-031-user-sees-page-in-navigation" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Decided one page</li>
+<li>Type: functional</li>
+<li>Given a signed-in user (not admin)</li>
+<li>When the app navigation renders</li>
+<li>Then the Procedures entry is present</li>
+</ul>
+<h3 id="qa-032-performance-of-seed-step">QA-032 Performance of seed step<a class="headerlink" href="#qa-032-performance-of-seed-step" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Init cost</li>
+<li>Type: performance</li>
+<li>Given 3 seed files and a healthy local database</li>
+<li>When init runs the procedures step</li>
+<li>Then the step ends in under 5 seconds. OPEN: no time limit is stated in the requirements, 5 seconds is assumed.</li>
+</ul>
+<h3 id="qa-033-first-run-logs-skipped-zero-and-exit-0">QA-033 First run logs skipped zero and exit 0<a class="headerlink" href="#qa-033-first-run-logs-skipped-zero-and-exit-0" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T3 first run, C1</li>
+<li>Type: functional</li>
+<li>Given an empty database and the 3 seed files</li>
+<li>When init runs</li>
+<li>Then the log has <code>step=procedures skipped=0</code>, then <code>step=procedures result=created</code>, and the exit code is 0</li>
+</ul>
+<h3 id="qa-034-postgres-down-before-the-procedures-step">QA-034 Postgres down before the procedures step<a class="headerlink" href="#qa-034-postgres-down-before-the-procedures-step" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T3 Postgres down, F1</li>
+<li>Type: failure</li>
+<li>Given Postgres does not answer</li>
+<li>When init runs</li>
+<li>Then init retries and exits with code 3, not 4</li>
+</ul>
+<h3 id="qa-035-default-data-directory">QA-035 Default data directory<a class="headerlink" href="#qa-035-default-data-directory" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T3 default directory</li>
+<li>Type: functional</li>
+<li>Given init is started with no directory option in the runtime image</li>
+<li>When the procedures step runs</li>
+<li>Then it reads the 3 files in <code>/app/data/procedures</code></li>
+</ul>
+<h3 id="qa-036-store-error-shows-seederror-in-log">QA-036 Store error shows SeedError in log<a class="headerlink" href="#qa-036-store-error-shows-seederror-in-log" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T3 store error, F2</li>
+<li>Type: failure</li>
+<li>Given the store refuses the write of the PESEL file</li>
+<li>When init runs</li>
+<li>Then the exit code is 4 and the log has <code>step=procedures result=failed error=SeedError</code></li>
+</ul>
+<h3 id="qa-037-list-shows-revision-1-and-stored-time">QA-037 List shows revision 1 and stored time<a class="headerlink" href="#qa-037-list-shows-revision-1-and-stored-time" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T2 list returns revision and time</li>
+<li>Type: functional</li>
+<li>Given PESEL imported once on 2026-12-10 at 09:00 UTC</li>
+<li>When the procedure list is read</li>
+<li>Then PESEL shows revision 1 and update time 2026-12-10 09:00 UTC</li>
+</ul>
+<h3 id="qa-038-revision-grows-in-the-list">QA-038 Revision grows in the list<a class="headerlink" href="#qa-038-revision-grows-in-the-list" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T2 revision grows</li>
+<li>Type: functional</li>
+<li>Given PESEL imported twice with different step text</li>
+<li>When the procedure list is read</li>
+<li>Then PESEL shows revision 2 and an update time not earlier than after the first import</li>
+</ul>
+<h3 id="qa-039-summary-without-revision-is-refused">QA-039 Summary without revision is refused<a class="headerlink" href="#qa-039-summary-without-revision-is-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T2 model is strict</li>
+<li>Type: failure</li>
+<li>Given a list item with slug "pesel" and title "PESEL" but no revision</li>
+<li>When it is validated</li>
+<li>Then a validation error is raised</li>
+</ul>
+<h3 id="qa-040-no-schema-change">QA-040 No schema change<a class="headerlink" href="#qa-040-no-schema-change" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T2 no schema change</li>
+<li>Type: functional</li>
+<li>Given the change set of this work</li>
+<li>When the files under the migrations folder are compared with main</li>
+<li>Then 0 migration files are added or changed</li>
+</ul>
+<h3 id="qa-041-seed-error-names-the-file-only">QA-041 Seed error names the file only<a class="headerlink" href="#qa-041-seed-error-names-the-file-only" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T1 store error</li>
+<li>Type: failure</li>
+<li>Given the store fails while it saves <code>pesel.yaml</code> with office note "SECRET-NOTE-123"</li>
+<li>When the seed runs</li>
+<li>Then the error names <code>pesel.yaml</code> and does not hold "SECRET-NOTE-123"</li>
+</ul>
+<h3 id="qa-042-seed-script-on-identical-rerun">QA-042 Seed script on identical rerun<a class="headerlink" href="#qa-042-seed-script-on-identical-rerun" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T1 script, negative</li>
+<li>Type: edge</li>
+<li>Given no admin upload and the 3 files already seeded</li>
+<li>When the seed script runs</li>
+<li>Then it prints <code>skipped=0</code></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

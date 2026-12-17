@@ -1,0 +1,2168 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/web-source-fetcher/qa/cases/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>QA cases: web source fetcher - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qa-cases-web-source-fetcher" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              QA cases: web source fetcher
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#qa-001-fixture-page-parses-to-title-and-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-001 Fixture page parses to title and text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-002-robots-disallow-sends-no-page-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-002 Robots disallow sends no page request
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-003-rate-gap-on-same-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-003 Rate gap on same host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-004-different-hosts-do-not-wait" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-004 Different hosts do not wait
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-005-polish-diacritics-in-utf-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-005 Polish diacritics in UTF-8
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-006-polish-diacritics-in-windows-1250" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-006 Polish diacritics in windows-1250
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-007-missing-title" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-007 Missing title
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-008-robots-404-allows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-008 Robots 404 allows
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-009-robots-403-skips" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-009 Robots 403 skips
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-010-robots-401-denies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-010 Robots 401 denies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-011-robots-503-gives-robots_unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-011 Robots 503 gives robots_unavailable
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-012-robots-timeout-or-network-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-012 Robots timeout or network error
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-013-robots-body-over-512-kib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-013 Robots body over 512 KiB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-014-robots-body-at-the-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-014 Robots body at the cap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-015-robots-cached-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-015 Robots cached per host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-016-skip-result-is-a-return-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-016 Skip result is a return value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-017-relative-redirect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-017 Relative redirect
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-018-cross-host-redirect-uses-own-robots-and-throttle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-018 Cross-host redirect uses own robots and throttle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-019-cross-host-redirect-throttle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-019 Cross-host redirect throttle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-020-redirect-to-http-is-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-020 Redirect to http is refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-021-three-redirects-allowed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-021 Three redirects allowed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-022-fourth-redirect-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-022 Fourth redirect refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-023-redirect-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-023 Redirect loop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-024-redirect-to-an-internal-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-024 Redirect to an internal host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-025-pdf-content-type-skipped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-025 PDF content type skipped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-026-image-content-type-skipped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-026 Image content type skipped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-027-body-over-the-size-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-027 Body over the size cap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-028-body-at-the-size-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-028 Body at the size cap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-029-page-404" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-029 Page 404
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-030-page-503" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-030 Page 503
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-031-page-transport-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-031 Page transport error
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-032-total-deadline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-032 Total deadline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-033-deadline-caps-a-throttle-wait" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-033 Deadline caps a throttle wait
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-034-no-body-in-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-034 No body in errors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-035-no-body-in-logs-on-success" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-035 No body in logs on success
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-036-http-url-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-036 Http URL refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-037-internal-host-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-037 Internal host refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-038-empty-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-038 Empty URL
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-039-repeated-fetch-of-the-same-url" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-039 Repeated fetch of the same URL
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-040-1-mib-page-parse-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-040 1 MiB page parse time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-041-no-new-dependency" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-041 No new dependency
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-042-demo-output-unchanged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-042 Demo output unchanged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-043-coverage-and-mutation-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-043 Coverage and mutation gates
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="qa-cases-web-source-fetcher">QA cases: web source fetcher<a class="headerlink" href="#qa-cases-web-source-fetcher" title="Permanent link">&para;</a></h1>
+<h3 id="qa-001-fixture-page-parses-to-title-and-text">QA-001 Fixture page parses to title and text<a class="headerlink" href="#qa-001-fixture-page-parses-to-title-and-text" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Acceptance 1 (fixture parse), T5, T7</li>
+<li>Type: functional</li>
+<li>Given <a href="https://example.pl/a">https://example.pl/a</a> serves a 2 KB HTML page, title "Ustawa o PESEL", a nav block "Menu", and a body paragraph "Tekst ustawy", and robots.txt returns 404</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the page has title "Ustawa o PESEL", text containing "Tekst ustawy" and not "Menu", url <a href="https://example.pl/a">https://example.pl/a</a>, and a set fetched_at</li>
+</ul>
+<h3 id="qa-002-robots-disallow-sends-no-page-request">QA-002 Robots disallow sends no page request<a class="headerlink" href="#qa-002-robots-disallow-sends-no-page-request" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Acceptance 2, Edge Case robots disallow, Success Metric 0 page requests</li>
+<li>Type: functional</li>
+<li>Given <a href="https://example.pl/robots.txt">https://example.pl/robots.txt</a> says "User-agent: *" and "Disallow: /private"</li>
+<li>When the caller fetches <a href="https://example.pl/private/doc">https://example.pl/private/doc</a></li>
+<li>Then the call returns a skip result and the server saw 0 requests for /private/doc</li>
+</ul>
+<h3 id="qa-003-rate-gap-on-same-host">QA-003 Rate gap on same host<a class="headerlink" href="#qa-003-rate-gap-on-same-host" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Acceptance 3, Success Metric rate gap, Edge Case per-host rate</li>
+<li>Type: functional</li>
+<li>Given WEB_MIN_INTERVAL is 2.0 s, a fake clock, and robots.txt allows all on example.pl</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a> and then <a href="https://example.pl/b">https://example.pl/b</a> with no clock advance</li>
+<li>Then the second page request starts at least 2.0 s after the first</li>
+</ul>
+<h3 id="qa-004-different-hosts-do-not-wait">QA-004 Different hosts do not wait<a class="headerlink" href="#qa-004-different-hosts-do-not-wait" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case per-host rate, Success Metric gap 0 s</li>
+<li>Type: edge</li>
+<li>Given WEB_MIN_INTERVAL is 2.0 s and a fake clock</li>
+<li>When the caller fetches <a href="https://a.example.pl/x">https://a.example.pl/x</a> and then <a href="https://b.example.pl/x">https://b.example.pl/x</a></li>
+<li>Then the gap between the two page requests is 0 s and no sleep happens</li>
+</ul>
+<h3 id="qa-005-polish-diacritics-in-utf-8">QA-005 Polish diacritics in UTF-8<a class="headerlink" href="#qa-005-polish-diacritics-in-utf-8" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Acceptance 4, Edge Case Polish charsets</li>
+<li>Type: functional</li>
+<li>Given a UTF-8 page with body "ąęłńóśźż ĄĘŁŃÓŚŹŻ"</li>
+<li>When the caller fetches it</li>
+<li>Then the text holds "ąęłńóśźż ĄĘŁŃÓŚŹŻ" unchanged</li>
+</ul>
+<h3 id="qa-006-polish-diacritics-in-windows-1250">QA-006 Polish diacritics in windows-1250<a class="headerlink" href="#qa-006-polish-diacritics-in-windows-1250" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Acceptance 4, Edge Case Polish charsets</li>
+<li>Type: edge</li>
+<li>Given a page declared windows-1250 with the bytes for "ąęłńóśźż" in that charset</li>
+<li>When the caller fetches it</li>
+<li>Then the text holds "ąęłńóśźż" and the title keeps its Polish letters</li>
+</ul>
+<h3 id="qa-007-missing-title">QA-007 Missing title<a class="headerlink" href="#qa-007-missing-title" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case title missing</li>
+<li>Type: edge</li>
+<li>Given a page with a body "Treść" and no title tag</li>
+<li>When the caller fetches it</li>
+<li>Then the title is "" and the text holds "Treść"</li>
+</ul>
+<h3 id="qa-008-robots-404-allows">QA-008 Robots 404 allows<a class="headerlink" href="#qa-008-robots-404-allows" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case robots missing</li>
+<li>Type: edge</li>
+<li>Given robots.txt on example.pl returns 404</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the page is returned</li>
+</ul>
+<h3 id="qa-009-robots-403-skips">QA-009 Robots 403 skips<a class="headerlink" href="#qa-009-robots-403-skips" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case robots 403</li>
+<li>Type: failure</li>
+<li>Given robots.txt on example.pl returns 403</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call returns a skip result and 0 page requests are sent</li>
+</ul>
+<h3 id="qa-010-robots-401-denies">QA-010 Robots 401 denies<a class="headerlink" href="#qa-010-robots-401-denies" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints robots 401</li>
+<li>Type: failure</li>
+<li>Given robots.txt on example.pl returns 401</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call returns a skip result and 0 page requests are sent</li>
+</ul>
+<h3 id="qa-011-robots-503-gives-robots_unavailable">QA-011 Robots 503 gives robots_unavailable<a class="headerlink" href="#qa-011-robots-503-gives-robots_unavailable" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode robots unreachable, robots 5xx</li>
+<li>Type: failure</li>
+<li>Given robots.txt on example.pl returns 503</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call returns a skip result with reason robots_unavailable and 0 page requests are sent</li>
+</ul>
+<h3 id="qa-012-robots-timeout-or-network-error">QA-012 Robots timeout or network error<a class="headerlink" href="#qa-012-robots-timeout-or-network-error" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode robots unreachable</li>
+<li>Type: failure</li>
+<li>Given the connection to robots.txt on example.pl fails with a network error</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call returns a skip result with reason robots_unavailable and 0 page requests are sent</li>
+</ul>
+<h3 id="qa-013-robots-body-over-512-kib">QA-013 Robots body over 512 KiB<a class="headerlink" href="#qa-013-robots-body-over-512-kib" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints robots cap</li>
+<li>Type: edge</li>
+<li>Given robots.txt returns 200 with a 513 KiB body</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call returns a skip result with reason robots_unavailable and 0 page requests are sent</li>
+</ul>
+<h3 id="qa-014-robots-body-at-the-cap">QA-014 Robots body at the cap<a class="headerlink" href="#qa-014-robots-body-at-the-cap" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints robots cap</li>
+<li>Type: edge</li>
+<li>Given robots.txt returns 200 with a 512 KiB valid body that allows all</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the page is returned</li>
+</ul>
+<h3 id="qa-015-robots-cached-per-host">QA-015 Robots cached per host<a class="headerlink" href="#qa-015-robots-cached-per-host" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case robots cache</li>
+<li>Type: functional</li>
+<li>Given example.pl robots.txt allows all and the same fetcher object is used</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a>, <a href="https://example.pl/b">https://example.pl/b</a>, and <a href="https://other.pl/a">https://other.pl/a</a></li>
+<li>Then robots.txt was requested 1 time for example.pl and 1 time for other.pl</li>
+</ul>
+<h3 id="qa-016-skip-result-is-a-return-value">QA-016 Skip result is a return value<a class="headerlink" href="#qa-016-skip-result-is-a-return-value" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode skip is not an exception</li>
+<li>Type: functional</li>
+<li>Given robots.txt disallows /private</li>
+<li>When the caller fetches <a href="https://example.pl/private">https://example.pl/private</a></li>
+<li>Then no exception is raised and the result carries a reason</li>
+</ul>
+<h3 id="qa-017-relative-redirect">QA-017 Relative redirect<a class="headerlink" href="#qa-017-relative-redirect" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case redirects</li>
+<li>Type: functional</li>
+<li>Given <a href="https://example.pl/old">https://example.pl/old</a> answers 301 with Location "/new" and /new serves a page</li>
+<li>When the caller fetches <a href="https://example.pl/old">https://example.pl/old</a></li>
+<li>Then the page from /new is returned</li>
+</ul>
+<h3 id="qa-018-cross-host-redirect-uses-own-robots-and-throttle">QA-018 Cross-host redirect uses own robots and throttle<a class="headerlink" href="#qa-018-cross-host-redirect-uses-own-robots-and-throttle" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case redirect to another host</li>
+<li>Type: edge</li>
+<li>Given <a href="https://a.pl/x">https://a.pl/x</a> redirects to <a href="https://b.pl/y">https://b.pl/y</a>, and b.pl robots.txt disallows /y</li>
+<li>When the caller fetches <a href="https://a.pl/x">https://a.pl/x</a></li>
+<li>Then b.pl robots.txt is requested, no request for /y is sent, and the call returns a skip result or is refused</li>
+</ul>
+<h3 id="qa-019-cross-host-redirect-throttle">QA-019 Cross-host redirect throttle<a class="headerlink" href="#qa-019-cross-host-redirect-throttle" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case redirect to another host, per-host rate</li>
+<li>Type: edge</li>
+<li>Given WEB_MIN_INTERVAL is 2.0 s, b.pl was fetched 0.5 s ago on the fake clock, and a.pl redirects to b.pl/y</li>
+<li>When the caller fetches <a href="https://a.pl/x">https://a.pl/x</a></li>
+<li>Then the request to b.pl/y waits until 2.0 s after the earlier b.pl request</li>
+</ul>
+<h3 id="qa-020-redirect-to-http-is-refused">QA-020 Redirect to http is refused<a class="headerlink" href="#qa-020-redirect-to-http-is-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case redirects, Decision http hop</li>
+<li>Type: security</li>
+<li>Given <a href="https://example.pl/a">https://example.pl/a</a> answers 302 with Location <a href="http://example.pl/b">http://example.pl/b</a></li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call raises the rejection error and no request goes to <a href="http://example.pl/b">http://example.pl/b</a></li>
+</ul>
+<h3 id="qa-021-three-redirects-allowed">QA-021 Three redirects allowed<a class="headerlink" href="#qa-021-three-redirects-allowed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case max 3 redirects</li>
+<li>Type: edge</li>
+<li>Given /r1 redirects to /r2, /r2 to /r3, /r3 to /final, and /final serves a page</li>
+<li>When the caller fetches <a href="https://example.pl/r1">https://example.pl/r1</a></li>
+<li>Then the page from /final is returned</li>
+</ul>
+<h3 id="qa-022-fourth-redirect-refused">QA-022 Fourth redirect refused<a class="headerlink" href="#qa-022-fourth-redirect-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case max 3 redirects</li>
+<li>Type: failure</li>
+<li>Given /r1 to /r2 to /r3 to /r4 to /final, 4 redirects in all</li>
+<li>When the caller fetches <a href="https://example.pl/r1">https://example.pl/r1</a></li>
+<li>Then the call is refused and /final is never requested</li>
+</ul>
+<h3 id="qa-023-redirect-loop">QA-023 Redirect loop<a class="headerlink" href="#qa-023-redirect-loop" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case max 3 redirects, negative</li>
+<li>Type: failure</li>
+<li>Given /a redirects to /b and /b redirects to /a</li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call is refused after at most 3 redirects</li>
+</ul>
+<h3 id="qa-024-redirect-to-an-internal-host">QA-024 Redirect to an internal host<a class="headerlink" href="#qa-024-redirect-to-an-internal-host" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints internal addresses</li>
+<li>Type: security</li>
+<li>Given <a href="https://example.pl/a">https://example.pl/a</a> redirects to <a href="https://127.0.0.1/admin">https://127.0.0.1/admin</a></li>
+<li>When the caller fetches <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>Then the call is refused and no request goes to 127.0.0.1</li>
+</ul>
+<h3 id="qa-025-pdf-content-type-skipped">QA-025 PDF content type skipped<a class="headerlink" href="#qa-025-pdf-content-type-skipped" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case content type</li>
+<li>Type: edge</li>
+<li>Given <a href="https://example.pl/f.pdf">https://example.pl/f.pdf</a> returns 200 with content type application/pdf</li>
+<li>When the caller fetches it</li>
+<li>Then the call returns a skip result with reason unsupported_content_type</li>
+</ul>
+<h3 id="qa-026-image-content-type-skipped">QA-026 Image content type skipped<a class="headerlink" href="#qa-026-image-content-type-skipped" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case content type</li>
+<li>Type: edge</li>
+<li>Given <a href="https://example.pl/i.png">https://example.pl/i.png</a> returns 200 with content type image/png</li>
+<li>When the caller fetches it</li>
+<li>Then the call returns a skip result with reason unsupported_content_type</li>
+</ul>
+<h3 id="qa-027-body-over-the-size-cap">QA-027 Body over the size cap<a class="headerlink" href="#qa-027-body-over-the-size-cap" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case size cap</li>
+<li>Type: failure</li>
+<li>Given FETCH_MAX_BYTES is 1048576 and a page body is 1048577 bytes</li>
+<li>When the caller fetches it</li>
+<li>Then the call raises ResponseTooLargeError</li>
+</ul>
+<h3 id="qa-028-body-at-the-size-cap">QA-028 Body at the size cap<a class="headerlink" href="#qa-028-body-at-the-size-cap" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case size cap</li>
+<li>Type: edge</li>
+<li>Given FETCH_MAX_BYTES is 1048576 and a page body is exactly 1048576 bytes of valid HTML</li>
+<li>When the caller fetches it</li>
+<li>Then the page is returned</li>
+</ul>
+<h3 id="qa-029-page-404">QA-029 Page 404<a class="headerlink" href="#qa-029-page-404" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode page 404</li>
+<li>Type: failure</li>
+<li>Given the page returns 404 and robots allows</li>
+<li>When the caller fetches it</li>
+<li>Then the call raises DocumentNotFoundError</li>
+</ul>
+<h3 id="qa-030-page-503">QA-030 Page 503<a class="headerlink" href="#qa-030-page-503" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode 5xx</li>
+<li>Type: failure</li>
+<li>Given the page returns 503</li>
+<li>When the caller fetches it</li>
+<li>Then the call raises FetchTransportError with status 503</li>
+</ul>
+<h3 id="qa-031-page-transport-error">QA-031 Page transport error<a class="headerlink" href="#qa-031-page-transport-error" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode transport error</li>
+<li>Type: failure</li>
+<li>Given the connection to the page is reset</li>
+<li>When the caller fetches it</li>
+<li>Then the call raises FetchTransportError</li>
+</ul>
+<h3 id="qa-032-total-deadline">QA-032 Total deadline<a class="headerlink" href="#qa-032-total-deadline" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode deadline</li>
+<li>Type: performance</li>
+<li>Given FETCH_TOTAL_TIMEOUT is 5 s and the server sends 1 byte every 2 s</li>
+<li>When the caller fetches the page</li>
+<li>Then the call ends with an error within 5 s plus a small margin</li>
+</ul>
+<h3 id="qa-033-deadline-caps-a-throttle-wait">QA-033 Deadline caps a throttle wait<a class="headerlink" href="#qa-033-deadline-caps-a-throttle-wait" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode deadline, T1</li>
+<li>Type: edge</li>
+<li>Given FETCH_TOTAL_TIMEOUT is 1 s, WEB_MIN_INTERVAL is 30 s, and the host was fetched just now</li>
+<li>When the caller fetches the same host again</li>
+<li>Then the call does not sleep past 1 s</li>
+</ul>
+<h3 id="qa-034-no-body-in-errors">QA-034 No body in errors<a class="headerlink" href="#qa-034-no-body-in-errors" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode no body in errors</li>
+<li>Type: security</li>
+<li>Given a 500 reply with body "SECRET-BODY-123"</li>
+<li>When the caller fetches it and the error is raised</li>
+<li>Then the error text and the logs do not contain "SECRET-BODY-123"</li>
+</ul>
+<h3 id="qa-035-no-body-in-logs-on-success">QA-035 No body in logs on success<a class="headerlink" href="#qa-035-no-body-in-logs-on-success" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode no body logged</li>
+<li>Type: security</li>
+<li>Given a 200 page with the text "SECRET-BODY-456"</li>
+<li>When the caller fetches it</li>
+<li>Then the logs do not contain "SECRET-BODY-456"</li>
+</ul>
+<h3 id="qa-036-http-url-refused">QA-036 Http URL refused<a class="headerlink" href="#qa-036-http-url-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints https only</li>
+<li>Type: security</li>
+<li>Given the URL <a href="http://example.pl/a">http://example.pl/a</a></li>
+<li>When the caller fetches it</li>
+<li>Then the call raises the rejection error and no request is sent</li>
+</ul>
+<h3 id="qa-037-internal-host-refused">QA-037 Internal host refused<a class="headerlink" href="#qa-037-internal-host-refused" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Technical Constraints internal addresses</li>
+<li>Type: security</li>
+<li>Given the URL <a href="https://localhost/a">https://localhost/a</a></li>
+<li>When the caller fetches it</li>
+<li>Then the call is refused and no request is sent</li>
+</ul>
+<h3 id="qa-038-empty-url">QA-038 Empty URL<a class="headerlink" href="#qa-038-empty-url" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: negative, bad input</li>
+<li>Type: failure</li>
+<li>Given the URL ""</li>
+<li>When the caller fetches it</li>
+<li>Then the call is refused with an error and no request is sent</li>
+</ul>
+<h3 id="qa-039-repeated-fetch-of-the-same-url">QA-039 Repeated fetch of the same URL<a class="headerlink" href="#qa-039-repeated-fetch-of-the-same-url" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: negative, repeated action, robots cache</li>
+<li>Type: edge</li>
+<li>Given a fetched page <a href="https://example.pl/a">https://example.pl/a</a></li>
+<li>When the caller fetches the same URL a 2<sup>nd</sup> time</li>
+<li>Then a page is returned again and robots.txt was requested 1 time</li>
+</ul>
+<h3 id="qa-040-1-mib-page-parse-time">QA-040 1 MiB page parse time<a class="headerlink" href="#qa-040-1-mib-page-parse-time" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 200 ms</li>
+<li>Type: performance</li>
+<li>Given a 1 MiB HTML fixture page</li>
+<li>When the extractor parses it on the CI runner</li>
+<li>Then parsing takes under 200 ms</li>
+</ul>
+<h3 id="qa-041-no-new-dependency">QA-041 No new dependency<a class="headerlink" href="#qa-041-no-new-dependency" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 0 dependencies</li>
+<li>Type: functional</li>
+<li>Given the change is complete</li>
+<li>When the dependency list in pyproject.toml is compared with main</li>
+<li>Then the diff adds 0 runtime dependencies</li>
+</ul>
+<h3 id="qa-042-demo-output-unchanged">QA-042 Demo output unchanged<a class="headerlink" href="#qa-042-demo-output-unchanged" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: T1 refactor</li>
+<li>Type: functional</li>
+<li>Given the demo fetch of a fixture page containing nav and footer text</li>
+<li>When the demo path parses it</li>
+<li>Then the output is byte-identical to the output before the change and still holds the nav text</li>
+</ul>
+<h3 id="qa-043-coverage-and-mutation-gates">QA-043 Coverage and mutation gates<a class="headerlink" href="#qa-043-coverage-and-mutation-gates" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric gates</li>
+<li>Type: functional</li>
+<li>Given the new module and its tests</li>
+<li>When the CONTRIBUTING.md coverage and mutation gates run</li>
+<li>Then both gates pass</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

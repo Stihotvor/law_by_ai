@@ -1,0 +1,2244 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/fetch-page-status/qa/cases/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>QA cases: fetch page status - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qa-cases-fetch-page-status" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              QA cases: fetch page status
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#qa-001-failure-reason-for-documentnotfounderror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-001 Failure reason for DocumentNotFoundError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-002-failure-reason-for-fetchtransporterror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-002 Failure reason for FetchTransportError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-003-failure-reason-for-redirectnotallowederror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-003 Failure reason for RedirectNotAllowedError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-004-failure-reason-for-responsetoolargeerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-004 Failure reason for ResponseTooLargeError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-005-failure-reason-for-payloaderror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-005 Failure reason for PayloadError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-006-failure-reason-for-sourceconfigerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-006 Failure reason for SourceConfigError
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-007-unknown-error-class" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-007 Unknown error class
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-008-failure-with-no-error-object" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-008 Failure with no error object
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-009-subclass-of-a-mapped-class" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-009 Subclass of a mapped class
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-010-no-raw-error-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-010 No raw error text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-011-skipped-document-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-011 Skipped document text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-012-saved-document-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-012 Saved document text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-013-invalid-text-stays" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-013 Invalid text stays
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-014-unsupported-text-stays" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-014 Unsupported text stays
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-015-saved-payload-with-missing-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-015 Saved payload with missing fields
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-016-unknown-result-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-016 Unknown result status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-017-source-url-shown-as-plain-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-017 Source URL shown as plain text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-018-wait-text-at-0-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-018 Wait text at 0 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-019-wait-text-at-299-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-019 Wait text at 29.9 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-020-wait-text-at-30-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-020 Wait text at 30 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-021-wait-text-at-1199-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-021 Wait text at 119.9 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-022-wait-text-at-120-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-022 Wait text at 120 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-023-wait-text-at-500-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-023 Wait text at 500 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-024-polling-interval-is-2-s-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-024 Polling interval is 2 s (manual)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-025-polling-stops-at-success-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-025 Polling stops at SUCCESS (manual)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-026-polling-stops-at-failure-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-026 Polling stops at FAILURE (manual)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-027-polling-stops-at-120-s-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-027 Polling stops at 120 s (manual)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-028-refresh-status-after-a-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-028 Refresh status after a stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-029-refresh-status-stays-visible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-029 Refresh status stays visible
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-030-new-submit-replaces-session-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-030 New submit replaces session data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-031-retry-queues-the-same-arguments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-031 Retry queues the same arguments
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-032-no-retry-on-pending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-032 No Retry on PENDING
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-033-no-retry-on-success" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-033 No Retry on SUCCESS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-034-no-retry-without-source-or-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-034 No Retry without source or id
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-035-user-role-cannot-retry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-035 User role cannot retry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-036-anonymous-visit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-036 Anonymous visit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-037-two-fast-retry-clicks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-037 Two fast Retry clicks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-038-queue-down-on-retry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-038 Queue down on Retry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-039-queue-down-on-form-submit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-039 Queue down on form submit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-040-empty-id-on-submit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-040 Empty id on submit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-041-backend-down-during-polling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-041 Backend down during polling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-042-backend-down-until-120-s" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-042 Backend down until 120 s
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-043-missing-start-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-043 Missing start time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-044-expired-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-044 Expired result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-045-revoked-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-045 Revoked task
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-046-other-non-final-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-046 Other non-final state
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-047-quality-gates-and-e2e" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-047 Quality gates and e2e
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="qa-cases-fetch-page-status">QA cases: fetch page status<a class="headerlink" href="#qa-cases-fetch-page-status" title="Permanent link">&para;</a></h1>
+<h3 id="qa-001-failure-reason-for-documentnotfounderror">QA-001 Failure reason for DocumentNotFoundError<a class="headerlink" href="#qa-001-failure-reason-for-documentnotfounderror" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1</li>
+<li>Type: functional</li>
+<li>Given an admin queued a fetch for source sejm, id DU/2020/1, and the task ended in FAILURE with error class DocumentNotFoundError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "The source has no such document."</li>
+</ul>
+<h3 id="qa-002-failure-reason-for-fetchtransporterror">QA-002 Failure reason for FetchTransportError<a class="headerlink" href="#qa-002-failure-reason-for-fetchtransporterror" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1</li>
+<li>Type: functional</li>
+<li>Given a task for source sejm, id DU/2020/1 ended in FAILURE with error class FetchTransportError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "The source is not reachable."</li>
+</ul>
+<h3 id="qa-003-failure-reason-for-redirectnotallowederror">QA-003 Failure reason for RedirectNotAllowedError<a class="headerlink" href="#qa-003-failure-reason-for-redirectnotallowederror" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1</li>
+<li>Type: functional</li>
+<li>Given a task for source sejm, id DU/2020/1 ended in FAILURE with error class RedirectNotAllowedError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "The source is not reachable."</li>
+</ul>
+<h3 id="qa-004-failure-reason-for-responsetoolargeerror">QA-004 Failure reason for ResponseTooLargeError<a class="headerlink" href="#qa-004-failure-reason-for-responsetoolargeerror" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1</li>
+<li>Type: functional</li>
+<li>Given a task for source sejm, id DU/2020/1 ended in FAILURE with error class ResponseTooLargeError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "The document is too large."</li>
+</ul>
+<h3 id="qa-005-failure-reason-for-payloaderror">QA-005 Failure reason for PayloadError<a class="headerlink" href="#qa-005-failure-reason-for-payloaderror" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1</li>
+<li>Type: functional</li>
+<li>Given a task for source sejm, id DU/2020/1 ended in FAILURE with error class PayloadError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "The source sent data we cannot read."</li>
+</ul>
+<h3 id="qa-006-failure-reason-for-sourceconfigerror">QA-006 Failure reason for SourceConfigError<a class="headerlink" href="#qa-006-failure-reason-for-sourceconfigerror" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1</li>
+<li>Type: functional</li>
+<li>Given a task for source sejm, id DU/2020/1 ended in FAILURE with error class SourceConfigError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "The source is not configured."</li>
+</ul>
+<h3 id="qa-007-unknown-error-class">QA-007 Unknown error class<a class="headerlink" href="#qa-007-unknown-error-class" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 1, Edge Cases, Failure Modes</li>
+<li>Type: edge</li>
+<li>Given a task for id DU/2020/1 ended in FAILURE with error class KeyError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "Fetch failed."</li>
+</ul>
+<h3 id="qa-008-failure-with-no-error-object">QA-008 Failure with no error object<a class="headerlink" href="#qa-008-failure-with-no-error-object" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a task ended in FAILURE and its stored result is empty</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "Fetch failed."</li>
+</ul>
+<h3 id="qa-009-subclass-of-a-mapped-class">QA-009 Subclass of a mapped class<a class="headerlink" href="#qa-009-subclass-of-a-mapped-class" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a task ended in FAILURE with an error class named FetchTransportErrorV2 that extends FetchTransportError</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows only "Fetch failed."</li>
+</ul>
+<h3 id="qa-010-no-raw-error-text">QA-010 No raw error text<a class="headerlink" href="#qa-010-no-raw-error-text" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 2, Failure Modes</li>
+<li>Type: security</li>
+<li>Given a task ended in FAILURE with a transport error whose message is <a href="http://internal-host.local:8080/x">http://internal-host.local:8080/x</a></li>
+<li>When the page shows the task status</li>
+<li>Then the page shows no part of "internal-host.local", no traceback and no error arguments</li>
+</ul>
+<h3 id="qa-011-skipped-document-text">QA-011 Skipped document text<a class="headerlink" href="#qa-011-skipped-document-text" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 3</li>
+<li>Type: functional</li>
+<li>Given a task for id DU/2020/1 returned status skipped</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows "An admin rejected this document before. It was not fetched again."</li>
+</ul>
+<h3 id="qa-012-saved-document-text">QA-012 Saved document text<a class="headerlink" href="#qa-012-saved-document-text" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 4</li>
+<li>Type: functional</li>
+<li>Given a task returned status saved, document id 42 and source URL <a href="https://example.org/doc/DU/2020/1">https://example.org/doc/DU/2020/1</a></li>
+<li>When the page shows the task status</li>
+<li>Then the page shows "Saved. Document id: 42. Source: <a href="https://example.org/doc/DU/2020/1">https://example.org/doc/DU/2020/1</a>." with no title</li>
+</ul>
+<h3 id="qa-013-invalid-text-stays">QA-013 Invalid text stays<a class="headerlink" href="#qa-013-invalid-text-stays" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 4</li>
+<li>Type: functional</li>
+<li>Given a task for id BAD returned status invalid</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows "Invalid document id for this source."</li>
+</ul>
+<h3 id="qa-014-unsupported-text-stays">QA-014 Unsupported text stays<a class="headerlink" href="#qa-014-unsupported-text-stays" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 4</li>
+<li>Type: functional</li>
+<li>Given a task returned status unsupported</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows "This source does not support fetch by id."</li>
+</ul>
+<h3 id="qa-015-saved-payload-with-missing-fields">QA-015 Saved payload with missing fields<a class="headerlink" href="#qa-015-saved-payload-with-missing-fields" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 4</li>
+<li>Type: edge</li>
+<li>Given a task returned status saved with no document id and no source URL</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows "Saved. Document id: (not given). Source: (not given)."</li>
+</ul>
+<h3 id="qa-016-unknown-result-status">QA-016 Unknown result status<a class="headerlink" href="#qa-016-unknown-result-status" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 4</li>
+<li>Type: edge</li>
+<li>Given a task returned status archived</li>
+<li>When the page shows the task status</li>
+<li>Then the page shows "Fetch finished." and not the status string</li>
+</ul>
+<h3 id="qa-017-source-url-shown-as-plain-text">QA-017 Source URL shown as plain text<a class="headerlink" href="#qa-017-source-url-shown-as-plain-text" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 4, Security</li>
+<li>Type: security</li>
+<li>Given a task returned status saved with source URL <a href="https://example.org/a_b_c">https://example.org/a_b_c</a>_<em>x</em></li>
+<li>When the page shows the result</li>
+<li>Then the URL appears unchanged, with no bold or italic formatting</li>
+</ul>
+<h3 id="qa-018-wait-text-at-0-s">QA-018 Wait text at 0 s<a class="headerlink" href="#qa-018-wait-text-at-0-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 5</li>
+<li>Type: functional</li>
+<li>Given a task is PENDING and 0 s passed since the admin queued it</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "Queued."</li>
+</ul>
+<h3 id="qa-019-wait-text-at-299-s">QA-019 Wait text at 29.9 s<a class="headerlink" href="#qa-019-wait-text-at-299-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 5, Success Metrics</li>
+<li>Type: edge</li>
+<li>Given a task is PENDING and 29.9 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "Queued."</li>
+</ul>
+<h3 id="qa-020-wait-text-at-30-s">QA-020 Wait text at 30 s<a class="headerlink" href="#qa-020-wait-text-at-30-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 5, Success Metrics</li>
+<li>Type: edge</li>
+<li>Given a task is PENDING and 30 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "Waiting for a worker. If this lasts, the task may have expired."</li>
+</ul>
+<h3 id="qa-021-wait-text-at-1199-s">QA-021 Wait text at 119.9 s<a class="headerlink" href="#qa-021-wait-text-at-1199-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 5, Success Metrics</li>
+<li>Type: edge</li>
+<li>Given a task is PENDING and 119.9 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "Waiting for a worker. If this lasts, the task may have expired."</li>
+</ul>
+<h3 id="qa-022-wait-text-at-120-s">QA-022 Wait text at 120 s<a class="headerlink" href="#qa-022-wait-text-at-120-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 5, Success Metrics</li>
+<li>Type: edge</li>
+<li>Given a task is PENDING and 120 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "No result yet. The task may have expired. Press Refresh status or fetch again."</li>
+</ul>
+<h3 id="qa-023-wait-text-at-500-s">QA-023 Wait text at 500 s<a class="headerlink" href="#qa-023-wait-text-at-500-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 5</li>
+<li>Type: edge</li>
+<li>Given a task is PENDING and 500 s passed since queue</li>
+<li>When the admin presses Refresh status</li>
+<li>Then the page shows "No result yet. The task may have expired. Press Refresh status or fetch again."</li>
+</ul>
+<h3 id="qa-024-polling-interval-is-2-s-manual">QA-024 Polling interval is 2 s (manual)<a class="headerlink" href="#qa-024-polling-interval-is-2-s-manual" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 6, Success Metrics</li>
+<li>Type: performance</li>
+<li>Given a real worker runs and a fetch of id DU/2020/1 is queued</li>
+<li>When the admin watches the page for 10 s</li>
+<li>Then the status refreshes about every 2 s with no click (5 refreshes, plus or minus 1)</li>
+</ul>
+<h3 id="qa-025-polling-stops-at-success-manual">QA-025 Polling stops at SUCCESS (manual)<a class="headerlink" href="#qa-025-polling-stops-at-success-manual" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 6, Success Metrics</li>
+<li>Type: performance</li>
+<li>Given a real worker finishes a fetch with SUCCESS</li>
+<li>When the admin watches the page for 10 s after SUCCESS shows</li>
+<li>Then no further refresh happens (0 refreshes)</li>
+</ul>
+<h3 id="qa-026-polling-stops-at-failure-manual">QA-026 Polling stops at FAILURE (manual)<a class="headerlink" href="#qa-026-polling-stops-at-failure-manual" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 6, Decision open risk</li>
+<li>Type: performance</li>
+<li>Given a real worker ends a fetch with FAILURE</li>
+<li>When the admin watches the page for 10 s after the reason shows</li>
+<li>Then no further refresh happens (0 refreshes), and if the timer keeps running the team reports it before merge</li>
+</ul>
+<h3 id="qa-027-polling-stops-at-120-s-manual">QA-027 Polling stops at 120 s (manual)<a class="headerlink" href="#qa-027-polling-stops-at-120-s-manual" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 6, Success Metrics</li>
+<li>Type: performance</li>
+<li>Given no worker runs and a fetch is queued</li>
+<li>When the admin watches the page for 130 s</li>
+<li>Then the expired text shows at 120 s and 0 refreshes happen after 120 s</li>
+</ul>
+<h3 id="qa-028-refresh-status-after-a-stop">QA-028 Refresh status after a stop<a class="headerlink" href="#qa-028-refresh-status-after-a-stop" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 7</li>
+<li>Type: functional</li>
+<li>Given polling stopped at 120 s and a worker then finished the task with SUCCESS</li>
+<li>When the admin clicks Refresh status</li>
+<li>Then the page shows the saved text once</li>
+</ul>
+<h3 id="qa-029-refresh-status-stays-visible">QA-029 Refresh status stays visible<a class="headerlink" href="#qa-029-refresh-status-stays-visible" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 7</li>
+<li>Type: functional</li>
+<li>Given a task id is stored</li>
+<li>When the admin opens the Fetch page</li>
+<li>Then the Refresh status button shows</li>
+</ul>
+<h3 id="qa-030-new-submit-replaces-session-data">QA-030 New submit replaces session data<a class="headerlink" href="#qa-030-new-submit-replaces-session-data" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 8</li>
+<li>Type: functional</li>
+<li>Given the page holds a task for source sejm, id DU/2020/1 that ended in FAILURE</li>
+<li>When the admin submits source sejm, id DU/2021/5 and the new task fails</li>
+<li>Then the page tracks only the new task, and Retry queues source sejm with id DU/2021/5</li>
+</ul>
+<h3 id="qa-031-retry-queues-the-same-arguments">QA-031 Retry queues the same arguments<a class="headerlink" href="#qa-031-retry-queues-the-same-arguments" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 9</li>
+<li>Type: functional</li>
+<li>Given a task for source sejm, id DU/2020/1 ended in FAILURE</li>
+<li>When the admin clicks Retry</li>
+<li>Then exactly one new task is queued for source sejm and id DU/2020/1 with no tenant, and the page shows "Queued."</li>
+</ul>
+<h3 id="qa-032-no-retry-on-pending">QA-032 No Retry on PENDING<a class="headerlink" href="#qa-032-no-retry-on-pending" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 9</li>
+<li>Type: functional</li>
+<li>Given a task is PENDING</li>
+<li>When the page shows the status</li>
+<li>Then no Retry button shows</li>
+</ul>
+<h3 id="qa-033-no-retry-on-success">QA-033 No Retry on SUCCESS<a class="headerlink" href="#qa-033-no-retry-on-success" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 9</li>
+<li>Type: functional</li>
+<li>Given a task ended in SUCCESS</li>
+<li>When the page shows the status</li>
+<li>Then no Retry button shows</li>
+</ul>
+<h3 id="qa-034-no-retry-without-source-or-id">QA-034 No Retry without source or id<a class="headerlink" href="#qa-034-no-retry-without-source-or-id" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 9, Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a FAILURE task id is stored with no source and no id (from before a deploy)</li>
+<li>When the page shows the status</li>
+<li>Then the page shows the failure reason and no Retry button</li>
+</ul>
+<h3 id="qa-035-user-role-cannot-retry">QA-035 User role cannot retry<a class="headerlink" href="#qa-035-user-role-cannot-retry" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 10</li>
+<li>Type: security</li>
+<li>Given a user with role user holds a retry flag preset in the session and a stored FAILURE task</li>
+<li>When the user opens the Fetch page</li>
+<li>Then no task is queued</li>
+</ul>
+<h3 id="qa-036-anonymous-visit">QA-036 Anonymous visit<a class="headerlink" href="#qa-036-anonymous-visit" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 10</li>
+<li>Type: security</li>
+<li>Given no user is signed in</li>
+<li>When a visitor opens the Fetch page</li>
+<li>Then the page shows no fetch form and no status, and queues nothing</li>
+</ul>
+<h3 id="qa-037-two-fast-retry-clicks">QA-037 Two fast Retry clicks<a class="headerlink" href="#qa-037-two-fast-retry-clicks" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a task ended in FAILURE</li>
+<li>When the admin clicks Retry twice in under 1 s</li>
+<li>Then only one new task is queued, and no Retry button shows while it is PENDING</li>
+</ul>
+<h3 id="qa-038-queue-down-on-retry">QA-038 Queue down on Retry<a class="headerlink" href="#qa-038-queue-down-on-retry" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Modes</li>
+<li>Type: failure</li>
+<li>Given the queue is down and a task ended in FAILURE</li>
+<li>When the admin clicks Retry</li>
+<li>Then the page shows only the queue outage error, not the failure reason, and the old task id stays</li>
+</ul>
+<h3 id="qa-039-queue-down-on-form-submit">QA-039 Queue down on form submit<a class="headerlink" href="#qa-039-queue-down-on-form-submit" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Modes</li>
+<li>Type: failure</li>
+<li>Given the queue is down and an old task is stored</li>
+<li>When the admin submits source sejm, id DU/2022/9</li>
+<li>Then the page shows only the queue outage error, and Refresh status still shows the old task</li>
+</ul>
+<h3 id="qa-040-empty-id-on-submit">QA-040 Empty id on submit<a class="headerlink" href="#qa-040-empty-id-on-submit" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 8</li>
+<li>Type: failure</li>
+<li>Given the form is open</li>
+<li>When the admin submits an empty id</li>
+<li>Then no task is queued</li>
+</ul>
+<h3 id="qa-041-backend-down-during-polling">QA-041 Backend down during polling<a class="headerlink" href="#qa-041-backend-down-during-polling" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: failure</li>
+<li>Given the result backend is unreachable and 10 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "Task status is not available. Try again later." and no other error</li>
+</ul>
+<h3 id="qa-042-backend-down-until-120-s">QA-042 Backend down until 120 s<a class="headerlink" href="#qa-042-backend-down-until-120-s" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases, Rule 6</li>
+<li>Type: failure</li>
+<li>Given the result backend is unreachable and 120 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then polling stops</li>
+</ul>
+<h3 id="qa-043-missing-start-time">QA-043 Missing start time<a class="headerlink" href="#qa-043-missing-start-time" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a PENDING task id is stored with no start time</li>
+<li>When the page shows the status</li>
+<li>Then the page shows "Queued." and treats the elapsed time as 0 s</li>
+</ul>
+<h3 id="qa-044-expired-result">QA-044 Expired result<a class="headerlink" href="#qa-044-expired-result" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a task finished 2 days ago and its result expired, and 130 s passed since queue</li>
+<li>When the admin clicks Refresh status</li>
+<li>Then the page shows "No result yet. The task may have expired. Press Refresh status or fetch again."</li>
+</ul>
+<h3 id="qa-045-revoked-task">QA-045 Revoked task<a class="headerlink" href="#qa-045-revoked-task" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Cases</li>
+<li>Type: edge</li>
+<li>Given a task is in state REVOKED</li>
+<li>When the page shows the status</li>
+<li>Then the page shows only "Fetch failed." and no Retry button</li>
+</ul>
+<h3 id="qa-046-other-non-final-state">QA-046 Other non-final state<a class="headerlink" href="#qa-046-other-non-final-state" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 6</li>
+<li>Type: edge</li>
+<li>Given a task is in state STARTED and 60 s passed since queue</li>
+<li>When the page shows the status</li>
+<li>Then the page shows the state line only and polling goes on</li>
+</ul>
+<h3 id="qa-047-quality-gates-and-e2e">QA-047 Quality gates and e2e<a class="headerlink" href="#qa-047-quality-gates-and-e2e" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Rule 12</li>
+<li>Type: functional</li>
+<li>Given the change is complete</li>
+<li>When the gates run</li>
+<li>Then ruff check, ruff format --check, pyright, pytest and scripts/e2e.sh pass with no relaxed threshold</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

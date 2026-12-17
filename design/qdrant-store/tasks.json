@@ -1,0 +1,64 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Shared helpers: validate_tenant_id, require_https_for_key, Qdrant settings",
+      "size": "M",
+      "depends_on": [],
+      "done_when": ".venv/bin/pytest tests/unit passes (including the new tests/unit/test_tenant_validation.py and tests/unit/test_net.py), and ruff check, ruff format --check and pyright report no error",
+      "files": [
+        "src/core/security/tenant.py",
+        "src/agents/fetch/document_fetcher.py",
+        "src/core/net.py",
+        "src/core/llm/config.py",
+        "src/config/settings.py",
+        "tests/unit/test_tenant_validation.py",
+        "tests/unit/test_net.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T2",
+      "title": "QdrantStore adapter with unit tests (contract, filter builder, error mapping)",
+      "size": "M",
+      "depends_on": [
+        "T1"
+      ],
+      "done_when": ".venv/bin/pytest tests/unit/test_qdrant_store.py passes (validation, tenant filter own+shared, no-tenant shared only, PrincipalRequiredError on write, caller payload with tenant or chunk_id rejected, exact-structure asserts on _filter and _resolve_read_tenant, error messages hold no key or URL), and ruff check, ruff format --check, pyright pass Unit tests cover: a point with no facet keys is accepted; a present facet key with an empty or non-str value raises ValueError.",
+      "files": [
+        "pyproject.toml",
+        "src/storage/qdrant.py",
+        "src/storage/README.md",
+        "tests/unit/test_qdrant_store.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T3",
+      "title": "Compose qdrant service, volume, depends_on and env keys",
+      "size": "S",
+      "depends_on": [],
+      "done_when": "docker compose -f docker/docker-compose.yml config exits 0 and lists service qdrant with mem_limit 384m, no published port, and QDRANT_URL on app, celery-worker and test",
+      "files": [
+        "docker/docker-compose.yml",
+        "docker/.env.example"
+      ],
+      "agent": "py-coder"
+    },
+    {
+      "id": "T4",
+      "title": "Qdrant integration and tenant leak tests in Docker test profile",
+      "size": "M",
+      "depends_on": [
+        "T2",
+        "T3"
+      ],
+      "done_when": "docker compose --profile test -f docker/docker-compose.yml run --rm test passes tests/integration/test_qdrant_store.py: five acceptance scenarios, leak test (tenant A search and count return 0 points of tenant B, with and without facets, and with no tenant), size mismatch error, PrincipalRequiredError write; then full gate passes (ruff, ruff format --check, pyright, pytest, coverage and mutation gates per CONTRIBUTING.md)",
+      "files": [
+        "tests/integration/test_qdrant_store.py",
+        "docs/architecture.md"
+      ],
+      "agent": "python-lead"
+    }
+  ]
+}

@@ -1,0 +1,1680 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/users-reset-password/decision/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Decision: reset password on the Users page - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#decision-reset-password-on-the-users-page" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Decision: reset password on the Users page
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals-and-non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals and Non-Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#technical-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Technical Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#page-design" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Page design
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives Considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detailed-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detailed Implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="decision-reset-password-on-the-users-page">Decision: reset password on the Users page<a class="headerlink" href="#decision-reset-password-on-the-users-page" title="Permanent link">&para;</a></h1>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>Add <code>reset_password</code> to the admin Users page. It has a service method, a port method, a store method, one audit row and ended sessions. It needs no migration and no new setting. Revision <code>845ec83746a4</code> already allows the audit name <code>reset_password</code> and makes the session trigger watch <code>password_hash</code>. This is the last PR of the users-page-actions work, so the PR closes the issue.</p>
+<p>Recommended option: A, the admin types the password (see the brief). The owner already chose it. The alternatives stay in the brief.</p>
+<h2 id="goals-and-non-goals">Goals and Non-Goals<a class="headerlink" href="#goals-and-non-goals" title="Permanent link">&para;</a></h2>
+<p>Goals:
+- Every row of another user (active or inactive, admin or user) shows "Reset password". The own row shows "you".
+- A click opens a confirm form with one "New password" field. Confirm calls the service. Cancel changes nothing.
+- A reset writes one <code>reset_password</code> audit row with the actor id and ends the sessions of the target.
+- The backend refuses: own row, broken password rule, over the limit, foreign or missing id, non-admin caller, no tenant.
+- No password and no hash in a log, a message, the audit row or the session state.</p>
+<p>Non-goals: a change-own-password flow, a generated password, a reset link, a forced change at next login, a repeat field, new settings, a migration, changes to create, deactivate, activate and set role.</p>
+<h2 id="technical-plan">Technical Plan<a class="headerlink" href="#technical-plan" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+    P[users.py: Reset password, then confirm form] --&gt; SV[UserService.reset_password]
+    SV --&gt;|1 actor 2 own row 3 rule 4 throttle| TH[(Redis user:reset:actor)]
+    SV --&gt;|5 hash| RP[(UserRepository.reset_password)]
+    RP --&gt; ST[user_store.py: one transaction]
+    ST --&gt; U[(users.password_hash)]
+    ST --&gt; AU[(admin_action_audit: reset_password)]
+    U --&gt;|trigger on password_hash| SVER[session_version + 1]</code></pre>
+<ol>
+<li>No migration. Verified in <code>migrations/versions/845ec83746a4_audit_actions_and_role_session_bump.py</code>: the CHECK lists six names with <code>reset_password</code>, and the trigger is <code>BEFORE UPDATE OF is_active, password_hash, role</code> with a <code>WHEN ... IS DISTINCT FROM</code> guard. The integration test <code>test_app_role_may_update_password_hash</code> proves that <code>lawbyai_app</code> may update <code>password_hash</code>. If that test fails with SQLSTATE 42501, STOP and ask the owner for a grant migration. Do not add a migration alone.</li>
+<li>Rules (<code>src/core/users/rules.py</code>): add <code>password_problems(password: str) -&gt; list[str]</code>. It returns <code>[PASSWORD_RULE]</code> or an empty list. <code>create_input_problems</code> calls it, so create and reset share one rule. The create output does not change. "Fixed reasons" in this record means the list that <code>password_problems</code> returns, which is <code>[PASSWORD_RULE]</code>.</li>
+<li>Errors (<code>src/core/users/errors.py</code>): add <code>SelfPasswordResetError</code> ("Raised when an admin tries to reset their own password").</li>
+<li>Ports (<code>src/core/users/ports.py</code>):</li>
+<li><code>UserRepository.reset_password(user_id: str, password_hash: str, *, actor_id: str) -&gt; bool</code>. Docstring check order: <code>PrincipalRequiredError</code> with no tenant (before any SQL), <code>UserNotFoundError</code> for a missing or foreign id, <code>SelfPasswordResetError</code> when <code>user_id == actor_id</code>, <code>PrincipalRequiredError</code> when the actor is not an active admin. <code>True</code> when the hash changed. The target may be inactive or an admin. The audit row holds no secret.</li>
+<li><code>ResetRateLimiter</code>: a Protocol with the same <code>hit(actor_id: str) -&gt; bool</code> shape as <code>CreateRateLimiter</code>, documented for reset attempts. <code>ActorThrottle</code> fits both.</li>
+<li>Service (<code>src/core/users/service.py</code>):</li>
+<li>The constructor becomes <code>UserService(repo: UserRepository, limiter: CreateRateLimiter, reset_limiter: ResetRateLimiter)</code>. All three are required, with no default, so a caller cannot forget the reset throttle.</li>
+<li><code>reset_password(user_id: str, password: str) -&gt; None</code> inside <code>_RefusalLog("reset_password")</code>, in this order (intended):<ol>
+<li><code>_actor()</code>: tenant and active admin, else <code>PrincipalRequiredError</code>.</li>
+<li>Own row: <code>user_id == actor["id"]</code> raises <code>SelfPasswordResetError</code>.</li>
+<li><code>password_problems(password)</code>: a problem raises <code>UserCreateRefusedError("; ".join(problems))</code>, so the message is the <code>PASSWORD_RULE</code> text. The throttle does not count it.</li>
+<li><code>reset_limiter.hit(actor["id"])</code>: <code>False</code> raises <code>UserCreateThrottledError("too many password resets, try again later")</code>. A <code>RedisError</code> propagates (fail closed).</li>
+<li><code>hash_password(password)</code>, then <code>repo.reset_password(user_id, password_hash, actor_id=actor["id"])</code>.</li>
+</ol>
+</li>
+<li>Add <code>SelfPasswordResetError</code> to <code>_REFUSALS</code>. After the block, <code>_audit(actor["id"], user_id, "reset_password", changed=changed)</code>. The audit log line has no role key and no secret.</li>
+<li>Store (<code>src/plugins/relational_db/user_store.py</code>):</li>
+<li><code>UserStoreMixin.reset_password(self: _StoreHost, user_id: str, password_hash: str, *, actor_id: str) -&gt; bool</code>, in one <code>with Session(self._engine) as session, session.begin():</code> block, in this order (intended):<ol>
+<li><code>tenant = _require_tenant()</code> before any SQL, then <code>self._ensure_initialized()</code>.</li>
+<li><code>_read_target_role(session, user_id, tenant) -&gt; str</code>: <code>UserNotFoundError</code> for a missing or foreign id. RLS hides the foreign row. The role value is not used.</li>
+<li>Own row: <code>user_id == actor_id</code> raises <code>SelfPasswordResetError</code> (repeated here for a caller that skips the service).</li>
+<li><code>_lock_actor_and_target(session, user_id, actor_id, tenant) -&gt; None</code> (existing): actor and target <code>FOR UPDATE</code> in one statement ordered by id. It raises <code>PrincipalRequiredError</code> when the actor is not an active admin. Reason: a reset does not change the admin set, so it needs no ordered admin pass. When the target is an admin, both locked rows are admins and the id order matches the admin pass of deactivate and set role.</li>
+<li><code>changed = _set_password_hash(session, user_id, tenant, password_hash)</code>.</li>
+<li>When <code>changed</code>: <code>_record_action(session, tenant=tenant, actor_id=actor_id, action="reset_password", target_id=user_id) -&gt; None</code> (existing).</li>
+<li>Return <code>changed</code>.</li>
+</ol>
+</li>
+<li>New helper <code>_set_password_hash(session: Session, user_id: str, tenant: str, password_hash: str) -&gt; bool</code>, shaped like <code>_set_active</code>: <code>update(User).where(User.id == user_id, User.tenant_id == tenant, User.password_hash != password_hash).values(password_hash=password_hash).returning(User.id).execution_options(synchronize_session=False)</code>. It returns <code>True</code> when one row came back. <code>password_hash</code> is NOT NULL, so <code>!=</code> is enough. No <code>is_active</code> filter, so an inactive target is allowed.</li>
+<li>No new error mapping. The last-admin trigger does not watch <code>password_hash</code>.</li>
+<li>Accepted risk, the same as in PR 1: deactivate and set role on a plain target lock the actor <code>FOR SHARE</code> and then the target in two steps. A reset that runs at the same time on the same target by the same admin (two tabs) can meet them in the other order. PostgreSQL then aborts one with SQLSTATE 40P01. It is not mapped. The page shows the database error text and nothing is half written. Two resets on one target cannot deadlock, because each takes both rows in one ordered statement.</li>
+<li>Page (<code>src/ui/views/users.py</code>), see the next section.</li>
+<li>Exports (<code>src/core/users/__init__.py</code>): <code>SelfPasswordResetError</code>, <code>ResetRateLimiter</code>, <code>password_problems</code>.</li>
+</ol>
+<h2 id="page-design">Page design<a class="headerlink" href="#page-design" title="Permanent link">&para;</a></h2>
+<p>Constants:
+- <code>RESET_KEY_PREFIX = "user:reset:"</code>. <code>_service()</code> builds a second <code>ActorThrottle(get_redis(), s.user_create_max, s.user_create_window_seconds, RESET_KEY_PREFIX)</code> and passes it as <code>reset_limiter</code>. The limit values are the create values (design gate decision).
+- <code>RESET_CRED_KEY = "users_reset_cred"</code>: the session key of the "New password" field. One key is enough, because only one pending action exists at a time.
+- <code>CLEAR_RESET_CRED_KEY = "users_clear_reset_cred"</code>: the clear flag.
+- <code>PENDING_KEY</code> (existing, value <code>users_pending_action</code>) holds <code>("reset_password", user_id, "")</code>. It never holds the password.</p>
+<p>Row layout (<code>_COLUMNS</code> and <code>_WIDTHS</code> get a 7<sup>th</sup> entry together, because <code>zip(strict=True)</code> raises otherwise):</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>0 Email</th>
+<th>1 Name</th>
+<th>2 Role</th>
+<th>3 Status</th>
+<th>4</th>
+<th>5</th>
+<th>6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Own row (always active)</td>
+<td>email</td>
+<td>name</td>
+<td>role</td>
+<td>active</td>
+<td>text "you"</td>
+<td>empty</td>
+<td>empty</td>
+</tr>
+<tr>
+<td>Active row of another user</td>
+<td>email</td>
+<td>name</td>
+<td>role</td>
+<td>active</td>
+<td>Deactivate</td>
+<td>Make admin or Make user</td>
+<td>Reset password</td>
+</tr>
+<tr>
+<td>Inactive row of another user</td>
+<td>email</td>
+<td>name</td>
+<td>role</td>
+<td>inactive</td>
+<td>Activate</td>
+<td>empty</td>
+<td>Reset password</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>_row</code> is restructured. Today it returns right after the Activate button, before the pending panel. The new order: own row check first ("you", then return). Then the buttons of the row state (Activate for an inactive row, Deactivate and the role button for an active row), then "Reset password" in column 6 for both states, then the pending panel for both states. So the panel renders under inactive rows too.</li>
+<li>Button key: <code>reset_password_&lt;id&gt;</code>. A click calls the existing <code>_ask(action: str, user_id: str, new_role: str) -&gt; None</code> as <code>_ask("reset_password", user_id, "")</code>.</li>
+<li>Column widths start at <code>(3, 2, 1, 1, 2, 2, 2)</code>. They are tuned in the e2e step. The verification is the existing 768 px label check, extended to the "Reset password" button. Do not shorten a label without the owner.</li>
+</ul>
+<p>Reset panel:
+- <code>_confirm_panel</code> sends a <code>reset_password</code> action to a new <code>_reset_panel(user: Mapping[str, Any], user_id: str) -&gt; None</code>. <code>user</code> is the same row mapping that <code>_row</code> gets. Deactivate and set role keep the two-button panel.
+- Text "Set a new password for <email>." with <code>st.text</code>.
+- <code>with st.form(f"reset_password_form_{user_id}", clear_on_submit=True):</code> holds <code>password = st.text_input("New password", type="password", key=RESET_CRED_KEY, help=_PASSWORD_HELP)</code> and two submit buttons: <code>st.form_submit_button("Confirm", key=f"confirm_reset_password_{user_id}")</code> and <code>st.form_submit_button("Cancel", key=f"cancel_reset_password_{user_id}")</code>. Confirm reads the typed value from the return value <code>password</code> of <code>st.text_input</code> in the same run.
+- The label "New password" keeps the exact-match label "Password" of the create form unique for the browser tests.
+- On Confirm or Cancel, the panel first sets <code>st.session_state[CLEAR_RESET_CRED_KEY] = True</code>.
+- Cancel: pop <code>PENDING_KEY</code>, then <code>st.rerun()</code>.
+- Confirm: run <code>password_problems(password)</code> first. On a problem, call <code>_reject(problems, "reset")</code>. The pending action stays, so the form opens again with an empty field. No service call and no throttle count. Else pop <code>PENDING_KEY</code>. When the pop finds nothing (another rerun dropped it), call <code>st.rerun()</code> and call no service. Else call <code>_run(lambda: _service().reset_password(user_id, password), _RESET_DONE, label="reset", messages=_RESET_MESSAGES)</code>.</p>
+<p>Clear flag:
+- <code>_reset_form_state()</code> runs at the top of <code>_create_form</code>, before any widget of the page. It gets one more step: when <code>st.session_state.pop(CLEAR_RESET_CRED_KEY, False)</code> is true, set <code>st.session_state[RESET_CRED_KEY] = ""</code>. This is the same pattern as <code>CLEAR_CRED_KEY</code>. Streamlit does not allow a change of a widget key after the widget renders in the same run, so the flag acts on the next run.
+- <code>clear_on_submit=True</code> clears the browser field. The clear flag clears the server-side session state. Both are needed.</p>
+<p>Helpers that change:
+- <code>_run(action: Callable[[], object], success: str, *, clears_form: bool = False, label: str = "create", messages: Mapping[type[Exception], str] | None = None) -&gt; None</code>. It passes <code>label</code> and <code>messages</code> to <code>_message</code>. Existing callers do not change (create, deactivate, activate, set role use the defaults).
+- <code>_message(exc: Exception, label: str = "create", messages: Mapping[type[Exception], str] | None = None) -&gt; str</code>. Order:
+  1. <code>RedisError</code> first (with <code>isinstance</code>, so subclasses match): log at ERROR "user <label> throttle unavailable: <class name>" ("user reset throttle unavailable: ..." for a reset, unchanged "user create throttle unavailable: ..." for create). Then return <code>messages.get(RedisError, _LIMIT_DOWN)</code> (<code>_LIMIT_DOWN</code> when <code>messages</code> is <code>None</code>).
+  2. The per-action map <code>messages</code>, with <code>isinstance</code>.
+  3. <code>_MESSAGES</code>, with <code>isinstance</code>.
+  4. The database error text, with the existing ERROR log of the class name.
+- <code>_reject(problems: list[str], label: str) -&gt; None</code>. Its INFO line becomes "user <label> refused by page check: N problems". The only existing caller is <code>_create_form</code>, which passes "create", so its line does not change.
+- <code>_drop_stale_pending</code>: keep a <code>reset_password</code> action when the target exists and is not the own row, active or inactive. The rules for deactivate and set role do not change. A stale action is popped with no rerun and no message, as today. The table then renders without the panel.</p>
+<p>Texts:
+- <code>_RESET_DONE</code>: "Password reset. The user must log in again with the new password."
+- <code>_RESET_MESSAGES</code>:
+  - <code>UserCreateRefusedError</code>: "The new password does not meet the rules."
+  - <code>UserCreateThrottledError</code>: "Too many password resets in a short time. Try again later."
+  - <code>RedisError</code>: "Password reset unavailable. Try again later."
+- Add to <code>_MESSAGES</code>: <code>SelfPasswordResetError</code>: "You cannot reset your own password here." <code>UserNotFoundError</code>, <code>PrincipalRequiredError</code> and the database error keep their shared texts.</p>
+<h2 id="alternatives-considered">Alternatives Considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">&para;</a></h2>
+<ul>
+<li>B. A password made by the system and shown once. It shows a secret on the page and the owner chose a typed password. Not chosen.</li>
+<li>C. A reset link by email. It needs mail delivery, a token table and a migration. Not chosen.</li>
+<li>D. A temporary password with a forced change. It needs a migration and the change-own-password flow. Not chosen.</li>
+<li>Throttle on the create prefix. The owner asked for an own prefix. Not chosen.</li>
+<li>New settings <code>USER_RESET_MAX</code> and <code>USER_RESET_WINDOW_SECONDS</code>. More scope and more code. The design gate chose the create values. Not chosen.</li>
+<li>Throttle before the password rule, as in create. A typo would use quota for no work. Not chosen.</li>
+<li>Own row only in the store. The service would count the throttle and run bcrypt before the refusal. Not chosen.</li>
+<li>Separate locks (<code>_lock_actor</code> then <code>_lock_target</code>). Two admins who reset each other could deadlock. Not chosen.</li>
+<li>A bare password field with <code>clear_on_submit</code> only. The server-side session state keeps the value. Not chosen.</li>
+<li>Subclasses of the create errors for the reset texts. The page would then depend on the dict order for a subclass. Not chosen: the per-action text map is simpler.</li>
+</ul>
+<h2 id="detailed-implementation">Detailed Implementation<a class="headerlink" href="#detailed-implementation" title="Permanent link">&para;</a></h2>
+<p>Source files:
+- <code>src/core/users/rules.py</code>: <code>password_problems</code>, used by <code>create_input_problems</code>. Reason: one password rule for create and reset.
+- <code>src/core/users/errors.py</code>: <code>SelfPasswordResetError</code>. Reason: a fixed refusal for the own row, as for deactivate and set role.
+- <code>src/core/users/ports.py</code>: <code>UserRepository.reset_password</code> and <code>ResetRateLimiter</code>. Reason: the service depends on ports only.
+- <code>src/core/users/service.py</code>: the required <code>reset_limiter</code>, <code>reset_password</code> and the refusal entry. Reason: the check order, the hash and the audit log belong in the service.
+- <code>src/core/users/__init__.py</code>: three exports. Reason: the page and the tests import from the package.
+- <code>src/plugins/relational_db/user_store.py</code>: <code>reset_password</code> and <code>_set_password_hash</code>. Reason: one transaction for the update and the audit row.
+- <code>src/ui/views/users.py</code>: the page design above. Reason: the button, the confirm form, the clear flag, the texts and the stale-action rule.
+- Not changed: <code>src/config/settings.py</code> and <code>docker/.env.example</code> (no new setting).</p>
+<p>Callers of <code>UserService(</code> (from a grep of <code>src/</code> and <code>tests/</code>, 8 calls in 6 files). The service commit (commit 2) updates every one, so each commit passes the Docker suite:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Calls</th>
+<th>Line</th>
+<th>Reset limiter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/ui/views/users.py</code></td>
+<td>1</td>
+<td>77 (<code>_service()</code>)</td>
+<td>second <code>ActorThrottle</code> with <code>RESET_KEY_PREFIX</code></td>
+</tr>
+<tr>
+<td><code>tests/unit/core/users/conftest.py</code></td>
+<td>1</td>
+<td>32</td>
+<td>separate <code>FakeLimiter()</code>, also exposed as its own fixture, so the reset tests read its <code>hits</code> and set <code>allow</code></td>
+</tr>
+<tr>
+<td><code>tests/unit/core/users/test_service.py</code></td>
+<td>1</td>
+<td>92</td>
+<td>separate <code>FakeLimiter()</code>; for the order check, <code>FakeLimiter(log=repo.calls)</code></td>
+</tr>
+<tr>
+<td><code>tests/integration/test_user_role_login.py</code></td>
+<td>1</td>
+<td>50</td>
+<td><code>FakeLimiter()</code></td>
+</tr>
+<tr>
+<td><code>tests/integration/test_user_service.py</code></td>
+<td>3</td>
+<td>94, 101, 342</td>
+<td><code>FakeLimiter()</code> at each</td>
+</tr>
+<tr>
+<td><code>tests/integration/test_user_store_activate.py</code></td>
+<td>1</td>
+<td>144</td>
+<td><code>FakeLimiter()</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The <code>_OpenLimiter</code> helpers in the integration files stay as they are and keep the create argument. The reset argument uses the one shared fake, <code>FakeLimiter</code> in <code>tests/fakes/users.py</code> (<code>allow</code> is <code>True</code> by default), so no file adds a second open limiter class. The integration files import it as <code>from fakes.users import FakeLimiter</code>, the same way that the unit tests import it. If that import fails in the integration run, pass a second <code>_OpenLimiter()</code> instead. The reset-limit test in <code>tests/integration/test_user_service.py</code> is the only integration test that passes a real <code>ActorThrottle</code> with <code>user:reset:</code>.</li>
+<li><code>tests/unit/ui/test_users_page.py</code> does not construct <code>UserService</code>. Its <code>FakeService.__call__(repo, limiter)</code> is patched in for the class. It gets a third parameter <code>reset_limiter: object</code>, appended to a new list field <code>reset_limiters</code>, in the same commit, because the page then calls the class with three arguments.</li>
+</ul>
+<p>Classes that implement <code>UserRepository</code> (commit 2 adds the port method, so pyright checks every one):
+- <code>PostgreSQLStore</code> gets <code>reset_password</code> in commit 1.
+- <code>FakeRepo</code> in <code>tests/fakes/users.py</code> gets <code>reset_password</code> in commit 2.
+- <code>_DeactivatesActorBeforeWrite</code> in <code>tests/integration/test_user_service.py</code> (lines 302 to 333) wraps the store and is passed to <code>UserService</code> at line 342. Commit 2 adds a pass-through <code>reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -&gt; bool</code> that returns <code>self._store.reset_password(user_id, password_hash, actor_id=actor_id)</code>.
+- Run <code>grep -rn "def deactivate_user" tests src</code> in commit 2 and add the same pass-through or fake method to every other class that it finds.</p>
+<p>Test files and cases:
+- <code>tests/fakes/users.py</code>:
+  - <code>FakeRepo.reset_password(user_id, password_hash, *, actor_id) -&gt; bool</code> with a <code>reset_result: bool | Exception</code> switch, recorded in <code>calls</code> and, on success, in <code>writes</code>.
+  - <code>FakeLimiter</code> is unchanged. Its API: <code>hits: list[str]</code>, <code>allow: bool | Exception</code>, and an optional <code>log: Calls</code> argument that appends <code>("hit", {"actor_id": ...})</code>. The service tests pass <code>FakeLimiter(log=repo.calls)</code>, so the hits and the repository calls land in one list in call order.
+- <code>tests/unit/core/users/test_rules.py</code>: <code>password_problems</code> at the boundaries (<code>MIN_PASSWORD_CHARS - 1</code>, <code>MIN_PASSWORD_CHARS</code>, <code>MAX_PASSWORD_BYTES</code> bytes, one byte more with a multi-byte character). <code>create_input_problems</code> output stays the same.
+- <code>tests/unit/core/users/test_service.py</code>:
+  - Order: the own row runs no <code>hit</code>, no hash and no store call. A broken rule runs no <code>hit</code> and no store call. A refused <code>hit</code> runs no store call. A <code>RedisError</code> from <code>hit</code> propagates and runs no store call.
+  - Only the reset limiter is hit on a reset. The create limiter is hit only on a create.
+  - The store gets a bcrypt hash that <code>check_password</code> accepts for the password, never the plain password.
+  - A reset of another admin calls the store with the actor id and returns no value.
+  - No tenant and a non-admin principal give <code>PrincipalRequiredError</code>. Store errors (not found, own row) propagate.
+  - <code>test_reset_logs_no_secret</code>: <code>caplog.set_level(logging.DEBUG)</code> for all loggers. Run every path (success, own row, rule, throttle, Redis error, not found). For each record, neither the password nor the hash that the fake store got appears in <code>record.getMessage()</code> or in any value of <code>record.__dict__</code> (the <code>extra</code> fields). A refusal logs the class name at WARNING. The audit line has <code>action=reset_password</code> and <code>changed</code>.
+- <code>tests/unit/plugins/test_postgres_reset_password_port.py</code> (new, modeled on <code>test_postgres_deactivate_port.py</code> with its scripted fake session):
+  - Check order, in the order the store checks: no tenant (no SQL), not found, own row, actor refused by the lock.
+  - Lock shape: one <code>FOR UPDATE</code> statement over the actor and the target, ordered by id. The update has the <code>password_hash</code> distinct condition and no <code>is_active</code> condition.
+  - An audit insert that fails rolls the transaction back and the error propagates. No commit runs.
+  - A <code>False</code> update writes no audit row.
+- <code>tests/unit/ui/test_users_page.py</code>:
+  - Commit 2: <code>FakeService.__call__</code> takes <code>reset_limiter</code>. <code>test_service_gets_two_throttles</code> checks the two prefixes (<code>user:create:</code> and <code>user:reset:</code>) and that both throttles get the create limit values. This test lives in commit 2 only.
+  - Commit 3, row layout: the table above, for the own row, an active row and an inactive row.
+  - Commit 3, confirm form: a click opens it. <code>test_reset_form_opens_on_inactive_row</code> checks the form under an inactive row. Cancel calls nothing and drops the pending action. Confirm with a valid password calls <code>reset_password</code> once with the id from the pending action.
+  - Commit 3, session state: after a successful submit, a rule refusal, a throttle refusal and a not-found refusal, <code>RESET_CRED_KEY</code> equals "" and no value of <code>AppTest.session_state</code> equals the password.
+  - Commit 3, <code>test_rule_refusal_keeps_form_open</code> (unit, AppTest): a broken rule shows the fixed reasons, calls nothing (so no throttle count), and the next run still shows the "New password" field with the value "".
+  - Commit 3, messages: each error maps to its text (own row, throttle, rule refusal, Redis down, not found, admin required, unknown error). A <code>RedisError</code> subclass (<code>redis.exceptions.ConnectionError</code>) takes the <code>RedisError</code> branch first: the reset text on a reset, the create text on a create. The per-action map wins over <code>_MESSAGES</code> for the same class. The Redis log line names the action. No text holds the password or the hash.
+  - Commit 3, stale pending: a reset on an inactive target stays. A reset on a gone target or the own row is dropped. The existing deactivate and set role cases stay unchanged and still pass.
+  - Commit 3: existing tests that count columns or buttons per row change for the 7<sup>th</sup> column.
+- <code>tests/integration/test_user_store_reset_password.py</code> (new, next to <code>tests/integration/test_user_store_activate.py</code>):
+  - A reset on an active user, on an inactive user and on another admin returns <code>True</code>, writes one <code>reset_password</code> audit row with the actor id, and raises the session version by exactly one. The inactive target stays inactive. The admin target keeps the admin role.
+  - The same hash string twice returns <code>False</code> on the second call, with no audit row and no bump.
+  - Own row, missing id, actor not an active admin, no tenant.
+  - Tenant leak: an admin of tenant A sends the id of a tenant B user. The result is <code>UserNotFoundError</code>. The hash, the session version and the audit rows of tenant B do not change, and tenant A has no new audit row.
+  - Audit: the row holds tenant, actor, action and target only, and no column value equals the password or the hash.
+  - <code>test_app_role_may_update_password_hash</code>: the update runs as <code>lawbyai_app</code>. A failure with SQLSTATE 42501 means STOP and ask the owner.
+- <code>tests/integration/test_user_service.py</code> (service with the real store):
+  - A real <code>ActorThrottle</code> on the test Redis refuses the call above the create limit with the key prefix <code>user:reset:</code>, and leaves the <code>user:create:</code> key unchanged.
+  - <code>test_reset_then_login</code>: after a reset, <code>_login(email, old password)</code> fails and <code>_login(email, new password)</code> passes.
+  - <code>test_reset_ends_old_cookie</code>: <code>_login(email, SEED_PLAIN)</code> mints the cookie with the old session version in <code>FakeCookie.jar</code>. After the reset, <code>_reload()</code> reruns the page with that cookie and shows no "hello" line (the login check refuses the old session version).
+- <code>tests/e2e/test_users_page.py</code>: one case. The admin resets the password of a made user with Confirm, sees the success text, and the "New password" field is empty. Then the user logs in with the new password, and a login with the old password fails. The 768 px label check covers the "Reset password" button. <code>scripts/e2e.sh</code> does not change.</p>
+<p>Delivery: the PR closes the issue. Size M. Each commit builds and passes the fast tests, pyright and the whole Docker integration suite alone (<code>docker compose --profile test -f docker/docker-compose.yml run --rm test</code>, after <code>build test</code>). If Docker cannot run in the session, the CI <code>integration-test</code> job is the check.
+1. Store: <code>SelfPasswordResetError</code>, <code>password_problems</code> (with <code>tests/unit/core/users/test_rules.py</code>), <code>reset_password</code> and <code>_set_password_hash</code> in the store, the port conformance test and the store integration tests (tenant leak included). No port or service change yet, so no caller breaks.
+2. Service: the port method, <code>ResetRateLimiter</code>, the required third constructor argument, <code>reset_password</code> in the service, the second throttle in <code>_service()</code>, the 8 callers in the table, the third parameter of the page <code>FakeService</code>, every <code>UserRepository</code> class, the fakes, the service unit tests, <code>test_service_gets_two_throttles</code> and the service integration tests (throttle and login). The port method and the store method exist together, so pyright passes.
+3. Page: <code>_row</code> restructure, button, confirm form, clear flag, texts, stale-action rule, page unit tests and the browser test. Widths are tuned here.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

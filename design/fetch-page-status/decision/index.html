@@ -1,0 +1,1532 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/fetch-page-status/decision/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Decision: fetch page status, failure reason and Retry - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#decision-fetch-page-status-failure-reason-and-retry" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Decision: fetch page status, failure reason and Retry
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals-and-non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals and Non-Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#technical-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Technical Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#streamlit-check-installed-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Streamlit check (installed package)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accepted-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accepted Limit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives Considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detailed-implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detailed Implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="decision-fetch-page-status-failure-reason-and-retry">Decision: fetch page status, failure reason and Retry<a class="headerlink" href="#decision-fetch-page-status-failure-reason-and-retry" title="Permanent link">&para;</a></h1>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>The Fetch page refreshes the task status by itself, shows a fixed failure reason and a Retry button on FAILURE, and shows the saved document id on SUCCESS. The change is in the page and in one new pure module. The fetch task, the Celery settings and the error classes do not change.</p>
+<p>Recommended option: A in each group of the brief. That is a polling fragment with an app rerun at the stop, a map on the exact class name, a start time in the session state with a pure wait rule, and Retry by flag and app rerun. The alternatives stay in the brief.</p>
+<p>Issue drift: the issue facts are stale. The page queues with <code>app.send_task</code>, not <code>fetch_document.delay</code>, and the page tests are in <code>tests/unit/test_fetch_page.py</code>.</p>
+<p>Title (owner decision, option 1): SUCCESS shows the document id and the source URL. The title needs a task change, and the issue contract is page only. A follow-up issue adds <code>title</code> to the <code>saved</code> result. This task does not edit the issue text. The PR body carries this note.</p>
+<h2 id="goals-and-non-goals">Goals and Non-Goals<a class="headerlink" href="#goals-and-non-goals" title="Permanent link">&para;</a></h2>
+<p>Goals:
+- FAILURE shows one fixed reason (the six rows of the requirements) and a Retry button. No raw error text.
+- PENDING shows "Queued." under 30 s, the waiting text from 30 s, and the expired text at 120 s.
+- Polling every 2 s stops at a final state and at 120 s on every other path. "Refresh status" stays.
+- SUCCESS <code>saved</code> shows the document id and the source URL. <code>skipped</code> shows the rejected text.
+- Retry queues the same source and id in the page body after <code>require_admin()</code>.</p>
+<p>Non-goals: a failed-task list, a URL to id helper, a task change, a title on SUCCESS (follow-up issue), a Documents link, a tenant on the fetch task, dedupe, a browser test of a real fetch.</p>
+<h2 id="technical-plan">Technical Plan<a class="headerlink" href="#technical-plan" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TD
+    B[Page body: require_admin] --&gt; R{Retry flag?}
+    R --&gt;|yes: pop flag| Q[_queue: task id, source, id, start time, stop flag off]
+    R --&gt;|no| F[Form submit] --&gt; Q
+    Q --&gt;|queue failed, Retry or submit| ERR[st.error outage text, skip status this run]
+    B --&gt; W{Task id stored?}
+    W --&gt;|yes| FR[st.fragment run_every = 2, or None when stopped]
+    W --&gt;|yes| RF[Refresh status button, outside the fragment]
+    FR --&gt; EL[elapsed = now - start time]
+    EL --&gt; S[AsyncResult.state]
+    S --&gt;|outage| OT[st.error outage text]
+    S --&gt;|PENDING| WT[st.info wait_text elapsed]
+    S --&gt;|RETRY, RECEIVED, STARTED, other| NF[state line only]
+    S --&gt;|FAILURE| FT[st.error failure_text exc] --&gt; RB[Retry button if source and id stored: set flag, rerun app]
+    S --&gt;|REVOKED| RV[st.error Fetch failed., no Retry]
+    S --&gt;|SUCCESS| RT[result_text payload]
+    OT --&gt;|at 120 s| STOP[Set stop flag, rerun app once]
+    WT --&gt;|at 120 s| STOP
+    NF --&gt;|at 120 s| STOP
+    FT --&gt; STOP
+    RV --&gt; STOP
+    RT --&gt; STOP</code></pre>
+<ol>
+<li>Pure module <code>src/ui/components/fetch_status.py</code>. No Streamlit import, no Celery import, no clock.</li>
+<li>Constants: <code>POLL_SECONDS = 2</code>, <code>QUEUED_SECONDS = 30</code>, <code>EXPIRE_SECONDS = 120</code>. Each has a short comment that says why. None matches a DB column.</li>
+<li><code>failure_text(exc: object) -&gt; str</code>: looks up <code>type(exc).__name__</code> in a fixed dict of the six mapped names. A miss, or <code>None</code>, gives "Fetch failed." It never reads the message or the args.</li>
+<li><code>wait_text(elapsed: float) -&gt; tuple[str, bool]</code>: returns the PENDING text and <code>True</code> when polling must stop (elapsed at 120 s or more). Boundaries: under 30 s, 30 s to under 120 s, 120 s or more. The text at 120 s or more is "No result yet. The task may have expired. Press Refresh status or fetch again."</li>
+<li><code>result_text(payload: Mapping[str, object]) -&gt; tuple[str, bool]</code>: returns a plain text and <code>True</code> when the text is an error. It reads the payload with <code>.get</code> only. <code>invalid</code> gives "Invalid document id for this source." and <code>unsupported</code> gives "This source does not support fetch by id." (the current texts, moved from the page <code>_ERRORS</code>). <code>skipped</code> gives the rejected text. <code>saved</code> gives "Saved. Document id: <document_id>. Source: <source_url>." Any other status, or a missing one, gives the fixed text "Fetch finished.". A missing <code>document_id</code> or <code>source_url</code> gives the fixed placeholder "(not given)" in its place.</li>
+<li>Page <code>src/ui/views/fetch.py</code>.</li>
+<li>Session keys, all next to <code>TASK_KEY</code>: <code>SOURCE_KEY = "fetch_source"</code>, <code>EXTERNAL_ID_KEY = "fetch_external_id"</code>, <code>STARTED_KEY = "fetch_started_at"</code>, <code>STOPPED_KEY = "fetch_poll_stopped"</code>, <code>RETRY_KEY = "fetch_retry"</code>.</li>
+<li><code>_queue(source, external_id) -&gt; bool</code>: on success, stores the task id, the source, the id, <code>time.monotonic()</code> and <code>STOPPED_KEY = False</code>, and returns <code>True</code>. On a queue error, it shows the existing error with <code>st.error</code>, changes no key and returns <code>False</code>, as today.</li>
+<li>Page body order: <code>st.title</code>, <code>require_admin()</code>, <code>_retry_if_asked()</code>, <code>_submit_form()</code>, then the status fragment, then the "Refresh status" button.</li>
+<li><code>_retry_if_asked() -&gt; bool</code>: pops <code>RETRY_KEY</code>. When it was set and <code>SOURCE_KEY</code> and <code>EXTERNAL_ID_KEY</code> exist, it calls <code>_queue</code> with them. The pop comes first, so a failed queue does not loop. It returns <code>True</code> only when <code>_queue</code> returned <code>False</code>.</li>
+<li><code>_submit_form() -&gt; bool</code>: it returns <code>True</code> only when a submit called <code>_queue</code> and <code>_queue</code> returned <code>False</code>. No submit, and an empty id, return <code>False</code>.</li>
+<li>Queue failure on Retry or on a form submit, with an old task id stored: the page body shows only the outage text of <code>_queue</code> in <code>st.error</code> and skips the status fragment for this run. So the failure text of the old task is not shown as a second error. The old task id stays in <code>TASK_KEY</code>, and "Refresh status" shows its status again.</li>
+<li>Status: <code>st.fragment(run_every=None if stopped else POLL_SECONDS)(_show_status)(task_id)</code>. The interval is set on each full run from <code>STOPPED_KEY</code>.</li>
+<li>"Refresh status" is a button in the page body, outside the fragment, shown when a task id is stored. A click runs a full app rerun, so the app shell runs the session-version check.</li>
+<li><code>_show_status(task_id)</code>, in this order on every path:<ol>
+<li>Elapsed time: a missing <code>STARTED_KEY</code> stores <code>time.monotonic()</code> now (elapsed 0). Then elapsed is <code>time.monotonic()</code> minus <code>STARTED_KEY</code>.</li>
+<li>Read the state once. On a backend outage, show the task id line with <code>st.markdown</code> and "Task status is not available. Try again later." with <code>st.error</code>. No other error shows.</li>
+<li>Else show the task id and state line with <code>st.markdown</code>, then the text for the state:<ul>
+<li>PENDING: the <code>wait_text(elapsed)</code> text with <code>st.info</code>.</li>
+<li>FAILURE: <code>st.error(failure_text(result.result))</code>. Then, only when <code>SOURCE_KEY</code> and <code>EXTERNAL_ID_KEY</code> exist, <code>st.button("Retry")</code>. A click sets <code>RETRY_KEY = True</code> and calls <code>st.rerun(scope="app")</code>. The fragment never calls <code>_queue</code>. A task id from before a deploy has no source or id key, so no Retry button shows.</li>
+<li>REVOKED: "Fetch failed." with <code>st.error</code>. No Retry button.</li>
+<li>SUCCESS: only when <code>isinstance(result.result, dict)</code>, the <code>result_text</code> text with <code>st.error</code> when it is an error, else with <code>st.text</code> (plain text, so the source URL is never inside markdown).</li>
+<li>RETRY, RECEIVED, STARTED and any other non-final state: the state line only.</li>
+</ul>
+</li>
+<li>Stop rule: the path stops at a final state (<code>celery.states.READY_STATES</code>: SUCCESS, FAILURE, REVOKED). Every non-final path (outage, PENDING, RETRY, RECEIVED, STARTED, other) stops when elapsed is 120 s or more. On a stop, set <code>STOPPED_KEY = True</code> and, only if it was not set before, call <code>st.rerun(scope="app")</code> once. So the timer ends with exactly one extra full run.</li>
+</ol>
+</li>
+<li>No change to <code>src/tasks/</code>, <code>src/agents/fetch/</code>, <code>src/ui/app.py</code> or the settings.</li>
+</ol>
+<h2 id="streamlit-check-installed-package">Streamlit check (installed package)<a class="headerlink" href="#streamlit-check-installed-package" title="Permanent link">&para;</a></h2>
+<p>The installed and pinned version is 1.66.1 (<code>streamlit==1.66.1</code> in <code>pyproject.toml</code>, and the package metadata in <code>.venv</code>). Findings from <code>streamlit/runtime/fragment.py</code> and <code>streamlit/runtime/scriptrunner/script_runner.py</code>:
+- <code>st.fragment(run_every=X)(func)</code> built on each script run works. The decorator code runs on each call, and each call of the wrapper sends an auto-rerun message (interval and fragment id) when <code>run_every</code> is set.
+- The fragment id is a hash of the module, the function qualname and the delta path of the call site. It is not a line number. It stays the same across reruns while the page layout before the fragment does not change.
+- With <code>run_every=None</code>, the backend registers no timer.
+- Open risk: when a full run changes <code>run_every</code> from 2 to <code>None</code>, the backend sends no stop message for the old timer. A full run clears only the fragment storage. The backend sends a stop message only for nested fragments that a fragment run removes. So the stop of the old 2 s timer depends on the frontend, and this check did not read the frontend bundle. The T2 manual check must confirm that the timer stops (no fragment rerun after the stop). If the timer does not stop, T2 must report it before merge, because rule 6 then fails.</p>
+<h2 id="accepted-limit">Accepted Limit<a class="headerlink" href="#accepted-limit" title="Permanent link">&para;</a></h2>
+<p>A fragment rerun runs only <code>_show_status</code>, so it skips the app shell session-version check. This is true only while the fragment polls, which is 120 s at most. The fragment view is read-only. It shows only fixed texts, the task id and state, the document id and the source URL. Every action (Retry, Refresh status, Fetch) runs in a full app rerun with the session-version check.</p>
+<h2 id="alternatives-considered">Alternatives Considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Sleep and full rerun loop. It blocks the script thread and resets typed input. Not chosen.</li>
+<li>A third-party auto-refresh component. A new dependency for a built-in feature. Not chosen.</li>
+<li>A blocking <code>result.get(timeout=...)</code>. It freezes the UI, and a test forbids <code>get</code>. Not chosen.</li>
+<li><code>isinstance</code> on the real error classes. A rebuilt stand-in class never matches. Not chosen.</li>
+<li>A failure code returned by the task. It changes the task contract and hides FAILURE from a later failed-task store. Not chosen.</li>
+<li>An injected clock callable. More code, and a patch on the wrong module makes boundary tests flaky. Not chosen.</li>
+<li>Queue inside the fragment on Retry. A fragment rerun skips the app shell auth. Not chosen.</li>
+<li>Show the title by a store read on the page. It adds a DB call and a tenant question to a page-only task. Not chosen (owner chose option 1).</li>
+</ul>
+<h2 id="detailed-implementation">Detailed Implementation<a class="headerlink" href="#detailed-implementation" title="Permanent link">&para;</a></h2>
+<p>Source files:
+- <code>src/ui/components/fetch_status.py</code> (new): the three pure functions and the limit constants. Reason: the text rules are unit tested with no Streamlit, no Celery and no clock.
+- <code>src/ui/views/fetch.py</code>: the session keys, <code>_queue</code> update, <code>_retry_if_asked</code>, the <code>_submit_form</code> return value, the fragment wrap, <code>_show_status</code> with the stop rule and the Retry button, "Refresh status" in the page body, and the removal of <code>_ERRORS</code> and <code>_show_result</code> (moved to the pure module). Reason: the page only wires state, widgets and the pure rules.
+- <code>src/ui/components/README.md</code>: one line for the new module that says it is Streamlit-free. Reason: the package README lists each module.</p>
+<p>Test files and cases:
+- <code>tests/unit/ui/test_fetch_status.py</code> (new, plain pytest):
+  - <code>failure_text</code> for each mapped class, built from the real class in <code>agents.fetch.errors</code> (guards a rename), and for a stand-in class made with <code>type(name, (Exception,), {})</code> (the rebuilt shape).
+  - <code>failure_text</code> for an unmapped class, a subclass of <code>FetchTransportError</code> that is not in the map, <code>None</code> and a string. Each gives "Fetch failed."
+  - <code>failure_text</code> never returns the message: an exception with the text "<a href="http://internal-host/x">http://internal-host/x</a>" gives no text that holds it.
+  - <code>wait_text</code> at 0, 29.9, 30, 119.9, 120 and 500 s: the three texts and the stop flag.
+  - <code>result_text</code> for <code>saved</code>, <code>skipped</code>, <code>invalid</code>, <code>unsupported</code>, an unknown status, and a <code>saved</code> payload with no <code>document_id</code> and no <code>source_url</code> (placeholder "(not given)").
+- <code>tests/unit/test_fetch_page.py</code> (existing file, AppTest). See <code>specs/T2.md</code> for the test names, the session presets and the updates to existing tests.
+- No new browser test. The e2e stack (<code>scripts/e2e.sh</code>) starts the app and its dependencies, but no Celery worker, so a queued fetch never runs there. <code>scripts/e2e.sh</code> runs before done because the change touches <code>src/ui/</code>. A manual check of the real polling start and stop goes in the PR body and the QA cases (see <code>specs/T2.md</code>).</p>
+<p>Delivery: two commits. T1 adds the pure module with its unit tests. T2 wires the page with its AppTest tests. Each commit builds and passes its tests alone. Size S/M. The PR uses <code>Closes</code> for the issue.</p>
+<p>Follow-ups and notes:
+- Title on SUCCESS: a follow-up issue adds <code>title</code> to the <code>saved</code> result (task change). The PR body carries this note.
+- Tactical note kept from the issue: Retry queues with no tenant and saves a second row on a repeat. The strategic fixes (a tenant on the fetch task, dedupe on <code>source_url</code>) are separate issues.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

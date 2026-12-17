@@ -1,0 +1,6 @@
+{
+  "T1": {
+    "state": "done",
+    "note": "e2e 17 pass at 1280 and 768, unit 3792 pass, ruff and pyright clean"
+  }
+}
