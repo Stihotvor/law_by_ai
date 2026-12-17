@@ -10,6 +10,7 @@ Goals: R1 to R4 of requirements.md. Non-goals: no action menu, no new behavior.
 1. `src/ui/views/users.py`: call `st.set_page_config(layout="wide")` before the first element. Streamlit 1.66 accepts a second call after the one in `app.py` (checked with AppTest). Only this page changes.
 2. `src/ui/views/users.py`: change `_WIDTHS` so Role and Status fit "admin", "inactive" and the header, and each button column fits "Reset password" and "Deactivate". Start with (3, 2, 1, 1, 2, 2, 2) and measure.
 3. `tests/e2e/test_users_page.py`: check clipping for every header and every button, at 1280 px and 768 px.
+4. `src/ui/app.py` sets `layout="centered"` on every run so other pages reset after a visit to Users.
 
 ## Alternatives Considered
 See brief.md. Chosen: wide layout on the Users page only, with tuned weights. It gives up: one more page-level call, and a layout switch when the user moves between pages.

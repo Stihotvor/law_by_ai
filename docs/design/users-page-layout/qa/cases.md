@@ -160,7 +160,7 @@
 - Given an admin on the Users page in wide layout
 - When the admin opens the login page or another page
 - Then that page shows in the centered layout and the Users page does not change it
-- Resolved: app.py sets the default layout on every rerun, so leaving the page resets it. Checked in the e2e run.
+- Checked by the e2e navigation test: sidebar Users to Home returns to the centered layout (app.py sets layout="centered" on every run).
 
 ### QA-024 Non-admin access
 - Covers: R3 (RBAC unchanged), security

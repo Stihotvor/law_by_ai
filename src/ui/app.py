@@ -19,7 +19,7 @@ from ui.components.auth import (
 from ui.components.health_status import render_health_status
 from ui.components.no_access import HOME_PAGE_KEY, render_no_access
 
-st.set_page_config(page_title="Law by AI")
+st.set_page_config(page_title="Law by AI", layout="centered")
 
 
 def _home() -> None:
