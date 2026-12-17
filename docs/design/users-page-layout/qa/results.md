@@ -28,9 +28,9 @@ UNIT = /home/yevhend/claude-projects/law_by_ai/.claude/worktrees/gallant-swartz-
 | QA-020 | PASS | E2E:54,59 assert 0 clips for each header and button at 1280 px. A summed count is not computed, but any clip fails the test. |
 | QA-021 | NOT AUTOMATED | The gate (ruff, pyright, pytest) is a command run, not a test. Not re-run here. |
 | QA-022 | NOT AUTOMATED | It is a failure-mode scenario that needs a deliberately clipped build. |
-| QA-023 | NOT AUTOMATED | No test opens another page after the Users page. The case note says it was checked in the e2e run, but the test file has no such step. |
+| QA-023 | PASS | E2E:test_sidebar_navigation_resets_layout: Users is wide at 1280 px, the sidebar link to Home returns the centered layout. |
 | QA-024 | PASS | UNIT:191 (role "user" and no session): warning shown, service not called, no buttons or inputs. |
 
-Counts: PASS 8, PARTIAL 10, NOT AUTOMATED 6 (24 cases). FAIL 0.
+Counts: PASS 9, PARTIAL 10, NOT AUTOMATED 5 (24 cases). FAIL 0.
 Product bugs found: none.
 Note: QA-001 and QA-018 list the header Actions. The page has no header text for the action columns, so the e2e test checks Email, Name, Role and Status.
