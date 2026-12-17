@@ -5,7 +5,7 @@
 - Type: functional
 - Given the agent returns a refusal for the question "What is the best pizza in Warsaw?" with 2 closest sources "Closest one" and "Closest two"
 - When the user submits the question on the Ask page
-- Then the page shows "No reliable answer.", the line "No source matches this question. Try other words, or ask the office." and the not-legal-advice notice
+- Then the page shows "No reliable answer.", the line "A reliable answer is not available. Ask the relevant office." and the not-legal-advice notice
 
 ### QA-002 Live refusal shows no quote and no link
 - Covers: Success Metrics (live refusal), Edge Case off-topic question

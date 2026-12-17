@@ -8,7 +8,7 @@
 ## Technical Constraints
 - Change only `src/ui/views/ask.py` and `tests/unit/ui/test_ask_page.py`.
 - Keep `_REFUSAL = "No reliable answer."` and the history label "No reliable answer".
-- Add one line under the refusal text: `No source matches this question. Try other words, or ask the office.`
+- Add one line under the refusal text: `A reliable answer is not available. Ask the relevant office.`
 - Keep the not-legal-advice notice on a refusal: `st.info` live, `st.text` in history.
 - No change to `decide()`, `NoReliableAnswer`, the stored data or the schema. `closest_sources` is still stored for audit and evals.
 - Quality gate: ruff check, ruff format --check, pyright, pytest.

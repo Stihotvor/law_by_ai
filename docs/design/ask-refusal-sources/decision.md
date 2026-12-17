@@ -15,5 +15,5 @@ Goal: a refusal never looks like an answer. Non-goals: `decide()`, storage, sche
 See `brief.md`. B (label) and C (split) are rejected. A needs no schema change. A follow-up can add a labelled related block.
 
 ## Detailed Implementation
-- `src/ui/views/ask.py`: add `_REFUSAL_HINT = "No source matches this question. Try other words, or ask the office."`. Remove the citation loop in `_show_refusal`. In `_show_entry`, skip citations for `NoReliableAnswer` and show the hint. Reason: this is the only place that renders a refusal.
+- `src/ui/views/ask.py`: add `_REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."`. Remove the citation loop in `_show_refusal`. In `_show_entry`, skip citations for `NoReliableAnswer` and show the hint. Reason: this is the only place that renders a refusal.
 - `tests/unit/ui/test_ask_page.py`: update `test_refusal_shows_message_and_saves_one_row` and the history entry tests. Reason: they assert the old behaviour. Add an off-topic case with citations present to prove none render.

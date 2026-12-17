@@ -47,7 +47,7 @@ WIRING = "Procedures cannot be read now."
 NOT_SAVED = "History not saved."
 HISTORY_ERROR = "History cannot be read now."
 NO_HISTORY = "No answers yet."
-HINT = "No source matches this question. Try other words, or ask the office."
+HINT = "A reliable answer is not available. Ask the relevant office."
 SECRET = "secret-sql http://internal"  # noqa: S105
 
 
@@ -501,3 +501,69 @@ def test_no_raw_exception_text_on_screen_or_in_log(
     assert "http://internal" not in caplog.text
     assert question not in caplog.text
     assert caplog.text
+
+
+# --- QA cases for the refusal without sources -----------------------------------
+
+
+def test_qa_002_live_refusal_three_sources_no_quote_no_link(env: Env) -> None:
+    env.agent.result = _refusal("Q1", "Q2", "Q3")
+    at = _ask("What is the best pizza in Warsaw?")
+    texts = _texts(at)
+    assert not any(q in texts for q in ("Q1", "Q2", "Q3"))
+    assert all("[Source]" not in m.value and "http" not in m.value for m in at.markdown)
+
+
+def test_qa_004_live_refusal_zero_sources(env: Env) -> None:
+    env.agent.result = _refusal()
+    at = _ask("Hello?")
+    texts = _texts(at)
+    assert "No reliable answer." in texts
+    assert HINT in texts
+    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert all("[Source]" not in m.value for m in at.markdown)
+
+
+def test_qa_005_history_refusal_with_citation_hides_it(env: Env) -> None:
+    env.answers.entries = [_stored("Can I fly to Mars?", _refusal("Art. 5 text"))]
+    at = _page()
+    texts = _texts(at)
+    assert [e.label for e in at.expander] == ["2026-01-02 03:04 No reliable answer"]
+    assert "Can I fly to Mars?" in texts
+    assert HINT in texts
+    assert "Art. 5 text" not in texts
+    assert all("example.org" not in m.value for m in at.markdown)
+
+
+def test_qa_009_markup_in_refused_question_is_plain_text(env: Env) -> None:
+    question = "<b>bold</b> **x** [link](http://evil.example)"
+    env.agent.result = _refusal("c")
+    env.answers.entries = [_stored(question, _refusal("c"))]
+    at = _ask(question)
+    assert all("evil.example" not in m.value for m in at.markdown)
+    assert question in _texts(at)  # history entry shows it literally as text
+    assert all("evil.example" not in e.label for e in at.expander)
+
+
+def test_qa_010_repeated_refusal_submission(env: Env) -> None:
+    env.agent.result = _refusal("c1", "c2")
+    at = _ask("Off topic?")
+    at.text_area[0].input("Off topic?")
+    at.button[0].click()
+    at.run()
+    assert not at.exception
+    texts = _texts(at)
+    assert texts.count("No reliable answer.") == 1
+    assert texts.count(HINT) == 1
+    assert [i.value for i in at.info].count(NOT_LEGAL_ADVICE_NOTICE) == 1
+    assert _errors(at) == []
+    assert all("[Source]" not in m.value for m in at.markdown)
+    assert len(env.answers.saved) == 2
+
+
+def test_qa_012_history_refusal_and_answer_together(env: Env) -> None:
+    env.answers.entries = [_stored("R", _refusal("rq")), _stored("A", _answer())]
+    at = _page()
+    links = [m.value for m in at.markdown if "[Source]" in m.value]
+    assert len(links) == 1
+    assert "rq" not in _texts(at)

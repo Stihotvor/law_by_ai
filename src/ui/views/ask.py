@@ -41,7 +41,7 @@ _WIRING = "Procedures cannot be read now."
 _NOT_SAVED = "History not saved."
 _HISTORY_ERROR = "History cannot be read now."
 _REFUSAL = "No reliable answer."
-_REFUSAL_HINT = "No source matches this question. Try other words, or ask the office."
+_REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."
 _NO_HISTORY = "No answers yet."
 
 
