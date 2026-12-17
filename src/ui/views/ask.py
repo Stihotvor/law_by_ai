@@ -41,6 +41,7 @@ _WIRING = "Procedures cannot be read now."
 _NOT_SAVED = "History not saved."
 _HISTORY_ERROR = "History cannot be read now."
 _REFUSAL = "No reliable answer."
+_REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."
 _NO_HISTORY = "No answers yet."
 
 
@@ -81,10 +82,9 @@ def _show_checklist(result: Checklist) -> None:
         st.text("Verify with the office: " + step.verify_with_office)
 
 
-def _show_refusal(result: NoReliableAnswer) -> None:
+def _show_refusal() -> None:
     st.text(_REFUSAL)
-    for citation in result.closest_sources:
-        show_citation(citation)
+    st.text(_REFUSAL_HINT)
 
 
 def _show_result(result: Checklist | NoReliableAnswer) -> None:
@@ -92,7 +92,7 @@ def _show_result(result: Checklist | NoReliableAnswer) -> None:
         _show_checklist(result)
         st.info(result.notice)
     else:
-        _show_refusal(result)
+        _show_refusal()
         st.info(result.notice)
 
 
@@ -150,14 +150,15 @@ def _submit(answers: AnswerStore, user_id: str, question: str) -> None:
 def _show_entry(entry: StoredAnswer) -> None:
     result = entry.result
     kind = "No reliable answer" if isinstance(result, NoReliableAnswer) else "Answer"
-    citations = result.closest_sources if isinstance(result, NoReliableAnswer) else result.citations
     with st.expander(f"{entry.created_at:%Y-%m-%d %H:%M} {kind}"):
         st.text(entry.question)
         st.text(kind)
-        if not isinstance(result, NoReliableAnswer):
+        if isinstance(result, NoReliableAnswer):
+            st.text(_REFUSAL_HINT)
+        else:
             st.text(f"Confidence: {result.confidence:.2f}")
-        for citation in citations:
-            show_citation(citation)
+            for citation in result.citations:
+                show_citation(citation)
         st.text(result.notice)
 
 
