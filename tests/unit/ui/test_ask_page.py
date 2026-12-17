@@ -47,6 +47,7 @@ WIRING = "Procedures cannot be read now."
 NOT_SAVED = "History not saved."
 HISTORY_ERROR = "History cannot be read now."
 NO_HISTORY = "No answers yet."
+HINT = "No source matches this question. Try other words, or ask the office."
 SECRET = "secret-sql http://internal"  # noqa: S105
 
 
@@ -243,13 +244,15 @@ def test_answer_shows_checklist_confidence_source_and_notice(env: Env) -> None:
     assert (env.llms[0].entered, env.llms[0].exited) == (1, 1)
 
 
-def test_refusal_shows_message_and_saves_one_row(env: Env) -> None:
+def test_refusal_shows_message_hint_and_no_sources_and_saves_one_row(env: Env) -> None:
     env.agent.result = _refusal("Closest one", "Closest two")
     at = _ask("should I sue my employer")
     texts = _texts(at)
     assert "No reliable answer." in texts
-    assert "Closest one" in texts
-    assert "Closest two" in texts
+    assert HINT in texts
+    assert "Closest one" not in texts
+    assert "Closest two" not in texts
+    assert all("[Source]" not in m.value for m in at.markdown)
     assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
     assert env.answers.saved == [(USER_ID, "should I sue my employer", env.agent.result)]
 
@@ -318,22 +321,30 @@ def test_history_empty_shows_no_answers_yet(env: Env) -> None:
     assert _texts(at) == [NO_HISTORY]
 
 
-def test_history_entry_shows_time_kind_confidence_and_citations(env: Env) -> None:
-    env.answers.entries = [
-        _stored("Asked A", _answer(0.9)),
-        _stored("Asked B", _refusal("Refusal quote")),
-    ]
+def test_history_answer_entry_shows_time_kind_confidence_and_citations(env: Env) -> None:
+    env.answers.entries = [_stored("Asked A", _answer(0.9))]
     at = _page()
-    assert [e.label for e in at.expander] == [
-        "2026-01-02 03:04 Answer",
-        "2026-01-02 03:04 No reliable answer",
-    ]
+    assert [e.label for e in at.expander] == ["2026-01-02 03:04 Answer"]
     texts = _texts(at)
     assert "Confidence: 0.90" in texts
     assert "Quote one" in texts
-    assert "Refusal quote" in texts
     assert "Law A" in texts
-    assert sum(t.startswith("Confidence:") for t in texts) == 1
+    assert HINT not in texts
+
+
+def test_history_refusal_entry_shows_hint_and_no_sources(env: Env) -> None:
+    env.answers.entries = [_stored("Asked B", _refusal("Refusal quote"))]
+    at = _page()
+    assert [e.label for e in at.expander] == ["2026-01-02 03:04 No reliable answer"]
+    texts = _texts(at)
+    assert "Asked B" in texts
+    assert "No reliable answer" in texts
+    assert HINT in texts
+    assert NOT_LEGAL_ADVICE_NOTICE in texts
+    assert "Refusal quote" not in texts
+    assert "Law A" not in texts
+    assert all("[Source]" not in m.value for m in at.markdown)
+    assert not any(t.startswith("Confidence:") for t in texts)
 
 
 def test_history_entry_shows_its_stored_notice(env: Env) -> None:
