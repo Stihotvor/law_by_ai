@@ -19,3 +19,6 @@ See brief.md. Chosen: wide layout on the Users page only, with tuned weights. It
 - `src/ui/views/users.py`: weights only, no logic change.
 - `tests/e2e/test_users_page.py`: generalize `_check_label` to a list of labels, because the old check covered one button.
 - If 768 px still clips, shorten no label. Report it at G2 and let the user choose.
+
+## Result
+Measured with the e2e test: `_WIDTHS = (4, 3, 2, 2, 3, 3, 3)` shows every header and button label in full at 1280 px and at 768 px. The start value (3, 2, 1, 1, 2, 2, 2) was too small.
