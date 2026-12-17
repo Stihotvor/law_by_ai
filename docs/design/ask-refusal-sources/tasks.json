@@ -1,0 +1,3 @@
+{"tasks": [
+  {"id": "T1", "title": "Hide closest sources on a refusal in the Ask page, live and in history", "size": "S", "depends_on": [], "done_when": ".venv/bin/pytest tests/unit/ui/test_ask_page.py passes. Tests cover: a live refusal with 2 closest sources shows the refusal text, the hint line and the notice and shows no quote and no source link, a history refusal entry shows the label, hint and stored notice and no quote or link, and an answer and an answer history entry still show citations and confidence. ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' are clean.", "files": ["src/ui/views/ask.py", "tests/unit/ui/test_ask_page.py"], "agent": "py-coder"}
+]}
