@@ -16,4 +16,4 @@ Goal: all labels readable at 1280 px. Non-goal: a new action UI.
 4. One action menu per row (popover). Mechanism: one narrow column. Trade-off: more code, two clicks per action, new e2e flows. Fails the "write less code" rule for a layout bug.
 
 ## Key Decisions
-Alternative 1, with column weights tuned in `users.py`.
+Alternative 1 on the Users page only (G1 review), with column weights tuned in `users.py`.
