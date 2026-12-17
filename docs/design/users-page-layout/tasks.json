@@ -1,0 +1,13 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Wide layout, tuned column weights, e2e clip check for all labels",
+   "size": "S",
+   "depends_on": [],
+   "done_when": "scripts/e2e.sh passes the Users test with a clip check at 1280 px for headers Email, Name, Role, Status and buttons Deactivate, Activate, Make admin, Make user, Reset password; at 768 px the same check passes or the gap is listed in qa/results.md; ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' pass",
+   "files": ["src/ui/app.py", "src/ui/views/users.py", "tests/e2e/test_users_page.py"],
+   "agent": "py-coder"
+  }
+ ]
+}
