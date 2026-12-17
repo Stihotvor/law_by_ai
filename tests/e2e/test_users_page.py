@@ -1,23 +1,39 @@
 """Browser check of the Users page against the Docker stack."""
 
+import re
 from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
+from config.settings import Settings
 from core.security import tenant_context
 
 from .helpers import WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
+COOKIE = Settings().auth_cookie_name
+
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
 NARROW = {"width": 768, "height": 800}
-CLIPPED_JS = (
-    "el => { const t = el.querySelector('p') ?? el; return t.scrollWidth > t.clientWidth; }"
-)
+CLIPPED_JS = """el => {
+  const t = el.querySelector('p') ?? el;
+  if (t.scrollWidth > t.clientWidth) return true;
+  const walker = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    for (const m of n.textContent.matchAll(/\\S+/g)) {
+      const r = document.createRange();
+      r.setStart(n, m.index);
+      r.setEnd(n, m.index + m[0].length);
+      const tops = new Set([...r.getClientRects()].map(c => Math.round(c.top)));
+      if (tops.size > 1) return true;
+    }
+  }
+  return false;
+}"""
 REASON = "email must hold one @"
 WIDE = {"width": 1280, "height": 800}
 RESET_DONE = "Password reset. The user must log in again with the new password."
@@ -25,6 +41,7 @@ RESET_DONE = "Password reset. The user must log in again with the new password."
 
 def _open_users(page: Any, creds: Creds) -> None:
     login(page, *creds)
+    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/users")
     wait_idle(page, page.get_by_role("heading", name="Users", exact=True))
 
@@ -42,20 +59,40 @@ def _clipped(button: Any) -> bool:
     return bool(button.evaluate(CLIPPED_JS))
 
 
-def _check_label(page: Any, email: str) -> None:
-    button = _deactivate_button(_row(page, email))
-    button.wait_for(state="visible")
-    assert not _clipped(button)
+HEADERS = ("Email", "Name", "Role", "Status")
+
+
+def _check_labels(page: Any, emails: tuple[str, ...]) -> None:
+    """No header and no visible button of the given rows is clipped."""
+    header = page.locator('[data-testid="stHorizontalBlock"]').filter(has_text="Status").first
+    for title in HEADERS:
+        cell = header.locator("p").filter(has_text=re.compile(rf"^\s*{title}\s*$")).first
+        cell.wait_for(state="visible")
+        assert not _clipped(cell), title
+    for email in emails:
+        buttons = _row(page, email).get_by_role("button")
+        buttons.first.wait_for(state="visible")
+        for i in range(buttons.count()):
+            assert not _clipped(buttons.nth(i)), (email, i)
 
 
 def test_users_page_label_own_row_and_create_form(
-    page: Any, admin_credentials: Creds, make_user: MakeUser
+    page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
 ) -> None:
     other, _ = make_user("user")
+    other_admin, _ = make_user("admin")
+    inactive, _ = make_user("user")
+    with tenant_context(str(admin["tenant_id"])):
+        store.deactivate_user(
+            next(u["id"] for u in store.list_users() if u["email"] == inactive),
+            actor_id=admin["id"],
+        )
+    rows = (other, other_admin, inactive)
     _open_users(page, admin_credentials)
-    _check_label(page, other)
+    page.set_viewport_size(WIDE)
+    _check_labels(page, rows)
     page.set_viewport_size(NARROW)
-    _check_label(page, other)
+    _check_labels(page, rows)
 
     own = _row(page, admin_credentials[0])
     assert _deactivate_button(own).count() == 0
@@ -78,6 +115,20 @@ def test_users_page_label_own_row_and_create_form(
     wait_idle(page, page.get_by_text("User created."))
     for label in ("Email", "Name", "Password"):
         assert page.get_by_label(label, exact=True).input_value() == ""
+
+
+def _main_width(page: Any) -> float:
+    box = page.locator('[data-testid="stMainBlockContainer"]').bounding_box()
+    return float(box["width"])
+
+
+def test_sidebar_navigation_resets_layout(page: Any, admin_credentials: Creds) -> None:
+    page.set_viewport_size(WIDE)
+    _open_users(page, admin_credentials)
+    assert _main_width(page) > 900
+    page.get_by_role("link", name="Home", exact=True).click()
+    wait_idle(page, page.get_by_role("heading", name="Law by AI"))
+    assert _main_width(page) < 800
 
 
 def test_users_page_activate_and_role_change(
