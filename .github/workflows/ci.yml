@@ -129,9 +129,11 @@ jobs:
       - name: Bandit security scan
         run: uv run bandit -r src/ scripts/ -c pyproject.toml
       - name: pip-audit dependency vulnerabilities
-        # CVE-2026-137940 (pillow, GHSA-rr9w-vmjp-9cg9): affects all releases
-        # <= 13.0.0, no patched version exists yet. Ignored until pillow ships
-        # a fix; remove this flag and re-pin pillow once one is released.
+        # CVE-2026-137940 (pillow <= 13.0.0, transitive via captcha -> streamlit-authenticator):
+        # no patched release exists yet (upstream fix python-pillow/Pillow#10641 is merged but
+        # unreleased). It needs ImageMath divide/modulo on an untrusted mode-I TIFF, which this
+        # repo never does (pillow here only draws login CAPTCHA images). Remove this ignore once
+        # a pillow release fixes it.
         run: uv run pip-audit --ignore-vuln CVE-2026-137940
 
   # The whole Docker suite runs in parallel: one xdist worker and one database per worker.
