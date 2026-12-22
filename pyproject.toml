@@ -57,6 +57,12 @@ docs = [
     "mkdocs-material==9.8.0",
     "pymdown-extensions==12.3",
 ]
+# scripts/eval_ocr.py's synthetic corpus generator (issue #106). Streamlit and
+# streamlit-authenticator already pull Pillow in transitively; declared here so
+# the eval script has its own pin, independent of that.
+ocr-eval = [
+    "pillow==13.0.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
