@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from core.answers import MAX_CITATIONS, MAX_DOCUMENT_ID_LENGTH, MAX_QUOTE_LENGTH
+from core.answers import (
+    MAX_CITATIONS,
+    MAX_DOCUMENT_ID_LENGTH,
+    MAX_PROCEDURE_SLUG_LENGTH,
+    MAX_QUOTE_LENGTH,
+)
 from core.citations import Answer, ScoredHit, decide
 from core.procedures import (
     ImportResult,
@@ -17,6 +22,7 @@ from core.procedures import (
     ProcedureValidationError,
 )
 from core.procedures.models import (
+    MAX_SLUG_CHARS,
     MAX_STEP_KEY_CHARS,
     MAX_STEP_TEXT_CHARS,
     MAX_STEPS,
@@ -314,6 +320,16 @@ def test_import_accepts_64_key_chars_and_refuses_65() -> None:
     assert info.value.step_key == "a" * 65
 
 
+def test_import_accepts_128_slug_chars_and_refuses_129() -> None:
+    repo = FakeRepository()
+    _import(repo, _yaml(slug="a" * 128))
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, _yaml(slug="a" * 129))
+    assert info.value.reason == "slug is too long: over 128 characters"
+    assert info.value.step_key is None
+
+
 def test_refusal_stores_nothing() -> None:
     repo = FakeRepository()
     for text in (
@@ -340,6 +356,7 @@ def test_import_caps_equal_answer_caps() -> None:
     assert MAX_STEPS == MAX_CITATIONS
     assert MAX_STEP_TEXT_CHARS == MAX_QUOTE_LENGTH
     assert MAX_STEP_KEY_CHARS == MAX_DOCUMENT_ID_LENGTH
+    assert MAX_SLUG_CHARS == MAX_PROCEDURE_SLUG_LENGTH
 
 
 @pytest.mark.parametrize("path", SEEDS, ids=lambda path: path.name)

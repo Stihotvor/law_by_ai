@@ -13,6 +13,7 @@ from core.security import require_admin_principal
 from .errors import ProcedureValidationError
 from .models import (
     KEBAB_PATTERN,
+    MAX_SLUG_CHARS,
     MAX_STEP_KEY_CHARS,
     MAX_STEP_TEXT_CHARS,
     MAX_STEPS,
@@ -30,6 +31,10 @@ MAX_REVISIONS = 100
 
 def check_caps(procedure: Procedure, source: str) -> None:
     """Refuse a procedure that could not be saved as an answer. Reasons never hold step text."""
+    if len(procedure.slug) > MAX_SLUG_CHARS:
+        raise ProcedureValidationError(
+            source, None, f"slug is too long: over {MAX_SLUG_CHARS} characters"
+        )
     if len(procedure.steps) > MAX_STEPS:
         raise ProcedureValidationError(source, None, f"too many steps: over {MAX_STEPS}")
     for step in procedure.steps:
