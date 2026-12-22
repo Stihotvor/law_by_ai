@@ -20,7 +20,7 @@ from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
 from sqlalchemy import Engine, create_engine
 
-from core.answers import AnswerStoreError, StoredAnswer
+from core.answers import AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.security import PrincipalRequiredError, tenant_context
 from plugins.relational_db.answers import PostgresAnswerStore
@@ -153,6 +153,44 @@ def test_no_reliable_answer_round_trip(store: PostgresAnswerStore, world: World)
     assert got.result == refusal
 
 
+def test_save_get_list_round_trip_with_a_procedure(
+    store: PostgresAnswerStore, world: World
+) -> None:
+    tenant, (user,) = world.tenant()
+    procedure = ProcedureRef("pesel", 3)
+    with tenant_context(tenant):
+        saved = store.save(user, SECRET_QUESTION, _answer(), procedure=procedure)
+        got = store.get(saved.id, user)
+        listed = store.list_for_user(user)
+    assert saved.procedure == procedure
+    assert got is not None
+    assert got.procedure == procedure
+    assert [item.procedure for item in listed] == [procedure]
+
+
+def test_save_without_a_procedure_leaves_it_none(store: PostgresAnswerStore, world: World) -> None:
+    refusal = NoReliableAnswer(closest_sources=(_citation(0),), notice=NOTICE)
+    tenant, (user,) = world.tenant()
+    saved = _save(store, tenant, user, refusal)
+    assert saved.procedure is None
+    with tenant_context(tenant):
+        got = store.get(saved.id, user)
+    assert got is not None
+    assert got.procedure is None
+
+
+def test_a_procedure_with_a_refusal_raises_and_writes_nothing(
+    store: PostgresAnswerStore, world: World
+) -> None:
+    refusal = NoReliableAnswer(closest_sources=(_citation(0),), notice=NOTICE)
+    tenant, (user,) = world.tenant()
+    with tenant_context(tenant), pytest.raises(ValueError, match="procedure"):
+        store.save(user, SECRET_QUESTION, refusal, procedure=ProcedureRef("pesel", 3))
+    with tenant_context(tenant):
+        assert store.list_for_user(user) == []
+    assert world.count(tenant, "answer") == 0
+
+
 def test_list_is_newest_first_and_honors_limit(store: PostgresAnswerStore, world: World) -> None:
     tenant, (user,) = world.tenant()
     ids = [_save(store, tenant, user, _answer(1)).id for _ in range(3)]
@@ -179,7 +217,9 @@ def test_save_and_get_of_ten_citations_are_fast(store: PostgresAnswerStore, worl
 def test_1_other_tenant_sees_nothing(store: PostgresAnswerStore, world: World) -> None:
     tenant_a, (user_a,) = world.tenant()
     tenant_b, (user_b,) = world.tenant()
-    saved = _save(store, tenant_a, user_a, _answer(3))
+    procedure = ProcedureRef("pesel", 3)
+    with tenant_context(tenant_a):
+        saved = store.save(user_a, SECRET_QUESTION, _answer(3), procedure=procedure)
     with tenant_context(tenant_b):
         assert store.get(saved.id, user_a) is None
         assert store.get(saved.id, user_b) is None
@@ -188,6 +228,7 @@ def test_1_other_tenant_sees_nothing(store: PostgresAnswerStore, world: World) -
         got = store.get(saved.id, user_a)
     assert got is not None
     assert len(got.result.citations if isinstance(got.result, Answer) else ()) == 3
+    assert got.procedure == procedure
     assert world.count(tenant_a, "citation") == 3
 
 
@@ -235,7 +276,7 @@ def test_a_failed_citation_insert_rolls_back_the_answer(
     store: PostgresAnswerStore, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The validator would reject this input first. Skip it to reach the database CHECK.
-    monkeypatch.setattr("plugins.relational_db.answers.validate_answer", lambda *_: None)
+    monkeypatch.setattr("plugins.relational_db.answers.validate_answer", lambda *_, **__: None)
     tenant, (user,) = world.tenant()
     bad = Answer(citations=(_citation(0, law="x" * 201),), confidence=0.9, notice=NOTICE)
     with tenant_context(tenant), pytest.raises(AnswerStoreError) as info:

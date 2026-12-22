@@ -180,4 +180,5 @@ class BureaucracyAssistantAgent:
             language="pl" if _is_polish(question) else "en",
             notice=NOT_LEGAL_ADVICE_NOTICE,
             answer=answer,
+            revision=procedure.revision,
         )

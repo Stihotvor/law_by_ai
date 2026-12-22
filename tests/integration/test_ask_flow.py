@@ -23,7 +23,7 @@ from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from agents.bureaucracy_assistant.types import Checklist
 from config.settings import Settings, get_settings
-from core.answers import AnswerStoreError, StoredAnswer
+from core.answers import AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, NoReliableAnswer
 from core.llm.client import LLMClient
 from core.procedures import ProcedureService
@@ -134,8 +134,16 @@ def _ask(flow: Flow, question: str) -> Checklist | NoReliableAnswer:
 
 def _save(flow: Flow, question: str) -> tuple[StoredAnswer, Checklist | NoReliableAnswer]:
     result = _ask(flow, question)
+    procedure = (
+        ProcedureRef(result.slug, result.revision)
+        if isinstance(result, Checklist) and result.revision is not None
+        else None
+    )
     saved = flow.answers.save(
-        flow.user, question, result.answer if isinstance(result, Checklist) else result
+        flow.user,
+        question,
+        result.answer if isinstance(result, Checklist) else result,
+        procedure=procedure,
     )
     return saved, result
 
@@ -144,6 +152,7 @@ def test_seed_question_saves_answer_with_one_citation_per_step(flow: Flow) -> No
     saved, result = _save(flow, PESEL_QUESTION)
     assert isinstance(result, Checklist)
     assert result.slug == "pesel"  # first, so a shared-table change names its cause
+    assert result.revision is not None
     stored = flow.answers.get(saved.id, flow.user)
     assert stored is not None
     assert isinstance(stored.result, Answer)
@@ -152,6 +161,9 @@ def test_seed_question_saves_answer_with_one_citation_per_step(flow: Flow) -> No
     keys = [step.key for step in pesel.steps]
     assert len(stored.result.citations) == len(keys)
     assert [c.document_id for c in stored.result.citations] == keys
+    assert stored.procedure == ProcedureRef("pesel", result.revision)
+    listed = flow.answers.list_for_user(flow.user, LIST_LIMIT)
+    assert listed[0].procedure == ProcedureRef("pesel", result.revision)
     assert flow.count("answer") == 1
     assert flow.count("citation") == len(keys)
     assert flow.calls == []

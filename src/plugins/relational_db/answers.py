@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from core.answers import (
     AnswerStoreError,
+    ProcedureRef,
     StoredAnswer,
     validate_answer,
     validate_list_limit,
@@ -82,7 +83,11 @@ def _citations_of(result: Answer | NoReliableAnswer) -> tuple[Citation, ...]:
 
 
 def _answer_values(
-    tenant: str, user_id: str, question: str, result: Answer | NoReliableAnswer
+    tenant: str,
+    user_id: str,
+    question: str,
+    result: Answer | NoReliableAnswer,
+    procedure: ProcedureRef | None,
 ) -> dict[str, Any]:
     is_answer = isinstance(result, Answer)
     return {
@@ -92,6 +97,8 @@ def _answer_values(
         "kind": KIND_ANSWER if is_answer else KIND_NO_ANSWER,
         "confidence": result.confidence if isinstance(result, Answer) else None,
         "notice": result.notice,
+        "procedure_slug": procedure.slug if procedure else None,
+        "procedure_revision": procedure.revision if procedure else None,
     }
 
 
@@ -148,6 +155,12 @@ def _load_citations(session: Session, ids: Sequence[UUID]) -> dict[UUID, list[Ci
     return grouped
 
 
+def _procedure_of(row: AnswerRow) -> ProcedureRef | None:
+    if row.procedure_slug is None or row.procedure_revision is None:
+        return None
+    return ProcedureRef(row.procedure_slug, row.procedure_revision)
+
+
 def _stored(rows: Sequence[AnswerRow], grouped: dict[UUID, list[Citation]]) -> list[StoredAnswer]:
     return [
         StoredAnswer(
@@ -156,6 +169,7 @@ def _stored(rows: Sequence[AnswerRow], grouped: dict[UUID, list[Citation]]) -> l
             question=row.question,
             result=_to_result(row, grouped[row.id]),
             created_at=row.created_at,
+            procedure=_procedure_of(row),
         )
         for row in rows
     ]
@@ -178,11 +192,18 @@ class PostgresAnswerStore:
         if write:
             session.execute(_SET_LOCK_TIMEOUT)
 
-    def save(self, user_id: str, question: str, result: Answer | NoReliableAnswer) -> StoredAnswer:
+    def save(
+        self,
+        user_id: str,
+        question: str,
+        result: Answer | NoReliableAnswer,
+        *,
+        procedure: ProcedureRef | None = None,
+    ) -> StoredAnswer:
         """Store the answer and its citations in one transaction."""
         tenant = _require_tenant()
-        validate_answer(question, result)
-        values = _answer_values(tenant, user_id, question, result)
+        validate_answer(question, result, procedure=procedure)
+        values = _answer_values(tenant, user_id, question, result, procedure)
         citations = _citations_of(result)
         with _store_errors("save"), self._write_session() as session:
             self._begin(session, write=True)
@@ -192,7 +213,12 @@ class PostgresAnswerStore:
                 session.execute(insert(CitationRow), _citation_rows(tenant, row.id, citations))
             session.commit()
         return StoredAnswer(
-            id=row.id, user_id=user_id, question=question, result=result, created_at=row.created_at
+            id=row.id,
+            user_id=user_id,
+            question=question,
+            result=result,
+            created_at=row.created_at,
+            procedure=procedure,
         )
 
     def get(self, answer_id: UUID, user_id: str) -> StoredAnswer | None:

@@ -233,6 +233,23 @@ def test_all_steps_dropped_gives_refusal_without_sources() -> None:
     assert agent.answer(QUESTION) == NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
 
 
+def test_checklist_revision_equals_loaded_procedure_revision() -> None:
+    procedure = Procedure(
+        schema_version=1,
+        slug="pesel",
+        title="Get a PESEL",
+        steps=(_step("first"), _step("second")),
+        revision=5,
+    )
+    retriever = FakeRetriever([Candidate("pesel", "Get a PESEL", 0.9, revision=5)])
+    chat = CountingChat()
+    reader = ProcedureService(InMemoryProcedureRepository({"pesel": procedure}))
+    agent = BureaucracyAssistantAgent(retriever, reader, chat, 0.5)
+    result = agent.answer(QUESTION)
+    assert isinstance(result, Checklist)
+    assert result.revision == 5
+
+
 def test_max_question_length_matches_answer_store() -> None:
     from agents.bureaucracy_assistant import agent as agent_module
     from core import answers

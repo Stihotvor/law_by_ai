@@ -31,6 +31,7 @@ pytestmark = pytest.mark.integration
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PREVIOUS_REVISION = "11728fef4f4a"
 ANSWER_REVISION = "e5a3c91d7b24"
+PROCEDURE_REVISION = "21c909dd73e4"
 INSUFFICIENT_PRIVILEGE = "42501"
 FOREIGN_KEY_VIOLATION = "23503"
 INVALID_PARAMETER = "22023"
@@ -52,6 +53,12 @@ INSERT_CITATION = (
 INSERT_ANSWER_NULL_CONFIDENCE = (
     "INSERT INTO answer (id, tenant_id, user_id, question, kind, confidence, notice) "
     "VALUES (:id, :tid, :uid, 'q?', 'answer', NULL, 'notice')"
+)
+INSERT_ANSWER_PROCEDURE = (
+    "INSERT INTO answer "
+    "(id, tenant_id, user_id, question, kind, confidence, notice, procedure_slug, "
+    "procedure_revision) "
+    "VALUES (:id, :tid, :uid, 'q?', :kind, :confidence, 'notice', :slug, :revision)"
 )
 COUNT = "SELECT count(*) FROM {table}"
 CATALOG_TABLES = """
@@ -192,6 +199,74 @@ def test_answer_kind_requires_confidence(scratch: ScratchDb, pair: tuple[Tenant,
     assert a.count("answer") == 0
 
 
+# --- procedure columns: CHECK constraints (answer-procedure-revision T1) ------------
+
+
+def _insert_procedure_answer(
+    scratch: ScratchDb,
+    tenant: Tenant,
+    *,
+    kind: str = "answer",
+    confidence: float | None = 0.5,
+    slug: str | None = "my-slug",
+    revision: int | None = 1,
+) -> None:
+    tenant_sql(
+        scratch.app_url,
+        tenant.id,
+        INSERT_ANSWER_PROCEDURE,
+        id=uuid.uuid4(),
+        tid=tenant.id,
+        uid=tenant.user,
+        kind=kind,
+        confidence=confidence,
+        slug=slug,
+        revision=revision,
+    )
+
+
+def test_ck_answer_procedure_rejects_only_slug_set(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant]
+) -> None:
+    a, _ = pair
+    with pytest.raises(DBAPIError) as info:
+        _insert_procedure_answer(scratch, a, slug="my-slug", revision=None)
+    assert _sqlstate(info.value) == CHECK_VIOLATION
+    assert a.count("answer") == 0
+
+
+def test_ck_answer_procedure_rejects_pair_with_a_refusal(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant]
+) -> None:
+    a, _ = pair
+    with pytest.raises(DBAPIError) as info:
+        _insert_procedure_answer(
+            scratch, a, kind="no_reliable_answer", confidence=None, slug="my-slug", revision=1
+        )
+    assert _sqlstate(info.value) == CHECK_VIOLATION
+    assert a.count("answer") == 0
+
+
+def test_ck_answer_procedure_slug_rejects_non_kebab(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant]
+) -> None:
+    a, _ = pair
+    with pytest.raises(DBAPIError) as info:
+        _insert_procedure_answer(scratch, a, slug="Not-Kebab", revision=1)
+    assert _sqlstate(info.value) == CHECK_VIOLATION
+    assert a.count("answer") == 0
+
+
+def test_ck_answer_procedure_revision_rejects_zero(
+    scratch: ScratchDb, pair: tuple[Tenant, Tenant]
+) -> None:
+    a, _ = pair
+    with pytest.raises(DBAPIError) as info:
+        _insert_procedure_answer(scratch, a, slug="my-slug", revision=0)
+    assert _sqlstate(info.value) == CHECK_VIOLATION
+    assert a.count("answer") == 0
+
+
 # --- leak test 9: no UPDATE, TRUNCATE or citation DELETE -----------------------------
 
 
@@ -279,6 +354,23 @@ def test_12_catalog_rls_and_function(scratch: ScratchDb) -> None:
     assert acl == EXPECTED_ACL
 
 
+# --- procedure columns: constraints are validated, not just added NOT VALID --------
+
+PROCEDURE_CONSTRAINTS_VALIDATED = """
+    SELECT conname, convalidated FROM pg_constraint
+    WHERE conrelid = 'public.answer'::regclass
+      AND conname IN ('ck_answer_procedure', 'ck_answer_procedure_slug',
+                       'ck_answer_procedure_revision')
+"""
+
+
+def test_procedure_constraints_are_validated(scratch: ScratchDb) -> None:
+    rows = tenant_sql(scratch.app_url, "", PROCEDURE_CONSTRAINTS_VALIDATED)
+    assert len(rows) == 3
+    for _name, validated in map(tuple, rows):
+        assert validated is True
+
+
 # --- leak test 13: migration ------------------------------------------------------------
 
 
@@ -337,3 +429,39 @@ def test_13_upgrade_stops_when_a_prerequisite_fails(migrating: ScratchDb) -> Non
     finally:
         owner.dispose()
     assert _tables(migrating.app_url) == 0
+
+
+# --- procedure columns: successful downgrade restores FORCE RLS --------------------
+
+FORCE_RLS_SQL = "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'answer'"
+
+
+def test_procedure_downgrade_restores_force_rls_and_still_blocks_cross_tenant(
+    migrating: ScratchDb,
+) -> None:
+    """With no row holding a procedure, downgrading just this revision is reversible.
+
+    FORCE RLS comes back and the answer_isolation policy still blocks a
+    cross-tenant read and write afterward.
+    """
+    cfg = _alembic_config()
+    command.upgrade(cfg, "head")
+    tenant = Tenant(migrating)
+    tenant.answer()
+    assert _scalar(migrating.app_url, "", FORCE_RLS_SQL) is True
+
+    command.downgrade(cfg, f"{PROCEDURE_REVISION}-1")
+
+    assert _scalar(migrating.app_url, "", FORCE_RLS_SQL) is True
+    assert _scalar(migrating.app_url, "", COUNT.format(table="answer")) == 0
+    with pytest.raises(DBAPIError) as info:
+        tenant_sql(
+            migrating.app_url,
+            "",
+            INSERT_ANSWER,
+            id=uuid.uuid4(),
+            tid=tenant.id,
+            uid=tenant.user,
+            age=0,
+        )
+    assert _sqlstate(info.value) == INSUFFICIENT_PRIVILEGE

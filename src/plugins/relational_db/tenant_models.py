@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Identity,
     Index,
+    Integer,
     PrimaryKeyConstraint,
     SmallInteger,
     String,
@@ -108,6 +109,20 @@ class AnswerRow(Base):
             "OR (kind = 'no_reliable_answer' AND confidence IS NULL)",
             name=conv("ck_answer_confidence"),
         ),
+        CheckConstraint(
+            "(procedure_slug IS NULL AND procedure_revision IS NULL) "
+            "OR (kind = 'answer' AND procedure_slug IS NOT NULL "
+            "AND procedure_revision IS NOT NULL)",
+            name=conv("ck_answer_procedure"),
+        ),
+        CheckConstraint(
+            "procedure_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'",
+            name=conv("ck_answer_procedure_slug"),
+        ),
+        CheckConstraint(
+            "procedure_revision >= 1",
+            name=conv("ck_answer_procedure_revision"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, server_default=text("gen_random_uuid()"))
@@ -120,6 +135,8 @@ class AnswerRow(Base):
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=text("now()")
     )
+    procedure_slug: Mapped[str | None] = mapped_column(String(128))
+    procedure_revision: Mapped[int | None] = mapped_column(Integer)
 
 
 Index(

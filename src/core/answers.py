@@ -6,9 +6,10 @@ do not need a database (length caps, citation count, ranges); the adapter calls
 them. No I/O. The caps match the CHECK constraints of the migration.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import NamedTuple, Protocol
 from uuid import UUID
 
 from core.citations import MAX_URL_LENGTH, Answer, Citation, NoReliableAnswer
@@ -25,6 +26,19 @@ MAX_DOCUMENT_ID_LENGTH: int = 64
 MAX_CITATIONS: int = 100
 MIN_LIST_LIMIT: int = 1
 MAX_LIST_LIMIT: int = 100
+MAX_PROCEDURE_SLUG_LENGTH: int = 128  # must match MAX_SLUG_CHARS (core.procedures.models)
+
+# Duplicates core.procedures.models.KEBAB_PATTERN on purpose: core.answers must
+# not import core.procedures (no cross-module dependency, see the decision
+# record). A unit test pins the two string literals equal.
+_KEBAB_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+class ProcedureRef(NamedTuple):
+    """The procedure slug and revision a saved checklist came from."""
+
+    slug: str
+    revision: int
 
 
 @dataclass(frozen=True)
@@ -36,6 +50,7 @@ class StoredAnswer:
     question: str
     result: Answer | NoReliableAnswer
     created_at: datetime
+    procedure: ProcedureRef | None = None
 
 
 class AnswerStoreError(Exception):
@@ -50,8 +65,19 @@ class AnswerStoreError(Exception):
 class AnswerStore(Protocol):
     """Repository port. The tenant comes from the tenant context."""
 
-    def save(self, user_id: str, question: str, result: Answer | NoReliableAnswer) -> StoredAnswer:
-        """Store the answer and its citations in one transaction."""
+    def save(
+        self,
+        user_id: str,
+        question: str,
+        result: Answer | NoReliableAnswer,
+        *,
+        procedure: ProcedureRef | None = None,
+    ) -> StoredAnswer:
+        """Store the answer and its citations in one transaction.
+
+        ``procedure`` is the slug and revision of the checklist the answer
+        came from, or ``None`` for a refusal or an answer with no checklist.
+        """
         ...
 
     def get(self, answer_id: UUID, user_id: str) -> StoredAnswer | None:
@@ -104,10 +130,30 @@ def _check_range(value: int, field: str, low: int, high: int) -> None:
         raise ValueError(f"{field} must be between {low} and {high}")
 
 
-def validate_answer(question: str, result: Answer | NoReliableAnswer) -> None:
-    """Raise ``ValueError`` for a blank or over-long text, or a bad citation count."""
+def _check_procedure(procedure: ProcedureRef, result: Answer | NoReliableAnswer) -> None:
+    if isinstance(result, NoReliableAnswer):
+        raise ValueError("a refusal must not carry a procedure")
+    if len(procedure.slug) > MAX_PROCEDURE_SLUG_LENGTH or not _KEBAB_PATTERN.fullmatch(
+        procedure.slug
+    ):
+        raise ValueError(f"procedure.slug is invalid or longer than {MAX_PROCEDURE_SLUG_LENGTH}")
+    if procedure.revision < 1:
+        raise ValueError("procedure.revision must be at least 1")
+
+
+def validate_answer(
+    question: str,
+    result: Answer | NoReliableAnswer,
+    *,
+    procedure: ProcedureRef | None = None,
+) -> None:
+    """Raise ``ValueError`` for a blank or over-long text, a bad citation count,
+    or a ``procedure`` that is invalid for ``result``.
+    """
     _check_text(question, "question", MAX_QUESTION_LENGTH, required=True)
     _check_result(result)
+    if procedure is not None:
+        _check_procedure(procedure, result)
 
 
 def validate_list_limit(limit: int) -> None:
