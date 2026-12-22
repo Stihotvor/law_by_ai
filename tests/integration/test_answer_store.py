@@ -276,7 +276,7 @@ def test_a_failed_citation_insert_rolls_back_the_answer(
     store: PostgresAnswerStore, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The validator would reject this input first. Skip it to reach the database CHECK.
-    monkeypatch.setattr("plugins.relational_db.answers.validate_answer", lambda *_: None)
+    monkeypatch.setattr("plugins.relational_db.answers.validate_answer", lambda *_, **__: None)
     tenant, (user,) = world.tenant()
     bad = Answer(citations=(_citation(0, law="x" * 201),), confidence=0.9, notice=NOTICE)
     with tenant_context(tenant), pytest.raises(AnswerStoreError) as info:
