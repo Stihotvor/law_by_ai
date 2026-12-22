@@ -21,7 +21,7 @@ from agents.bureaucracy_assistant import (
 )
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from config.settings import get_settings
-from core.answers import AnswerStore, AnswerStoreError, StoredAnswer
+from core.answers import AnswerStore, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import NoReliableAnswer
 from core.llm.client import LLMClient
 from core.procedures import ProcedureService
@@ -122,8 +122,13 @@ def _save(
     answers: AnswerStore, user_id: str, question: str, result: Checklist | NoReliableAnswer
 ) -> None:
     saved = result.answer if isinstance(result, Checklist) else result
+    procedure = (
+        ProcedureRef(result.slug, result.revision)
+        if isinstance(result, Checklist) and result.revision is not None
+        else None
+    )
     try:
-        answers.save(user_id, question, saved)
+        answers.save(user_id, question, saved, procedure=procedure)
     except PrincipalRequiredError as exc:
         _log.error("answer save failed: %s", type(exc).__name__)
         render_no_access()
@@ -157,6 +162,8 @@ def _show_entry(entry: StoredAnswer) -> None:
             st.text(_REFUSAL_HINT)
         else:
             st.text(f"Confidence: {result.confidence:.2f}")
+            if entry.procedure is not None:
+                st.text(f"Procedure: {entry.procedure.slug}, revision {entry.procedure.revision}")
             for citation in result.citations:
                 show_citation(citation)
         st.text(result.notice)

@@ -28,7 +28,7 @@ from agents.bureaucracy_assistant import (
     QuestionTooLongError,
     Step,
 )
-from core.answers import AnswerStoreError, StoredAnswer
+from core.answers import AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security import PrincipalRequiredError
@@ -68,11 +68,13 @@ def _checklist(title: str = "PESEL for non-EU citizens") -> Checklist:
         Step("k1", "Go to the office", "https://example.org/a", WHEN.date(), "Call the office"),
         Step("k2", "Bring the form", "http://example.org/b", WHEN.date(), "Ask at the desk"),
     )
-    return Checklist("pesel", title, steps, "en", NOT_LEGAL_ADVICE_NOTICE, _answer(0.674))
+    return Checklist("pesel", title, steps, "en", NOT_LEGAL_ADVICE_NOTICE, _answer(0.674), 3)
 
 
-def _stored(question: str, result: Answer | NoReliableAnswer) -> StoredAnswer:
-    return StoredAnswer(uuid4(), USER_ID, question, result, WHEN)
+def _stored(
+    question: str, result: Answer | NoReliableAnswer, procedure: ProcedureRef | None = None
+) -> StoredAnswer:
+    return StoredAnswer(uuid4(), USER_ID, question, result, WHEN, procedure)
 
 
 class FakeAnswerStore:
@@ -81,12 +83,16 @@ class FakeAnswerStore:
     def __init__(self) -> None:
         self.entries: list[StoredAnswer] = []
         self.saved: list[tuple[str, str, object]] = []
+        self.procedures: list[ProcedureRef | None] = []
         self.lists: list[tuple[str, int]] = []
         self.save_error: Exception | None = None
         self.list_error: Exception | None = None
 
-    def save(self, user_id: str, question: str, result: object) -> None:
+    def save(
+        self, user_id: str, question: str, result: object, *, procedure: ProcedureRef | None = None
+    ) -> None:
         self.saved.append((user_id, question, result))
+        self.procedures.append(procedure)
         if self.save_error is not None:
             raise self.save_error
 
@@ -241,6 +247,7 @@ def test_answer_shows_checklist_confidence_source_and_notice(env: Env) -> None:
     assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
     assert env.agent.questions == [QUESTION]
     assert len(env.answers.saved) == 1
+    assert env.answers.procedures == [ProcedureRef("pesel", 3)]
     assert (env.llms[0].entered, env.llms[0].exited) == (1, 1)
 
 
@@ -255,6 +262,7 @@ def test_refusal_shows_message_hint_and_no_sources_and_saves_one_row(env: Env) -
     assert all("[Source]" not in m.value for m in at.markdown)
     assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
     assert env.answers.saved == [(USER_ID, "should I sue my employer", env.agent.result)]
+    assert env.answers.procedures == [None]
 
 
 def test_save_gets_checklist_answer_and_session_user_id(env: Env) -> None:
@@ -330,6 +338,18 @@ def test_history_answer_entry_shows_time_kind_confidence_and_citations(env: Env)
     assert "Quote one" in texts
     assert "Law A" in texts
     assert HINT not in texts
+
+
+def test_history_answer_entry_with_procedure_shows_slug_and_revision(env: Env) -> None:
+    env.answers.entries = [_stored("Asked A", _answer(0.9), ProcedureRef("pesel", 3))]
+    at = _page()
+    assert "Procedure: pesel, revision 3" in _texts(at)
+
+
+def test_history_answer_entry_without_procedure_shows_no_procedure_line(env: Env) -> None:
+    env.answers.entries = [_stored("Asked A", _answer(0.9))]
+    at = _page()
+    assert not any(t.startswith("Procedure:") for t in _texts(at))
 
 
 def test_history_refusal_entry_shows_hint_and_no_sources(env: Env) -> None:
