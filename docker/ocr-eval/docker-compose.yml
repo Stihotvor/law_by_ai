@@ -1,0 +1,54 @@
+name: law-by-ai-ocr-eval
+
+# OCR eval sidecars (issue #106): scripts/eval_ocr.py compares engines on
+# Polish scans. Standalone file, not part of docker/docker-compose.yml, so
+# running the eval needs none of the main stack's secrets. Manual run, not
+# part of CI; see docs/evals/ocr-pl.md. Limits are start ceilings; the real
+# peak RAM is read from each container's cgroup and reported in that doc.
+
+services:
+  ocr-eval-tesseract:
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    build:
+      context: ../..
+      dockerfile: docker/ocr-eval/tesseract.Dockerfile
+    volumes:
+      - ../../data/eval/ocr:/data:ro
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1.0
+    pids_limit: 100
+    networks: [ocr_eval]
+
+  ocr-eval-ocria:
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    build:
+      context: ../..
+      dockerfile: docker/ocr-eval/ocria.Dockerfile
+    ports:
+      - "127.0.0.1:8055:8055"
+    volumes:
+      - ocria_cache:/home/appuser/.cache
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 2.0
+    pids_limit: 200
+    # First run downloads ONNX weights from Hugging Face.
+    networks: [ocr_eval]
+
+volumes:
+  ocria_cache:
+
+networks:
+  ocr_eval:
+    driver: bridge
