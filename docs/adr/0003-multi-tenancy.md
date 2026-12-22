@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ADR-0003: Shared document storage, per-tenant state
@@ -21,11 +21,13 @@ private. Fully duplicating documents per tenant wastes the 4–6 GB RAM budget.
 - **Per-tenant state is isolated**: notes, chats, states, and annotations are
   keyed by `tenant_id` and never shared.
 - **Enforcement**:
-  - PostgreSQL — row-level security (RLS) on tenant-owned tables; documents
-    are read-only shared rows.
-  - Qdrant — partitions/collections scoped by tenant for embeddings of
-    tenant-private content; shared docs use a shared partition.
-  - Neo4j — subgraph per tenant.
+  - PostgreSQL — forced row-level security (RLS) on tenant-owned tables.
+    `legal_document` has no RLS. A row with no tenant is shared, and every
+    tenant can read it. A row with a tenant is private to that tenant, and
+    only `PostgreSQLStore` enforces this.
+  - Qdrant — one shared collection; every point has a `tenant` payload key,
+    and a read returns own and shared points.
+  - Neo4j — subgraph per tenant (planned, not built).
 - **Automated leak tests** assert no tenant can read or write another tenant's
   state.
 
