@@ -5,9 +5,10 @@ level security: ``tenants``, ``users``, ``admin_action_audit``,
 ``failed_tasks``, ``answer`` and ``citation``. For each: tenant A reads only
 its own row, a write of A against a tenant-B row either changes 0 rows (RLS
 filters it) or is denied by a missing grant, and an insert stamped with
-tenant B is rejected by RLS. A completeness test keeps this list in step
-with the schema, so a later task that adds a tenant-owned table with RLS
-must add its own case here. ``legal_document`` has deliberately no RLS
+tenant B is rejected by RLS. A completeness test keeps this list, and each
+table's read/write test functions, in step with the schema, so a later task
+that adds a tenant-owned table with RLS must add its own case here, not just
+a name. ``legal_document`` has deliberately no RLS
 (ADR-0003: a NULL-tenant row is shared, a tenant row is private and only the
 application-level guard enforces that) -- it gets its own shared-read case,
 not the six-table loop, and a test must never claim it has RLS.
@@ -44,6 +45,22 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # adds one more must add its own case below and extend this tuple, or
 # test_every_tenant_owned_table_is_in_this_file fails.
 RLS_TABLES = ("tenants", "users", "admin_action_audit", "failed_tasks", "answer", "citation")
+# Each RLS table mapped to the names of its read- and write-isolation test functions below.
+# test_every_tenant_owned_table_is_in_this_file checks this registry, not just RLS_TABLES, so
+# a table added to that tuple without a real case here fails loudly instead of riding free on
+# the no-tenant-set/empty-tenant tests (which are parametrized over RLS_TABLES and so cover a
+# new name on their own).
+TABLE_TEST_CASES: dict[str, tuple[str, str]] = {
+    "tenants": ("test_tenants_read_isolation", "test_tenants_write_isolation"),
+    "users": ("test_users_read_isolation", "test_users_write_isolation"),
+    "admin_action_audit": (
+        "test_admin_action_audit_read_isolation",
+        "test_admin_action_audit_write_isolation",
+    ),
+    "failed_tasks": ("test_failed_tasks_read_isolation", "test_failed_tasks_write_isolation"),
+    "answer": ("test_answer_read_isolation", "test_answer_write_isolation"),
+    "citation": ("test_citation_read_isolation", "test_citation_write_isolation"),
+}
 
 CATALOG_TABLES_SQL = """
     SELECT c.relname
@@ -223,9 +240,14 @@ def _assert_rls_rejected(url: str, tenant: str, sql: str, **params: Any) -> None
 
 
 def test_every_tenant_owned_table_is_in_this_file(scratch: ScratchDb) -> None:
-    """Scenario: completeness. A new RLS table must get a case here, or this fails."""
+    """Scenario: completeness. A new RLS table must get real read/write cases, or this fails."""
     found = {row[0] for row in tenant_sql(scratch.app_url, "", CATALOG_TABLES_SQL)}
-    assert found == set(RLS_TABLES)
+    assert found == set(RLS_TABLES) == set(TABLE_TEST_CASES)
+    missing = {
+        table: [name for name in cases if name not in globals()]
+        for table, cases in TABLE_TEST_CASES.items()
+    }
+    assert not any(missing.values()), missing
 
 
 def test_every_rls_table_is_enabled_forced_and_has_a_policy(scratch: ScratchDb) -> None:

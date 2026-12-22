@@ -28,7 +28,7 @@ Grants as of migrations `b7e2d41c9a30`, `c4a91e7f2b58`, `b7d2e4f9a613`, `e5a3c91
 | `answer` | permission denied (no grant) | 0 rows (DELETE granted, RLS filters) |
 | `citation` | permission denied (no grant) | permission denied (no grant) |
 
-"0 rows" and "permission denied" share the same SQLSTATE (42501), so the test asserts on the error message text (`row-level security` vs. `permission denied`), never on SQLSTATE alone.
+A filtered UPDATE/DELETE succeeds with zero affected rows -- no error at all. It is RLS-rejected inserts and permission-denied errors that share the same SQLSTATE (42501), so the test asserts on the error message text (`row-level security` vs. `permission denied`), never on SQLSTATE alone.
 
 ### Citation foreign key, separate from the RLS case
 - `citation.tenant_id` = B and `answer_id` = B's answer, run as tenant A: rejected by RLS (the ordinary case).
