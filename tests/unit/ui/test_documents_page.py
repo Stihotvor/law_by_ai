@@ -404,9 +404,7 @@ def test_within_limit_paging_and_review_actions_all_succeed(renv: Env) -> None:
     assert "approve" in _store_calls(renv)
 
 
-def test_redis_error_from_throttle_fails_closed(
-    env: Env, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_redis_error_from_throttle_fails_closed(env: Env, caplog: pytest.LogCaptureFixture) -> None:
     env.throttle_error = RedisConnectionError("valkey down at 10.0.0.1")
     with caplog.at_level(logging.ERROR):
         at = _page()

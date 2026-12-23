@@ -298,7 +298,9 @@ def _list_predicates(
     return preds
 
 
-def _list_rows_stmt(preds: list[ColumnElement[bool]], offset: int, limit: int) -> Select[Any]:
+def _list_rows_stmt(
+    preds: list[ColumnElement[bool]], offset: int, limit: int
+) -> Select[str, str, str, str, datetime, str | None, int]:
     """Page of list rows plus a ``count(*) OVER()`` window total; never ``content``.
 
     One scan supplies both the page and the total in the common case (a valid
