@@ -9,3 +9,5 @@ At 1280 px the Users page opens with a 980 px main block, then drops to 736 px a
 - R3. `test_sidebar_navigation_resets_layout` checks the width after it is stable.
 - R4. `test_reset_password_flow` waits for the "New password" field to go away.
 - R5. `scripts/e2e.sh` passes 3 times in a row.
+
+R5 needed fixes to other races in the e2e tests. See qa/results.md.
