@@ -108,6 +108,7 @@ def fakes() -> Iterator[None]:
     with (
         patch("ui.components.auth._store", lambda: _DocStore()),
         patch("ui.components.auth._redis_client", lambda: object()),
+        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: MagicMock(hit=lambda *a, **k: True)),
         patch("core.security.tenant.get_current_tenant", lambda: "tenant-a"),
         patch("core.users.UserService", users),
         patch("core.procedures.ProcedureService", procedures),

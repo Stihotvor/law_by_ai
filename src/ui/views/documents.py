@@ -14,13 +14,16 @@ from datetime import UTC, datetime
 from typing import Any
 
 import streamlit as st
+from redis.exceptions import RedisError
 
+from config.settings import get_settings
 from core.documents import MAX_OFFSET, DocumentPage, DocumentSummary
 from core.security import PrincipalRequiredError
+from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
-from plugins.relational_db.postgres import StoreDocumentNotFoundError
-from ui.components.auth import admin_only, get_current_user, get_store
+from plugins.relational_db.postgres import StoreDocumentNotFoundError, StoreQueryTimedOutError
+from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_source
 from ui.components.no_access import render_no_access
 
@@ -35,6 +38,9 @@ _NO_ROWS = "No documents match."
 _NARROW = "Narrow the search to see more documents."
 _ALL = "All"
 _STATUS_LABELS = {_ALL: None, "Needs review": "needs_review", "Approved": "approved"}
+_THROTTLE_PREFIX = "documents:search:"
+_THROTTLED_MSG = "Too many searches in a short time. Try again later."
+_SEARCH_UNAVAILABLE = "Search unavailable. Try again later."
 
 _QUERY = "documents_query"
 _SOURCE = "documents_source"
@@ -67,7 +73,10 @@ def _init_state(user: dict[str, Any]) -> None:
 
 
 def _read_failed(exc: Exception) -> None:
-    _log.error("documents list failed: %s", type(exc).__name__)
+    if isinstance(exc, StoreQueryTimedOutError):
+        _log.error("documents list timed out: %s", type(exc).__name__)
+    else:
+        _log.error("documents list failed: %s", type(exc).__name__)
     st.error(_UNREADABLE)
     st.stop()
 
@@ -78,6 +87,40 @@ def _store_or_stop() -> Any:
     except Exception as exc:
         _read_failed(exc)
         raise  # unreachable: st.stop() raises
+
+
+def _search_limiter() -> ActorThrottle:
+    s = get_settings()
+    return ActorThrottle(
+        get_redis(),
+        s.documents_search_throttle_max_hits,
+        s.documents_search_throttle_window_s,
+        _THROTTLE_PREFIX,
+    )
+
+
+def _throttled() -> None:
+    """Reject the request: logged and shown distinctly from a store failure (QA T1)."""
+    _log.warning("documents list throttled")
+    st.error(_THROTTLED_MSG)
+    st.stop()
+
+
+def _check_throttle(actor_id: str) -> None:
+    """Gate every rerun of ``_page()`` before ``_load_sources``/``_fetch`` run.
+
+    A Redis outage fails closed with a fixed message, distinct from a throttle
+    rejection: neither lets the request reach the store.
+    """
+    try:
+        allowed = _search_limiter().hit(actor_id)
+    except RedisError as exc:
+        _log.error("documents search throttle unavailable: %s", type(exc).__name__)
+        st.error(_SEARCH_UNAVAILABLE)
+        st.stop()
+        return
+    if not allowed:
+        _throttled()
 
 
 def _load_sources(store: Any) -> list[str]:
@@ -381,6 +424,7 @@ def _page() -> None:
     if flash:
         st.success(flash)
     store = _store_or_stop()
+    _check_throttle(str(user["id"]))
     sources = _load_sources(store)
     _filter_form(sources)
     result = _fetch(store, sources)

@@ -105,6 +105,12 @@ Variable                          Purpose                             Default
 ``WORKER_POSTGRES_MAX_OVERFLOW``  worker DB pool overflow (min 0)     ``1``
 ``MIGRATION_LOCK_TIMEOUT_S``      seconds to wait for the migration   ``300``
                                   lock
+``DOCUMENTS_SEARCH_THROTTLE_MAX_HITS``  Documents-search attempts per  ``30``
+                                  actor in the window
+``DOCUMENTS_SEARCH_THROTTLE_WINDOW_S``  seconds in which Documents-    ``10``
+                                  search attempts are counted
+``DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS``  ms before a Documents list  ``300``
+                                  query is canceled
 ================================  ==================================  =============================
 
 Usage::
@@ -756,6 +762,22 @@ class Settings:
     def user_create_window_seconds(self) -> int:
         """Seconds in which the user-create attempts of an admin are counted."""
         return _positive("USER_CREATE_WINDOW_SECONDS", "3600", int)
+
+    # --- Documents search throttle and statement timeout (issue #333) -----------
+    @property
+    def documents_search_throttle_max_hits(self) -> int:
+        """Documents-search requests per actor allowed in the window."""
+        return _positive("DOCUMENTS_SEARCH_THROTTLE_MAX_HITS", "30", int)
+
+    @property
+    def documents_search_throttle_window_s(self) -> int:
+        """Seconds in which the Documents-search attempts of an actor are counted."""
+        return _positive("DOCUMENTS_SEARCH_THROTTLE_WINDOW_S", "10", int)
+
+    @property
+    def documents_search_statement_timeout_ms(self) -> int:
+        """Milliseconds a Documents list query may run before PostgreSQL cancels it."""
+        return _positive("DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS", "300", int)
 
 
 @lru_cache(maxsize=1)
