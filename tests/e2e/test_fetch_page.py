@@ -16,6 +16,10 @@ EXPIRED = "No result yet. The task may have expired. Press Refresh status or fet
 WAITING_TIMEOUT_MS = 45_000
 EXPIRED_TIMEOUT_MS = 110_000
 QUIET_WINDOW_MS = 10_000
+# Shorter than the 2 s poll timer, so a live timer still fails the quiet window.
+SETTLE_MS = 1_000
+# One rerun of the page sends far fewer frames than this.
+MAX_BURST_FRAMES = 200
 
 
 def _track_sockets(page: Any) -> list[Any]:
@@ -23,6 +27,16 @@ def _track_sockets(page: Any) -> list[Any]:
     sockets: list[Any] = []
     page.on("websocket", lambda ws: sockets.append(ws))
     return sockets
+
+
+def _drain_frames(socket: Any) -> None:
+    """Return at the first gap of SETTLE_MS; the last frames of a rerun come in one burst."""
+    for _ in range(MAX_BURST_FRAMES):
+        try:
+            socket.wait_for_event("framereceived", timeout=SETTLE_MS)
+        except PlaywrightTimeoutError:
+            return
+    pytest.fail("the page still receives frames without a gap")
 
 
 def test_fetch_page_polls_then_stops_without_worker(
@@ -44,7 +58,8 @@ def test_fetch_page_polls_then_stops_without_worker(
     expect(page.get_by_text(EXPIRED, exact=True)).to_be_visible(timeout=EXPIRED_TIMEOUT_MS)
 
     # Let the final full rerun finish, then watch for frames from a live timer.
-    page.locator('[data-testid="stStatusWidget"]').wait_for(state="detached", timeout=WAIT_MS)
+    wait_idle(page, page.get_by_text(EXPIRED, exact=True))
+    _drain_frames(sockets[-1])
     with pytest.raises(PlaywrightTimeoutError):
         sockets[-1].wait_for_event("framereceived", timeout=QUIET_WINDOW_MS)
 
