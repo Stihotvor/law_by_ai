@@ -13,11 +13,36 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 import pytest
+from playwright.sync_api import Page, Response
 
 from core.security import tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 
 READY_TIMEOUT_S = 120
+
+_ALLOWED_404_SUFFIXES = ("/_stcore/health", "/_stcore/host-config")
+
+
+def _is_allowlisted_404(url: str) -> bool:
+    path = urlparse(url).path
+    return path.endswith(_ALLOWED_404_SUFFIXES)
+
+
+@pytest.fixture(autouse=True)
+def fail_on_unexpected_404(page: Page) -> Iterator[None]:
+    """Fail the test on any 404 response other than Streamlit's own
+    `_stcore/health` / `_stcore/host-config` probes (see #358: these two are
+    Streamlit's internal routing probes, harmless, and not going away)."""
+    unexpected: list[str] = []
+
+    def _on_response(response: Response) -> None:
+        if response.status == 404 and not _is_allowlisted_404(response.url):
+            unexpected.append(f"{response.status} {response.url}")
+
+    page.on("response", _on_response)
+    yield
+    page.remove_listener("response", _on_response)
+    assert not unexpected, "unexpected 404 response(s):\n" + "\n".join(unexpected)
 
 
 def _healthy(url: str) -> bool:
