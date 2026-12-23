@@ -28,7 +28,6 @@ from core.plugins.protocols import (
     LLMPlugin,
     RelationalDBPlugin,
     RerankingPlugin,
-    VectorDBPlugin,
 )
 
 # Repository root: <repo>/src/core/plugins/manager.py -> <repo>/
@@ -41,7 +40,6 @@ DEFAULT_CONFIG_PATH = ROOT_DIR / "src" / "config" / "plugins.yaml"
 # Plugin type (as used in config/plugins.yaml) -> runtime-checkable protocol.
 TYPE_TO_PROTOCOL: dict[str, type[Any]] = {
     "relational_db": RelationalDBPlugin,
-    "vector_db": VectorDBPlugin,
     "graph_db": GraphDBPlugin,
     "knowledge_source": KnowledgeSourcePlugin,
     "embedding": EmbeddingPlugin,

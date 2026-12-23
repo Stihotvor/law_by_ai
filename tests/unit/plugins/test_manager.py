@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from factories.plugins import FakeRelationalDB, FakeVectorDB
+from factories.plugins import FakeGraphDB, FakeRelationalDB
 
 from core.plugins.exceptions import PluginLoadError, PluginNotFoundError, PluginValidationError
 from core.plugins.manager import ROOT_DIR, PluginManager
@@ -48,17 +48,17 @@ plugins:
       module: fake_plugins
       class: FakeRelationalDB
       active: true
-  vector_db:
-    chroma:
+  graph_db:
+    memgraph:
       module: fake_plugins
-      class: FakeVectorDB
+      class: FakeGraphDB
       active: true
 """,
     )
     mgr.load()
 
     assert isinstance(mgr.get_plugin("relational_db"), FakeRelationalDB)
-    assert isinstance(mgr.get_plugin("vector_db"), FakeVectorDB)
+    assert isinstance(mgr.get_plugin("graph_db"), FakeGraphDB)
 
 
 def test_get_plugin_triggers_lazy_load(manager_plugins, tmp_path):

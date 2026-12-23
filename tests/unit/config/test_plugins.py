@@ -8,7 +8,6 @@ from factories.plugins import (
     FakeLLM,
     FakeRelationalDB,
     FakeReranking,
-    FakeVectorDB,
 )
 
 import config.plugins as plug
@@ -28,11 +27,6 @@ plugins:
     postgres:
       module: fake_plugins
       class: FakeRelationalDB
-      active: true
-  vector_db:
-    chroma:
-      module: fake_plugins
-      class: FakeVectorDB
       active: true
   graph_db:
     memgraph:
@@ -66,7 +60,6 @@ def test_facade_registers_and_routes_all_types(fake_plugins_module, tmp_path, mo
     monkeypatch.setattr(plug, "plugin_manager", _manager_from(tmp_path, ALL_TYPES_REGISTRY))
 
     assert isinstance(plug.get_plugin("relational_db"), FakeRelationalDB)
-    assert isinstance(plug.get_plugin("vector_db"), FakeVectorDB)
     assert isinstance(plug.get_plugin("graph_db"), FakeGraphDB)
     assert isinstance(plug.get_plugin("knowledge_source"), FakeKnowledgeSource)
     assert isinstance(plug.get_plugin("embedding"), FakeEmbedding)

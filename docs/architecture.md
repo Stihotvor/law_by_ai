@@ -73,7 +73,7 @@ via RLS (`tenant_id`). (ADR-0003)
 
 ### Deprecated plugin scaffolding
 
-The remaining six plugin types (`VectorDB`, `GraphDB`, `KnowledgeSource`,
+The remaining five plugin types (`GraphDB`, `KnowledgeSource`,
 `Embedding`, `LLM`, `Reranking`) are **deprecated** per ADR-0014. Their
 protocols, `PluginManager`, and `config/plugins.yaml` stay in the tree for
 now but are phased out as each backend becomes a direct integration.
@@ -81,14 +81,6 @@ now but are phased out as each backend becomes a direct integration.
 
 ```mermaid
 classDiagram
-    class VectorDBPlugin {
-        <<protocol>>
-        +upsert_embeddings()
-        +search_embeddings()
-        +delete_embeddings()
-        +create_collection()
-        +delete_collection()
-    }
     class GraphDBPlugin {
         <<protocol>>
         +add_node()
@@ -315,7 +307,8 @@ classDiagram
   A read returns own and shared points (`*shared*`). A write needs a tenant or
   the explicit shared marker.
 - **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014;
-  VectorDBPlugin deprecated). Compose service `qdrant` on the backend network.
+  direct integration, not plugin-routed). Compose service `qdrant` on the
+  backend network.
 
 ### 6. Neo4j AuraDB (cloud-managed)
 
@@ -472,7 +465,6 @@ law_by_ai/
 │   ├── plugins/
 │   │   ├── __init__.py
 │   │   ├── protocols/       # DEPRECATED (ADR-0014): Plugin Protocols
-│   │   │   ├── vector_db.py        # VectorDBPlugin (deprecated)
 │   │   │   ├── graph_db.py         # GraphDBPlugin (deprecated)
 │   │   │   ├── knowledge_source.py # KnowledgeSourcePlugin (deprecated)
 │   │   │   ├── embedding.py        # EmbeddingPlugin (deprecated)
@@ -658,8 +650,8 @@ flowchart LR
 
 1. **PostgreSQL schema** — managed by Alembic migrations; see
    [Migrations](migrations.md).
-2. **Plugin → direct integration** — each deprecated plugin type (VectorDB,
-   GraphDB, LLM, Embedding, Reranking, KnowledgeSource) is replaced by a direct
+2. **Plugin → direct integration** — each deprecated plugin type (GraphDB,
+   LLM, Embedding, Reranking, KnowledgeSource) is replaced by a direct
    client as its integration lands. (ADR-0014)
 3. **Manual → Automated legal updates**: Celery Beat schedule replaces manual
    triggers.
