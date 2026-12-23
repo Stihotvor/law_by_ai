@@ -7,7 +7,6 @@
 > `relational_db` entry in `config/plugins.yaml`.
 
 - `protocols/` — the plugin `Protocol`s (one file each, deprecated):
-  - `vector_db.py` — `VectorDBPlugin`
   - `graph_db.py` — `GraphDBPlugin`
   - `knowledge_source.py` — `KnowledgeSourcePlugin`
   - `embedding.py` — `EmbeddingPlugin`

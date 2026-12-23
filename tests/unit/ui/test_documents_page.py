@@ -16,6 +16,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
 from core.documents import DocumentPage, DocumentSummary
@@ -27,6 +28,8 @@ WHEN = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
 _RUN_TIMEOUT = 30
 UNREADABLE = "Documents cannot be read now."
 BAD_QUERY = "Search text is not valid."
+THROTTLED = "Too many searches in a short time. Try again later."
+SEARCH_UNAVAILABLE = "Search unavailable. Try again later."
 SECRET = "secret-sql http://internal"  # noqa: S105
 
 
@@ -61,11 +64,28 @@ class FakeStore:
         return [kw for name, kw in self.calls if name == "list"]
 
 
+class FakeThrottle:
+    """Stand-in for ``ActorThrottle``: ``hit()`` returns/raises what *env* holds."""
+
+    def __init__(self, env: Env, *args: Any, **kwargs: Any) -> None:
+        self._env = env
+        self.build_args = args
+
+    def hit(self, actor_id: str) -> bool:
+        self._env.throttle_hits.append(actor_id)
+        if self._env.throttle_error is not None:
+            raise self._env.throttle_error
+        return self._env.throttle_allowed
+
+
 @dataclass
 class Env:
     store: FakeStore
     tenant: str | None = "tenant-a"
     links: list[Any] = field(default_factory=list)
+    throttle_allowed: bool = True
+    throttle_error: Exception | None = None
+    throttle_hits: list[str] = field(default_factory=list)
 
 
 @pytest.fixture
@@ -73,8 +93,10 @@ def env() -> Iterator[Env]:
     state = Env(FakeStore())
     with (
         patch("ui.components.auth._store", lambda: state.store),
+        patch("ui.components.auth._redis_client", lambda: object()),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
+        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: FakeThrottle(state)),
     ):
         yield state
 
@@ -297,6 +319,105 @@ def test_error_value_error_shows_search_text_not_valid(env: Env) -> None:
     assert [e.value for e in at.error] == [BAD_QUERY]
 
 
+def test_error_timed_out_logs_distinct_line_and_shows_unreadable(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    from plugins.relational_db.postgres import StoreQueryTimedOutError
+
+    env.store.list_error = StoreQueryTimedOutError("documents list query canceled")
+    with caplog.at_level(logging.DEBUG):
+        at = _page()
+    assert [e.value for e in at.error] == [UNREADABLE]
+    assert "documents list timed out: StoreQueryTimedOutError" in caplog.text
+    assert "documents list failed:" not in caplog.text
+
+
+# --- T1 (#333): throttle at _page() entry, before _load_sources/_fetch ---------------
+
+
+def test_normal_search_passes_throttle_and_reaches_both_store_calls(env: Env) -> None:
+    at = _page()
+    assert not at.exception
+    assert env.throttle_hits == ["u1"]
+    assert [n for n, _ in env.store.calls] == ["sources", "list"]
+
+
+def test_over_limit_actor_rejected_before_either_store_call(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    env.throttle_allowed = False
+    with caplog.at_level(logging.WARNING):
+        at = _page()
+    assert [e.value for e in at.error] == [THROTTLED]
+    assert env.store.calls == []
+    assert "documents list throttled" in caplog.text
+
+
+def test_over_limit_blocks_paging_rerun(env: Env) -> None:
+    env.store.total = 100
+    at = _page()
+    calls_before = len(env.store.list_calls())
+    env.throttle_allowed = False
+    _button(at, "documents_next").click()
+    at.run()
+    assert [e.value for e in at.error] == [THROTTLED]
+    assert len(env.store.list_calls()) == calls_before
+
+
+def test_over_limit_blocks_search_submit_rerun(env: Env) -> None:
+    at = _page()
+    calls_before = len(env.store.list_calls())
+    env.throttle_allowed = False
+    at.text_input[0].input("pesel")
+    _apply(at)
+    assert [e.value for e in at.error] == [THROTTLED]
+    assert len(env.store.list_calls()) == calls_before
+
+
+def test_over_limit_blocks_approve_reject_confirm_cancel_reruns(renv: Env) -> None:
+    for key, pending in (
+        ("documents_approve", None),
+        ("documents_reject", None),
+        ("documents_confirm", {"action": "reject", "id": "id1"}),
+        ("documents_cancel", {"action": "reject", "id": "id1"}),
+    ):
+        renv.throttle_allowed = True
+        at = _open("admin", pending)
+        renv.throttle_allowed = False
+        _button(at, key).click()
+        at.run()
+        assert [e.value for e in at.error] == [THROTTLED]
+        assert _store_calls(renv) == []
+
+
+def test_within_limit_paging_and_review_actions_all_succeed(renv: Env) -> None:
+    at = _open("admin")
+    assert not at.exception
+    _button(at, "documents_approve").click()
+    at.run()
+    assert not at.exception
+    assert "Approve this document?" in _texts(at)
+    _button(at, "documents_confirm").click()
+    at.run()
+    assert not at.exception
+    assert [s.value for s in at.success] == ["Document approved."]
+    assert "approve" in _store_calls(renv)
+
+
+def test_redis_error_from_throttle_fails_closed(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    env.throttle_error = RedisConnectionError("valkey down at 10.0.0.1")
+    with caplog.at_level(logging.ERROR):
+        at = _page()
+    assert [e.value for e in at.error] == [SEARCH_UNAVAILABLE]
+    assert env.store.calls == []
+    assert "valkey" not in _all_text(at)
+    assert "documents search throttle unavailable: ConnectionError" in caplog.text
+
+
+def _all_text(at: AppTest) -> str:
+    return " ".join(_texts(at)) + " ".join(e.value for e in at.error)
+
+
 def test_tenant_missing_shows_no_access_and_no_store_call(env: Env) -> None:
     env.tenant = None
     at = _page()
@@ -374,8 +495,10 @@ def renv() -> Iterator[Env]:
     state = Env(ReviewStore())
     with (
         patch("ui.components.auth._store", lambda: state.store),
+        patch("ui.components.auth._redis_client", lambda: object()),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
+        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: FakeThrottle(state)),
     ):
         yield state
 

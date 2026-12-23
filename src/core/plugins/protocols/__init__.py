@@ -16,7 +16,6 @@ from core.plugins.protocols.llm import LLMPlugin
 from core.plugins.protocols.relational_db import RelationalDBPlugin
 from core.plugins.protocols.reranking import RerankingPlugin
 from core.plugins.protocols.types import JsonDict
-from core.plugins.protocols.vector_db import VectorDBPlugin
 
 __all__ = [
     "EmbeddingPlugin",
@@ -26,5 +25,4 @@ __all__ = [
     "LLMPlugin",
     "RelationalDBPlugin",
     "RerankingPlugin",
-    "VectorDBPlugin",
 ]

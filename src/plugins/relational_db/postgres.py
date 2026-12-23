@@ -43,6 +43,7 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql import ColumnElement
@@ -79,6 +80,7 @@ __all__ = [
     "SchemaNotAtHeadError",
     "StoreDocumentNotFoundError",
     "StoreDocumentRejectedError",
+    "StoreQueryTimedOutError",
     "Tenant",
     "User",
     "apply_tenant_rls",
@@ -108,6 +110,25 @@ class StoreDocumentRejectedError(Exception):
 
     The message holds the document id, never the URL.
     """
+
+
+class StoreQueryTimedOutError(Exception):
+    """A query was canceled by ``statement_timeout`` (SQLSTATE 57014).
+
+    Distinct from :class:`StoreDocumentNotFoundError` (not a missing-key
+    condition) and from a throttle rejection, which never reaches the store.
+    """
+
+
+# SQLSTATE for a server-side query cancellation (statement_timeout).
+_QUERY_CANCELED_SQLSTATE = "57014"
+
+
+def _sqlstate(error: SQLAlchemyError) -> str | None:
+    """Return the driver's SQLSTATE/pgcode for *error*, or ``None`` if absent."""
+    orig = getattr(error, "orig", None)
+    code = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+    return code if isinstance(code, str) else None
 
 
 def _rejected(document_id: str) -> StoreDocumentRejectedError:
@@ -279,8 +300,14 @@ def _list_predicates(
 
 def _list_rows_stmt(
     preds: list[ColumnElement[bool]], offset: int, limit: int
-) -> Select[str, str, str, str, datetime, str | None]:
-    """Page of list rows; selects summary columns only, never ``content``."""
+) -> Select[str, str, str, str, datetime, str | None, int]:
+    """Page of list rows plus a ``count(*) OVER()`` window total; never ``content``.
+
+    One scan supplies both the page and the total in the common case (a valid
+    offset). When the offset lands past the end of the result set, this
+    returns zero rows and no usable total; :meth:`PostgreSQLStore.list_documents`
+    then falls back to :func:`_list_count_stmt` to recover it.
+    """
     return (
         select(
             LegalDocument.id,
@@ -289,6 +316,7 @@ def _list_rows_stmt(
             LegalDocument.status,
             LegalDocument.last_updated,
             LegalDocument.tenant_id,
+            func.count().over().label("total"),
         )
         .where(*preds)
         .order_by(LegalDocument.last_updated.desc(), LegalDocument.id.desc())
@@ -298,7 +326,21 @@ def _list_rows_stmt(
 
 
 def _list_count_stmt(preds: list[ColumnElement[bool]]) -> Select[Any]:
+    """Count-only fallback used when the merged rows-plus-count statement returns no rows."""
     return select(func.count()).select_from(LegalDocument).where(*preds)
+
+
+def _set_statement_timeout(session: Session, timeout_ms: int) -> None:
+    """Transaction-scoped ``statement_timeout`` via ``set_config`` (bound parameter).
+
+    Mirrors :func:`_set_tenant_setting`: ``set_config(..., true)`` is local to the
+    current transaction, so the timeout never leaks to a later query on a pooled
+    connection. The value is always bound, never formatted into the SQL text.
+    """
+    session.execute(
+        text("SELECT set_config('statement_timeout', :value, true)"),
+        {"value": f"{timeout_ms}ms"},
+    )
 
 
 def _list_sources_stmt(tenant: str | None) -> Select[Any]:
@@ -497,13 +539,31 @@ class PostgreSQLStore(UserStoreMixin):
         limit: int = 20,
         tenant_id: str | None = None,
     ) -> DocumentPage:
-        """One page of readable rows (own and shared), newest first, with the total."""
+        """One page of readable rows (own and shared), newest first, with the total.
+
+        Rows and total come from one statement with a ``count(*) OVER()`` column
+        (one scan) for a valid offset; an offset past the end of the result set
+        falls back to a second, count-only query to recover the total. Both run
+        inside one ``SET LOCAL statement_timeout`` transaction, so the timeout
+        never leaks to another query on the pooled connection. A server-side
+        cancellation (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
+        """
         check_list_args(query, source, status, offset, limit)
         self._ensure_initialized()
         preds = _list_predicates(query, source, status, _resolve_tenant(tenant_id))
-        with Session(self._engine) as session:
-            rows = session.execute(_list_rows_stmt(preds, offset, limit)).all()
-            total = session.execute(_list_count_stmt(preds)).scalar_one()
+        timeout_ms = get_settings().documents_search_statement_timeout_ms
+        try:
+            with Session(self._engine) as session, session.begin():
+                _set_statement_timeout(session, timeout_ms)
+                rows = session.execute(_list_rows_stmt(preds, offset, limit)).all()
+                if rows:
+                    total = rows[0].total
+                else:
+                    total = session.execute(_list_count_stmt(preds)).scalar_one()
+        except SQLAlchemyError as exc:
+            if _sqlstate(exc) == _QUERY_CANCELED_SQLSTATE:
+                raise StoreQueryTimedOutError("documents list query canceled") from None
+            raise
         summaries = tuple(
             DocumentSummary(
                 id=r.id,

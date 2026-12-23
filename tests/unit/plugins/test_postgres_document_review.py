@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import SQLAlchemyError
 
 from core.security.principal import (
     PrincipalRequiredError,
@@ -15,7 +16,11 @@ from core.security.principal import (
     principal_context,
 )
 from plugins.relational_db import postgres as pg
-from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentNotFoundError
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentNotFoundError,
+    StoreQueryTimedOutError,
+)
 
 
 def _sql(stmt: Any) -> str:
@@ -73,8 +78,18 @@ def test_list_sources_stmt_is_distinct_sorted_and_capped() -> None:
 
 
 class _FakeSession:
-    def __init__(self, rows: list[Any]) -> None:
+    """Dispatches by statement shape: rows-plus-count, count-only, or ``SET LOCAL``.
+
+    The merged rows statement always selects the row columns (e.g.
+    ``legal_document.id``) alongside its ``count(*) OVER()`` column, so dispatch
+    matches on a column only the rows statement has, not on ``"count(" in sql``
+    alone (true for both the merged statement and the count-only fallback).
+    """
+
+    def __init__(self, rows: list[Any], count: int = 7) -> None:
         self._rows = rows
+        self._count = count
+        self.statements: list[str] = []
 
     def __enter__(self) -> _FakeSession:
         return self
@@ -82,18 +97,31 @@ class _FakeSession:
     def __exit__(self, *exc: object) -> None:
         return None
 
-    def execute(self, stmt: Any) -> Any:
-        if "count(" in _sql(stmt):
-            return SimpleNamespace(scalar_one=lambda: 7)
-        return SimpleNamespace(all=lambda: self._rows)
+    def begin(self) -> _FakeSession:
+        return self
+
+    def execute(self, stmt: Any, params: Any = None) -> Any:
+        sql = _sql(stmt)
+        self.statements.append(sql)
+        if "legal_document.id" in sql:
+            return SimpleNamespace(all=lambda: self._rows)
+        if "count(" in sql:
+            return SimpleNamespace(scalar_one=lambda: self._count)
+        return SimpleNamespace()
 
 
 def test_list_documents_sets_shared_and_hides_tenant(monkeypatch: pytest.MonkeyPatch) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC)
 
-    def row(i: int, tenant: str | None) -> Any:
+    def row(i: int, tenant: str | None, total: int = 7) -> Any:
         return SimpleNamespace(
-            id=i, title="t", source="s", status="active", last_updated=now, tenant_id=tenant
+            id=i,
+            title="t",
+            source="s",
+            status="active",
+            last_updated=now,
+            tenant_id=tenant,
+            total=total,
         )
 
     store = PostgreSQLStore()
@@ -104,6 +132,92 @@ def test_list_documents_sets_shared_and_hides_tenant(monkeypatch: pytest.MonkeyP
     assert [r.shared for r in page.rows] == [True, False]
     assert page.total == 7
     assert not any(hasattr(r, "tenant_id") for r in page.rows)
+
+
+# --- T1 (#333): merged query, count-only fallback, statement timeout ----------------
+
+
+def test_list_documents_merged_query_matches_two_query_shape_for_valid_offset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One scan (SET LOCAL + merged rows-plus-count) supplies the same rows/total."""
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def row(i: int, tenant: str | None) -> Any:
+        return SimpleNamespace(
+            id=i,
+            title=f"t{i}",
+            source="s",
+            status="active",
+            last_updated=now,
+            tenant_id=tenant,
+            total=42,
+        )
+
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _FakeSession([row(1, None), row(2, "acme")], count=999)
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    page = store.list_documents()
+    assert [r.id for r in page.rows] == [1, 2]
+    assert page.total == 42
+    # No fallback count-only query runs when the merged statement already has rows.
+    assert sum("legal_document.id" in s for s in fake.statements) == 1
+    assert sum(s.startswith("SELECT count(*) AS") for s in fake.statements) == 0
+
+
+def test_list_documents_count_only_fallback_when_offset_past_result_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Zero rows (offset past the end) triggers the count(*)-only fallback for the total."""
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _FakeSession([], count=3)
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    page = store.list_documents(offset=1000)
+    assert page.rows == ()
+    assert page.total == 3
+    assert sum(s.startswith("SELECT count(*) AS") for s in fake.statements) == 1
+
+
+class _CancelingSession:
+    """Fake session whose execute raises a SQLAlchemyError with SQLSTATE 57014."""
+
+    def __enter__(self) -> _CancelingSession:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def begin(self) -> _CancelingSession:
+        return self
+
+    def execute(self, stmt: Any, params: Any = None) -> Any:
+        sql = _sql(stmt)
+        if "legal_document.id" in sql:
+            raise _make_cancel_error(SimpleNamespace(sqlstate="57014"))
+        return SimpleNamespace()
+
+
+def _make_cancel_error(orig: SimpleNamespace) -> SQLAlchemyError:
+    error = SQLAlchemyError("canceling statement due to statement timeout")
+    error.orig = orig  # type: ignore[attr-defined]
+    return error
+
+
+def test_list_documents_raises_timed_out_on_sqlstate_57014(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _CancelingSession()
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    with pytest.raises(StoreQueryTimedOutError):
+        store.list_documents()
+
+
+def test_store_query_timed_out_error_is_exported() -> None:
+    assert "StoreQueryTimedOutError" in pg.__all__
 
 
 _LOGGER = "plugins.relational_db.postgres"

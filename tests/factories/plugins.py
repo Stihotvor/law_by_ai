@@ -31,23 +31,6 @@ class FakeRelationalDB:
         pass
 
 
-class FakeVectorDB:
-    def upsert_embeddings(self, collection, ids, embeddings, metadata=None):
-        pass
-
-    def search_embeddings(self, collection, query_vector, *, limit=10):
-        return []
-
-    def delete_embeddings(self, collection, ids):
-        pass
-
-    def create_collection(self, name):
-        pass
-
-    def delete_collection(self, name):
-        pass
-
-
 class FakeGraphDB:
     def add_node(self, node_id, properties=None):
         pass
@@ -118,7 +101,6 @@ class FakeReranking:
 # Plugin type -> (fake class, factory) for every protocol (TYPE_TO_PROTOCOL).
 FAKE_PLUGINS: dict[str, type] = {
     "relational_db": FakeRelationalDB,
-    "vector_db": FakeVectorDB,
     "graph_db": FakeGraphDB,
     "knowledge_source": FakeKnowledgeSource,
     "embedding": FakeEmbedding,
@@ -129,10 +111,6 @@ FAKE_PLUGINS: dict[str, type] = {
 
 def make_fake_relational_db() -> FakeRelationalDB:
     return FakeRelationalDB()
-
-
-def make_fake_vector_db() -> FakeVectorDB:
-    return FakeVectorDB()
 
 
 def make_fake_graph_db() -> FakeGraphDB:
@@ -163,12 +141,10 @@ __all__ = [
     "FakeLLM",
     "FakeRelationalDB",
     "FakeReranking",
-    "FakeVectorDB",
     "make_fake_embedding",
     "make_fake_graph_db",
     "make_fake_knowledge_source",
     "make_fake_llm",
     "make_fake_relational_db",
     "make_fake_reranking",
-    "make_fake_vector_db",
 ]

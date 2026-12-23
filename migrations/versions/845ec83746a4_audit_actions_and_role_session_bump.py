@@ -83,6 +83,7 @@ def downgrade() -> None:
     op.execute(f"ALTER TABLE {AUDIT} NO FORCE ROW LEVEL SECURITY")
     rows = op.get_bind().execute(NEW_ACTION_ROWS_SQL, {"names": list(OLD_ACTIONS)}).scalar_one()
     if rows:
-        raise RuntimeError(f"admin_action_audit holds {rows} rows with new actions: purge, retry")
+        new_names = _names(tuple(a for a in NEW_ACTIONS if a not in OLD_ACTIONS))
+        raise RuntimeError(f"admin_action_audit holds {rows} rows with new actions: {new_names}")
     _replace_check(OLD_ACTIONS)
     op.execute(f"ALTER TABLE {AUDIT} FORCE ROW LEVEL SECURITY")
