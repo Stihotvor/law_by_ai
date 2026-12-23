@@ -17,10 +17,10 @@ import pytest
 from factories.db_probe import can_connect
 from sqlalchemy import event
 
-from config.settings import get_settings
+from config.settings import PoolConfig, get_settings
 from core.documents import DocumentPage, DocumentSummary
 from core.security import tenant_context
-from plugins.relational_db.postgres import PostgreSQLStore
+from plugins.relational_db.postgres import PostgreSQLStore, StoreQueryTimedOutError
 
 pytestmark = pytest.mark.integration
 
@@ -249,14 +249,61 @@ def test_row_statement_selects_no_content(store: PostgreSQLStore, add_doc: AddDo
     )
     no_query = _captured_statements(store, lambda: store.list_documents(source=prefix))
 
-    row_stmts = [s for s in with_query if "legal_document" in s and "count(" not in s.lower()]
+    # "order by" (not "count(") tells the merged rows-plus-count statement apart
+    # from the count-only fallback: every rows statement now carries a
+    # ``count(*) OVER()`` column (see _list_rows_stmt), so "count(" is always
+    # present; a search query also puts "content" in the WHERE clause (it
+    # searches title and content), so filtering on "content" would wrongly
+    # drop the very statement under test.
+    row_stmts = [s for s in with_query if "legal_document" in s and "order by" in s.lower()]
     assert row_stmts
     for stmt in row_stmts:
         select_list = re.split(r"\sFROM\s", stmt, maxsplit=1)[0]
         assert "content" not in select_list
-    plain_rows = [s for s in no_query if "legal_document" in s and "count(" not in s.lower()]
+    plain_rows = [s for s in no_query if "legal_document" in s and "order by" in s.lower()]
     assert plain_rows
-    assert all("content" not in s for s in plain_rows)
+    for stmt in plain_rows:
+        select_list = re.split(r"\sFROM\s", stmt, maxsplit=1)[0]
+        assert "content" not in select_list
+
+
+def _inject_sleep(conn: Any, cursor: Any, statement: str, parameters: Any, *rest: Any) -> Any:
+    """Rewrite the merged rows-plus-count statement to also run ``pg_sleep``.
+
+    Only the statement text changes (a literal, not a bound parameter), so the
+    existing parameter list and its positions are unaffected.
+    """
+    if "FROM legal_document" in statement and "count(" in statement.lower():
+        statement = statement.replace(
+            "FROM legal_document",
+            "FROM legal_document, (SELECT pg_sleep(0.5)) AS _slow",
+            1,
+        )
+    return statement, parameters
+
+
+def test_statement_timeout_cancels_slow_query_without_leaking(
+    monkeypatch: pytest.MonkeyPatch, add_doc: AddDoc, prefix: str
+):
+    """SET LOCAL statement_timeout cancels a slow list query (SQLSTATE 57014) and
+    does not leak to a later query reusing the same pooled connection (#333)."""
+    add_doc(prefix)
+    monkeypatch.setenv("DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS", "50")
+
+    slow_store = PostgreSQLStore(pool=PoolConfig(size=1, max_overflow=0))
+    slow_store.initialize()
+    try:
+        event.listen(slow_store._engine, "before_cursor_execute", _inject_sleep, retval=True)
+        try:
+            with pytest.raises(StoreQueryTimedOutError):
+                slow_store.list_documents(source=prefix)
+        finally:
+            event.remove(slow_store._engine, "before_cursor_execute", _inject_sleep)
+
+        page = slow_store.list_documents(source=prefix)
+        assert page.total == 1
+    finally:
+        slow_store.close()
 
 
 def test_tenant_a_sees_own_and_shared_not_b(
