@@ -1,0 +1,3 @@
+{"tasks": [
+  {"id": "T1", "title": "Set the layout once per run from the resolved page, and make the two e2e checks wait", "size": "S", "depends_on": [], "done_when": "R1 to R5 of requirements.md hold; ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' are clean.", "files": ["src/ui/app.py", "src/ui/views/users.py", "tests/unit/ui/test_navigation.py", "tests/e2e/test_users_page.py"]}
+]}

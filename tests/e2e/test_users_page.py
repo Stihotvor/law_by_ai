@@ -36,6 +36,27 @@ CLIPPED_JS = """el => {
 }"""
 REASON = "email must hold one @"
 WIDE = {"width": 1280, "height": 800}
+# The rerun after a direct load comes about 0.4 s after the page is ready; 2 s leaves margin.
+STABLE_MS = 2000
+# Reads the main block width on every frame; resolves when it holds, rejects after the limit.
+STABLE_WIDTH_JS = """([stableMs, limitMs]) => new Promise((resolve, reject) => {
+  const start = performance.now();
+  let width = null;
+  let since = start;
+  const check = () => {
+    const now = performance.now();
+    const el = document.querySelector('[data-testid="stMainBlockContainer"]');
+    const current = el ? el.getBoundingClientRect().width : null;
+    if (current !== width) {
+      width = current;
+      since = now;
+    }
+    if (width !== null && now - since >= stableMs) return resolve(width);
+    if (now - start > limitMs) return reject(new Error('main block width does not settle'));
+    requestAnimationFrame(check);
+  };
+  check();
+})"""
 RESET_DONE = "Password reset. The user must log in again with the new password."
 
 
@@ -117,18 +138,18 @@ def test_users_page_label_own_row_and_create_form(
         assert page.get_by_label(label, exact=True).input_value() == ""
 
 
-def _main_width(page: Any) -> float:
-    box = page.locator('[data-testid="stMainBlockContainer"]').bounding_box()
-    return float(box["width"])
+def _stable_main_width(page: Any) -> float:
+    """Return the width once it holds for STABLE_MS: a rerun after the load can still change it."""
+    return float(page.evaluate(STABLE_WIDTH_JS, [STABLE_MS, WAIT_MS]))
 
 
 def test_sidebar_navigation_resets_layout(page: Any, admin_credentials: Creds) -> None:
     page.set_viewport_size(WIDE)
     _open_users(page, admin_credentials)
-    assert _main_width(page) > 900
+    assert _stable_main_width(page) > 900
     page.get_by_role("link", name="Home", exact=True).click()
     wait_idle(page, page.get_by_role("heading", name="Law by AI"))
-    assert _main_width(page) < 800
+    assert _stable_main_width(page) < 800
 
 
 def test_users_page_activate_and_role_change(
@@ -198,7 +219,8 @@ def test_reset_password_flow(
     page.get_by_label("New password", exact=True).fill(new_password)
     page.get_by_role("button", name="Confirm", exact=True).click()
     wait_idle(page, page.get_by_text(RESET_DONE))
-    assert page.get_by_label("New password", exact=True).count() == 0
+    # The field leaves the page shortly after the success text shows.
+    page.get_by_label("New password", exact=True).wait_for(state="detached", timeout=WAIT_MS)
 
     _row(page, other).get_by_role("button", name="Reset password", exact=True).click()
     wait_idle(page, page.get_by_label("New password", exact=True))

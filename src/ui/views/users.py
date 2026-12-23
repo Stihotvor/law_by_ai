@@ -343,7 +343,6 @@ def _user_table() -> None:
         _row(user, own_id)
 
 
-st.set_page_config(layout="wide")
 require_admin()
 st.title("Users")
 _show_flash()

@@ -1,5 +1,7 @@
 # Decision: Users page layout
 
+> Points 1 and 4 of the technical plan are replaced by `docs/design/users-page-layout-race/decision.md`: `src/ui/app.py` now sets the layout once per run.
+
 ## Overview
 Set the wide layout for the app and give Role, Status and the action columns enough weight.
 
