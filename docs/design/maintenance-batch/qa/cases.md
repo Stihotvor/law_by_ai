@@ -84,13 +84,13 @@
 - When a user submits that search
 - Then the query completes in under 300ms and returns results without triggering `StoreQueryTimedOutError`.
 
-### QA-013 Worst-case pool contention still bounds wait time to a small, fixed number of timeout cycles
-- Covers: T1 Technical Plan #333 (5 connections, up to two 300ms cycles each, not 900ms+ serialization)
+### QA-013 Each connection's query-time budget stays a small, fixed number of timeout cycles under worst-case contention
+- Covers: T1 Technical Plan #333 (5 connections, up to two 300ms query-time cycles each, not 900ms+ serialization)
 - Type: performance
-- Note: `statement_timeout` bounds each statement, not the whole checkout. The common case (a valid offset) runs one statement per checkout (≤300ms); the offset-past-the-result-set corner case runs the merged query then the count-only fallback as two sequential statements on the same checkout (≤600ms). The bound below reflects that corrected worst case, not a flat 300ms.
+- Note: `statement_timeout` bounds each statement's query time, not the whole checkout and not any queueing behind other requests. The common case (a valid offset) runs one statement per checkout (≤300ms of query time); the offset-past-the-result-set corner case runs the merged query then the count-only fallback as two sequential statements on the same checkout (≤600ms of query time). This is a budget on runaway query time per connection, not a measured or provable ceiling on end-to-end wait (checkout/driver overhead and multiple queued requests are not covered by this setting) — this case checks the query-time bound only, not total wait time.
 - Given all 5 pooled connections (3 pool + 2 overflow) are simultaneously occupied by Documents list queries, each checkout running up to its worst case (two 300ms-capped statements in the offset-past-end case)
 - When a new, 6th request arrives
-- Then it waits at most ~600ms for the first connection to free (via cancellation or completion), not 900ms or longer, before it can run.
+- Then whichever connection frees first does so within ~600ms of query time (via cancellation or completion), not 900ms+ of query time, before the freed connection becomes available — not a claim about how long the 6th request's own wait ends up being end to end.
 
 ### QA-014 Three outcomes are distinguishable in logs: timeout
 - Covers: T1 / Success Metric #333 (distinguishable outcomes)

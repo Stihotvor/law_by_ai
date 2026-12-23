@@ -293,6 +293,21 @@ def test_statement_timeout_cancels_slow_query_without_leaking(
     slow_store = PostgreSQLStore(pool=PoolConfig(size=1, max_overflow=0))
     slow_store.initialize()
     try:
+        assert slow_store._engine is not None
+
+        def _show_timeout() -> str:
+            assert slow_store._engine is not None
+            with slow_store._engine.connect() as conn:
+                return conn.execute(text("SHOW statement_timeout")).scalar_one()
+
+        # list_documents() always reapplies its own SET LOCAL, so calling it again
+        # would mask a leak (both the leaked and the correctly-reset value would
+        # read the same, freshly-set 50ms). Check the reused connection directly,
+        # with an unrelated statement, against this baseline taken before either
+        # call, so neither the cancellation (rollback) nor the success (commit)
+        # path can leave a leaked setting unnoticed.
+        baseline = _show_timeout()
+
         event.listen(slow_store._engine, "before_cursor_execute", _inject_sleep, retval=True)
         try:
             with pytest.raises(StoreQueryTimedOutError):
@@ -300,20 +315,19 @@ def test_statement_timeout_cancels_slow_query_without_leaking(
         finally:
             event.remove(slow_store._engine, "before_cursor_execute", _inject_sleep)
 
-        # list_documents() always reapplies its own SET LOCAL, so calling it again
-        # would mask a leak (both the leaked and the correctly-reset value would
-        # read the same, freshly-set 50ms). Check the reused connection directly,
-        # with an unrelated statement, before any later list_documents() call can
-        # paper over a leaked setting.
-        assert slow_store._engine is not None
-        with slow_store._engine.connect() as conn:
-            current = conn.execute(text("SHOW statement_timeout")).scalar_one()
-        assert current != "50ms", (
-            f"statement_timeout leaked past the canceled transaction: {current!r}"
+        after_cancel = _show_timeout()
+        assert after_cancel == baseline, (
+            f"statement_timeout leaked past the canceled transaction: {after_cancel!r}"
         )
 
         page = slow_store.list_documents(source=prefix)
         assert page.total == 1
+
+        after_success = _show_timeout()
+        assert after_success == baseline, (
+            f"statement_timeout leaked past the successful (committed) transaction: "
+            f"{after_success!r}"
+        )
     finally:
         slow_store.close()
 
