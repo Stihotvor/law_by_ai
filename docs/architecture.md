@@ -14,8 +14,7 @@ status: draft
 
 Law by AI is a self-hosted, multi-tenant platform for legal document ingestion,
 processing, retrieval, and analysis. PostgreSQL is a **direct, hardcoded
-integration** (ADR-0014); the protocol-based plugin system is **deprecated** and
-each backend will become a direct dependency.
+integration** (ADR-0014). Each backend is, or will be, a direct integration.
 
 All services run under Docker-Compose and communicate over the internal network.
 
@@ -28,7 +27,7 @@ All services run under Docker-Compose and communicate over the internal network.
 ## Architecture Principles
 
 1. **Direct integrations** — PostgreSQL (and later each store/model) is a
-   hardcoded dependency, not a swappable plugin. (ADR-0014)
+   hardcoded dependency. (ADR-0014)
 2. **Single provider per concern** — one relational store, one graph store, one
    vector store; avoid multi-backend abstractions a one-person project cannot
    maintain.
@@ -71,68 +70,17 @@ classDiagram
 **MVP note**: shared document storage; per-tenant notes/states/chats isolated
 via RLS (`tenant_id`). (ADR-0003)
 
-### Deprecated plugin scaffolding
+## Direct integrations (ADR-0014)
 
-The remaining five plugin types (`GraphDB`, `KnowledgeSource`,
-`Embedding`, `LLM`, `Reranking`) are **deprecated** per ADR-0014. Their
-protocols, `PluginManager`, and `config/plugins.yaml` stay in the tree for
-now but are phased out as each backend becomes a direct integration.
-`config/plugins.yaml` has **no** active registrations.
-
-```mermaid
-classDiagram
-    class GraphDBPlugin {
-        <<protocol>>
-        +add_node()
-        +add_edge()
-        +get_related_nodes()
-        +get_node()
-        +delete_node()
-        +delete_edge()
-        +get_all_nodes()
-        +get_all_edges()
-    }
-    class KnowledgeSourcePlugin {
-        <<protocol>>
-        +fetch()
-        +validate_config()
-        +list_sources()
-    }
-    class EmbeddingPlugin {
-        <<protocol>>
-        +generate_embeddings()
-        +get_model_info()
-        +get_embedding_dimension()
-    }
-    class LLMPlugin {
-        <<protocol>>
-        +generate_response()
-        +step_back_prompt()
-        +generate_rag_query()
-        +traverse_graph()
-    }
-    class RerankingPlugin {
-        <<protocol>>
-        +rerank()
-    }
-```
-
-Future direction (ADR-0014): each of these becomes a **direct integration**:
-
-- **Graph**: Neo4j **AuraDB Free** (cloud-managed). (ADR-0002)
-- **Vector**: Qdrant.
-- **Knowledge sources**: web/git/filesystem ETL modules.
-- **Embedding**: a dedicated embedding provider (may differ from the LLM provider).
-- **LLM/SLM**: OpenAI-compatible endpoints; **each agent may use its own model**.
-- **Reranking**: local model (ADR-0014).
-
-### PluginManager (`core/plugins/manager.py`) — deprecated
-
-- **YAML registration** — plugin classes listed in `config/plugins.yaml` and
-  loaded via `importlib`. (ADR-0001, superseded)
-- **Type routing** — `get_plugin(type)` returns the correct initialized plugin.
-- **Lifecycle** — `initialize()` → use → `close()` for clean shutdown.
-- **Singleton** — global `plugin_manager` instance.
+- **Graph** (planned): Neo4j **AuraDB Free** (cloud-managed). (ADR-0002)
+- **Vector** (built): Qdrant.
+- **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
+  and filesystem ETL modules are planned.
+- **Embedding** (planned): a dedicated embedding provider (may differ from the
+  LLM provider).
+- **LLM/SLM** (built): a client for OpenAI-compatible endpoints
+  (`src/core/llm/`); **each agent may use its own model**.
+- **Reranking** (planned): local model (ADR-0014).
 
 ---
 
@@ -306,9 +254,8 @@ classDiagram
 - **Multi-tenant**: one shared collection. Every point has a `tenant` payload key.
   A read returns own and shared points (`*shared*`). A write needs a tenant or
   the explicit shared marker.
-- **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014;
-  direct integration, not plugin-routed). Compose service `qdrant` on the
-  backend network.
+- **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014).
+  Compose service `qdrant` on the backend network.
 
 ### 6. Neo4j AuraDB (cloud-managed)
 
@@ -316,7 +263,7 @@ classDiagram
 - **Data**: Law articles and their relationships (amends, refers-to, depends-on,
   cited-by).
 - **Hosting**: Neo4j **AuraDB Free** tier. (ADR-0002)
-- **Integration**: direct client (ADR-0014; GraphDBPlugin deprecated).
+- **Integration**: direct client (ADR-0014).
 
 ### 7. Embedding, Reranking & LLM
 
@@ -462,17 +409,6 @@ citations with confidence scores, and precision evaluation. (ADR-0008 / ADR-0009
 law_by_ai/
 ├── core/
 │   ├── __init__.py
-│   ├── plugins/
-│   │   ├── __init__.py
-│   │   ├── protocols/       # DEPRECATED (ADR-0014): Plugin Protocols
-│   │   │   ├── graph_db.py         # GraphDBPlugin (deprecated)
-│   │   │   ├── knowledge_source.py # KnowledgeSourcePlugin (deprecated)
-│   │   │   ├── embedding.py        # EmbeddingPlugin (deprecated)
-│   │   │   ├── llm.py              # LLMPlugin (deprecated)
-│   │   │   ├── reranking.py        # RerankingPlugin (deprecated)
-│   │   │   └── types.py            # Shared type aliases (JsonDict)
-│   │   ├── manager.py       # PluginManager — deprecated (ADR-0014)
-│   │   └── exceptions.py    # Plugin-specific errors
 │   ├── security/
 │   │   ├── passwords.py     # bcrypt hashing (ADR-0013)
 │   │   ├── rbac.py          # Role checks (admin/user)
@@ -481,7 +417,7 @@ law_by_ai/
 │       ├── logging.py       # structlog JSON config (anonymized)
 │       ├── metrics.py       # OTel metrics
 │       └── tracing.py       # OTel traces
-├── plugins/                 # Direct integrations + deprecated plugin impls
+├── plugins/                 # Direct integrations
 │   └── relational_db/
 │       └── postgres.py      # PostgreSQLStore (direct, ADR-0014)
 ├── agents/
@@ -509,8 +445,6 @@ law_by_ai/
 │   └── components/
 ├── config/
 │   ├── settings.py          # Environment-based configuration
-│   ├── plugins.py           # DEPRECATED plugin facade (ADR-0014)
-│   ├── plugins.yaml         # DEPRECATED registry — no active entries
 │   └── .env.example
 ├── migrations/              # Alembic migrations
 │   ├── env.py
@@ -519,15 +453,13 @@ law_by_ai/
 │   └── models.py            # LegalDocument, DocumentChunk, GraphNode,
 │                            # AnalysisResult, FailedTask, Note/Chat
 ├── evals/                   # Model & retrieval evaluations
-│   ├── embedding_evals.py   # Polish embedding model comparison
-│   ├── ocr_evals.py         # Polish OCR model comparison
-│   └── hybrid_search_evals.py  # precision/recall on legal queries
+│   └── bureaucracy_assistant.py  # bureaucracy assistant eval
 ├── docker/
 │   ├── Dockerfile
 │   └── docker-compose.yml   # services + healthchecks
 ├── tests/
-│   ├── conftest.py          # global pytest config + pytest_plugins
-│   ├── fixtures/            # shared pytest fixtures (auto-loaded)
+│   ├── conftest.py          # global pytest config
+│   ├── fixtures/            # shared test data
 │   ├── factories/           # fake classes + make_* builders
 │   ├── unit/                # unit tests, no external services
 │   │   ├── config/
@@ -636,7 +568,7 @@ scope stays.
 ```mermaid
 flowchart LR
     P1[Phase 1<br/>Minimal Example] --> P2[Phase 2<br/>Foundation]
-    P2 --> P3[Phase 3<br/>Core Plugins]
+    P2 --> P3[Phase 3<br/>Core Integrations]
     P3 --> P4[Phase 4<br/>ETL & Embedding]
     P4 --> P5[Phase 5<br/>Agents]
     P5 --> P6[Phase 6<br/>Tasks & UI]
@@ -650,10 +582,7 @@ flowchart LR
 
 1. **PostgreSQL schema** — managed by Alembic migrations; see
    [Migrations](migrations.md).
-2. **Plugin → direct integration** — each deprecated plugin type (GraphDB,
-   LLM, Embedding, Reranking, KnowledgeSource) is replaced by a direct
-   client as its integration lands. (ADR-0014)
-3. **Manual → Automated legal updates**: Celery Beat schedule replaces manual
+2. **Manual → Automated legal updates**: Celery Beat schedule replaces manual
    triggers.
 
 ---

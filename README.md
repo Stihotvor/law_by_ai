@@ -19,17 +19,17 @@ The full project documentation is published on **GitHub Pages**:
 ## Architecture Overview
 
 Law by AI uses **direct integrations** — PostgreSQL is the hardcoded relational
-store, accessed via `PostgreSQLStore` and managed with **Alembic migrations**. The protocol-based plugin system is **deprecated** (ADR-0014).
+store, accessed via `PostgreSQLStore` and managed with **Alembic migrations**.
 
 | Store / Model | Role | Implementation |
 |---|---|---|
 | **PostgreSQL** | Document storage, users/tenants, full-text search | Direct (`PostgreSQLStore`) + Alembic migrations |
-| **Qdrant** | Semantic search via embeddings | Direct client (planned) |
+| **Qdrant** | Semantic search via embeddings | Direct client (`QdrantStore`) |
 | **Neo4j AuraDB** | Law article cross-reference graph | Direct client (planned) |
 | **LLM/SLM** | Q&A, analysis | OpenAI-compatible endpoints, per-agent models |
-| **Reranking** | Hybrid search precision | Cohere |
+| **Reranking** | Hybrid search precision | Local model (planned) |
 
-See [ADR-0014](docs/adr/0014-hardcoded-postgresql.md) for the deprecation
+See [ADR-0014](docs/adr/0014-hardcoded-postgresql.md) for the direct-integration
 decision and [Migrations](docs/migrations.md) for schema commands.
 
 ## Status
@@ -97,41 +97,6 @@ docker compose -f docker/docker-compose.yml up --build
 
 Stop it with `docker compose -f docker/docker-compose.yml down`. Postgres data
 persists in the `pgdata` volume.
-
-Development (fast feedback)
-
-A small dev-only override is provided at `docker/docker-compose.dev.yml`. It
-mounts the host `src/` into the running containers so Python/Streamlit code
-changes are picked up without rebuilding the image.
-
-Two-file explicit (recommended):
-
-```bash
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml up --build
-```
-
-One-liner using COMPOSE_FILE (no -f flags):
-
-```bash
-COMPOSE_FILE=docker/docker-compose.yml:docker/docker-compose.dev.yml docker compose up --build
-```
-
-Auto-merge when working in the `docker/` dir (override filename):
-
-```bash
-# rename to enable automatic merging when running compose in docker/
-# (optional)
-mv docker/docker-compose.dev.yml docker/docker-compose.override.yml
-cd docker && docker compose up --build
-```
-
-Notes:
-- Build once with `--build`; subsequent `up` runs will use the mounted source and
-  avoid full image rebuilds for code-only changes.
-- The `app` (Streamlit) reloads on file changes automatically. The runtime
-  `celery-worker` image does not include dev-only autoreload tooling; restart
-  the worker after code changes or run a different dev image if you need
-  worker autoreload.
 
 Run the test suite against live postgres and redis (no app/worker started):
 

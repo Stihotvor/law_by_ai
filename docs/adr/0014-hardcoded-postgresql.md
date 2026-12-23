@@ -60,6 +60,14 @@ and removes one paid external service.
 - If the model is missing or fails to load, search returns an explicit error.
   There is no silent fallback.
 
+## Amendment: remove the scaffolding in one step
+
+The plugin scaffolding (protocols, `PluginManager`, registry and their tests) is
+removed in one step. This replaces the incremental removal in Decision 2 and in
+Consequences. The code no longer stays in the tree, and the rule about
+`config/plugins.yaml` no longer applies. The ban on new plugin types stays. No
+production code used the scaffolding. Git history keeps the protocols.
+
 ## Consequences
 
 - Simpler code: no Protocol validation, no YAML routing for the relational
