@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from playwright.sync_api import expect
 
 from config.settings import Settings
 from core.security import tenant_context
@@ -124,9 +125,9 @@ def test_users_page_label_own_row_and_create_form(
     email.fill("abc")
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text(REASON))
-    assert page.get_by_label("Email", exact=True).input_value() == "abc"
-    assert page.get_by_label("Password", exact=True).input_value() == ""
-    assert page.get_by_label("Name", exact=True).input_value() == "E2E Name"
+    expect(page.get_by_label("Email", exact=True)).to_have_value("abc")
+    expect(page.get_by_label("Password", exact=True)).to_have_value("")
+    expect(page.get_by_label("Name", exact=True)).to_have_value("E2E Name")
 
     new_email = f"e2e-new-{uuid4().hex[:8]}@example.com"
     page.get_by_label("Email", exact=True).fill(new_email)
@@ -135,7 +136,7 @@ def test_users_page_label_own_row_and_create_form(
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text("User created."))
     for label in ("Email", "Name", "Password"):
-        assert page.get_by_label(label, exact=True).input_value() == ""
+        expect(page.get_by_label(label, exact=True)).to_have_value("")
 
 
 def _stable_main_width(page: Any) -> float:
@@ -224,7 +225,7 @@ def test_reset_password_flow(
 
     _row(page, other).get_by_role("button", name="Reset password", exact=True).click()
     wait_idle(page, page.get_by_label("New password", exact=True))
-    assert page.get_by_label("New password", exact=True).input_value() == ""
+    expect(page.get_by_label("New password", exact=True)).to_have_value("")
 
     assert _try_login(browser, browser_context_args, other, new_password, fail_on_unexpected_404)
     assert not _try_login(

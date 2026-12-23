@@ -8,11 +8,14 @@ import pytest
 
 WAIT_MS = 15000
 COOKIE_TIMEOUT_S = 5.0
+RUN_ENDED = '[data-testid="stApp"][data-test-script-state="notRunning"]'
 
 
 def wait_idle(page: Any, locator: Any) -> None:
     page.locator('[data-testid="stStatusWidget"]').wait_for(state="detached", timeout=WAIT_MS)
     locator.first.wait_for(state="visible", timeout=WAIT_MS)
+    # The element can show while the run still sends the elements below it.
+    page.locator(RUN_ENDED).wait_for(state="attached", timeout=WAIT_MS)
     # A rerun can show the stale and the new copy of an element for a moment. One must go.
     locator.nth(1).wait_for(state="detached", timeout=WAIT_MS)
 
