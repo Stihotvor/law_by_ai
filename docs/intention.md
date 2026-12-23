@@ -25,7 +25,7 @@ status: completed
 
 **6.** *Scope boundary* – The system will **not bypass or trick the law**.
 
-**7.** *Efficiency mandate* – The application must run **fast on ~4–6 GB RAM with a small local model (SLM)**. Efficiency is a hard requirement, not a nice-to-have. Every architectural choice (plugin type, model size, task queue) is made with this budget in mind.
+**7.** *Efficiency mandate* – The application must run **fast on ~4–6 GB RAM with a small local model (SLM)**. Efficiency is a hard requirement, not a nice-to-have. Every architectural choice (integration, model size, task queue) is made with this budget in mind.
 
 ---
 
@@ -72,7 +72,7 @@ LLM provider); final model selected by **evaluation on Polish legal texts**.
 
 **24.** *Data access* – PostgreSQL is a **direct, hardcoded integration**
 (`PostgreSQLStore`) with schema managed by **Alembic migrations**.
-The plugin system is **deprecated**. (ADR-0014)
+The plugin system is **removed**. (ADR-0014)
 
 **25.** *Observability* – **MUST in the MVP**: `structlog` (JSON logs) + metrics + traces via **OpenTelemetry**, shipped through **Grafana Alloy → Grafana Cloud**. **All telemetry must be anonymized** (no PII). (ADR-0005)
 

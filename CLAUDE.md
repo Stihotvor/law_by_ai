@@ -24,7 +24,7 @@ Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (P
 - Targets: MVP planning date 2027-02-28 (the date moves before the scope does). The v1 date is set after the MVP.
 
 ## Architecture (docs/architecture.md, ADRs in docs/adr/)
-- ADR-0014 (accepted): PostgreSQL is a hardcoded integration (`PostgreSQLStore`, `src/plugins/relational_db/postgres.py`). The plugin system (ADR-0001) is deprecated and each backend becomes a direct integration.
+- ADR-0014 (accepted): PostgreSQL is a hardcoded integration (`PostgreSQLStore`, `src/plugins/relational_db/postgres.py`). The plugin system (ADR-0001) is removed and each backend is, or will be, a direct integration.
 - ADR-0013 (accepted): auth with streamlit-authenticator, bcrypt, signed cookie. RBAC: `admin` manages data, `user` is read-only (`src/core/security/`).
 - Planned stores: Qdrant (vectors), Neo4j AuraDB Free (graph), local rerank model, OpenAI-compatible LLM per agent, dedicated embedding provider.
 - Multi-tenancy: shared documents, per-tenant data isolated by `tenant_id` and PostgreSQL RLS (ADR-0003).
@@ -48,7 +48,7 @@ The only planning layer in the repo is the design record of a task, in `docs/des
 The MVP planning date is 2027-02-28. Rerank is local (Cohere dropped), and an eval picks the model.
 
 ## Known drift (verify before work)
-- Older plugin-era issues (protocols, PluginManager, Memgraph) describe a design that ADR-0014 and the charter replaced. Check each one with the owner before work.
+- Issues from the plugin era (protocols, Memgraph) describe a design that ADR-0014 and the charter replaced. Check each one with the owner before work.
 - Issues use "Todo" only on the board. No issue is marked In Progress.
 
 ## Working rules for this repo

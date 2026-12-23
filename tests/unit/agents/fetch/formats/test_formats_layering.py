@@ -5,7 +5,6 @@ _FORBIDDEN = (
     "agents.fetch.document_fetcher",
     "agents.fetch.sources",
     "agents.fetch.strategies",
-    "core.plugins",
     "plugins",
     "httpx",
     "minio",

@@ -58,10 +58,10 @@ Ruff has no rule for these two points, so this text is the enforcement.
 
 - The suite is organised by scope: `tests/unit/` (no external services),
   `tests/integration/` (live PostgreSQL/Redis), `tests/e2e/` (whole stack).
-- Shared fixtures live in `tests/fixtures/` (loaded via `pytest_plugins`);
-  fake classes and `make_*` builders live in `tests/factories/`.
+- Shared fixtures live in `conftest.py` files and shared test data in
+  `tests/fixtures/`; fake classes and `make_*` builders live in `tests/factories/`.
 - Security tests (auth, RBAC, multi-tenant leak tests) are marked `security`.
-- Tests requiring external services (PostgreSQL, Qdrant, Memgraph, Redis) are
+- Tests requiring external services (PostgreSQL, Qdrant, Redis) are
   marked `integration` and are excluded from default runs.
 
 ### Fast gate and fast loop

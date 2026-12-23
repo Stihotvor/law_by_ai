@@ -34,7 +34,6 @@ x-app-env: &app-env
   REDIS_PORT: "6379"
   REDIS_USER:
   REDIS_DB:
-  APP_NAME:
   APP_PORT: ${APP_PORT:-8501}
   HOME: /tmp
   LLM_BASE_URL:

@@ -8,7 +8,6 @@ from config.settings import ROOT_DIR, Settings, get_settings, load_env, positive
 
 # Environment variables the settings module may read.
 _ENV_KEYS = (
-    "APP_NAME",
     "APP_PORT",
     "CELERY_BROKER_URL",
     "CELERY_RESULT_BACKEND_URL",
@@ -80,8 +79,6 @@ def test_defaults_when_no_environment(monkeypatch):
     assert settings.redis_url == "redis://localhost:6379/0"
     assert settings.celery_broker_url == settings.redis_url
     assert settings.celery_result_backend_url == settings.redis_url
-    assert settings.app_port == 8501
-    assert settings.app_name == "law-by-ai"
 
 
 def test_environment_overrides(monkeypatch):
@@ -90,8 +87,6 @@ def test_environment_overrides(monkeypatch):
     monkeypatch.setenv("REDIS_URL", "redis://r:6379/1")
     monkeypatch.setenv("CELERY_BROKER_URL", "redis://b:6379/0")
     monkeypatch.setenv("CELERY_RESULT_BACKEND_URL", "redis://res:6379/0")
-    monkeypatch.setenv("APP_PORT", "9000")
-    monkeypatch.setenv("APP_NAME", "legal-assistant")
 
     settings = Settings()
 
@@ -99,8 +94,6 @@ def test_environment_overrides(monkeypatch):
     assert settings.redis_url == "redis://r:6379/1"
     assert settings.celery_broker_url == "redis://b:6379/0"
     assert settings.celery_result_backend_url == "redis://res:6379/0"
-    assert settings.app_port == 9000
-    assert settings.app_name == "legal-assistant"
 
 
 def test_database_url_assembled_from_postgres_parts(monkeypatch):

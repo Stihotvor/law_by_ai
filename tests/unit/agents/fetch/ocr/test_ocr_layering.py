@@ -9,7 +9,6 @@ OCR_FORBIDDEN = (
     "agents.fetch.sources",
     "agents.fetch.strategies",
     "agents.fetch.document_fetcher",
-    "core.plugins",
     "plugins",
 )
 IMAGE_FORBIDDEN = ("httpx", "socket", "urllib", "agents.fetch.ocr.mistral")
