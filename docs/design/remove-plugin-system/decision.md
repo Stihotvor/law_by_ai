@@ -30,7 +30,7 @@ See `requirements.md`. Not in scope: a rename of `src/plugins/`, planned setting
 | `docker/docker-compose.yml`, `docker/.env.example` | Remove `APP_NAME` |
 | `src/config/.env.example` | Remove `POSTGRES_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `REDIS_URL` and `APP_NAME`. Add the two role passwords and `AUTH_COOKIE_KEY`. Comment out the two Celery URLs. Say that `REDIS_PASSWORD` must match the Redis server |
 | `tests/unit/config/test_local_env_example.py` | New test for A4 |
-| `.opencode/`, `opencode.jsonc`, `.dockerignore` | Delete the config and its ignore line |
+| `.opencode/`, `opencode.jsonc` | Delete. The ignore lines in `.gitignore` and `.dockerignore` stay |
 | `docs/adr/0014-hardcoded-postgresql.md` | Amendment: the scaffolding goes in one step |
 | `docs/architecture.md` | Remove the scaffolding and `PluginManager` sections and every plugin mention that the issue lists. Keep "Future direction" under a new heading. Remove the three eval files that do not exist from the tree |
 | `docs/intention.md`, `README.md`, `CONTRIBUTING.md`, `CLAUDE.md` | Correct the stale text that the issue lists |
@@ -41,8 +41,7 @@ See `requirements.md`. Not in scope: a rename of `src/plugins/`, planned setting
 - `src/core/security/` changes, so the browser smoke tests run before the merge.
 
 ## Review record
-The architect review of the plan passed with no blocking finding. Accepted: true status per integration in the architecture page, the real import rule of `core/`, task order T1 before T2, the wider ADR amendment, the localhost comment in the env example, and two small text fixes.
+The architect review of the plan passed with no blocking finding. Accepted: true status per integration in the architecture page, the real import rule of `core/`, task order T1 before T2, the wider ADR amendment, the localhost comment in the env example, two small text fixes, and `.opencode` stays in `.dockerignore` (the owner changed the earlier decision).
 Not applied:
-- Keep `.opencode` in `.dockerignore`: the owner decided to remove the line. Side effect: a local `.opencode/` folder can enter the image build context.
 - Qdrant text in `CLAUDE.md`: another open change covers it.
 - Wording of the observability README: outside the scope.

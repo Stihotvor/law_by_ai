@@ -7,7 +7,7 @@ Remove code, config, tests and doc text that accepted ADRs made obsolete, and th
 - R1: The plugin system is gone: `src/core/plugins/`, `src/config/plugins.py`, `src/config/plugins.yaml`, their tests, the fake plugin factory and its fixture.
 - R2: `without_tenant`, `export_current_tenant`, `Settings.app_name`, `APP_NAME` and `Settings.app_port` are gone. The `APP_PORT` variable stays, because Compose reads it.
 - R3: The docs describe direct integrations only. ADR-0014 gets an amendment that allows the removal in one step.
-- R4: The OpenCode config is gone. `.gitignore` still ignores `.opencode/`.
+- R4: The OpenCode config is gone. `.gitignore` and `.dockerignore` still ignore a local `.opencode/`.
 - R5: `src/config/.env.example` works for a run outside Docker: the app role on `localhost`, one Redis URL for cache and Celery, and a cookie key placeholder that fails only because it starts with `change-me`.
 
 ## Constraints

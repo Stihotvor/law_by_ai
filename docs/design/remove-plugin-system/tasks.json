@@ -49,13 +49,12 @@
       "depends_on": [
         "T2"
       ],
-      "done_when": ".venv/bin/pytest tests/unit/config/test_local_env_example.py passes (with only the example's values set: postgres_url uses lawbyai_app on localhost, redis_url equals celery_broker_url on localhost, auth_cookie_key has at least 32 characters and fails only on the change-me prefix); git grep -nwE \"without_tenant|export_current_tenant|APP_NAME|app_name\" -- . \":!docs/adr\" \":!docs/design\" gives 0 matches; git ls-files .opencode opencode.jsonc gives 0 files; grep -nx \".opencode/\" .gitignore gives 1 match; grep -n opencode .dockerignore gives 0 matches; .venv/bin/pytest -m \"not integration\", .venv/bin/ruff check, .venv/bin/ruff format --check and .venv/bin/pyright exit 0",
+      "done_when": ".venv/bin/pytest tests/unit/config/test_local_env_example.py passes (with only the example's values set: postgres_url uses lawbyai_app on localhost, redis_url equals celery_broker_url on localhost, auth_cookie_key has at least 32 characters and fails only on the change-me prefix); git grep -nwE \"without_tenant|export_current_tenant|APP_NAME|app_name\" -- . \":!docs/adr\" \":!docs/design\" gives 0 matches; git ls-files .opencode opencode.jsonc gives 0 files; grep -nx \".opencode/\" .gitignore gives 1 match; grep -nx \".opencode\" .dockerignore gives 1 match; .venv/bin/pytest -m \"not integration\", .venv/bin/ruff check, .venv/bin/ruff format --check and .venv/bin/pyright exit 0",
       "files": [
         "src/config/.env.example",
         "tests/unit/config/test_local_env_example.py",
         ".opencode/",
-        "opencode.jsonc",
-        ".dockerignore"
+        "opencode.jsonc"
       ],
       "agent": "python-lead"
     },
