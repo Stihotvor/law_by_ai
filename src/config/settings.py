@@ -29,7 +29,6 @@ Variable                          Purpose                             Default
 ``CELERY_BROKER_URL``             Celery broker URL                   ``REDIS_URL``
 ``CELERY_RESULT_BACKEND_URL``     Celery result backend URL           ``REDIS_URL``
 ``APP_PORT``                      Streamlit port                      ``8501``
-``APP_NAME``                      Application name                    ``law-by-ai``
 ``LLM_BASE_URL``                  OpenAI-compatible LLM/SLM base URL  ``http://localhost:11434/v1``
 ``LLM_API_KEY``                   LLM API key (empty for local)       ``(empty)``
 ``LLM_MODEL``                     default model (all agents unless    ``(empty)``
@@ -393,17 +392,6 @@ class Settings:
     def celery_result_backend_url(self) -> str:
         """Celery result backend; falls back to ``REDIS_URL``."""
         return os.getenv("CELERY_RESULT_BACKEND_URL", self.redis_url)
-
-    # --- Application ----------------------------------------------------------
-    @property
-    def app_name(self) -> str:
-        """Return the application name."""
-        return os.getenv("APP_NAME", "law-by-ai")
-
-    @property
-    def app_port(self) -> int:
-        """Streamlit port (used by the docker-compose ``app`` service)."""
-        return int(os.getenv("APP_PORT", "8501"))
 
     # --- LLM / embeddings (ADR-0014) -----------------------------------------
     @property

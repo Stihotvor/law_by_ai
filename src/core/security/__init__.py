@@ -14,8 +14,7 @@ Authorization (RBAC):
 
 Tenancy:
     - set_current_tenant(), get_current_tenant(), reset_current_tenant()
-    - tenant_context(), without_tenant()
-    - export_current_tenant()
+    - tenant_context()
 
 Principal:
     - RequestPrincipal, PrincipalRequiredError
@@ -43,12 +42,10 @@ from .rbac import (
     valid_role,
 )
 from .tenant import (
-    export_current_tenant,
     get_current_tenant,
     reset_current_tenant,
     set_current_tenant,
     tenant_context,
-    without_tenant,
 )
 
 __all__ = [
@@ -59,7 +56,6 @@ __all__ = [
     "RequestPrincipal",
     "check_password",
     "check_privilege_escalation",
-    "export_current_tenant",
     "get_current_tenant",
     "get_principal",
     "hash_password",
@@ -73,5 +69,4 @@ __all__ = [
     "set_principal",
     "tenant_context",
     "valid_role",
-    "without_tenant",
 ]
