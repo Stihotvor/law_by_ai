@@ -114,6 +114,7 @@ def test_users_page_label_own_row_and_create_form(
     page.set_viewport_size(WIDE)
     _check_labels(page, rows)
     page.set_viewport_size(NARROW)
+    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
     _check_labels(page, rows)
 
     own = _row(page, admin_credentials[0])
@@ -211,6 +212,7 @@ def test_reset_password_flow(
     button.wait_for(state="visible")
     assert not _clipped(button)
     page.set_viewport_size(NARROW)
+    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
     assert not _clipped(button)
     page.set_viewport_size(WIDE)
 
