@@ -12,7 +12,9 @@ COOKIE_TIMEOUT_S = 5.0
 
 def wait_idle(page: Any, locator: Any) -> None:
     page.locator('[data-testid="stStatusWidget"]').wait_for(state="detached", timeout=WAIT_MS)
-    locator.wait_for(state="visible", timeout=WAIT_MS)
+    locator.first.wait_for(state="visible", timeout=WAIT_MS)
+    # A rerun can show the stale and the new copy of an element for a moment. One must go.
+    locator.nth(1).wait_for(state="detached", timeout=WAIT_MS)
 
 
 def login(page: Any, email: str, password: str) -> None:
