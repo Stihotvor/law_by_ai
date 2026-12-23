@@ -22,7 +22,7 @@ def _open_documents(page: Any, email: str, password: str) -> None:
     page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
-    page.get_by_label("Search", exact=True).fill("E2E")
+    page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
     page.get_by_role("button", name="Apply", exact=True).click()
     expect(page.get_by_text("3 documents.")).to_be_visible(timeout=WAIT_MS)
 
