@@ -18,5 +18,7 @@ htmlcov
 *.log
 .env
 docker/.env
+# A pattern without **/ matches only at the context root. .env.example files stay in the context.
+**/.env
 .claude
 test-results
