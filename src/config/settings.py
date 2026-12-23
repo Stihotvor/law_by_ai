@@ -28,7 +28,7 @@ Variable                          Purpose                             Default
 ``REDIS_DB``                      Redis database number               ``0``
 ``CELERY_BROKER_URL``             Celery broker URL                   ``REDIS_URL``
 ``CELERY_RESULT_BACKEND_URL``     Celery result backend URL           ``REDIS_URL``
-``APP_PORT``                      Streamlit port                      ``8501``
+``APP_PORT``                      Streamlit port (Compose only)       ``8501``
 ``LLM_BASE_URL``                  OpenAI-compatible LLM/SLM base URL  ``http://localhost:11434/v1``
 ``LLM_API_KEY``                   LLM API key (empty for local)       ``(empty)``
 ``LLM_MODEL``                     default model (all agents unless    ``(empty)``

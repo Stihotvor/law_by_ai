@@ -8,7 +8,6 @@ from config.settings import ROOT_DIR, Settings, get_settings, load_env, positive
 
 # Environment variables the settings module may read.
 _ENV_KEYS = (
-    "APP_PORT",
     "CELERY_BROKER_URL",
     "CELERY_RESULT_BACKEND_URL",
     "POSTGRES_DB",

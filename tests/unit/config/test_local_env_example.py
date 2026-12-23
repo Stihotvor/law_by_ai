@@ -23,6 +23,7 @@ def test_local_env_example_works(monkeypatch: pytest.MonkeyPatch) -> None:
     assert postgres.hostname == "localhost"
 
     assert settings.redis_url == settings.celery_broker_url
+    assert settings.redis_url == settings.celery_result_backend_url
     assert urlsplit(settings.redis_url).hostname == "localhost"
 
     raw = values["AUTH_COOKIE_KEY"] or ""
