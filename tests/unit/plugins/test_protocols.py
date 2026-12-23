@@ -8,7 +8,6 @@ from factories.plugins import (
     make_fake_llm,
     make_fake_relational_db,
     make_fake_reranking,
-    make_fake_vector_db,
 )
 
 from core.plugins.protocols import (
@@ -19,13 +18,11 @@ from core.plugins.protocols import (
     LLMPlugin,
     RelationalDBPlugin,
     RerankingPlugin,
-    VectorDBPlugin,
 )
 
 # (protocol, factory) pairs: one per plugin type the manager routes.
 CONFORMING_PAIRS = [
     (RelationalDBPlugin, make_fake_relational_db),
-    (VectorDBPlugin, make_fake_vector_db),
     (GraphDBPlugin, make_fake_graph_db),
     (KnowledgeSourcePlugin, make_fake_knowledge_source),
     (EmbeddingPlugin, make_fake_embedding),

@@ -9,5 +9,5 @@
 
 - `relational_db/postgres.py` — `PostgreSQLStore` (**direct integration**,
   schema via Alembic migrations, ADR-0014)
-- `vector_db/…`, `graph_db/…`, `knowledge_source/…`, `embedding/…`, `llm/…`,
+- `graph_db/…`, `knowledge_source/…`, `embedding/…`, `llm/…`,
   `reranking/…` — deprecated placeholders (ADR-0014)
