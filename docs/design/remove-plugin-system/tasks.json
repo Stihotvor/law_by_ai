@@ -1,0 +1,88 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Delete the plugin system with its tests, fake fixture, conftest line, skeleton entry and layering bans",
+      "size": "M",
+      "depends_on": [],
+      "done_when": "git grep -nE \"core[./]plugins|config[./]plugins|PluginManager|fake_plugins\" -- src tests \":!*.md\" gives 0 matches; .venv/bin/pytest -m \"not integration\", .venv/bin/ruff check, .venv/bin/ruff format --check and .venv/bin/pyright exit 0; git diff HEAD --stat -- src/plugins \"tests/unit/plugins/test_postgres_*.py\" pyproject.toml is empty",
+      "files": [
+        "src/core/plugins/",
+        "src/config/plugins.py",
+        "src/config/plugins.yaml",
+        "tests/unit/plugins/test_exceptions.py",
+        "tests/unit/plugins/test_manager.py",
+        "tests/unit/plugins/test_protocols.py",
+        "tests/unit/config/test_plugins.py",
+        "tests/factories/plugins.py",
+        "tests/fixtures/plugins.py",
+        "tests/conftest.py",
+        "tests/unit/test_skeleton.py",
+        "tests/unit/agents/fetch/test_layering.py",
+        "tests/unit/agents/fetch/formats/test_formats_layering.py",
+        "tests/unit/agents/fetch/ocr/test_ocr_layering.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T2",
+      "title": "Remove the dead tenant helpers and the app_name and app_port settings, incl. APP_NAME in Compose and docker/.env.example",
+      "size": "S",
+      "depends_on": [
+        "T1"
+      ],
+      "done_when": "git grep -nwE \"without_tenant|export_current_tenant|APP_NAME|app_name|app_port\" -- . \":!docs/adr\" \":!docs/design\" \":!src/config/.env.example\" gives 0 matches; git grep -nw APP_PORT -- docker/docker-compose.yml docker/.env.example gives matches; .venv/bin/pytest -m \"not integration\", .venv/bin/ruff check, .venv/bin/ruff format --check, .venv/bin/pyright and scripts/e2e.sh exit 0",
+      "files": [
+        "src/core/security/tenant.py",
+        "src/core/security/__init__.py",
+        "src/config/settings.py",
+        "tests/unit/config/test_settings.py",
+        "docker/docker-compose.yml",
+        "docker/.env.example"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T3",
+      "title": "Fix the local env example, add its test, and remove the OpenCode config",
+      "size": "M",
+      "depends_on": [
+        "T2"
+      ],
+      "done_when": ".venv/bin/pytest tests/unit/config/test_local_env_example.py passes (with only the example's values set: postgres_url uses lawbyai_app on localhost, redis_url equals celery_broker_url on localhost, auth_cookie_key has at least 32 characters and fails only on the change-me prefix); git grep -nwE \"without_tenant|export_current_tenant|APP_NAME|app_name\" -- . \":!docs/adr\" \":!docs/design\" gives 0 matches; git ls-files .opencode opencode.jsonc gives 0 files; grep -nx \".opencode/\" .gitignore gives 1 match; grep -n opencode .dockerignore gives 0 matches; .venv/bin/pytest -m \"not integration\", .venv/bin/ruff check, .venv/bin/ruff format --check and .venv/bin/pyright exit 0",
+      "files": [
+        "src/config/.env.example",
+        "tests/unit/config/test_local_env_example.py",
+        ".opencode/",
+        "opencode.jsonc",
+        ".dockerignore"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T4",
+      "title": "Correct all docs and READMEs to direct integrations and amend ADR-0014 to allow removal in one step",
+      "size": "M",
+      "depends_on": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "done_when": "git grep -nE \"core[./]plugins|config[./]plugins|PluginManager|fake_plugins\" -- . \":!docs/adr\" \":!docs/design\" gives 0 matches; git grep -niw opencode -- README.md CONTRIBUTING.md CLAUDE.md docs/architecture.md docs/intention.md gives 0 matches; git diff HEAD -- docs/adr/0014-hardcoded-postgresql.md shows an amendment that removes the scaffolding in one step; git diff HEAD --stat -- docs/adr/0001-plugin-architecture.md \"docs/adr/0004-*\" is empty; uv run mkdocs build --strict -f docs/mkdocs.yml exits 0; docker compose --profile test -f docker/docker-compose.yml build test, then docker compose --profile test -f docker/docker-compose.yml run --rm test, exit 0; scripts/e2e.sh exits 0",
+      "files": [
+        "docs/adr/0014-hardcoded-postgresql.md",
+        "docs/architecture.md",
+        "docs/intention.md",
+        "README.md",
+        "CONTRIBUTING.md",
+        "CLAUDE.md",
+        "src/core/README.md",
+        "src/config/README.md",
+        "src/plugins/README.md",
+        "src/storage/README.md",
+        "src/evals/README.md",
+        "tests/README.md"
+      ]
+    }
+  ]
+}
