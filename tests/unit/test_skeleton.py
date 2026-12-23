@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PACKAGES = (
     "core",
-    "core/plugins",
     "core/security",
     "core/observability",
     "plugins",
