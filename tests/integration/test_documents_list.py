@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from factories.db_probe import can_connect
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from config.settings import PoolConfig, get_settings
 from core.documents import DocumentPage, DocumentSummary
@@ -299,6 +299,18 @@ def test_statement_timeout_cancels_slow_query_without_leaking(
                 slow_store.list_documents(source=prefix)
         finally:
             event.remove(slow_store._engine, "before_cursor_execute", _inject_sleep)
+
+        # list_documents() always reapplies its own SET LOCAL, so calling it again
+        # would mask a leak (both the leaked and the correctly-reset value would
+        # read the same, freshly-set 50ms). Check the reused connection directly,
+        # with an unrelated statement, before any later list_documents() call can
+        # paper over a leaked setting.
+        assert slow_store._engine is not None
+        with slow_store._engine.connect() as conn:
+            current = conn.execute(text("SHOW statement_timeout")).scalar_one()
+        assert current != "50ms", (
+            f"statement_timeout leaked past the canceled transaction: {current!r}"
+        )
 
         page = slow_store.list_documents(source=prefix)
         assert page.total == 1

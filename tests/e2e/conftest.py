@@ -29,19 +29,31 @@ def _is_allowlisted_404(url: str) -> bool:
 
 
 @pytest.fixture(autouse=True)
-def fail_on_unexpected_404(page: Page) -> Iterator[None]:
+def fail_on_unexpected_404(page: Page) -> Iterator[Callable[[Page], None]]:
     """Fail the test on any 404 response other than Streamlit's own
     `_stcore/health` / `_stcore/host-config` probes (see #358: these two are
-    Streamlit's internal routing probes, harmless, and not going away)."""
+    Streamlit's internal routing probes, harmless, and not going away).
+
+    Covers the default `page` automatically. A test that opens an extra
+    browser context (for example to log in as a second user) must call the
+    yielded tracker on each page it creates there too, or that page's
+    responses go unobserved."""
     unexpected: list[str] = []
+    tracked: list[Page] = []
 
     def _on_response(response: Response) -> None:
         if response.status == 404 and not _is_allowlisted_404(response.url):
             unexpected.append(f"{response.status} {response.url}")
 
-    page.on("response", _on_response)
-    yield
-    page.remove_listener("response", _on_response)
+    def _track(p: Page) -> None:
+        p.on("response", _on_response)
+        tracked.append(p)
+
+    _track(page)
+    yield _track
+    for p in tracked:
+        if not p.is_closed():
+            p.remove_listener("response", _on_response)
     assert not unexpected, "unexpected 404 response(s):\n" + "\n".join(unexpected)
 
 

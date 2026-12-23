@@ -84,12 +84,13 @@
 - When a user submits that search
 - Then the query completes in under 300ms and returns results without triggering `StoreQueryTimedOutError`.
 
-### QA-013 Worst-case pool contention still bounds wait time to one timeout cycle
-- Covers: T1 Technical Plan #333 (5 connections, 300ms each, not 900ms serialization)
+### QA-013 Worst-case pool contention still bounds wait time to a small, fixed number of timeout cycles
+- Covers: T1 Technical Plan #333 (5 connections, up to two 300ms cycles each, not 900ms+ serialization)
 - Type: performance
-- Given all 5 pooled connections (3 pool + 2 overflow) are simultaneously occupied by Documents list queries each running up to the 300ms limit
+- Note: `statement_timeout` bounds each statement, not the whole checkout. The common case (a valid offset) runs one statement per checkout (≤300ms); the offset-past-the-result-set corner case runs the merged query then the count-only fallback as two sequential statements on the same checkout (≤600ms). The bound below reflects that corrected worst case, not a flat 300ms.
+- Given all 5 pooled connections (3 pool + 2 overflow) are simultaneously occupied by Documents list queries, each checkout running up to its worst case (two 300ms-capped statements in the offset-past-end case)
 - When a new, 6th request arrives
-- Then it waits at most 300ms for the first connection to free (via cancellation or completion), not 900ms or longer, before it can run.
+- Then it waits at most ~600ms for the first connection to free (via cancellation or completion), not 900ms or longer, before it can run.
 
 ### QA-014 Three outcomes are distinguishable in logs: timeout
 - Covers: T1 / Success Metric #333 (distinguishable outcomes)
@@ -112,19 +113,21 @@
 - When the failure is logged
 - Then the log line reads "documents list failed: <ExceptionTypeName>" (the existing `_read_failed` path), distinct from both the timeout line and the throttled line, so on-call can tell the three apart without reproducing the issue.
 
-### QA-017 Home page loads with zero console 404s for the admin user
+### QA-017 Home page loads with zero unallowlisted console 404s for the admin user
 - Covers: T6/T7 / Success Metric #358
 - Type: functional
+- Note: the original success metric was "zero console 404s." T5's live capture found Streamlit's own internal routing probe (`_stcore/health`, `_stcore/host-config`) 404s on direct-URL loads of sub-pages — upstream Streamlit behavior, not a reference this codebase controls (`decision.md`'s Technical Plan for #358, approved by the owner at G1: close as working-as-intended, allowlist exactly these two URLs). This case is scoped to that approved exception.
 - Given the demo Docker stack is running and the admin user is signed in
 - When the admin opens the Home page
-- Then the browser console/network log shows zero 404 responses.
+- Then the browser console/network log shows zero 404 responses other than the two allowlisted `_stcore` probe URLs.
 
-### QA-018 Every app page loads with zero console 404s for both roles
+### QA-018 Every app page loads with zero unallowlisted console 404s for both roles
 - Covers: T6/T7 / Success Metric #358 (all 7 pages, both roles)
 - Type: functional
+- Note: see QA-017's note — scoped to the same owner-approved allowlist exception for the two known Streamlit-internal probe URLs.
 - Given the demo Docker stack is running
 - When the admin user and, separately, the demo `user` role each open Home, `/procedures`, `/ask`, `/documents`, `/fetch`, `/failed-tasks` and `/users`
-- Then no page produces a 404 response in the browser network log, for either role, on any of the seven pages.
+- Then no page produces a 404 response other than the two allowlisted `_stcore` probe URLs, in the browser network log, for either role, on any of the seven pages.
 
 ### QA-019 E2E fixture fails a test that still produces a 404
 - Covers: T7 / Failure Mode #358 (durable regression check, no silent filtering)

@@ -12,7 +12,7 @@ Commands used:
 | Case | Status | Notes |
 |---|---|---|
 | QA-001 | pass | `test_normal_search_passes_throttle_and_reaches_both_store_calls` |
-| QA-002 | pass | `test_over_limit_actor_rejected_before_either_store_call` |
+| QA-002 | pass | `test_over_limit_actor_rejected_before_either_store_call` proves `_page()` reacts correctly to a throttle rejection, but uses a fake throttle and does not itself make 30 hits. The real Nth-hit/(N+1)th-refused logic (unchanged, reused `ActorThrottle` class) is proven generically by the pre-existing `test_hits_up_to_max_pass_and_the_next_is_refused` in `tests/unit/core/security/test_actor_throttle.py`, which applies to any (max_hits, window_s) configuration including Documents' 30/10 |
 | QA-003 | pass | `test_over_limit_blocks_paging_rerun`, `test_over_limit_blocks_approve_reject_confirm_cancel_reruns` |
 | QA-004 | pass | `test_over_limit_actor_rejected_before_either_store_call` asserts `_load_sources` not called |
 | QA-005 | partial | No direct two-tab test found; throttle key is per-actor in Redis (shared across sessions) per `test_over_limit_blocks_search_submit_rerun` / `test_within_limit_paging_and_review_actions_all_succeed`, which is consistent with the behavior but does not explicitly simulate two tabs |

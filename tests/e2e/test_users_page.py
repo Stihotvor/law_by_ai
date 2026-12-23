@@ -151,11 +151,18 @@ def test_users_page_activate_and_role_change(
     wait_idle(page, page.get_by_text("Role changed."))
 
 
-def _try_login(browser: Any, args: dict[str, Any], email: str, password: str) -> bool:
+def _try_login(
+    browser: Any,
+    args: dict[str, Any],
+    email: str,
+    password: str,
+    track_404: Callable[[Any], None],
+) -> bool:
     """Log in on a fresh browser context; True when the home heading shows."""
     context = browser.new_context(**args)
     try:
         page = context.new_page()
+        track_404(page)
         page.goto("/")
         page.get_by_label("Email", exact=True).fill(email)
         page.get_by_label("Password", exact=True).fill(password)
@@ -174,6 +181,7 @@ def test_reset_password_flow(
     browser_context_args: dict[str, Any],
     admin_credentials: Creds,
     make_user: MakeUser,
+    fail_on_unexpected_404: Callable[[Any], None],
 ) -> None:
     other, old_password = make_user("user")
     _open_users(page, admin_credentials)
@@ -196,5 +204,7 @@ def test_reset_password_flow(
     wait_idle(page, page.get_by_label("New password", exact=True))
     assert page.get_by_label("New password", exact=True).input_value() == ""
 
-    assert _try_login(browser, browser_context_args, other, new_password)
-    assert not _try_login(browser, browser_context_args, other, old_password)
+    assert _try_login(browser, browser_context_args, other, new_password, fail_on_unexpected_404)
+    assert not _try_login(
+        browser, browser_context_args, other, old_password, fail_on_unexpected_404
+    )
