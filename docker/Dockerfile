@@ -26,7 +26,9 @@ ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 
 # git stores the document versions (ADR-0007).
-RUN apt-get update && apt-get install -y --no-install-recommends git \
+# Local OCR: Tesseract with Polish, and pdftoppm (poppler-utils) to render scanned PDFs.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git poppler-utils tesseract-ocr tesseract-ocr-pol \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser \

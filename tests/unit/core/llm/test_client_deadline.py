@@ -11,7 +11,7 @@ import httpcore
 import pytest
 
 from config.settings import Settings
-from core.llm import client as client_module
+from core import http_deadline
 from core.llm.client import LLMClient
 from core.llm.errors import LLMTimeoutError
 
@@ -120,27 +120,27 @@ def test_close_is_idempotent_and_client_reopens(server: Callable[[Serve], list[i
 
 
 def test_clip_without_deadline_keeps_timeout() -> None:
-    assert client_module._clip(3.0) == 3.0
+    assert http_deadline.clip(3.0) == 3.0
 
 
 def test_clip_after_deadline_raises_timeout() -> None:
-    token = client_module._deadline.set(time.monotonic() - 1)
+    token = http_deadline.call_deadline.set(time.monotonic() - 1)
     try:
         with pytest.raises(httpcore.ReadTimeout):
-            client_module._clip(3.0)
+            http_deadline.clip(3.0)
     finally:
-        client_module._deadline.reset(token)
+        http_deadline.call_deadline.reset(token)
 
 
 def test_clip_shrinks_timeout_to_time_left() -> None:
-    token = client_module._deadline.set(time.monotonic() + 1)
+    token = http_deadline.call_deadline.set(time.monotonic() + 1)
     try:
-        clipped = client_module._clip(None)
+        clipped = http_deadline.clip(None)
         assert clipped is not None
         assert 0 < clipped <= 1
-        assert client_module._clip(0.1) == 0.1
+        assert http_deadline.clip(0.1) == 0.1
     finally:
-        client_module._deadline.reset(token)
+        http_deadline.call_deadline.reset(token)
 
 
 class _FakeStream(httpcore.NetworkStream):
@@ -156,12 +156,12 @@ class _FakeStream(httpcore.NetworkStream):
 
 def test_tls_handshake_is_clipped_and_stays_wrapped() -> None:
     inner = _FakeStream()
-    token = client_module._deadline.set(time.monotonic() + 1)
+    token = http_deadline.call_deadline.set(time.monotonic() + 1)
     try:
-        wrapped = client_module._DeadlineStream(inner).start_tls(object(), "h", 5.0)
+        wrapped = http_deadline.DeadlineStream(inner).start_tls(object(), "h", 5.0)
     finally:
-        client_module._deadline.reset(token)
-    assert isinstance(wrapped, client_module._DeadlineStream)
+        http_deadline.call_deadline.reset(token)
+    assert isinstance(wrapped, http_deadline.DeadlineStream)
     assert inner.tls_timeout is not None
     assert inner.tls_timeout <= 1
 
@@ -176,10 +176,10 @@ class _WriteRecorder(httpcore.NetworkStream):
 
 def test_large_write_is_sliced_and_each_slice_clipped() -> None:
     inner = _WriteRecorder()
-    token = client_module._deadline.set(time.monotonic() + 1)
+    token = http_deadline.call_deadline.set(time.monotonic() + 1)
     try:
-        client_module._DeadlineStream(inner).write(b"x" * 10_000, 5.0)
+        http_deadline.DeadlineStream(inner).write(b"x" * 10_000, 5.0)
     finally:
-        client_module._deadline.reset(token)
+        http_deadline.call_deadline.reset(token)
     assert [size for size, _ in inner.writes] == [4096, 4096, 1808]
     assert all(t is not None and t <= 1 for _, t in inner.writes)

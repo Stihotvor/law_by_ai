@@ -20,8 +20,10 @@ import pytest
 from sqlalchemy import create_engine, text
 
 import agents.fetch.sources.sejm_eli  # noqa: F401  (registers the source and mapper)
+from agents.fetch.sources.sejm_eli import SejmEliSource
 from agents.fetch.strategies.rest_api import RestApiStrategy
 from config.settings import get_settings
+from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.git_versions import GitVersionRepository
 from tasks import fetch
@@ -219,3 +221,41 @@ def test_task_rejects_url_as_id_without_http(
     assert requests == []
     assert _rows(_TEXT_URL) == []
     assert _rows(_META_URL) == []
+
+
+@pytest.fixture
+def clean_audit() -> Iterator[None]:
+    """Remove the rejection rows of the act; only the owner role may delete them."""
+
+    def clean() -> None:
+        engine = create_engine(get_settings().postgres_owner_url, future=True)
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM rejected_document WHERE source_url = :u"), {"u": _TEXT_URL}
+            )
+        engine.dispose()
+
+    clean()
+    yield
+    clean()
+
+
+def test_rejected_act_stays_rejected_through_every_url_form(
+    store: PostgreSQLStore, requests: list[httpx.Request], clean_audit: None
+) -> None:
+    """The page maps a pasted URL to the id, so the task sees one canonical URL."""
+    saved = _run(_ELI)
+    with tenant_context(_TENANT), principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.reject(saved["document_id"])
+    requests.clear()
+
+    for url in (
+        _META_URL,
+        f"{_META_URL}/text.pdf",
+        "https://eli.gov.pl/eli/DU/2024/1/ogl",
+        "https://eli.gov.pl/api/acts/DU/2024/1/text.html",
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20240000001",
+    ):
+        result = _run(SejmEliSource.to_external_id(url))
+        assert result == {"status": "skipped", "source_url": _TEXT_URL}
+    assert requests == []

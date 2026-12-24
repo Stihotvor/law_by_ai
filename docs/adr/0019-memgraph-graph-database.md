@@ -95,3 +95,23 @@ Facts about Memgraph, read on 2026-12-24:
   virtual machine. Its memory use was not compared with Memgraph.
 - **Tables in PostgreSQL** - no new service and no license question. Deep graph
   traversal needs recursive queries. It was not tested.
+
+## Amendment: the memory limit after the load test
+
+Date: 2026-12-24.
+
+Decision 6 of this record set a start value of 1 GB for both limits and left the
+final value to a load test. The stack first ran with `mem_limit: 1g` and
+`--memory-limit=1024`.
+
+The final values are `mem_limit: 1g` for the container and `--memory-limit=900`
+(MiB) for the server. With two equal limits, the kernel killed Memgraph during a
+load that was too large. With the lower server limit, the same load got a "Memory
+limit exceeded" error and the server stayed up.
+
+These values hold a synthetic graph of 660,000 nodes and 2.1 million
+relationships (60,000 laws). The estimate of 0.6 GB under Consequences was for a
+graph without property values. The measured peak was 0.76 GB at 550,000 nodes
+and 1.7 million relationships.
+
+Report: [memgraph-limit](../design/memgraph-limit/report.md).

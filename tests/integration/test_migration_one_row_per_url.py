@@ -20,7 +20,7 @@ from plugins.relational_db.postgres import SOURCE_URL_INDEX
 
 pytestmark = pytest.mark.integration
 
-PREVIOUS_REVISION = "f3b8c1d52a47"
+PREVIOUS_REVISION = "d1c7a5e09b34"
 NEW_REVISION = "d3f18a7c4b20"
 ARCHIVE = "legal_document_duplicate"
 REPO_ROOT = Path(__file__).resolve().parents[2]

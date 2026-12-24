@@ -10,6 +10,7 @@ from agents.fetch.contracts import (
     DocumentRef,
     FetchedDocument,
 )
+from agents.fetch.errors import InvalidReferenceError
 from agents.fetch.registry import Registry
 from agents.fetch.strategies.base import FetchStrategy
 
@@ -22,6 +23,20 @@ class LegalSource(ABC):
 
     def __init__(self, strategy: FetchStrategy) -> None:
         self.strategy = strategy
+
+    @classmethod
+    def id_from_url(cls, url: str) -> str:
+        """Map a known public URL of a document to its id; no request is sent.
+
+        A source with known URL forms overrides this. Raise InvalidReferenceError for a
+        URL that is not a document of this source.
+        """
+        raise InvalidReferenceError("source accepts no document URL")
+
+    @classmethod
+    def to_external_id(cls, text: str) -> str:
+        """Return the document id for user input: an id as given, or the id of a URL."""
+        return cls.id_from_url(text) if "://" in text else text
 
     @abstractmethod
     def list_documents(self, flt: DocumentFilter) -> DocumentPage: ...
