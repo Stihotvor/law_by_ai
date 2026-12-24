@@ -521,8 +521,9 @@ class ReviewStore(FakeStore):
             return None
         return self.doc
 
-    def approve(self, document_id: str) -> None:
+    def approve(self, document_id: str, area: str | None = None) -> None:
         self.order.append("approve")
+        self.area = area
         if self.write_error is not None:
             raise self.write_error
 
@@ -701,6 +702,43 @@ def test_approve_click_asks_then_confirm_recheck_before_write(renv: Env) -> None
     assert len(at.success) == 0
 
 
+@pytest.mark.parametrize("area", [None, "taxes"])
+def test_approve_passes_the_chosen_area(renv: Env, area: str | None) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    box = at.selectbox(key="documents_area")
+    assert box.options == ["Not set", "Family", "Child care", "Taxes", "Anti-discrimination"]
+    assert box.value is None
+    if area is not None:
+        box.set_value(area)
+    _click(at, "documents_confirm")
+    assert _store_calls(renv) == ["approve"]
+    assert _rs(renv).area == area
+
+
+def test_area_choice_is_not_kept_for_the_next_approve(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    at.selectbox(key="documents_area").set_value("taxes")
+    _click(at, "documents_cancel")
+    _click(at, "documents_approve")
+    assert at.selectbox(key="documents_area").value is None
+
+
+def test_reject_does_not_ask_for_an_area(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_reject")
+    assert "documents_area" not in [box.key for box in at.selectbox]
+
+
+def test_detail_shows_document_type_and_area_when_set(renv: Env) -> None:
+    assert not [t for t in _texts(_open("user")) if t.startswith(("Document type", "Area"))]
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "doc_type": "Ustawa", "area": "child_care"}
+    texts = _texts(_open("user"))
+    assert "Document type: Ustawa" in texts
+    assert "Area of law: Child care" in texts
+
+
 def test_reject_confirm_removes_row_and_flashes_once(renv: Env) -> None:
     at = _open("admin")
     _click(at, "documents_reject")
@@ -804,5 +842,5 @@ def test_confirm_itself_refuses_a_non_admin() -> None:
     namespace: dict[str, Any] = {"__name__": "documents_under_test"}
     exec(compile(source, PAGE, "exec"), namespace)  # noqa: S102
     store = ReviewStore()
-    namespace["_confirm"](store, {"id": "u1", "role": "user"}, "reject", "id1")
+    namespace["_confirm"](store, {"id": "u1", "role": "user"}, "reject", "id1", None)
     assert store.order == []

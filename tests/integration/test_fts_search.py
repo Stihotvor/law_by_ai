@@ -47,6 +47,13 @@ INSERT_OLD = text(
     "(id, title, content, source, source_url, last_updated, is_processed) "
     "VALUES (:id, :title, :content, 'test', 'https://example.invalid/', now(), false)"
 )
+INSERT_MANY = text(
+    "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
+    "is_processed, tenant_id, search_vector) "
+    "SELECT 'plan-' || n, 't', repeat('c ', 200), 'test', 'https://example.invalid/', "
+    "now(), false, :t, "
+    "to_tsvector('simple', 'word' || n) FROM generate_series(1, 3000) AS n"
+)
 
 Save = Callable[..., str]
 Lexemes = Callable[..., set[str]]
@@ -131,11 +138,11 @@ def test_upgrade_downgrade_and_upgrade(scratch: ScratchDb) -> None:
     cfg = _alembic_config(scratch.owner_url)
     command.upgrade(cfg, PREVIOUS_REVISION)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, NEW_REVISION)
     assert _schema(scratch.owner_url) == (True, True)
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, PREVIOUS_REVISION)
     assert _schema(scratch.owner_url) == (False, False)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, NEW_REVISION)
     assert _schema(scratch.owner_url) == (True, True)
 
 
@@ -320,13 +327,18 @@ def test_tenant_filter_applies_before_the_limit(store: PostgreSQLStore, save: Sa
     assert [hit["id"] for hit in hits] == [own]
 
 
-def test_search_uses_the_gin_index(store: PostgreSQLStore, postgres_url: str) -> None:
+def test_search_uses_the_gin_index(owner_url: str) -> None:
+    """With many rows in one tenant the planner picks the GIN index, not a tenant index."""
     stmt = postgres._search_stmt(query_groups("dzieci lata"), TENANT, 10)
-    engine = create_engine(postgres_url, future=True)
+    engine = create_engine(owner_url, future=True)
     try:
         compiled = stmt.compile(engine)
-        with engine.begin() as conn:
-            conn.execute(text("SET LOCAL enable_seqscan = off"))
+        with engine.connect() as conn:  # never committed: the rows go away with the rollback
+            conn.execute(text("SELECT set_config('app.current_tenant', :t, true)"), {"t": TENANT})
+            conn.execute(INSERT_MANY, {"t": TENANT})
+            # Rows of other tests wait in the pending list of the index and raise its cost.
+            conn.execute(text("SELECT gin_clean_pending_list(CAST(:i AS regclass))"), {"i": INDEX})
+            conn.execute(text("ANALYZE legal_document"))
             plan = conn.exec_driver_sql(f"EXPLAIN {compiled}", compiled.params).scalars().all()
     finally:
         engine.dispose()
@@ -482,9 +494,9 @@ def test_qa_025_round_trip_keeps_documents(scratch: ScratchDb) -> None:
     sql = "SELECT id, title, content FROM legal_document ORDER BY id"
     before = _scratch_rows(scratch, sql)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, NEW_REVISION)
     command.downgrade(cfg, "-1")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, NEW_REVISION)
 
     assert len(before) == 2
     assert _scratch_rows(scratch, sql) == before

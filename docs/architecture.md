@@ -56,6 +56,7 @@ classDiagram
         +save_document()
         +get_document()
         +search_documents()
+        +facet_counts()
         +get_recent_changes()
         +delete_document()
         +update_document()
@@ -86,6 +87,11 @@ via RLS (`tenant_id`). (ADR-0003)
   `last_updated`, then `id`.
 - **Tenant rule**: a tenant gets its own and shared documents. A caller with no
   tenant gets shared documents only. The filter applies before the limit.
+- **Filters**: `DocumentFilters` (`core/documents.py`) filters by area of law,
+  jurisdiction, document type, review status and `last_updated`, joined with AND.
+  `facet_counts` counts the matching documents for each area, jurisdiction and
+  document type. An admin sets the area at approve. The fetch task saves the
+  document type. Nothing sets the jurisdiction yet.
 
 Known limits:
 
@@ -297,7 +303,9 @@ classDiagram
   A read returns own and shared data.
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
-  service `memgraph` on the backend network. No agent calls it yet.
+  service `memgraph` on the backend network. `KnowledgeGraphAgent`
+  (`src/agents/knowledge_graph/`) writes and reads it. No task or page calls the
+  agent yet.
 
 ### 7. Embedding, Reranking & LLM
 
@@ -306,8 +314,8 @@ classDiagram
 - **Reranking** — local model (ADR-0014).
 - **LLM/SLM** — **OpenAI-compatible endpoints**; each agent may use its own
   model (ADR-0014).
-- **OCR** — model chosen by **evaluation on Polish documents**; runs inside
-  `DocumentFetcherAgent` under the RAM budget.
+- **OCR** — local Tesseract, chosen by **evaluation on Polish documents**; runs
+  inside `DocumentFetcherAgent` under the RAM budget. Mistral is an option (ADR-0016).
 
 ---
 
@@ -459,7 +467,7 @@ law_by_ai/
 │   ├── document_processor.py
 │   ├── legal_research.py
 │   ├── change_tracker.py
-│   ├── knowledge_graph.py
+│   ├── knowledge_graph/     # laws, articles and links (built)
 │   ├── analysis.py
 │   └── bureaucracy_assistant.py
 ├── tasks/                   # Celery task definitions
@@ -586,7 +594,7 @@ Tenant
 | **Embeddings**   | Dedicated embedding provider (eval-selected, ADR-0009)           |
 | **Reranking**    | Local model (ADR-0014)                                           |
 | **LLM/SLM**      | OpenAI-compatible endpoints; per-agent models (ADR-0014)         |
-| **OCR**          | Tesseract/EasyOCR (eval-selected, ADR-0009)                      |
+| **OCR**          | Local Tesseract (eval-selected), Mistral optional (ADR-0016)     |
 | **Observability**| structlog JSON + OTel → Grafana Alloy → Grafana Cloud (ADR-0005) |
 | **Health checks**| Docker healthchecks per service                                  |
 | **Deployment**   | Docker-Compose                                                   |

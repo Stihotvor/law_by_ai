@@ -299,3 +299,16 @@ rows.
 
 A later change of the reduction rules in `core.polish_text` needs a new
 migration that fills the column again.
+
+## Facet columns and the tenant index
+
+Revision `d4f1a7c2e8b5` adds `legal_document.doc_type`, `jurisdiction` and `area`.
+Existing rows keep NULL. The downgrade drops the columns and their values.
+
+Revision `e7b39c60d1f4` builds an index on `(tenant_id, status, last_updated DESC,
+id DESC)` with `CONCURRENTLY`, so writes continue. The build cannot run in a
+transaction. The run therefore commits the revisions before it first. If the build
+fails, the database stays at `d4f1a7c2e8b5`. Run the upgrade again: it drops the
+incomplete index and builds a new one.
+
+Revision `a2c5e81f7d36` builds an index on `(tenant_id, source)` in the same way.

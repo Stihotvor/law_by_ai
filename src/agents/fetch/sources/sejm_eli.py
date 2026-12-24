@@ -34,6 +34,7 @@ from agents.fetch.contracts import (
     FetchedDocument,
 )
 from agents.fetch.errors import DocumentNotFoundError, InvalidReferenceError
+from agents.fetch.sources._sejm_urls import act_id_from_url
 from agents.fetch.sources._throttle import Throttle
 from agents.fetch.sources.base import SOURCES, LegalSource
 from agents.fetch.strategies.rest_api import (
@@ -160,6 +161,10 @@ class SejmEliSource(LegalSource):
     name = "sejm_eli"
     base_url = _BASE
     strategy_name = "rest_api"
+
+    @classmethod
+    def id_from_url(cls, url: str) -> str:
+        return act_id_from_url(url)
 
     def list_documents(self, flt: DocumentFilter) -> DocumentPage:
         _THROTTLE.wait()
