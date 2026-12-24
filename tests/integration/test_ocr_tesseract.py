@@ -157,7 +157,7 @@ def _fetch(external_id: str) -> Any:
 
 
 def _rows(external_id: str) -> list[Any]:
-    engine = create_engine(get_settings().postgres_url, future=True)
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         rows = conn.execute(
             text("SELECT content, status, metadata FROM legal_document WHERE source_url = :u"),
