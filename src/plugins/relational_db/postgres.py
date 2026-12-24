@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -97,6 +97,8 @@ __all__ = [
 
 # Session setting used by the RLS policies. Empty string == no rows (fail closed).
 TENANT_SETTING = "app.current_tenant"
+# Receives the id of a document that is gone.
+type DeletionHook = Callable[[str], None]
 # Seconds a caller waits for a free pool connection before the pool raises.
 POOL_TIMEOUT_SECONDS = 30
 # First key of the two-int advisory lock on a source URL. It must differ from
@@ -399,15 +401,19 @@ class PostgreSQLStore(UserStoreMixin):
 
     def __init__(
         self,
-        on_document_deleted: Callable[[str], None] | None = None,
+        on_document_deleted: DeletionHook | Sequence[DeletionHook] | None = None,
         *,
         pool: PoolConfig | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
-        # Called once with the document id after a reject commits (issue #92).
-        # Errors it raises are logged, not re-raised.
-        self._on_document_deleted = on_document_deleted
+        # Each hook is called once with the document id, after a reject or a delete
+        # commits. An error of one hook is logged and does not stop the next one.
+        if on_document_deleted is None:
+            on_document_deleted = ()
+        self._on_document_deleted: tuple[DeletionHook, ...] = (
+            (on_document_deleted,) if callable(on_document_deleted) else tuple(on_document_deleted)
+        )
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
 
@@ -647,18 +653,22 @@ class PostgreSQLStore(UserStoreMixin):
         """Delete a row the caller tenant owns (write rule) in one ``DELETE`` statement.
 
         A missing, foreign or (for a tenant) shared id deletes nothing, with no
-        error. Guard limit: a caller with no tenant can delete every shared row;
+        error. The deletion hooks run after the commit, only when a row was deleted.
+        Guard limit: a caller with no tenant can delete every shared row;
         caller RBAC (``admin``) is the only guard until RLS exists.
         """
         self._ensure_initialized()
         stmt = (
             delete(LegalDocument)
             .where(LegalDocument.id == document_id, _owned_by(_resolve_tenant(tenant_id)))
+            .returning(LegalDocument.id)
             .execution_options(synchronize_session=False)
         )
         with Session(self._engine) as session:
-            session.execute(stmt)
+            deleted = session.execute(stmt).scalar_one_or_none()
             session.commit()
+        if deleted is not None:
+            self._notify_document_deleted(document_id)
 
     def update_document(
         self, document_id: str, document: dict[str, Any], tenant_id: str | None = None
@@ -751,13 +761,12 @@ class PostgreSQLStore(UserStoreMixin):
         _log.info("document approved: %s", document_id)
 
     def _notify_document_deleted(self, document_id: str) -> None:
-        """Call the deletion hook; log and swallow its errors (the reject is done)."""
-        if self._on_document_deleted is None:
-            return
-        try:
-            self._on_document_deleted(document_id)
-        except Exception:
-            _log.exception("on_document_deleted hook failed for document %s", document_id)
+        """Call each deletion hook; log and swallow its errors (the delete is done)."""
+        for hook in self._on_document_deleted:
+            try:
+                hook(document_id)
+            except Exception:
+                _log.exception("on_document_deleted hook failed for document %s", document_id)
 
     def is_rejected(self, source_url: str) -> bool:
         """True when a rejected document has the same normalized URL as *source_url*.

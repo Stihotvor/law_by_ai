@@ -1,0 +1,90 @@
+# Decision: graph-removal-rebuild
+
+## Overview
+
+The graph is a copy of the approved laws in PostgreSQL. This task keeps the copy correct
+when a document is approved, edited, rejected or deleted, and builds it again from nothing.
+
+Non-goals: removal of vectors, link extraction, the read calls of the graph agent, a page
+that shows the queue.
+
+## Decision
+
+A trigger on `legal_document` writes the document id to the queue table `graph_sync`, in the
+transaction of the change. The task `sync_graph` runs each minute, reads the queue and makes
+the graph show the present state of each document. `rebuild_graph` puts all laws in the
+queue.
+
+| Option | Why not |
+|---|---|
+| Call Memgraph in the `on_document_deleted` hook | A failed call is only logged. The data stays in the graph, and nothing tries again. |
+| Queue a Celery task in the hook | Valkey keeps no data on disk. A restart, or a crash between commit and publish, loses the removal. |
+| Compare both stores at night | A rejected law stays for a day. |
+| **Trigger, queue table and a task each minute** | Chosen. Costs one table and up to about a minute of delay. |
+
+The trigger also sees changes made with plain SQL. `TRUNCATE` fires no row trigger: run
+`rebuild_graph` after it.
+
+## Answers to the open questions
+
+- **Which documents enter the graph?** Documents with status `approved` and an ELI id in
+  `metadata.eli`. When a tenant has several approved copies of a law, the newest one
+  (`last_updated`, then `id`) stands for the law. When it goes away, the next one takes over.
+- **PostgreSQL succeeds and Memgraph fails?** The row stays in `graph_sync` with `attempts`,
+  `last_attempt_at` and `last_error` (the name of the error, never its text). The task fails
+  and logs an error with the number of waiting documents. The next run tries again.
+- **One document cannot be synced?** It stays in the queue and goes last. The others go on.
+- **Edges that other documents point to a removed law?** They go away with it, because an
+  edge needs both ends. PostgreSQL keeps the links (`document_link`). When the law comes
+  back, its publication writes these edges again.
+- **Tenant rule.** The same as in the graph agent: an edge goes to the own copy of a law,
+  else to the shared copy. When a tenant publishes or removes its own copy, the links of
+  that tenant move to it, or back to the shared copy.
+
+## Contract
+
+| Call | Inputs | Output | Errors |
+|---|---|---|---|
+| `GraphSync(source, graph).sync(document_id)` | id | none | `GraphStoreError`, `SQLAlchemyError` |
+| `MemgraphStore.replace_law(law_key, law, incoming, *, tenant_id)` | key, `LawGraph` or `None`, links into the law with their tenant and document | none | `GraphStoreError`, `ValueError` |
+| `remove_document(document_id)` | id | none | `GraphStoreError`, `ValueError` |
+| `keys_of_document(document_id)`, `document_ids()` | id / none | what the graph holds | `GraphStoreError` |
+| `PostgresGraphSyncQueue`: `next`, `done`, `failed`, `add`, `pending`, `now` | see code | see code | `SQLAlchemyError` |
+| task `sync_graph` | none | `{"synced": n, "failed": n}` | `GraphStoreError` when Memgraph is down |
+| task `rebuild_graph` | none | number of queued documents | `GraphStoreError`, `SQLAlchemyError` |
+
+- `sync` reads the present state only. So it is safe to repeat and the order does not matter.
+- One law with all links into it is one Memgraph transaction. A reader sees the old or the
+  new law, never half of it.
+- `done` removes the queue row only when `version` did not change. A change during the sync
+  is synced again.
+- One run at a time: a PostgreSQL advisory lock (`GRAPH_LOCK_KEY`). A second run ends at once.
+- A run starts no new document after 50 s. A document that is in work ends first.
+- `rebuild_graph` also queues ids that only the graph has, so it removes lost documents.
+
+`PostgreSQLStore.on_document_deleted` now takes one hook or several, and `delete_document`
+calls them too. The graph does not use it. It is there for stores without a trigger.
+
+## Data model
+
+`graph_sync(document_id, version, queued_at, attempts, last_attempt_at, last_error)`. No
+foreign key: the row must outlive the document. No `tenant_id` and no RLS, like
+`legal_document`. Only the worker reads it. `ix_legal_document_eli` finds the copies of a law.
+
+Memgraph gets an index on `document_id` for nodes and one for edges, so a removal does not
+read the whole graph.
+
+## Limits
+
+- A rejected law can be read from the graph until the next run ends.
+- If `legal_document` gets RLS, these cross-tenant reads need their own path, for example a
+  `SECURITY DEFINER` function.
+- A law that very many laws cite writes all these edges again when it changes.
+
+## QA
+
+`tests/integration/test_graph_sync.py` uses the real PostgreSQL, the real Memgraph and the
+real tasks: approve, edit, reject, delete, two copies, tenants, Memgraph down and back, a
+rebuild from an empty graph that is run twice, and the migration down and up.
+`tests/unit/agents/knowledge_graph/test_sync.py` and `tests/unit/tasks/test_graph_tasks.py`
+cover the branches with fakes.

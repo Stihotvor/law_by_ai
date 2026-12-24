@@ -288,8 +288,10 @@ classDiagram
 
 - **Role**: Graph store for cross-reference tracking.
 - **Data**: Law articles and their relationships (amends, refers-to, depends-on,
-  cited-by). It is derived data: PostgreSQL stays the source of truth. A job that
-  rebuilds the graph from it is not built.
+  cited-by). It is derived data: PostgreSQL stays the source of truth. A trigger
+  on `legal_document` queues each change, and a job each minute brings the graph
+  up to date. `rebuild_graph` builds it again from PostgreSQL
+  (`docs/design/graph-removal-rebuild/`).
 - **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
   a set memory limit. (ADR-0019) Until 2026-12-24 the plan was Neo4j AuraDB
   Free, cloud-managed (ADR-0002, superseded).
@@ -298,8 +300,8 @@ classDiagram
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
   service `memgraph` on the backend network. `KnowledgeGraphAgent`
-  (`src/agents/knowledge_graph/`) writes and reads it. No task or page calls the
-  agent yet.
+  (`src/agents/knowledge_graph/`) reads it. `GraphSync` in the same package
+  writes it for the tasks in `src/tasks/graph.py`. No page calls the agent yet.
 
 ### 7. Embedding, Reranking & LLM
 

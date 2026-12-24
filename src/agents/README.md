@@ -50,6 +50,8 @@ nothing.
 
 - `agent.py` — `KnowledgeGraphAgent`, the public entry point, on one `MemgraphStore`
 - `extraction.py` — `extract_links`, rule-based links from Polish law text (pure, no I/O)
+- `sync.py` — `GraphSync`, makes the graph show the present state of one document of
+  PostgreSQL (`docs/design/graph-removal-rebuild/`)
 
 Public calls: `add_law` (law, articles and `PART_OF`), `add_links` (`CITES`,
 `AMENDS`, `REPEALS`), `dependencies` (outgoing) and `dependents` (incoming). The

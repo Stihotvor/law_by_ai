@@ -45,6 +45,7 @@ __all__ = [
     "Direction",
     "Edge",
     "GraphStoreError",
+    "LawGraph",
     "MemgraphStore",
     "Node",
     "NodeNotFoundError",
@@ -128,6 +129,15 @@ class Edge:
 
 
 @dataclass(frozen=True)
+class LawGraph:
+    """All nodes and outgoing edges of one law, from one document."""
+
+    document_id: str
+    nodes: tuple[Node, ...]
+    edges: tuple[Edge, ...]
+
+
+@dataclass(frozen=True)
 class Subgraph:
     """The nodes around ``start`` and the edges between them.
 
@@ -148,6 +158,9 @@ _UPSERT_NODE: Final = (
 _SCHEMA: Final[tuple[LiteralString, ...]] = (
     "CREATE INDEX ON :Legal(tenant, key)",
     "CREATE CONSTRAINT ON (n:Legal) ASSERT n.tenant, n.key IS UNIQUE",
+    # Both find the data of one document, for its removal.
+    "CREATE INDEX ON :Legal(document_id)",
+    "CREATE GLOBAL EDGE INDEX ON :(document_id)",
 )
 
 
@@ -217,6 +230,44 @@ def _write_edges_query(relationship: Relationship) -> str:
         "{tenant: $tenant, document_id: $document_id}]->(t) "
         "RETURN row.index AS written"
     )
+
+
+# Links into a law, from many documents: each row has its tenant and document. The source is
+# the node that this document wrote, the target is the own node, else the shared node.
+def _write_incoming_query(relationship: Relationship) -> str:
+    return (
+        "UNWIND $rows AS row "
+        "MATCH (s:Legal {tenant: row.tenant, key: row.source}) "
+        "WHERE s.document_id = row.document_id "
+        "OPTIONAL MATCH (own_t:Legal {tenant: row.tenant, key: row.target}) "
+        "OPTIONAL MATCH (shared_t:Legal {tenant: $shared, key: row.target}) "
+        "WITH row, s, coalesce(own_t, shared_t) AS t WHERE t IS NOT NULL "
+        f"MERGE (s)-[r:{relationship.value} "
+        "{tenant: row.tenant, document_id: row.document_id}]->(t)"
+    )
+
+
+_DOCUMENT_IDS: Final[tuple[LiteralString, ...]] = (
+    "MATCH (n:Legal) RETURN DISTINCT n.document_id AS id",
+    "MATCH ()-[r]->() RETURN DISTINCT r.document_id AS id",
+)
+_LINKS: Final = "CITES|AMENDS|REPEALS"
+# The law node, then its articles. Two statements each, so that both use the index.
+_DELETE_LAW: Final[tuple[LiteralString, ...]] = (
+    "MATCH (n:Legal {tenant: $tenant, key: $law}) DETACH DELETE n",
+    "MATCH (n:Legal {tenant: $tenant}) WHERE n.key STARTS WITH $articles DETACH DELETE n",
+)
+# Links of a tenant that end at the shared copy of a law. The tenant's own copy, when it
+# has one, takes them over, and gives them back when it goes.
+_DELETE_LINKS_TO_SHARED: Final[tuple[LiteralString, ...]] = (
+    f"MATCH (t:Legal {{tenant: $shared, key: $law}})<-[r:{_LINKS} {{tenant: $tenant}}]-() DELETE r",
+    "MATCH (t:Legal {tenant: $shared}) WHERE t.key STARTS WITH $articles "
+    f"MATCH (t)<-[r:{_LINKS} {{tenant: $tenant}}]-() DELETE r",
+)
+_DELETE_DOCUMENT: Final[tuple[LiteralString, ...]] = (
+    "MATCH ()-[r {document_id: $document_id}]->() DELETE r",
+    "MATCH (n:Legal {document_id: $document_id}) DETACH DELETE n",
+)
 
 
 def _check_text(name: str, value: object, maximum: int) -> str:
@@ -473,6 +524,84 @@ class MemgraphStore:
         written = self._call("write_batch", lambda: self._write(work))
         return [edge for index, edge in enumerate(edges) if index not in written]
 
+    def replace_law(
+        self,
+        law_key: str,
+        law: LawGraph | None,
+        incoming: Iterable[tuple[str | Shared, str, Edge]],
+        *,
+        tenant_id: str | Shared,
+    ) -> None:
+        """Replace one law of one tenant and all links into it, in one transaction.
+
+        ``None`` removes the law. *incoming* holds the links of other documents that can
+        end at this law, as (tenant, document id, edge). A link whose source or target is
+        not in the graph is left out. After the call the graph is the same as when the
+        laws had been written in any other order.
+        """
+        nodes = () if law is None else law.nodes
+        edges = () if law is None else law.edges
+        _check_batch("nodes", len(nodes))
+        _check_batch("edges", len(edges))
+        tenant = _write_tenant(tenant_id)
+        key = _check_text("law_key", law_key, _MAX_KEY)
+        where = {"tenant": tenant, "shared": SHARED_VALUE, "law": key, "articles": f"{key}#"}
+        base = {"tenant": tenant, "shared": SHARED_VALUE}
+        if law is not None:
+            base["document_id"] = _check_text("document_id", law.document_id, _MAX_DOCUMENT_ID)
+        node_rows = [{"key": _check_text("key", n.key, _MAX_KEY), "kind": n.kind} for n in nodes]
+        edge_rows = _edge_rows(edges)
+        incoming_rows = _incoming_rows(incoming)
+
+        async def work(tx: AsyncManagedTransaction) -> None:
+            shared_links = () if tenant == SHARED_VALUE else _DELETE_LINKS_TO_SHARED
+            for statement in (*_DELETE_LAW, *shared_links):
+                await (await tx.run(statement, where)).consume()
+            if node_rows:
+                await (await tx.run(_WRITE_NODES, {**base, "rows": node_rows})).consume()
+            await _write_edges(tx, edge_rows, base)
+            for relationship, rows in incoming_rows.items():
+                query = cast("LiteralString", _write_incoming_query(relationship))
+                await (await tx.run(query, {"rows": rows, "shared": SHARED_VALUE})).consume()
+
+        self._call("replace_law", lambda: self._write(work))
+
+    def remove_document(self, document_id: str) -> None:
+        """Remove every node and edge of one document. Safe to call again."""
+        params = {"document_id": _check_text("document_id", document_id, _MAX_DOCUMENT_ID)}
+
+        async def work(tx: AsyncManagedTransaction) -> None:
+            for statement in _DELETE_DOCUMENT:
+                await (await tx.run(statement, params)).consume()
+
+        self._call("remove_document", lambda: self._write(work))
+
+    def keys_of_document(self, document_id: str) -> list[tuple[str, str]]:
+        """``(tenant, key)`` of every node of one document, of all tenants (for jobs)."""
+        params = {"document_id": _check_text("document_id", document_id, _MAX_DOCUMENT_ID)}
+
+        async def work(tx: AsyncManagedTransaction) -> list[dict[str, Any]]:
+            query = (
+                "MATCH (n:Legal {document_id: $document_id}) "
+                "RETURN n.tenant AS tenant, n.key AS key"
+            )
+            return await (await tx.run(query, params)).data()
+
+        rows = self._call("keys_of_document", lambda: self._read(work))
+        return [(row["tenant"], row["key"]) for row in rows]
+
+    def document_ids(self) -> set[str]:
+        """Ids of all documents with data in the graph, of all tenants (for jobs)."""
+
+        async def work(tx: AsyncManagedTransaction) -> set[str]:
+            found: set[str] = set()
+            for query in _DOCUMENT_IDS:
+                rows = await (await tx.run(query)).data()
+                found.update(row["id"] for row in rows)
+            return found
+
+        return self._call("document_ids", lambda: self._read(work))
+
     def dependencies(
         self,
         key: str,
@@ -553,6 +682,20 @@ class MemgraphStore:
             )
 
         return self._call("related", lambda: self._read(work))
+
+
+def _incoming_rows(
+    incoming: Iterable[tuple[str | Shared, str, Edge]],
+) -> dict[Relationship, list[dict[str, Any]]]:
+    rows: dict[Relationship, list[dict[str, Any]]] = {}
+    for tenant, document_id, edge in incoming:
+        for relationship, checked in _edge_rows([edge]).items():
+            owner = {
+                "tenant": _write_tenant(tenant),
+                "document_id": _check_text("document_id", document_id, _MAX_DOCUMENT_ID),
+            }
+            rows.setdefault(relationship, []).append(checked[0] | owner)
+    return rows
 
 
 def _edge_rows(edges: Sequence[Edge]) -> dict[Relationship, list[dict[str, Any]]]:

@@ -305,3 +305,16 @@ migration that fills the column again.
 Revision `c1d7a4e93b60` adds `document_link`: the links that the extraction finds in the
 text of approved laws. The rows are derived data and go with their document. The downgrade
 drops the table. `lawbyai_app` can read, insert and delete rows, not update them.
+
+## Queue of the graph sync
+
+Revision `d2e8b5f0a471` follows `c1d7a4e93b60`. It adds the table `graph_sync`, three
+triggers on `legal_document` that fill it, and the index `ix_legal_document_eli`. It queues
+the approved laws that exist, so the worker builds the graph after the upgrade.
+
+The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time, it fails and
+changes nothing.
+
+The downgrade drops the queue. Changes that wait in it do not reach the graph. After the
+next upgrade run `rebuild_graph` (see `docs/operations.md`): it also removes data of
+documents that were deleted in the meantime.
