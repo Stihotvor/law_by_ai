@@ -14,12 +14,13 @@ FETCH_DOCUMENT = "fetch_document"
 INDEX_DOCUMENT = "index_document"
 PURGE_EXPIRED_ANSWERS = "purge_expired_answers"
 PURGE_EXPIRED_FAILED_TASKS = "purge_expired_failed_tasks"
+REBUILD_VECTORS = "rebuild_document_vectors"
 
 app = Celery(
     "law_by_ai",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend_url,
-    include=["tasks.fetch", "tasks.purge", "tasks.failures", "tasks.index"],
+    include=["tasks.fetch", "tasks.purge", "tasks.failures", "tasks.index", "tasks.rebuild"],
 )
 
 # Daily entries; the worker runs beat (``celery worker --beat``).

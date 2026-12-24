@@ -1,5 +1,6 @@
 """QdrantStore with a fake client at the network edge (qdrant-store T2)."""
 
+import hashlib
 import threading
 from types import SimpleNamespace
 from typing import Any
@@ -8,6 +9,7 @@ import httpx
 import pytest
 from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import (
+    DeleteAliasOperation,
     Distance,
     FieldCondition,
     Filter,
@@ -17,6 +19,7 @@ from qdrant_client.models import (
 )
 
 import storage.qdrant as q
+from core.embeddings import VectorSpace
 from core.search.hybrid import VectorMatch
 from core.security.principal import PrincipalRequiredError
 from core.security.tenant import reset_current_tenant, tenant_context
@@ -32,6 +35,10 @@ from storage.qdrant import (
 
 SIZE = 3
 FAKE_API_KEY = "fake-key-123"
+MODEL = "model-a"
+MODEL_HASH = hashlib.sha256(MODEL.encode()).hexdigest()[:12]
+VECTOR = f"model-{MODEL_HASH}"
+OWN = f"col--{MODEL_HASH}-{SIZE}"
 
 
 def _resp(code: int) -> UnexpectedResponse:
@@ -44,7 +51,10 @@ class FakeClient:
         self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
         self.fail: Exception | None = None
         self.create_error: Exception | None = None
-        self.params = VectorParams(size=SIZE, distance=Distance.COSINE)
+        self.params: Any = {VECTOR: VectorParams(size=SIZE, distance=Distance.COSINE)}
+        self.collections: set[str] = set()
+        self.aliases: dict[str, str] = {}
+        self.count_value = 7
         self.points: list[Any] = []
         self.pages: list[tuple[list[Any], Any]] = []
         self.lock = threading.Lock()
@@ -64,6 +74,30 @@ class FakeClient:
             if self.created:
                 raise _resp(409)
             self.created = True
+            self.collections.add(a[0])
+
+    def collection_exists(self, name: str) -> bool:
+        self._rec("collection_exists", name)
+        return name in self.collections or name in self.aliases
+
+    def delete_collection(self, name: str) -> None:
+        self._rec("delete_collection", name)
+        self.collections.remove(name)
+
+    def get_aliases(self) -> Any:
+        self._rec("get_aliases")
+        found = [SimpleNamespace(alias_name=a, collection_name=c) for a, c in self.aliases.items()]
+        return SimpleNamespace(aliases=found)
+
+    def update_collection_aliases(self, steps: list[Any]) -> None:
+        self._rec("update_collection_aliases", steps)
+        for step in steps:
+            if isinstance(step, DeleteAliasOperation):
+                del self.aliases[step.delete_alias.alias_name]
+            else:
+                alias = step.create_alias.alias_name
+                assert alias not in self.collections
+                self.aliases[alias] = step.create_alias.collection_name
 
     def get_collection(self, *a: Any, **kw: Any) -> Any:
         self._rec("get_collection", *a, **kw)
@@ -94,7 +128,7 @@ class FakeClient:
 
     def count(self, *a: Any, **kw: Any) -> Any:
         self._rec("count", *a, **kw)
-        return SimpleNamespace(count=7)
+        return SimpleNamespace(count=self.count_value)
 
     def close(self) -> None:
         pass
@@ -112,6 +146,7 @@ def _settings(
         qdrant_allow_http_key=allow_http_key,
         qdrant_collection="col",
         qdrant_vector_size=SIZE,
+        embedding_model=MODEL,
         qdrant_timeout=10.0,
     )
 
@@ -318,12 +353,20 @@ def test_count_is_exact(store: QdrantStore) -> None:
 def test_ensure_collection_creates(store: QdrantStore) -> None:
     store.ensure_collection()
     names = fake(store).names()
-    assert names[0] == "create_collection"
+    assert names[:4] == [
+        "collection_exists",
+        "create_collection",
+        "update_collection_aliases",
+        "get_collection",
+    ]
     assert names.count("create_payload_index") == 6
-    kw = fake(store).calls[0][2]
-    assert kw["vectors_config"] == VectorParams(size=SIZE, distance=Distance.COSINE, on_disk=True)
+    _, args, kw = fake(store).calls[1]
+    assert args == (OWN,)
+    params = VectorParams(size=SIZE, distance=Distance.COSINE, on_disk=True)
+    assert kw["vectors_config"] == {VECTOR: params}
+    assert fake(store).aliases == {"col": OWN}
     assert kw["on_disk_payload"] is True
-    keys = [c[2]["field_name"] for c in fake(store).calls[1:]]
+    keys = [c[2]["field_name"] for c in fake(store).calls[4:]]
     assert keys == ["tenant", "area", "jurisdiction", "type", "status", "document_id"]
 
 
@@ -333,13 +376,30 @@ def test_ensure_collection_on_conflict(store: QdrantStore) -> None:
     assert fake(store).names().count("create_payload_index") == 6
 
 
-def test_ensure_collection_mismatch(store: QdrantStore) -> None:
-    fake(store).create_error = _resp(409)
-    fake(store).params = VectorParams(size=SIZE + 1, distance=Distance.COSINE)
+def test_ensure_collection_keeps_the_collection_behind_the_alias(store: QdrantStore) -> None:
+    fake(store).aliases["col"] = "older"
+    store.ensure_collection()
+    assert "create_collection" not in fake(store).names()
+    assert fake(store).aliases == {"col": "older"}
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {VECTOR: VectorParams(size=SIZE + 1, distance=Distance.COSINE)},
+        {VECTOR: VectorParams(size=SIZE, distance=Distance.DOT)},
+        {"model-other": VectorParams(size=SIZE, distance=Distance.COSINE)},
+        VectorParams(size=SIZE, distance=Distance.COSINE),
+        None,
+    ],
+)
+def test_ensure_collection_mismatch(store: QdrantStore, params: Any) -> None:
+    fake(store).aliases["col"] = "older"
+    fake(store).params = params
     with pytest.raises(VectorStoreError) as info:
         store.ensure_collection()
     assert str(info.value) == (
-        "qdrant ensure_collection failed: collection vector size or distance differs"
+        "qdrant ensure_collection failed: the collection is for another embedding model or size"
     )
     assert "create_payload_index" not in fake(store).names()
 
@@ -501,3 +561,99 @@ def test_nearest_gives_document_and_position(store: QdrantStore) -> None:
     fake(store).points = [SimpleNamespace(payload=payload, score=0.5)]
     assert store.nearest(V, limit=7, facets={"status": "approved"}) == [VectorMatch("d", 2, 0.5)]
     assert fake(store).calls[0][2]["limit"] == 7
+
+
+# -- alias and rebuild ----------------------------------------------------------
+
+
+@pytest.fixture
+def target(monkeypatch: pytest.MonkeyPatch) -> QdrantStore:
+    """The store of a rebuild for another model."""
+    monkeypatch.setattr(q, "QdrantClient", FakeClient)
+    return QdrantStore(_settings(), rebuild_for=VectorSpace("model-b", SIZE + 1))
+
+
+def test_reads_and_writes_go_through_the_alias_with_the_vector_of_the_model(
+    store: QdrantStore,
+) -> None:
+    store.upsert([_point()], tenant_id="A")
+    store.search(V)
+    (_, upsert_args, upsert), (_, query_args, query) = fake(store).calls
+    assert (upsert_args, query_args) == (("col",), ("col",))
+    assert upsert["points"][0].vector == {VECTOR: V}
+    assert query["using"] == VECTOR
+
+
+def test_a_rebuild_works_on_its_own_collection_and_leaves_the_alias(target: QdrantStore) -> None:
+    fake(target).aliases["col"] = OWN
+    name = target._collection
+    assert name.startswith("col--")
+    assert name != OWN
+    fake(target).params = {
+        target._vector_name: VectorParams(size=SIZE + 1, distance=Distance.COSINE)
+    }
+    target.ensure_collection()
+    target.delete_document("d1")
+    assert fake(target).calls[-1][1] == (name,)
+    assert fake(target).aliases == {"col": OWN}
+    assert not target.is_live()
+
+
+def test_make_live_moves_the_alias_in_one_call(target: QdrantStore) -> None:
+    fake(target).aliases["col"] = OWN
+    assert target.make_live() == OWN
+    assert target.is_live()
+    assert fake(target).names().count("update_collection_aliases") == 1
+    assert "delete_collection" not in fake(target).names()
+    # A repeat changes nothing.
+    assert target.make_live() == target._collection
+    assert fake(target).names().count("update_collection_aliases") == 1
+
+
+def test_make_live_replaces_a_real_collection_with_the_name_of_the_alias(
+    target: QdrantStore,
+) -> None:
+    fake(target).collections = {"col", target._collection}
+    assert target.make_live() is None
+    assert fake(target).collections == {target._collection}
+    assert fake(target).aliases == {"col": target._collection}
+
+
+def test_make_live_without_any_collection_before(target: QdrantStore) -> None:
+    assert target.make_live() is None
+    assert target.is_live()
+
+
+def test_document_hash_goes_to_the_points_and_is_read_from_the_first(store: QdrantStore) -> None:
+    store.set_document_hash("d1", "h1")
+    fake(store).count_value = 1
+    assert store.has_document("d1", "h1")
+    (_, _, write), (_, _, read) = fake(store).calls
+    assert write["payload"] == {"content_hash": "h1"}
+    keys = {c.key: c.match.value for c in read["count_filter"].must}
+    assert keys == {"document_id": "d1", "position": 0, "content_hash": "h1"}
+    fake(store).count_value = 0
+    assert not store.has_document("d1", "h1")
+
+
+def test_alias_and_hash_calls_wrap_client_errors(store: QdrantStore) -> None:
+    fake(store).fail = _resp(500)
+    for call in (
+        store.is_live,
+        store.make_live,
+        lambda: store.set_document_hash("d1", "h"),
+        lambda: store.has_document("d1", "h"),
+    ):
+        with pytest.raises(VectorStoreError):
+            call()
+
+
+def test_a_failed_switch_is_a_store_error(
+    target: QdrantStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(steps: object) -> None:
+        raise _resp(500)
+
+    monkeypatch.setattr(fake(target), "update_collection_aliases", fail)
+    with pytest.raises(VectorStoreError, match="make_live"):
+        target.make_live()

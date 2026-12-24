@@ -13,6 +13,7 @@ import json
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass
 from types import TracebackType
 from typing import Self, cast
 
@@ -99,6 +100,17 @@ def _parse(raw: bytes, count: int, dimension: int) -> list[list[float]]:
     return [found[i] for i in range(count)]
 
 
+@dataclass(frozen=True)
+class VectorSpace:
+    """An embedding model and the numbers in one of its vectors.
+
+    Vectors of two spaces must never be compared.
+    """
+
+    model: str
+    size: int
+
+
 class EmbeddingClient:
     """Turns texts into vectors. Reuses one ``httpx.Client``; close it after use."""
 
@@ -107,18 +119,21 @@ class EmbeddingClient:
         settings: Settings | None = None,
         *,
         timeout: float | None = None,
+        space: VectorSpace | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         """Read and check the settings; no network call.
 
         *timeout* replaces ``EMBEDDING_TIMEOUT``, for a caller that a person waits for.
+        *space* replaces the model and the vector size of the settings.
         A custom *transport* must enforce its own deadline.
         """
         cfg = settings or get_settings()
+        space = space or VectorSpace(cfg.embedding_model, cfg.qdrant_vector_size)
         base_url, key = cfg.embedding_base_url, cfg.embedding_api_key
         if not is_http_base_url(base_url):
             raise EmbeddingConfigError("EMBEDDING_BASE_URL is missing or invalid")
-        if not cfg.embedding_model:
+        if not space.model:
             raise EmbeddingConfigError("EMBEDDING_MODEL is empty")
         if not (key.isascii() and (key.isprintable() or not key)):
             raise EmbeddingConfigError("EMBEDDING_API_KEY is invalid")
@@ -129,8 +144,8 @@ class EmbeddingClient:
                 "EMBEDDING_API_KEY needs https for a non-loopback host"
             ) from None
         self._url = f"{base_url.rstrip('/')}/embeddings"
-        self._model = cfg.embedding_model
-        self._dimension = cfg.qdrant_vector_size
+        self._model = space.model
+        self._dimension = space.size
         self._batch = cfg.embedding_batch_size
         self._timeout = cfg.embedding_timeout if timeout is None else timeout
         self._headers = {"Accept-Encoding": "identity"}

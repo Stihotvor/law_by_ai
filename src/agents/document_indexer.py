@@ -105,14 +105,39 @@ class DocumentIndexer:
             self._documents.replace(document_id, chunks)
         except LookupError:
             return self._remove(document_id)
-        self._write_points(chunks, found.tenant_id)
-        # A shorter text leaves points behind the last chunk.
-        self._vectors.delete_document(document_id, from_position=len(chunks))
+        self._write_document(found, chunks)
         if not self._sync(document_id):
             return IndexResult.REMOVED
         if not self._documents.mark_processed(document_id, found.content_hash):
             raise DocumentChangedError(f"document changed during indexing: {document_id}")
         return IndexResult.INDEXED
+
+    def copy(self, document_id: str) -> IndexResult:
+        """Bring the vectors of a collection that is not live yet in line with the row.
+
+        The live collection owns ``is_processed`` and the stored chunks, so this call does not
+        touch them. The mark on the points tells what is done, so a repeat embeds nothing.
+        """
+        with self._documents.exclusive(document_id):
+            found = self._documents.load(document_id)
+            if found is None:
+                return self._remove(document_id)
+            done = self._vectors.has_document(document_id, found.content_hash)
+            if not done:
+                chunks = self._processor.chunk(found.document)
+                self._write_document(found, chunks)
+                # An empty text has no point that could hold the mark, so it is never "new".
+                done = not chunks
+            if not self._sync(document_id):
+                return IndexResult.REMOVED
+            return IndexResult.SYNCED if done else IndexResult.INDEXED
+
+    def _write_document(self, found: IndexableDocument, chunks: Sequence[DocumentChunk]) -> None:
+        document_id = str(found.document["id"])
+        self._write_points(chunks, found.tenant_id)
+        # A shorter text leaves points behind the last chunk.
+        self._vectors.delete_document(document_id, from_position=len(chunks))
+        self._vectors.set_document_hash(document_id, found.content_hash)
 
     def _remove(self, document_id: str) -> IndexResult:
         self._vectors.delete_document(document_id)

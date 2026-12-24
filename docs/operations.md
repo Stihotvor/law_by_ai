@@ -134,6 +134,34 @@ $COMPOSE exec celery-worker celery -A tasks.celery_app call backfill_document_ve
 
 You can run it again at any time. A document that is complete is not embedded again.
 
+## Change the embedding model
+
+`QDRANT_COLLECTION` is an alias. It points to a collection for one model and one vector size.
+Do not only change `EMBEDDING_MODEL`: the worker then reports that the collection is for
+another model, and the search uses the text search only. Build the new vectors first. The
+search keeps the old ones until they are complete.
+
+1. Make the new model available on the server of `EMBEDDING_BASE_URL`. That server must serve
+   both models during the rebuild.
+2. Start the rebuild with the name of the model and its vector size:
+
+   ```bash
+   $COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+     --args='["new-model", 768]'
+   ```
+
+3. Wait for `vector alias moved to the new collection` in the log of `celery-worker`. The line
+   names the old collection. If the rebuild stops with an error, repair the cause and start it
+   again. It goes on where it stopped.
+4. Set `EMBEDDING_MODEL` and `QDRANT_VECTOR_SIZE` in `docker/.env` to the same two values and
+   run `$COMPOSE up -d`. Between steps 3 and 4 the search uses the text search only, and the
+   page shows a warning. The nightly check indexes documents that failed in this time.
+
+To go back, run the same steps with the old model. Its collection still exists, so only
+changed documents are embedded. Both collections use disk space. When you do not need the old
+one any more, delete it by its name through the Qdrant API. Never delete the one behind the
+alias.
+
 ## Check health and resources
 
 ```bash

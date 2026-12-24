@@ -96,6 +96,13 @@ class FakeVectors:
         for payload in self.points.values():
             payload.update(facets)
 
+    def set_document_hash(self, document_id: str, content_hash: str) -> None:
+        for payload in self.points.values():
+            payload["content_hash"] = content_hash
+
+    def has_document(self, document_id: str, content_hash: str) -> bool:
+        return self.points.get(0, {}).get("content_hash") == content_hash
+
     def statuses(self) -> set[Any]:
         return {p.get("status") for p in self.points.values()}
 
@@ -122,6 +129,7 @@ def test_a_pending_document_gets_one_point_per_chunk(rig: Rig) -> None:
     assert rig.vectors.points[0] == {
         "document_id": ID,
         "position": 0,
+        "content_hash": LONG,
         "status": "needs_review",
         "area": "family",
         "jurisdiction": None,
@@ -233,3 +241,58 @@ def test_a_text_changed_during_the_run_raises_and_stays_pending(rig: Rig) -> Non
     with pytest.raises(DocumentChangedError, match=ID):
         rig.indexer.index(ID)
     assert not rig.documents.is_processed
+
+
+# -- copy to a collection that is not live ------------------------------------------
+
+
+def test_copy_embeds_a_processed_document_once(rig: Rig) -> None:
+    rig.documents.is_processed = True
+    assert rig.indexer.copy(ID) is IndexResult.INDEXED
+    calls = len(rig.embedder.batches)
+    assert calls > 1
+    assert rig.vectors.statuses() == {"needs_review"}
+
+    rig.documents.status = "approved"
+    assert rig.indexer.copy(ID) is IndexResult.SYNCED
+    assert len(rig.embedder.batches) == calls
+    assert rig.vectors.statuses() == {"approved"}
+
+
+def test_copy_leaves_the_state_of_the_live_collection(rig: Rig) -> None:
+    rig.indexer.copy(ID)
+    assert not rig.documents.is_processed
+    assert rig.documents.chunks == []
+
+
+def test_copy_embeds_a_changed_or_interrupted_document_again(rig: Rig) -> None:
+    rig.indexer.copy(ID)
+    assert rig.documents.row is not None
+    rig.documents.row["content"] = "Nowy tekst."
+    rig.embedder.fail_at = len(rig.embedder.batches)
+    with pytest.raises(ConnectionError):
+        rig.indexer.copy(ID)
+    rig.embedder.fail_at = None
+    assert rig.indexer.copy(ID) is IndexResult.INDEXED
+    assert sorted(rig.vectors.points) == [0]
+
+
+def test_copy_of_an_empty_text_is_never_new() -> None:
+    rig = Rig(FakeDocuments(content=" "))
+    assert rig.indexer.copy(ID) is IndexResult.SYNCED
+
+
+def test_copy_removes_the_points_of_a_lost_document(rig: Rig) -> None:
+    rig.indexer.copy(ID)
+    rig.documents.row = None
+    assert rig.indexer.copy(ID) is IndexResult.REMOVED
+    assert rig.vectors.points == {}
+
+
+def test_copy_removes_a_document_that_is_deleted_during_the_run(rig: Rig) -> None:
+    def delete() -> None:
+        rig.documents.row = None
+
+    rig.documents.on_state = delete
+    assert rig.indexer.copy(ID) is IndexResult.REMOVED
+    assert rig.vectors.points == {}

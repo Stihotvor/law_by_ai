@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from celery.app.trace import trace_task
 from factories.scratch_db import tenant_sql
+from factories.vectors import drop_vectors
 from fakes.embeddings import FakeEmbeddings, embedding_server
 from qdrant_client.models import FieldCondition, Filter, MatchAny
 from sqlalchemy import create_engine, text
@@ -46,7 +47,7 @@ def server(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeE
             index._close_clients()
             fetch._close_store()
             with QdrantStore(Settings()) as store:
-                store._client.delete_collection(collection)
+                drop_vectors(store._client, collection)
             monkeypatch.undo()
             get_settings.cache_clear()
 

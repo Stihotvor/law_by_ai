@@ -299,6 +299,9 @@ classDiagram
   A read returns own and shared points (`*shared*`). A write needs a tenant or
   the explicit shared marker.
 - **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014).
+- **Alias**: `QDRANT_COLLECTION` is an alias. `rebuild_document_vectors` fills the collection of
+  another embedding model and then moves the alias (see "Change the embedding model" in
+  `docs/operations.md`).
   Compose service `qdrant` on the backend network.
 
 ### 6. Memgraph
