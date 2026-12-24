@@ -81,7 +81,7 @@ class _NoThrottle:
 
 def _rows(source_url: str) -> list[dict[str, Any]]:
     """Return the test tenant's ``legal_document`` rows with *source_url*."""
-    engine = create_engine(get_settings().postgres_url, future=True)
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -130,9 +130,9 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
 @pytest.fixture
 def clean_db(postgres_url: str) -> Iterator[None]:
     """Remove the test tenant's rows for the Sejm URLs before and after the test."""
-    _cleanup(postgres_url)
+    _cleanup(get_settings().postgres_owner_url)
     yield
-    _cleanup(postgres_url)
+    _cleanup(get_settings().postgres_owner_url)
 
 
 @pytest.fixture
