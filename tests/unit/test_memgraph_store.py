@@ -6,7 +6,7 @@ import asyncio
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 from typing import Any
 
@@ -63,6 +63,7 @@ class FakeDriver:
     def __init__(self) -> None:
         self.queries: list[tuple[str, dict[str, Any]]] = []
         self.rows: list[dict[str, Any]] = []
+        self.reply: Callable[[dict[str, Any]], list[dict[str, Any]]] | None = None
         self.errors: list[BaseException] = []
         self.closed = False
 
@@ -79,7 +80,7 @@ class FakeDriver:
         self.queries.append((query, params or {}))
         if self.errors:
             raise self.errors.pop(0)
-        return FakeResult(self.rows)
+        return FakeResult(self.reply(params or {}) if self.reply else self.rows)
 
     async def execute_write(self, work: Any) -> Any:
         return await work(self)
@@ -212,9 +213,15 @@ def test_related_reads_only_visible_data(driver: FakeDriver, store: MemgraphStor
 def test_batch_reports_edges_that_were_not_written(
     driver: FakeDriver, store: MemgraphStore
 ) -> None:
-    edges = [Edge("a", Relationship.CITES, "b"), Edge("a", Relationship.AMENDS, "missing")]
-    driver.rows = [{"written": 0}]
-    assert store.write_batch([], edges, document_id="d", tenant_id="A") == edges[1:]
+    edges = [
+        Edge("a", Relationship.CITES, "b"),
+        Edge("a", Relationship.AMENDS, "missing"),
+        Edge("c", Relationship.AMENDS, "d"),
+    ]
+    driver.reply = lambda params: [
+        {"written": row["index"]} for row in params["rows"] if row["target"] != "missing"
+    ]
+    assert store.write_batch([], edges, document_id="d", tenant_id="A") == [edges[1]]
     assert store.write_batch([], [], document_id="d", tenant_id="A") == []
 
 
