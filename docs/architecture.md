@@ -297,7 +297,9 @@ classDiagram
   A read returns own and shared data.
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
-  service `memgraph` on the backend network. No agent calls it yet.
+  service `memgraph` on the backend network. `KnowledgeGraphAgent`
+  (`src/agents/knowledge_graph/`) writes and reads it. No task or page calls the
+  agent yet.
 
 ### 7. Embedding, Reranking & LLM
 
@@ -459,7 +461,7 @@ law_by_ai/
 │   ├── document_processor.py
 │   ├── legal_research.py
 │   ├── change_tracker.py
-│   ├── knowledge_graph.py
+│   ├── knowledge_graph/     # laws, articles and links (built)
 │   ├── analysis.py
 │   └── bureaucracy_assistant.py
 ├── tasks/                   # Celery task definitions
