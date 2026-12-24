@@ -4,7 +4,7 @@ This package is the init program. Run it with `python -m bootstrap`.
 
 It does these steps in this order:
 
-1. It checks the configuration. It makes no network call in this step. A secret that starts with `change-me` is an error. The secrets are `INIT_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY` and `REDIS_PASSWORD`.
+1. It checks the configuration. It makes no network call in this step. A secret that starts with `change-me` is an error. The secrets are `INIT_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY`, `REDIS_PASSWORD` and `QDRANT_API_KEY`.
 2. It runs the database migrations.
 3. It creates the S3 bucket if the bucket is missing.
 4. It creates the first tenant if the tenant is missing.

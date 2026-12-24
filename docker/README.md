@@ -27,6 +27,11 @@ chmod 600 docker/.env
 docker compose -f docker/docker-compose.yml up -d --build
 ```
 
+Qdrant requires `QDRANT_API_KEY`. Compose sends it over plain http on the internal
+`backend` network, and sets `QDRANT_ALLOW_HTTP_KEY=true` to allow this. An existing
+`docker/.env` needs the new key before the next Compose command. Qdrant upgrades one
+minor version at a time, so upgrade an older volume through 1.15 first.
+
 Run the test suite against live postgres and redis (builds the `test` target,
 starts only postgres and redis):
 
@@ -44,8 +49,8 @@ The demo runs in its own Compose project, `law-by-ai-demo`. It has its own datab
 volume, so it holds no leftovers from the test suite and it never touches your dev data.
 
 1. Set the secrets in `docker/.env`. Replace every `change-me` value. The init service
-   stops with exit code 2 when `INIT_ADMIN_PASSWORD`, `MINIO_SECRET_KEY` or
-   `REDIS_PASSWORD` still starts with `change-me`. Set `INIT_ADMIN_EMAIL` too.
+   stops with exit code 2 when `INIT_ADMIN_PASSWORD`, `MINIO_SECRET_KEY`,
+   `REDIS_PASSWORD` or `QDRANT_API_KEY` still starts with `change-me`. Set `INIT_ADMIN_EMAIL` too.
    Add `DEMO_USER_PASSWORD` with a password of at least 12 characters and at most 72
    bytes. The seed gives it to the demo user. The script prints nothing secret. The
    value is a container variable, so `docker inspect` and `docker compose config` show

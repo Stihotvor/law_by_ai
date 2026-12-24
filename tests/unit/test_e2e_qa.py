@@ -35,13 +35,13 @@ def test_qa_043_placeholder_removed() -> None:
     assert not {n for n in names if "placeholder" in n}
 
 
-def test_qa_037_script_generates_seven_48_hex_secrets() -> None:
+def test_qa_037_script_generates_eight_48_hex_secrets() -> None:
     text = (ROOT / "scripts" / "e2e.sh").read_text()
     match = re.search(r"for v in ([A-Z_ ]+); do\s+export \"\$v=\$\(openssl rand -hex 24\)\"", text)
     assert match is not None
     names = match.group(1).split()
-    assert len(names) == 7
-    assert len(set(names)) == 7
+    assert len(names) == 8
+    assert len(set(names)) == 8
 
 
 def test_qa_031_script_exits_2_on_missing_env() -> None:
