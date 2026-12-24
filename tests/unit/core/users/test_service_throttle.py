@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 import pytest
-from fakes.users import TENANT, FakeLimiter, FakeRepo
+from fakes.users import ADMIN_PASSWORD, TENANT, FakeLimiter, FakeRepo
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from core.security import (
@@ -22,7 +22,7 @@ EMAIL = "probe-mail@x.pl"
 
 
 def _create(service: UserService, email: str = EMAIL, password: str = GOOD_PASSWORD) -> None:
-    service.create_user(email, password, "user", "N")
+    service.create_user(email, password, "user", "N", admin_password=ADMIN_PASSWORD)
 
 
 def _names(repo: FakeRepo) -> list[str]:
@@ -34,7 +34,12 @@ def test_limiter_is_hit_after_actor_and_before_insert(
     service: UserService, repo: FakeRepo, limiter: FakeLimiter
 ) -> None:
     _create(service)
-    assert _names(repo) == ["find_active_admin", "hit", "insert_user"]
+    assert _names(repo) == [
+        "find_active_admin",
+        "admin_password_hash",
+        "hit",
+        "insert_user",
+    ]
     assert limiter.hits == ["A1"]
 
 
@@ -101,7 +106,7 @@ def test_invalid_input_still_counts(
 def test_deactivate_and_list_do_not_hit_the_limiter(
     service: UserService, limiter: FakeLimiter
 ) -> None:
-    assert service.deactivate_user("U2") is True
+    assert service.deactivate_user("U2", admin_password=ADMIN_PASSWORD) is True
     service.list_users()
     assert limiter.hits == []
 
