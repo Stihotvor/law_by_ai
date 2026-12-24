@@ -45,6 +45,9 @@ Variable                          Purpose                             Default
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
 ``EMBEDDING_MODEL``               embedding model name                ``nomic-embed-text``
+``EMBEDDING_BATCH_SIZE``          texts per embedding request         ``32``
+                                  (1 to 512)
+``EMBEDDING_TIMEOUT``             seconds per embedding request       ``60``
 ``RERANK_MODEL_NAME``             local rerank model name             *(empty)*
 ``RERANK_MODEL_PATH``             local rerank model path             *(empty)*
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
@@ -500,6 +503,19 @@ class Settings:
     def embedding_model(self) -> str:
         """Embedding model name (eval-selected, ADR-0009)."""
         return os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
+
+    @property
+    def embedding_batch_size(self) -> int:
+        """Texts in one embedding request (``EMBEDDING_BATCH_SIZE``, 1 to 512)."""
+        value = _int_at_least("EMBEDDING_BATCH_SIZE", 32, 1)
+        if value > 512:
+            raise ValueError(f"EMBEDDING_BATCH_SIZE must be at most 512, got {value}")
+        return value
+
+    @property
+    def embedding_timeout(self) -> float:
+        """Total seconds for one embedding request (``EMBEDDING_TIMEOUT``, above 0)."""
+        return positive_float("EMBEDDING_TIMEOUT", os.getenv("EMBEDDING_TIMEOUT", ""), 60.0)
 
     # --- Local rerank model ----------------------------------------------------
     @property
