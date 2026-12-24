@@ -16,6 +16,7 @@ STRONG_REDIS = "redis-strong-secret"
 STRONG_OWNER = "owner-strong-secret"
 STRONG_APP = "app-strong-secret"
 STRONG_QDRANT = "qdrant-strong-secret"
+STRONG_GRAPH = "graph-strong-secret"
 OWNER_URL = "postgresql+psycopg://lawbyai_owner@db/lawbyai"
 
 
@@ -26,6 +27,7 @@ class FakeSettings:
     postgres_password: str = STRONG_PG
     redis_password: str = STRONG_REDIS
     qdrant_api_key: str = STRONG_QDRANT
+    memgraph_password: str = STRONG_GRAPH
     postgres_owner_password: str = STRONG_OWNER
     postgres_app_password: str = STRONG_APP
     postgres_url: str = "sqlite://"

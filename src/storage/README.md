@@ -12,3 +12,10 @@ platform evolves.
 Tenant rule: writes need a tenant (argument or context) or `SHARED`, else
 `PrincipalRequiredError`. Reads match the own tenant plus `*shared*`; with no
 tenant they match `*shared*` only. One private `_filter` builds every read filter.
+
+## Memgraph adapter
+
+`memgraph.py` holds `MemgraphStore`, the sync graph store over Bolt (one database,
+`neo4j` driver). The tenant rule is the one of the Qdrant store, for nodes and
+edges. Call `ensure_schema()` before the first write. Every call has one hard
+deadline (`MEMGRAPH_TIMEOUT`). Design record: `docs/design/memgraph-store/`.

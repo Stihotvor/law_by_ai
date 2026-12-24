@@ -58,6 +58,12 @@ x-app-env: &app-env
   QDRANT_COLLECTION:
   QDRANT_VECTOR_SIZE:
   QDRANT_TIMEOUT:
+  MEMGRAPH_URL: bolt://memgraph:7687
+  MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
+  MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+  # The password crosses the internal `backend` network over plain bolt.
+  MEMGRAPH_ALLOW_PLAINTEXT: "true"
+  MEMGRAPH_TIMEOUT:
   MIN_CONFIDENCE:
   OTEL_EXPORTER_OTLP_ENDPOINT:
   OTEL_SERVICE_NAME:
@@ -177,6 +183,35 @@ services:
       start_period: 10s
     networks: [backend]
 
+  memgraph:
+    <<: *hardening
+    # Without MAGE (ADR-0019). Community: one database, no roles.
+    image: memgraph/memgraph:3.15.0@sha256:ef5353310857d9f3b7d706b5648dc52dd11d9bd8f0864304ba6ce9e533166ac7
+    user: "101:103"
+    command: ["--memory-limit=1024", "--telemetry-enabled=false"]
+    environment:
+      MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
+      MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+    volumes:
+      - memgraph_data:/var/lib/memgraph
+    tmpfs:
+      - /tmp
+      - /var/log/memgraph:uid=101,gid=103
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    healthcheck:
+      # Logs in, so a wrong password shows as unhealthy.
+      test:
+        - CMD-SHELL
+        - echo 'RETURN 1;' | mgconsole --username "$$MEMGRAPH_USER" --password "$$MEMGRAPH_PASSWORD"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+
   init:
     <<: *hardening
     restart: "no"
@@ -200,6 +235,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
       # Init only refuses a placeholder key. It makes no Qdrant call.
       QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+      MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
     tmpfs:
       - /tmp
     # The search migration filled two 5,000,000-character documents at a peak of 144 MiB.
@@ -301,6 +337,8 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
+      memgraph:
+        condition: service_healthy
     networks: [backend, edge]
 
   celery-worker:
@@ -363,6 +401,8 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
+      memgraph:
+        condition: service_healthy
     # edge: outbound calls to legal sources, Tavily and Mistral.
     networks: [backend, edge]
 
@@ -405,6 +445,8 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
+      memgraph:
+        condition: service_healthy
     networks: [backend]
     # initialize() no longer migrates: migrate as lawbyai_owner before pytest.
     command: ["sh", "-c", "alembic upgrade head && exec pytest -q -p no:cacheprovider"]
@@ -413,6 +455,7 @@ volumes:
   pgdata:
   s3data:
   qdrant_storage:
+  memgraph_data:
 
 networks:
   backend:

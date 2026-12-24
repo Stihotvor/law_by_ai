@@ -26,9 +26,24 @@ from qdrant_client.models import (
 from config.settings import Settings, get_settings
 from core.net import require_https_for_key
 from core.security.principal import PrincipalRequiredError
-from core.security.tenant import get_current_tenant, validate_tenant_id
+from core.security.tenant import (
+    SHARED,
+    SHARED_VALUE,
+    Shared,
+    get_current_tenant,
+    validate_tenant_id,
+)
 
-SHARED_VALUE: Final = "*shared*"
+__all__ = [
+    "SHARED",
+    "SHARED_VALUE",
+    "QdrantStore",
+    "Shared",
+    "VectorHit",
+    "VectorPoint",
+    "VectorStoreError",
+]
+
 _NAMESPACE: Final = uuid.UUID("6f0b6c1e-2d5a-4c1b-9a8e-3e7d2b9c4a51")
 _FACET_KEYS: Final = ("area", "jurisdiction", "type", "status")
 _INDEXED_KEYS: Final = ("tenant", *_FACET_KEYS)
@@ -38,15 +53,6 @@ _MISMATCH: Final = "qdrant ensure_collection failed: collection vector size or d
 _ERRORS: Final = (UnexpectedResponse, ResponseHandlingException, httpx.HTTPError)
 
 FacetValue = str | Sequence[str]
-
-
-class Shared:
-    """Marker type for writing shared points (final, one instance)."""
-
-    __slots__ = ()
-
-
-SHARED: Final = Shared()
 
 
 class VectorStoreError(RuntimeError):

@@ -28,8 +28,22 @@ Notes:
 import contextlib
 import contextvars
 import re
+from typing import Final
 
 TENANT_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+# Tenant value of shared data in the vector and graph stores. ``*`` is outside
+# TENANT_ID_RE, so no real tenant can collide with it.
+SHARED_VALUE: Final = "*shared*"
+
+
+class Shared:
+    """Marker type for writing shared data (final, one instance)."""
+
+    __slots__ = ()
+
+
+SHARED: Final = Shared()
 
 # ---------------------------------------------------------------------------
 # Context variable storing the current ``tenant_id``.
