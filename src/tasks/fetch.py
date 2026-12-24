@@ -89,6 +89,7 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText)
         "last_updated": fetched.fetched_at,
         "metadata": {**fetched.meta.extra, TEXT_ORIGIN: origin},
         "is_processed": False,
+        "doc_type": fetched.meta.doc_type,
     }
 
 

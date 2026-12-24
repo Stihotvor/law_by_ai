@@ -122,7 +122,7 @@ def test_exclusive_holds_a_positive_bigint_lock_per_document(
 
 
 def test_state_of_a_document(session: MagicMock) -> None:
-    row = ("approved", {"area": "tax", "jurisdiction": 5})
+    row = ("approved", "tax", None, "Ustawa")
     session.execute.return_value.one_or_none.return_value = row
     state = PostgresChunkStore(MagicMock()).state("d")
     assert state is not None
@@ -130,7 +130,7 @@ def test_state_of_a_document(session: MagicMock) -> None:
         "status": "approved",
         "area": "tax",
         "jurisdiction": None,
-        "type": None,
+        "type": "Ustawa",
     }
 
 
@@ -139,14 +139,6 @@ def test_state_and_load_of_a_missing_document(session: MagicMock) -> None:
     store = PostgresChunkStore(MagicMock())
     assert store.state("d") is None
     assert store.load("d") is None
-
-
-def test_state_without_metadata(session: MagicMock) -> None:
-    row = ("needs_review", None)
-    session.execute.return_value.one_or_none.return_value = row
-    state = PostgresChunkStore(MagicMock()).state("d")
-    assert state is not None
-    assert state.area is None
 
 
 def test_load_returns_the_text_and_its_hash(session: MagicMock) -> None:

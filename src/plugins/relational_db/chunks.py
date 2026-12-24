@@ -130,26 +130,18 @@ class PostgresChunkStore:
 
     def state(self, document_id: str) -> DocumentState | None:
         """Return the values that the vectors copy, without the text; ``None`` if it is gone."""
-        stmt = select(LegalDocument.status, LegalDocument.metadata_).where(
-            LegalDocument.id == document_id
-        )
+        stmt = select(
+            LegalDocument.status,
+            LegalDocument.area,
+            LegalDocument.jurisdiction,
+            LegalDocument.doc_type,
+        ).where(LegalDocument.id == document_id)
         with Session(self._engine) as session:
             found = session.execute(stmt).one_or_none()
         if found is None:
             return None
-        status, raw = found
-        metadata = raw if isinstance(raw, dict) else {}
-
-        def facet(key: str) -> str | None:
-            value = metadata.get(key)
-            return value if isinstance(value, str) and value else None
-
-        return DocumentState(
-            status=status,
-            area=facet("area"),
-            jurisdiction=facet("jurisdiction"),
-            doc_type=facet("doc_type"),
-        )
+        status, area, jurisdiction, doc_type = found
+        return DocumentState(status, area=area, jurisdiction=jurisdiction, doc_type=doc_type)
 
     def mark_processed(self, document_id: str, content_hash: str) -> bool:
         """Set ``is_processed`` if the stored text still has *content_hash*; else ``False``."""
