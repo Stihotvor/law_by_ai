@@ -7,6 +7,9 @@ fixed text. The log holds class names (and the store operation) only, never the 
 
 Each question counts against a quota per user in Redis before the agent runs. Over the quota,
 or when Redis is down (fail closed), the run stops with no agent and no answer store call.
+
+The last checklist stays in the session, so a tick (which reruns the page) does not remove
+it. Ticks are stored per user and step. After a new login they show under "Saved checklists".
 """
 
 from __future__ import annotations
@@ -34,12 +37,13 @@ from core.answers import (
 from core.citations import NoReliableAnswer
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import ProcedureService
+from core.procedures import Procedure, ProcedureService
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from ui.components.auth import get_current_user, get_redis, get_store
-from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation, show_source
+from ui.components.checklist import OUTDATED, Ticks, apply_changes, show_steps
+from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -57,6 +61,11 @@ _HISTORY_ERROR = "History cannot be read now."
 _REFUSAL = "No reliable answer."
 _REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."
 _NO_HISTORY = "No answers yet."
+_NO_PROGRESS = "Saved ticks cannot be read now."
+_SAVED_TITLE = "Saved checklists"
+# Session keys: (user id, last checklist), and the text of a failed tick for the next run.
+_CHECKLIST_KEY = "ask_checklist"
+_FLASH_KEY = "ask_flash"
 
 
 def _answer_store() -> AnswerStore:
@@ -87,13 +96,10 @@ def _store_or_stop() -> AnswerStore:
         raise  # unreachable: st.stop() raises
 
 
-def _show_checklist(result: Checklist) -> None:
+def _show_checklist(result: Checklist, ticks: Ticks | None) -> None:
     st.text(result.title)
     st.text(f"Confidence: {result.answer.confidence:.2f}")
-    for step in result.steps:
-        st.text(step.text)
-        show_source(step.source_url)
-        st.text("Verify with the office: " + step.verify_with_office)
+    show_steps(result.slug, result.revision, result.steps, ticks)
 
 
 def _show_refusal() -> None:
@@ -101,9 +107,9 @@ def _show_refusal() -> None:
     st.text(_REFUSAL_HINT)
 
 
-def _show_result(result: Checklist | NoReliableAnswer) -> None:
+def _show_result(result: Checklist | NoReliableAnswer, ticks: Ticks | None) -> None:
     if isinstance(result, Checklist):
-        _show_checklist(result)
+        _show_checklist(result, ticks)
         st.info(result.notice)
     else:
         _show_refusal()
@@ -177,12 +183,74 @@ def _check_quota(user_id: str) -> None:
         _refuse(_THROTTLED)
 
 
-def _submit(answers: AnswerStore, user_id: str, question: str) -> None:
+def _load_ticks(user_id: str) -> Ticks | None:
+    """Return the stored ticks; on failure show the fixed text and return None (no boxes)."""
+    try:
+        return Ticks(get_store().progress_store().list_for_user(user_id))
+    except Exception as exc:
+        _log.error("progress read failed: %s", type(exc).__name__)
+        st.error(_NO_PROGRESS)
+        return None
+
+
+def _kept_checklist(user_id: str) -> Checklist | None:
+    """Return the last checklist of this session, never one of another user."""
+    kept = st.session_state.get(_CHECKLIST_KEY)
+    return kept[1] if kept is not None and kept[0] == user_id else None
+
+
+def _ask(user_id: str, question: str) -> Checklist | NoReliableAnswer | None:
+    """Replace the checklist of this session by the answer to *question*."""
+    st.session_state.pop(_CHECKLIST_KEY, None)
     result = _call_agent(question)
-    if result is None:
+    if isinstance(result, Checklist):
+        st.session_state[_CHECKLIST_KEY] = (user_id, result)
+    return result
+
+
+def _save_ticks(user_id: str, ticks: Ticks) -> None:
+    """Write the clicks of this run, then rerun: the next run shows the stored state."""
+    try:
+        problem = apply_changes(get_store().progress_store(), user_id, ticks.changes)
+    except PrincipalRequiredError as exc:
+        _log.error("tick save failed: %s", type(exc).__name__)
+        render_no_access()
+        st.stop()
         return
-    _show_result(result)
-    _save(answers, user_id, question, result)
+    if problem == OUTDATED:
+        st.session_state.pop(_CHECKLIST_KEY, None)
+    if problem is not None:
+        st.session_state[_FLASH_KEY] = problem
+    st.rerun()
+
+
+def _show_saved_checklist(procedure: Procedure, ticks: Ticks) -> None:
+    done = ticks.progress[procedure.slug]
+    count = sum(step.key in done for step in procedure.steps)
+    # The label holds the slug (kebab case) and no count: a new label closes the expander.
+    with st.expander(f"Checklist {procedure.slug}"):
+        st.text(procedure.title)
+        st.text(f"{count} of {len(procedure.steps)} steps ticked")
+        show_steps(procedure.slug, procedure.revision, procedure.steps, ticks)
+        st.text(NOT_LEGAL_ADVICE_NOTICE)
+
+
+def _show_saved(ticks: Ticks, shown_slug: str | None) -> None:
+    """Show the current steps of each procedure with ticks, except the one above."""
+    slugs = [slug for slug in ticks.progress if slug != shown_slug]
+    if not slugs:
+        return
+    st.subheader(_SAVED_TITLE)
+    try:
+        service = ProcedureService(get_store().procedure_repository())
+        procedures = [service.get_procedure(slug) for slug in slugs]
+    except Exception as exc:
+        _log.error("saved checklists failed: %s", type(exc).__name__)
+        st.error(_WIRING)
+        return
+    for procedure in procedures:
+        if procedure is not None:
+            _show_saved_checklist(procedure, ticks)
 
 
 def _show_entry(entry: StoredAnswer) -> None:
@@ -242,9 +310,19 @@ def _page() -> None:
     if asked:
         _check_quota(user_id)
     answers = _store_or_stop()
-    if asked:
-        _submit(answers, user_id, question)
+    result = _ask(user_id, question) if asked else _kept_checklist(user_id)
+    if flash := st.session_state.pop(_FLASH_KEY, None):
+        st.error(flash)
+    ticks = _load_ticks(user_id)
+    if result is not None:
+        _show_result(result, ticks)
+    if asked and result is not None:
+        _save(answers, user_id, question, result)
+    if ticks is not None:
+        _show_saved(ticks, result.slug if isinstance(result, Checklist) else None)
     _show_history(answers, user_id)
+    if ticks is not None and ticks.changes:
+        _save_ticks(user_id, ticks)
 
 
 _page()

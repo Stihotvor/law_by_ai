@@ -2,9 +2,10 @@
 
 Canonical cross-tenant leak proof for every PostgreSQL table that carries row
 level security: ``tenants``, ``users``, ``admin_action_audit``,
-``failed_tasks``, ``answer``, ``citation`` and ``document_review_audit``. For
-each: tenant A reads only its own row, a write of A against a tenant-B row
-either changes 0 rows (RLS filters it) or is denied by a missing grant, and an insert stamped with
+``failed_tasks``, ``answer``, ``citation``, ``document_review_audit`` and
+``procedure_progress``. For each: tenant A reads only its own row, a write of A
+against a tenant-B row either changes 0 rows (RLS filters it) or is denied by a missing
+grant, and an insert stamped with
 tenant B is rejected by RLS. A completeness test keeps this list, and each
 table's read/write test functions, in step with the schema, so a later task
 that adds a tenant-owned table with RLS must add its own case here, not just
@@ -15,8 +16,8 @@ migrations must reach every row.
 This file is the acceptance proof, not the edge-case suite: migration round
 trips, ``auth_lookup_user``, retention/purge jobs and the application-level
 tenant guard on ``legal_document`` are already covered by
-``test_rls_hardening.py``, ``test_failed_tasks.py``, ``test_answer_store.py``
-and ``tests/integration/plugins/test_postgres_tenant_guard.py``.
+``test_rls_hardening.py``, ``test_failed_tasks.py``, ``test_answer_store.py``,
+``test_progress_store.py`` and ``tests/integration/plugins/test_postgres_tenant_guard.py``.
 
 Runs as ``lawbyai_app`` against a module-scoped scratch database at head.
 Skipped if PostgreSQL is unreachable.
@@ -50,6 +51,7 @@ RLS_TABLES = (
     "failed_tasks",
     "answer",
     "citation",
+    "procedure_progress",
     "document_review_audit",
 )
 # Each RLS table mapped to the names of its read- and write-isolation test functions below.
@@ -67,6 +69,10 @@ TABLE_TEST_CASES: dict[str, tuple[str, str]] = {
     "failed_tasks": ("test_failed_tasks_read_isolation", "test_failed_tasks_write_isolation"),
     "answer": ("test_answer_read_isolation", "test_answer_write_isolation"),
     "citation": ("test_citation_read_isolation", "test_citation_write_isolation"),
+    "procedure_progress": (
+        "test_procedure_progress_read_isolation",
+        "test_procedure_progress_write_isolation",
+    ),
     "document_review_audit": (
         "test_document_review_audit_read_isolation",
         "test_document_review_audit_write_isolation",
@@ -137,6 +143,15 @@ INSERT_CITATION = (
 INSERT_CITATION_2 = INSERT_CITATION.replace(":aid, :tid, 0,", ":aid, :tid, 1,")
 # Third citation, for the composite-FK-mismatch case.
 INSERT_CITATION_3 = INSERT_CITATION.replace(":aid, :tid, 0,", ":aid, :tid, 2,")
+# procedure is a shared table: both tenants tick a step of the same row.
+INSERT_PROCEDURE = (
+    "INSERT INTO procedure (slug, title, schema_version, revision) "
+    "VALUES (:slug, 't', 1, 1) ON CONFLICT (slug) DO NOTHING"
+)
+INSERT_PROGRESS = (
+    "INSERT INTO procedure_progress (tenant_id, user_id, procedure_id, step_key, revision) "
+    "SELECT :tid, :uid, id, :step, 1 FROM procedure WHERE slug = :slug"
+)
 
 UPDATE_TENANT = "UPDATE tenants SET name = 'x' WHERE id = :v RETURNING id"
 DELETE_TENANT = "DELETE FROM tenants WHERE id = :v RETURNING id"
@@ -153,6 +168,10 @@ UPDATE_ANSWER = "UPDATE answer SET notice = 'x' WHERE id = :v"
 DELETE_ANSWER = "DELETE FROM answer WHERE id = :v RETURNING id"
 UPDATE_CITATION = "UPDATE citation SET quote = 'x' WHERE answer_id = :v"
 DELETE_CITATION = "DELETE FROM citation WHERE answer_id = :v"
+UPDATE_PROGRESS = "UPDATE procedure_progress SET revision = 2 WHERE user_id = :v"
+DELETE_PROGRESS = "DELETE FROM procedure_progress WHERE user_id = :v RETURNING user_id"
+
+SLUG = "tenant-leak"
 
 
 def _alembic_config() -> Config:
@@ -210,6 +229,8 @@ def _seed_tenant(owner_url: str, tenant: str) -> TenantRows:
     # (which Postgres would then refuse to compare against uuid with "operator does not exist").
     answer_id: uuid.UUID = answer_rows[0][0]
     tenant_sql(owner_url, tenant, INSERT_CITATION, aid=answer_id, tid=tenant)
+    tenant_sql(owner_url, tenant, INSERT_PROCEDURE, slug=SLUG)
+    tenant_sql(owner_url, tenant, INSERT_PROGRESS, tid=tenant, uid=uid, step="one", slug=SLUG)
     document_id = str(uuid.uuid4())
     tenant_sql(owner_url, tenant, INSERT_DOCUMENT, id=document_id, tid=tenant)
     return TenantRows(
@@ -336,6 +357,12 @@ def test_citation_read_isolation(scratch: ScratchDb, world: World) -> None:
     assert _count(scratch.app_url, world.a.tenant, sql, v=world.b.answer_id) == 0
 
 
+def test_procedure_progress_read_isolation(scratch: ScratchDb, world: World) -> None:
+    sql = "SELECT count(*) FROM procedure_progress WHERE user_id = :v"
+    assert _count(scratch.app_url, world.a.tenant, sql, v=world.a.user) == 1
+    assert _count(scratch.app_url, world.a.tenant, sql, v=world.b.user) == 0
+
+
 def test_document_review_audit_read_isolation(scratch: ScratchDb, world: World) -> None:
     sql = "SELECT count(*) FROM document_review_audit WHERE document_id = :v"
     assert _count(scratch.app_url, world.a.tenant, sql, v=world.a.document_id) == 1
@@ -344,7 +371,7 @@ def test_document_review_audit_read_isolation(scratch: ScratchDb, world: World) 
 
 # --- write isolation: UPDATE, DELETE and INSERT of a foreign row ------------------------
 # Outcome per table follows its grants (migrations b7e2d41c9a30, c4a91e7f2b58,
-# b7d2e4f9a613, e5a3c91d7b24): "filtered" where the DML is granted and RLS
+# b7d2e4f9a613, e5a3c91d7b24, d4c8a1e97f36): "filtered" where the DML is granted and RLS
 # matches 0 rows, "denied" where lawbyai_app has no grant for it at all.
 
 
@@ -405,6 +432,17 @@ def test_citation_write_isolation(scratch: ScratchDb, world: World) -> None:
     _assert_rls_rejected(scratch.app_url, a, INSERT_CITATION_2, aid=world.b.answer_id, tid=b)
     sql = "SELECT count(*) FROM citation WHERE answer_id = :v"
     assert _count(scratch.owner_url, b, sql, v=world.b.answer_id) == 1
+
+
+def test_procedure_progress_write_isolation(scratch: ScratchDb, world: World) -> None:
+    a, b = world.a.tenant, world.b.tenant
+    _assert_denied(scratch.app_url, a, UPDATE_PROGRESS, v=world.b.user)
+    _assert_filtered(scratch.app_url, a, DELETE_PROGRESS, v=world.b.user)
+    _assert_rls_rejected(
+        scratch.app_url, a, INSERT_PROGRESS, tid=b, uid=world.b.user, step="two", slug=SLUG
+    )
+    sql = "SELECT count(*) FROM procedure_progress WHERE user_id = :v"
+    assert _count(scratch.owner_url, b, sql, v=world.b.user) == 1
 
 
 def test_document_review_audit_write_isolation(scratch: ScratchDb, world: World) -> None:
