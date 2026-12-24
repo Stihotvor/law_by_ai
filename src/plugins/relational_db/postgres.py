@@ -87,6 +87,7 @@ from plugins.relational_db.user_store import UserStoreMixin
 if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+    from plugins.relational_db.search_reader import PostgresSearchReader
 
 _log = logging.getLogger(__name__)
 
@@ -536,6 +537,18 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresChunkStore(self._engine)
+
+    def search_reader(self) -> PostgresSearchReader:
+        """Return the PostgreSQL side of the hybrid search on this store's engine."""
+        from plugins.relational_db.search_reader import (
+            PostgresSearchReader,
+        )  # local import: search_reader.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        timeout_ms = get_settings().documents_search_statement_timeout_ms
+        return PostgresSearchReader(self._engine, timeout_ms)
 
     # --- documents (issue #9) -----------------------------------------------
 

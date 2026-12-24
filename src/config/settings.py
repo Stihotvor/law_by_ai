@@ -62,6 +62,8 @@ Variable                          Purpose                             Default
 ``MEMGRAPH_TIMEOUT``              seconds per Memgraph call (> 0)     ``10``
 ``MEMGRAPH_ALLOW_PLAINTEXT``      send the password over plain bolt   ``false``
 ``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
+``SEARCH_MIN_SIMILARITY``        lowest cosine of a vector match     ``0.3``
+``SEARCH_EMBEDDING_TIMEOUT``     seconds to embed one search query   ``5.0``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
 ``OCR_ENABLED``                   send documents to the OCR provider  ``false``
@@ -591,6 +593,25 @@ class Settings:
     def min_confidence(self) -> float:
         """Minimum answer confidence (``MIN_CONFIDENCE``, floor to 1.0)."""
         return _float_in_range("MIN_CONFIDENCE", 0.5, MIN_CONFIDENCE_FLOOR, 1.0)
+
+    # --- Document search --------------------------------------------------------
+    @property
+    def search_min_similarity(self) -> float:
+        """Lowest cosine of a vector match (``SEARCH_MIN_SIMILARITY``, 0.0 to 1.0).
+
+        The default is a start value. It depends on the embedding model and has not been
+        evaluated.
+        """
+        return _float_in_range("SEARCH_MIN_SIMILARITY", 0.3, 0.0, 1.0)
+
+    @property
+    def search_embedding_timeout(self) -> float:
+        """Total seconds to embed one query (``SEARCH_EMBEDDING_TIMEOUT``, above 0).
+
+        After it the search goes on with full-text search only.
+        """
+        name = "SEARCH_EMBEDDING_TIMEOUT"
+        return positive_float(name, os.getenv(name, ""), 5.0)
 
     # --- Observability (OpenTelemetry) ---------------------------------------
     @property

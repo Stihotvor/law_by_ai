@@ -21,6 +21,7 @@ import httpx
 from config.settings import Settings, get_settings
 from core.http_deadline import HTTPX_PHASES, call_deadline, deadline_transport
 from core.net import is_http_base_url, require_https_for_key
+from core.search.errors import SearchSourceError
 
 __all__ = ["EmbeddingClient", "EmbeddingConfigError", "EmbeddingError", "EmbeddingTimeoutError"]
 
@@ -30,7 +31,7 @@ _BYTES_PER_NUMBER = 32
 _BYTES_BASE = 64 * 1024
 
 
-class EmbeddingError(RuntimeError):
+class EmbeddingError(SearchSourceError):
     """An embedding call failed; ``status_code`` holds the HTTP status if known."""
 
     def __init__(self, message: str, status_code: int | None = None) -> None:
@@ -102,10 +103,15 @@ class EmbeddingClient:
     """Turns texts into vectors. Reuses one ``httpx.Client``; close it after use."""
 
     def __init__(
-        self, settings: Settings | None = None, *, transport: httpx.BaseTransport | None = None
+        self,
+        settings: Settings | None = None,
+        *,
+        timeout: float | None = None,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
         """Read and check the settings; no network call.
 
+        *timeout* replaces ``EMBEDDING_TIMEOUT``, for a caller that a person waits for.
         A custom *transport* must enforce its own deadline.
         """
         cfg = settings or get_settings()
@@ -126,7 +132,7 @@ class EmbeddingClient:
         self._model = cfg.embedding_model
         self._dimension = cfg.qdrant_vector_size
         self._batch = cfg.embedding_batch_size
-        self._timeout = cfg.embedding_timeout
+        self._timeout = cfg.embedding_timeout if timeout is None else timeout
         self._headers = {"Accept-Encoding": "identity"}
         if key:
             self._headers["Authorization"] = f"Bearer {key}"

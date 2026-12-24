@@ -222,6 +222,13 @@ def test_slow_body_stops_at_the_deadline(env: pytest.MonkeyPatch) -> None:
     assert isinstance(_fail(lambda _r: httpx.Response(200, stream=Slow())), EmbeddingTimeoutError)
 
 
+def test_a_caller_can_set_a_shorter_timeout(env: pytest.MonkeyPatch) -> None:
+    env.setenv("EMBEDDING_TIMEOUT", "60")
+    client = EmbeddingClient(Settings(), timeout=0.5)
+    assert client._timeout == 0.5
+    client.close()
+
+
 def test_silent_server_stops_at_the_deadline(env: pytest.MonkeyPatch) -> None:
     listener = socket.create_server(("127.0.0.1", 0))
     held: list[socket.socket] = []

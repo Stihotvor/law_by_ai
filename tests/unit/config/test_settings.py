@@ -45,6 +45,8 @@ _ENV_KEYS = (
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_SERVICE_NAME",
     "MIN_CONFIDENCE",
+    "SEARCH_MIN_SIMILARITY",
+    "SEARCH_EMBEDDING_TIMEOUT",
     "RERANK_MODEL_NAME",
     "RERANK_MODEL_PATH",
     "WEB_MIN_INTERVAL",
@@ -294,6 +296,8 @@ _NEW_DEFAULTS: tuple[tuple[str, str, object], ...] = (
     ("OTEL_EXPORTER_OTLP_ENDPOINT", "otel_exporter_otlp_endpoint", ""),
     ("OTEL_SERVICE_NAME", "otel_service_name", "law-by-ai"),
     ("MIN_CONFIDENCE", "min_confidence", 0.5),
+    ("SEARCH_MIN_SIMILARITY", "search_min_similarity", 0.3),
+    ("SEARCH_EMBEDDING_TIMEOUT", "search_embedding_timeout", 5.0),
     ("RERANK_MODEL_NAME", "rerank_model_name", ""),
     ("RERANK_MODEL_PATH", "rerank_model_path", ""),
 )
@@ -310,6 +314,8 @@ _NEW_OVERRIDES: tuple[tuple[str, str, str, object], ...] = (
     ),
     ("OTEL_SERVICE_NAME", "otel_service_name", "svc", "svc"),
     ("MIN_CONFIDENCE", "min_confidence", "0.8", 0.8),
+    ("SEARCH_MIN_SIMILARITY", "search_min_similarity", "0.6", 0.6),
+    ("SEARCH_EMBEDDING_TIMEOUT", "search_embedding_timeout", "2.5", 2.5),
     ("RERANK_MODEL_NAME", "rerank_model_name", "bge-reranker", "bge-reranker"),
     ("RERANK_MODEL_PATH", "rerank_model_path", "/models/rerank", "/models/rerank"),
 )
