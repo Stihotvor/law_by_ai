@@ -68,7 +68,7 @@ def _state(page: Any, number: int) -> Any:
 def test_ticked_step_is_there_after_a_new_login(
     page: Any,
     browser: Any,
-    base_url: str,
+    browser_context_args: dict[str, Any],
     make_user: Callable[[str], tuple[str, str]],
     fail_on_unexpected_404: Callable[[Any], None],
 ) -> None:
@@ -84,7 +84,7 @@ def test_ticked_step_is_there_after_a_new_login(
     # The tick reruns the page: the checklist must stay on the screen.
     expect(page.get_by_text("Confidence:").first).to_be_visible()
 
-    context = browser.new_context(base_url=base_url)
+    context = browser.new_context(**browser_context_args)
     try:
         other = context.new_page()
         fail_on_unexpected_404(other)
