@@ -7,8 +7,9 @@ status: proposed
 ## Context
 
 Docker-Compose runs many services (PostgreSQL, Qdrant, Redis, Celery workers,
-Streamlit, Alloy). Neo4j runs as cloud-managed AuraDB Free, outside Compose. For SLA tracking and fast failure
-detection, each service must expose liveness/health.
+Streamlit, Alloy). Memgraph (planned, not built) also runs as a Compose service
+(ADR-0019, see Amendment). For SLA tracking and fast failure detection, each service must
+expose liveness/health.
 
 ## Decision
 
@@ -21,6 +22,12 @@ detection, each service must expose liveness/health.
   - visible via `docker inspect`/Compose status,
   - exported into OTel metrics (service up/down) for the Grafana dashboards,
   - used by Compose `depends_on: condition: service_healthy` to order startup.
+
+## Amendment: graph database is Memgraph
+
+Changed on 2026-12-24 (ADR-0019). The context read "Neo4j runs as cloud-managed
+AuraDB Free, outside Compose". The graph database now runs inside Compose, so
+the healthcheck rule above applies to it too.
 
 ## Consequences
 

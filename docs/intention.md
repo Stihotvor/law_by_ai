@@ -8,6 +8,7 @@ status: completed
 > This document now serves as the project charter.
 > Rev. 3 — incorporates the plugin deprecation and hardcoded PostgreSQL
 > direction (ADR-0014); Rev. 2 covered ADRs 1–11.
+> Rev. 4 — self-hosted Memgraph replaces Neo4j AuraDB (ADR-0019), see #18.
 
 ---
 
@@ -55,7 +56,9 @@ status: completed
 
 **17.** *Vector database* – **Qdrant**. (ADR-0014)
 
-**18.** *Graph database* – **Neo4j AuraDB Free** (cloud-managed). (ADR-0002, ADR-0014)
+**18.** *Graph database* – **Memgraph Community**, self-hosted in Docker Compose. (ADR-0019, ADR-0014)
+Until 2026-12-24 the choice was Neo4j AuraDB Free, cloud-managed (ADR-0002).
+This change also applies to #50 and #55.
 
 **19.** *LLM provider* – **OpenAI-compatible endpoints**; each agent may use its
 own model (SLM or hosted). (ADR-0014)
@@ -143,7 +146,7 @@ The plugin system is **removed**. (ADR-0014)
 **50.** *Multi-tenant isolation* – Enforced at every layer:
 - PostgreSQL — row-level isolation with `tenant_id` (shared document store, per-tenant notes/states/chats).
 - Qdrant — collection or partition per tenant.
-- Neo4j — subgraph per tenant.
+- Memgraph — subgraph per tenant, enforced in the application.
 
 **51.** *Tenant leak tests* – Automated tests assert that no tenant can access another tenant's data. (ADR-0003)
 
@@ -163,7 +166,7 @@ Detailed targets live in ADR-0011.
 
 ## 🚀 Delivery & Timeline
 
-**55.** *Minimum Viable Product* – Data collection, processing, push to PostgreSQL (schema via Alembic migrations), vector store (Qdrant), graph store (Neo4j AuraDB), **citations with confidence**, **filters**, **document diffs**, **bureaucracy assistant**, and answering complex questions / internal data research — all on the **4–6 GB RAM + SLM** budget.
+**55.** *Minimum Viable Product* – Data collection, processing, push to PostgreSQL (schema via Alembic migrations), vector store (Qdrant), graph store (Memgraph), **citations with confidence**, **filters**, **document diffs**, **bureaucracy assistant**, and answering complex questions / internal data research — all on the **4–6 GB RAM + SLM** budget.
 
 **56.** *Target timeline* – **MVP**: planning date **2027-02-28**. If work overruns, the date moves and the scope stays. **v1**: the date is set after the MVP.
 
