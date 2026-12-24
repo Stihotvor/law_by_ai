@@ -782,12 +782,13 @@ class Settings:
     # --- Login throttle ----------------------------------------------------------
     @property
     def login_max_failures(self) -> int:
-        """Failed logins (per email and per session) that lock further attempts."""
+        """Failed logins (per email and per session), or own-password attempts of an admin,
+        that lock further attempts."""
         return _positive("LOGIN_MAX_FAILURES", "5", int)
 
     @property
     def login_window_seconds(self) -> int:
-        """Seconds in which failed logins are counted."""
+        """Seconds in which failed logins and own-password attempts are counted."""
         return _positive("LOGIN_WINDOW_SECONDS", "900", int)
 
     @property
