@@ -17,15 +17,17 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
+from fakes.users import ADMIN_PASSWORD, FakeLimiter
 from sqlalchemy import create_engine, text
 
 from core.security import (
     PrincipalRequiredError,
     RequestPrincipal,
+    hash_password,
     principal_context,
     tenant_context,
 )
-from core.users import UserNotFoundError, UserService, erase_own_data
+from core.users import StepUpFailedError, UserNotFoundError, UserService, erase_own_data
 from plugins.relational_db.postgres import PostgreSQLStore
 
 pytestmark = [pytest.mark.integration, pytest.mark.security]
@@ -38,7 +40,7 @@ QUESTION = "a private question"
 INSERT_TENANT = "INSERT INTO tenants (id, name) VALUES (:id, 'erase test')"
 INSERT_USER = (
     "INSERT INTO users (id, tenant_id, email, password_hash, role, name, is_active) "
-    "VALUES (:id, :tid, :email, 'h', :role, '', true)"
+    "VALUES (:id, :tid, :email, :hash, :role, '', true)"
 )
 INSERT_PROCEDURE = (
     "INSERT INTO procedure (slug, title, schema_version, revision) "
@@ -67,8 +69,10 @@ NOTHING = (0, 0, 0)
 
 
 class _Limiter:
+    """Fails on a hit: an erasure must not use the create or the reset limit."""
+
     def hit(self, actor_id: str) -> bool:
-        raise AssertionError("an erasure uses no limiter")
+        raise AssertionError("an erasure uses no limiter of another action")
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,7 @@ class World:
     def __init__(self, db: ScratchDb, store: PostgreSQLStore) -> None:
         self.db = db
         self.store = store
+        self.hash = hash_password(ADMIN_PASSWORD)
 
     def sql(self, tenant: str, sql: str, **params: object) -> list[tuple[object, ...]]:
         rows = tenant_sql(self.db.owner_url, tenant, sql, **params)
@@ -112,7 +117,15 @@ class World:
         self.sql(tenant, INSERT_PROCEDURE, slug=SLUG)
         ids = [f"u-{uuid.uuid4().hex[:10]}" for _ in range(3)]
         for uid, role in zip(ids, ("admin", "user", "user"), strict=True):
-            self.sql(tenant, INSERT_USER, id=uid, tid=tenant, email=_email(uid), role=role)
+            self.sql(
+                tenant,
+                INSERT_USER,
+                id=uid,
+                tid=tenant,
+                email=_email(uid),
+                role=role,
+                hash=self.hash,
+            )
             self.add_data(tenant, uid)
         return Side(tenant, *ids)
 
@@ -122,11 +135,18 @@ class World:
     def audit(self, tenant: str, user: str) -> list[tuple[object, ...]]:
         return self.sql(tenant, AUDIT, uid=user)
 
-    def admin_erase(self, tenant: str, actor: str, target: str, role: str = "admin") -> bool:
+    def admin_erase(
+        self,
+        tenant: str,
+        actor: str,
+        target: str,
+        role: str = "admin",
+        own: str = ADMIN_PASSWORD,
+    ) -> bool:
         """Erase through ``UserService``, as the Users page does."""
-        service = UserService(self.store, _Limiter(), _Limiter())
+        service = UserService(self.store, _Limiter(), _Limiter(), FakeLimiter())
         with tenant_context(tenant), principal_context(RequestPrincipal(_email(actor), role)):
-            return service.erase_user_data(target)
+            return service.erase_user_data(target, admin_password=own)
 
     def own_erase(self, tenant: str, user: str) -> bool:
         with tenant_context(tenant), principal_context(RequestPrincipal(_email(user), "user")):
@@ -138,6 +158,7 @@ def world() -> Iterator[World]:
     with scratch_database("erase") as db, pytest.MonkeyPatch.context() as mp:
         mp.setenv("POSTGRES_URL", db.app_url)
         mp.setenv("POSTGRES_OWNER_URL", db.owner_url)
+        mp.setenv("BCRYPT_ROUNDS", "4")
         command.upgrade(_alembic_config(), "head")
         store = PostgreSQLStore()
         store.initialize()
@@ -186,6 +207,14 @@ def test_user_cannot_erase_another_user(world: World, claimed_role: str) -> None
         world.store.erase_user_data(side.other, actor_id=side.user)
     assert world.rows(side.tenant, side.other) == STORED
     assert world.audit(side.tenant, side.other) == []
+
+
+def test_wrong_admin_password_erases_nothing(world: World) -> None:
+    side = world.side()
+    with pytest.raises(StepUpFailedError):
+        world.admin_erase(side.tenant, side.admin, side.user, own="wrong-password-1")
+    assert world.rows(side.tenant, side.user) == STORED
+    assert world.audit(side.tenant, side.user) == []
 
 
 def test_admin_cannot_erase_a_user_of_another_tenant(world: World) -> None:

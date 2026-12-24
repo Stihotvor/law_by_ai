@@ -12,13 +12,14 @@ Answers and checklist progress expire after the retention period. Nobody can era
   one user, and append one audit row, in one transaction.
 - The Users page has the button "Erase data" per user. The Ask page has the section "Your data"
   with "Erase my data". Both ask for a second click.
+  The admin also types their own password (design record `admin-step-up`).
 - `admin_action_audit` gets the action name `erase_user_data` (migration `c7e2b95a4d18`). When
   actor and target are equal, the user erased their own data.
 
 ## Contract (checked against the code)
 | Call | Input | Output | Errors |
 | --- | --- | --- | --- |
-| `UserService.erase_user_data(user_id)` | tenant and admin principal from the context | `True` if data existed | `PrincipalRequiredError`, `UserNotFoundError`, database errors unmapped |
+| `UserService.erase_user_data(user_id, admin_password)` | tenant and admin principal from the context | `True` if data existed | `PrincipalRequiredError`, `StepUpFailedError`, `StepUpThrottledError`, `UserNotFoundError`, `RedisError`, database errors unmapped |
 | `erase_own_data(repo)` | tenant and principal from the context, no user id | the same | `PrincipalRequiredError`, database errors unmapped |
 | `UserRepository.erase_user_data(user_id, actor_id)` | | the same | the same, in the check order of the port |
 | `UserRepository.erase_own_data(email)` | normalised email of the principal | the same | `PrincipalRequiredError` (no tenant, or no active user) |
@@ -69,6 +70,7 @@ Questions for the owner:
 | Case | Test |
 | --- | --- |
 | Nothing of the user is left, others and other tenants keep their rows | `test_user_erases_own_data_only`, `test_admin_erases_another_user_only` |
+| A wrong admin password erases nothing | `test_wrong_admin_password_erases_nothing`, `test_service_step_up.py` |
 | A user cannot erase another user | `test_user_cannot_erase_another_user`, `test_own_erasure_cannot_name_another_user` |
 | An admin cannot reach another tenant | `test_admin_cannot_erase_a_user_of_another_tenant` |
 | The audit row holds no content | `test_audit_names_actor_and_target_and_holds_no_content` |

@@ -60,6 +60,7 @@ def conformance_report(impl: type) -> dict[str, list[str]]:
 def test_port_declares_expected_methods() -> None:
     assert port_methods() == [
         "activate_user",
+        "admin_password_hash",
         "deactivate_user",
         "erase_own_data",
         "erase_user_data",
@@ -79,6 +80,8 @@ def test_signatures_match(impl: type) -> None:
 
 class _RenamedParamStore:
     def find_active_admin(self, email: str) -> UserRecord | None: ...
+
+    def admin_password_hash(self, user_id: str) -> str | None: ...
 
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str

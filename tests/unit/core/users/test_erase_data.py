@@ -7,7 +7,7 @@ import logging
 from collections.abc import Callable
 
 import pytest
-from fakes.users import TENANT, FakeRepo
+from fakes.users import ADMIN_PASSWORD, TENANT, FakeRepo
 
 from core.security import (
     PrincipalRequiredError,
@@ -25,7 +25,7 @@ def test_admin_erases_a_user_and_the_log_names_both(
 ) -> None:
     repo.erase_result = changed
     with caplog.at_level(logging.INFO):
-        assert service.erase_user_data("U2") is changed
+        assert service.erase_user_data("U2", admin_password=ADMIN_PASSWORD) is changed
     assert repo.writes == [("erase_user_data", {"user_id": "U2", "actor_id": "A1"})]
     record = next(r for r in caplog.records if r.getMessage().startswith("user audit"))
     fields = vars(record)
@@ -39,7 +39,7 @@ def test_refused_admin_erasure_is_logged_and_raised(
 ) -> None:
     repo.erase_result = UserNotFoundError("gone")
     with pytest.raises(UserNotFoundError):
-        service.erase_user_data("U2")
+        service.erase_user_data("U2", admin_password=ADMIN_PASSWORD)
     assert "user action refused action=erase_user_data error=UserNotFoundError" in caplog.text
 
 

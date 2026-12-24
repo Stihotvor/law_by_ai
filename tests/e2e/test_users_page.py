@@ -79,6 +79,19 @@ def _deactivate_button(row: Any) -> Any:
     return row.get_by_role("button", name="Deactivate", exact=True)
 
 
+def _form(page: Any, button: str) -> Any:
+    """The form that holds the submit button *button* (create form or confirm panel)."""
+    submit = page.get_by_role("button", name=button, exact=True)
+    return page.locator('[data-testid="stForm"]').filter(has=submit)
+
+
+def _confirm(page: Any, own_password: str) -> None:
+    """Type the acting admin's own password in the open panel and press Confirm."""
+    form = _form(page, "Confirm")
+    form.get_by_label("Your password", exact=True).fill(own_password)
+    form.get_by_role("button", name="Confirm", exact=True).click()
+
+
 def _clipped(button: Any) -> bool:
     return bool(button.evaluate(CLIPPED_JS))
 
@@ -136,9 +149,10 @@ def test_users_page_label_own_row_and_create_form(
     page.get_by_label("Email", exact=True).fill(new_email)
     page.get_by_label("Name", exact=True).fill("E2E New")
     page.get_by_label("Password", exact=True).fill(f"pw-{uuid4().hex}")
+    page.get_by_label("Your password", exact=True).fill(admin_credentials[1])
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text("User created."))
-    for label in ("Email", "Name", "Password"):
+    for label in ("Email", "Name", "Password", "Your password"):
         expect(page.get_by_label(label, exact=True)).to_have_value("")
 
 
@@ -168,12 +182,33 @@ def test_users_page_activate_and_role_change(
     other, _ = make_user("user")
     _open_users(page, admin_credentials)
     _row(page, inactive).get_by_role("button", name="Activate", exact=True).click()
+    wait_idle(page, page.get_by_text(f"Activate {inactive}?"))
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text("User activated."))
 
     _row(page, other).get_by_role("button", name="Make admin", exact=True).click()
     wait_idle(page, page.get_by_text(f"Make {other} an admin?"))
-    page.get_by_role("button", name="Confirm", exact=True).click()
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text("Role changed."))
+
+
+def test_wrong_own_password_blocks_the_action(
+    page: Any, admin_credentials: Creds, make_user: MakeUser
+) -> None:
+    """The user stays active, the panel stays open, and the right password then works."""
+    other, _ = make_user("user")
+    _open_users(page, admin_credentials)
+    _deactivate_button(_row(page, other)).click()
+    wait_idle(page, page.get_by_text(f"Deactivate {other}?"))
+    _confirm(page, f"wrong-{uuid4().hex}")
+    wait_idle(page, page.get_by_text("Your password is wrong. Nothing was changed."))
+    expect(_row(page, other).get_by_text("active", exact=True)).to_be_visible()
+    own = _form(page, "Confirm").get_by_label("Your password", exact=True)
+    expect(own).to_have_value("")
+
+    _confirm(page, admin_credentials[1])
+    wait_idle(page, page.get_by_text("User deactivated."))
+    expect(_row(page, other).get_by_text("inactive", exact=True)).to_be_visible()
 
 
 def _try_login(
@@ -222,7 +257,7 @@ def test_reset_password_flow(
     wait_idle(page, page.get_by_text(f"Set a new password for {other}."))
     new_password = f"pw-{uuid4().hex}"
     page.get_by_label("New password", exact=True).fill(new_password)
-    page.get_by_role("button", name="Confirm", exact=True).click()
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text(RESET_DONE))
     # The field leaves the page shortly after the success text shows.
     page.get_by_label("New password", exact=True).wait_for(state="detached", timeout=WAIT_MS)
@@ -249,7 +284,7 @@ def test_admin_erases_the_data_of_a_user(
     _row(page, other).get_by_role("button", name="Erase data", exact=True).click()
     question = f"Erase all questions, answers and ticked steps of {other}? You cannot undo this."
     wait_idle(page, page.get_by_text(question))
-    page.get_by_role("button", name="Confirm", exact=True).click()
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text("Stored data erased."))
     with tenant_context(str(admin["tenant_id"])):
         assert store.answer_store().list_for_user(other_id) == []
