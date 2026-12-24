@@ -41,7 +41,7 @@ from .ports import (
     UserRecord,
     UserRepository,
 )
-from .rules import create_input_problems, password_problems
+from .rules import create_input_problems, password_problems, role_action
 
 _log = logging.getLogger(__name__)
 
@@ -206,16 +206,18 @@ class UserService:
         Raises ``UserCreateRefusedError`` for an unknown role (before any store call).
         Step-up errors (see ``_step_up``) come first; no store write follows them.
         Port errors (not found, self, last admin) propagate unchanged.
-        Known refusals are logged at WARNING before they propagate.
+        Known refusals are logged at WARNING before they propagate. The log uses the action
+        name of the audit row (``promote_user`` or ``demote_user``).
         """
-        with _RefusalLog("set_role") as refusal:
+        action = role_action(role) if valid_role(role) else "set_role"
+        with _RefusalLog(action) as refusal:
             actor = self._actor()
             refusal.actor_id = actor["id"]
             self._step_up(actor["id"], admin_password)
             if not valid_role(role):
                 raise UserCreateRefusedError("The role is not valid.")
             changed = self._repo.set_role(user_id, role, actor_id=actor["id"])
-        _audit(actor["id"], user_id, "set_role", changed=changed, role=role)
+        _audit(actor["id"], user_id, action, changed=changed, role=role)
         return changed
 
     def reset_password(self, user_id: str, password: str, *, admin_password: str) -> None:

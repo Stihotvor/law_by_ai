@@ -31,6 +31,7 @@ from core.users import (
     UserService,
     create_input_problems,
 )
+from core.users.rules import role_action
 
 GOOD_PASSWORD = "correct-horse-1"  # noqa: S105
 SHORT_PASSWORD = "short-pw"  # noqa: S105
@@ -471,7 +472,7 @@ def test_set_role_checks_actor_then_calls_store_and_audits(
         "set_role",
     ]
     assert repo.writes == [("set_role", {"user_id": "u-2", "role": "admin", "actor_id": "A1"})]
-    audit = [r for r in caplog.records if r.__dict__.get("action") == "set_role"]
+    audit = [r for r in caplog.records if r.__dict__.get("action") == "promote_user"]
     assert len(audit) == 1
     assert audit[0].__dict__["changed"] is True
     assert audit[0].__dict__["role"] == "admin"
@@ -487,6 +488,10 @@ def test_set_role_invalid_role_is_refused_before_store(
     assert [name for name, _ in repo.calls] == ["find_active_admin", "admin_password_hash"]
 
 
+def test_role_action_names() -> None:
+    assert (role_action("admin"), role_action("user")) == ("promote_user", "demote_user")
+
+
 # Scenario: Self change is a known refusal
 @pytest.mark.usefixtures("as_admin")
 def test_set_role_self_change_propagates_and_is_logged(
@@ -497,7 +502,7 @@ def test_set_role_self_change_propagates_and_is_logged(
     with pytest.raises(SelfRoleChangeError):
         service.set_role("A1", "user", admin_password=ADMIN_PASSWORD)
     assert _refusals(caplog) == [
-        {"actor_id": "A1", "action": "set_role", "error": "SelfRoleChangeError"}
+        {"actor_id": "A1", "action": "demote_user", "error": "SelfRoleChangeError"}
     ]
 
 
@@ -514,13 +519,17 @@ def test_set_role_refusal_log_has_no_hash_or_raw_text(
     assert len(warnings) == 1
     assert _extras(warnings[0]) == {
         "actor_id": "A1",
-        "action": "set_role",
+        "action": "demote_user",
         "error": "SelfRoleChangeError",
     }
     assert not any("detail-R9" in t or "password_hash" in t for t in _dumped(caplog))
 
 
 # QA-050: the audit log carries the new role for a promotion and a demotion
+def _with_role(records: list[logging.LogRecord]) -> list[logging.LogRecord]:
+    return [r for r in records if "role" in r.__dict__]
+
+
 @pytest.mark.parametrize("role", ["admin", "user"])
 @pytest.mark.usefixtures("as_admin")
 def test_set_role_audit_records_the_role(
@@ -528,9 +537,10 @@ def test_set_role_audit_records_the_role(
 ) -> None:
     caplog.set_level(logging.DEBUG)
     assert service.set_role("u-2", role, admin_password=ADMIN_PASSWORD) is True
-    audit = [r for r in caplog.records if r.__dict__.get("action") == "set_role"]
+    audit = _with_role(caplog.records)
     assert len(audit) == 1
     assert audit[0].__dict__["role"] == role
+    assert audit[0].__dict__["action"] == role_action(role)
 
 
 # --- reset_password --------------------------------------------------------------
