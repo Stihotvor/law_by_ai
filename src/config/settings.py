@@ -738,7 +738,7 @@ class Settings:
     # --- Answer retention --------------------------------------------------------
     @property
     def answer_retention_days(self) -> int:
-        """Days a stored answer is kept (30 to 3650); the purge deletes older ones."""
+        """Days an answer or an idle checklist is kept (30 to 3650); then the purge deletes it."""
         raw = os.getenv("ANSWER_RETENTION_DAYS", "")
         if raw == "":
             return 90

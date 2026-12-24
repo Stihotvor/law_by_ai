@@ -275,6 +275,16 @@ downgrade again. Row level security is forced, so the owner sees no rows
 without `app.current_tenant`. Use the same single-transaction method as for
 the admin audit table above.
 
+## Checklist progress table
+
+Revision `d4c8a1e97f36` adds the table `procedure_progress`, with forced row
+level security, and the function `purge_expired_progress`. The upgrade needs the
+roles `lawbyai_app` and `lawbyai_auth`, as the answer tables do. The foreign keys
+take a short lock on `users`, `tenants` and `procedure`. `lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while the table holds
+rows. Use the same method as for the answer tables.
+
 ## Search vector of documents
 
 Revision `f3b8c1d52a47` adds `legal_document.search_vector` and its GIN index,

@@ -20,15 +20,19 @@ COOKIE = Settings().auth_cookie_name
 UNAVAILABLE = "The assistant is not available. Try again later."
 
 
+def _open_ask(page: Any) -> None:
+    # The cookie is written by the page script: a full navigation needs it set first.
+    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
+    page.goto("/ask")
+    wait_idle(page, page.get_by_role("heading", name="Ask"))
+
+
 def test_user_asks_seed_question_and_sees_cited_checklist(
     page: Any, make_user: Callable[[str], tuple[str, str]]
 ) -> None:
     email, password = make_user("user")
     login(page, email, password)
-    # The cookie is written by the page script: a full navigation needs it set first.
-    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
-    page.goto("/ask")
-    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    _open_ask(page)
     # The notice is on the page before the first question (a new user has no history).
     notice = page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True)
     expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)
@@ -51,3 +55,56 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     history = page.get_by_test_id("stExpander")
     history.locator("summary").filter(has_text=re.compile(r"\d{2}:\d{2} Answer$")).first.click()
     expect(history.get_by_text(SEED_QUESTION, exact=True)).to_be_visible(timeout=WAIT_MS)
+
+
+def _box(page: Any, number: int) -> Any:
+    return page.get_by_test_id("stCheckbox").filter(has_text=f"Step {number} done")
+
+
+def _state(page: Any, number: int) -> Any:
+    return page.get_by_role("checkbox", name=f"Step {number} done")
+
+
+def test_ticked_step_is_there_after_a_new_login(
+    page: Any,
+    browser: Any,
+    base_url: str,
+    make_user: Callable[[str], tuple[str, str]],
+    fail_on_unexpected_404: Callable[[Any], None],
+) -> None:
+    email, password = make_user("user")
+    login(page, email, password)
+    _open_ask(page)
+    page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
+    page.get_by_role("button", name="Ask", exact=True).click()
+    expect(_state(page, 1)).not_to_be_checked(timeout=WAIT_MS)
+    _box(page, 1).locator("label").click()
+    expect(page.get_by_text("Ticked on")).to_have_count(1, timeout=WAIT_MS)
+    expect(_state(page, 1)).to_be_checked()
+    # The tick reruns the page: the checklist must stay on the screen.
+    expect(page.get_by_text("Confidence:").first).to_be_visible()
+
+    context = browser.new_context(base_url=base_url)
+    try:
+        other = context.new_page()
+        fail_on_unexpected_404(other)
+        login(other, email, password)
+        _open_ask(other)
+        expect(other.get_by_role("heading", name="Saved checklists")).to_be_visible(timeout=WAIT_MS)
+        saved = other.get_by_test_id("stExpander").filter(has_text="Checklist pesel")
+        saved.locator("summary").click()
+        expect(_state(other, 1)).to_be_checked(timeout=WAIT_MS)
+        expect(_state(other, 2)).not_to_be_checked()
+        # A tick inside the expander must not close it.
+        _box(other, 2).locator("label").click()
+        expect(other.get_by_text(re.compile(r"^2 of \d+ steps ticked$"))).to_be_visible(
+            timeout=WAIT_MS
+        )
+        expect(_state(other, 2)).to_be_checked()
+        _box(other, 1).locator("label").click()
+        expect(other.get_by_text(re.compile(r"^1 of \d+ steps ticked$"))).to_be_visible(
+            timeout=WAIT_MS
+        )
+        expect(_state(other, 1)).not_to_be_checked()
+    finally:
+        context.close()

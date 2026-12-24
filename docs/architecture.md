@@ -548,6 +548,19 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   at most one batch. The task makes one call with a batch of 10000 rows. The
   next daily run continues if more rows are left.
 
+## Checklist progress table
+
+- `procedure_progress` holds one row per step that a user ticked on the Ask
+  page: the procedure, the step key, the procedure revision and the time.
+- It has forced row level security, as `answer`. `lawbyai_app` can read, insert
+  and delete rows. It cannot update them.
+- There is no foreign key to `procedure_step`, because each import replaces the
+  steps. A tick from an older revision stays, and the page marks it as
+  "Procedure changed".
+- **Retention**: the ticks of a user on one procedure expire together,
+  `ANSWER_RETENTION_DAYS` after the last tick. A daily Celery beat task calls the
+  SECURITY DEFINER function `purge_expired_progress`.
+
 ---
 
 ## Data Model (Conceptual)
@@ -566,6 +579,7 @@ Tenant
   │            └── relationships: amends, refers-to, depends-on, cited-by
   ├── Answer                           [per-tenant, per-user, purged after retention]
   │     └── Citation[] (law, article, paragraph, confidence, source_url)
+  ├── ProcedureProgress                [per-tenant, per-user, purged after retention]
   ├── Note / Chat / State              [per-tenant]
   ├── FailedTask                       [re-run registry]
   └── Query / Session log
