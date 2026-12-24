@@ -309,3 +309,33 @@ rows.
 
 A later change of the reduction rules in `core.polish_text` needs a new
 migration that fills the column again.
+
+## Facet columns and the tenant index
+
+Revision `d4f1a7c2e8b5` adds `legal_document.doc_type`, `jurisdiction` and `area`.
+Existing rows keep NULL. The downgrade drops the columns and their values.
+
+Revision `e7b39c60d1f4` builds an index on `(tenant_id, status, last_updated DESC,
+id DESC)` with `CONCURRENTLY`, so writes continue. The build cannot run in a
+transaction. The run therefore commits the revisions before it first. If the build
+fails, the database stays at `d4f1a7c2e8b5`. Run the upgrade again: it drops the
+incomplete index and builds a new one.
+
+Revision `a2c5e81f7d36` builds an index on `(tenant_id, source)` in the same way.
+
+## Review audit and row level security on documents
+
+Revision `c9d4b72e15a8` adds `document_review_audit`, the functions
+`approve_document`, `reject_document` and `search_document_ids`, and row level
+security on `legal_document`. Stop `app` and `celery-worker` before the upgrade:
+an old process does not set the tenant that it passes as an argument, and its
+writes then fail.
+
+Row level security does not bind `lawbyai_owner` on `legal_document`, so a later
+migration can fill a column for every tenant.
+
+Documents that were approved before the upgrade have no audit row.
+
+The downgrade stops while the audit table holds rows. Row level security is forced
+on that table, so purge it with the same single-transaction method as the admin audit
+table above.

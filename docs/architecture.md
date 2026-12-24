@@ -56,6 +56,7 @@ classDiagram
         +save_document()
         +get_document()
         +search_documents()
+        +facet_counts()
         +get_recent_changes()
         +delete_document()
         +update_document()
@@ -77,7 +78,9 @@ via RLS (`tenant_id`). (ADR-0003)
 - **Base forms**: Morfeusz 2 (`core/polish_text.py`) reduces each word of a
   document and of a query to its base forms, so "dzieci" finds "dziecko".
 - **Index**: the store writes the forms to `legal_document.search_vector`
-  (title weight A, content weight D). The column has a GIN index. A title and a
+  (title weight A, content weight D). The column has a GIN index. The function
+  `search_document_ids` reads it, because PostgreSQL does not use this index
+  under row-level security. A title and a
   content share 900,000 bytes of terms. The store does not index the words after
   that, so a search for them can miss the document.
 - **Match**: the search reads the first 1,000 characters of a query and at most
@@ -86,6 +89,11 @@ via RLS (`tenant_id`). (ADR-0003)
   `last_updated`, then `id`.
 - **Tenant rule**: a tenant gets its own and shared documents. A caller with no
   tenant gets shared documents only. The filter applies before the limit.
+- **Filters**: `DocumentFilters` (`core/documents.py`) filters by area of law,
+  jurisdiction, document type, review status and `last_updated`, joined with AND.
+  `facet_counts` counts the matching documents for each area, jurisdiction and
+  document type. An admin sets the area at approve. The fetch task saves the
+  document type. Nothing sets the jurisdiction yet.
 
 Known limits:
 
@@ -522,7 +530,12 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   access is scoped by `tenant_id`.
 - **Per-tenant state** — notes, states, chats, and annotations are isolated
   per tenant.
-- **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
+- **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`. On
+  `legal_document` a tenant reads its own and shared rows and writes only its
+  own. Code that reads this table must set the tenant (`tenant_context`), or it
+  sees shared rows only.
+- **Review**: approve and reject cross tenants. Two `SECURITY DEFINER` functions
+  do them and write `document_review_audit` (who, what, when).
 - **Qdrant**: one shared collection; every point has a `tenant` payload key.
   A read matches own and shared points, and the point id includes the tenant.
 - **Memgraph**: one database; every node and edge has a `tenant` property,

@@ -1,7 +1,9 @@
 """PostgreSQL store of document chunks (table ``chunk``).
 
 Chunks are derived data of one document. ``replace`` is for the document processor
-only: it does not check a tenant, because the processor works on every document.
+only. Row level security hides a document of another tenant from it, so the caller
+sets the tenant of the document (``tenant_context``). Without a tenant only shared
+documents are found.
 """
 
 from __future__ import annotations
