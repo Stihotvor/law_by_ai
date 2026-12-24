@@ -100,6 +100,7 @@ nav:
   - Operations: operations.md
   - Procedures page: procedures-page.md
   - Precision of law links: evals/law-links.md
+  - Memory of the graph: evals/graph-memory.md
   - ADRs:
       - ADR Index: adr/index.md
       - 0001 - Plugin Architecture: adr/0001-plugin-architecture.md

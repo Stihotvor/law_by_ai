@@ -128,7 +128,8 @@ sidebar shows the graph database as the other services.
 
 ## Compose
 
-Service `memgraph`: pinned image, `--memory-limit=1024`, `mem_limit: 1g`,
+Service `memgraph`: pinned image, `--memory-limit=1280`, `mem_limit: 1536m`
+(from the load test, `docs/evals/graph-memory.md`),
 `--telemetry-enabled=false`, volume `memgraph_data`, network `backend` only, no
 published port. The healthcheck logs in with `mgconsole` and runs `RETURN 1`, so
 a wrong password shows as unhealthy. `app`, `celery-worker` and `test` wait for
