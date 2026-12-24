@@ -133,7 +133,7 @@ def test_upgrade_downgrade_and_upgrade(scratch: ScratchDb) -> None:
 
     command.upgrade(cfg, "head")
     assert _schema(scratch.owner_url) == (True, True)
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, PREVIOUS_REVISION)
     assert _schema(scratch.owner_url) == (False, False)
     command.upgrade(cfg, "head")
     assert _schema(scratch.owner_url) == (True, True)
@@ -483,7 +483,7 @@ def test_qa_025_round_trip_keeps_documents(scratch: ScratchDb) -> None:
     before = _scratch_rows(scratch, sql)
 
     command.upgrade(cfg, "head")
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, PREVIOUS_REVISION)
     command.upgrade(cfg, "head")
 
     assert len(before) == 2
