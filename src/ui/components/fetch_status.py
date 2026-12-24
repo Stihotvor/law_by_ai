@@ -25,6 +25,7 @@ _FAILURE_TEXTS: dict[str, str] = {
 _SAVED_TEXTS: dict[object, str] = {
     "saved": "Saved.",
     "updated": "Updated the document that was saved before.",
+    "unchanged": "No change since the last fetch. Nothing was saved.",
 }
 
 

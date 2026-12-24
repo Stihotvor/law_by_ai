@@ -95,10 +95,13 @@ def test_eager_call_saves_one_document(store: MagicMock, agent: MagicMock) -> No
     assert document["source_url"] == URL
 
 
-def test_known_url_reports_an_update(store: MagicMock, agent: MagicMock) -> None:
-    store.upsert_document_by_source_url.return_value = SavedDocument("doc-1", SaveOutcome.UPDATED)
+@pytest.mark.parametrize("outcome", [SaveOutcome.UPDATED, SaveOutcome.UNCHANGED])
+def test_known_url_reports_what_happened(
+    store: MagicMock, agent: MagicMock, outcome: SaveOutcome
+) -> None:
+    store.upsert_document_by_source_url.return_value = SavedDocument("doc-1", outcome)
 
-    assert _run() == {"status": "updated", "document_id": "doc-1", "source_url": URL}
+    assert _run() == {"status": outcome.value, "document_id": "doc-1", "source_url": URL}
 
 
 def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:

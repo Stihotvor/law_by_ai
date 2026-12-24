@@ -30,6 +30,7 @@ class SaveOutcome(StrEnum):
 
     NEW = "new"
     UPDATED = "updated"
+    UNCHANGED = "unchanged"
 
 
 @dataclass(frozen=True)

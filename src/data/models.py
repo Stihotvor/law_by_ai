@@ -33,6 +33,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 from sqlalchemy.sql.elements import conv
 
+from core.content_hash import content_hash
 from core.source_url import normalize_source_url
 
 
@@ -58,8 +59,9 @@ class Base(DeclarativeBase):
 class LegalDocument(Base):
     """Legal document model: one row per tenant and normalized source URL.
 
-    Assigning ``source_url`` also sets ``source_url_norm``, so no writer can set one
-    without the other. A row with an empty URL is outside the unique index.
+    Assigning ``source_url`` also sets ``source_url_norm``, and assigning ``content``
+    also sets ``content_hash``, so no writer can set one without the other. A row
+    with an empty URL is outside the unique index.
     """
 
     __tablename__ = "legal_document"
@@ -95,6 +97,9 @@ class LegalDocument(Base):
         default=DocumentStatus.NEEDS_REVIEW.value,
         server_default=DocumentStatus.NEEDS_REVIEW.value,
     )
+    # Hash of ``content`` (``core.content_hash``). NULL (a row written with plain SQL) means
+    # unknown: the next fetch then counts as a change.
+    content_hash: Mapped[str | None] = mapped_column(String(64))
     # Base forms of title and content, written by the store; reads do not load it.
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
 
@@ -103,6 +108,12 @@ class LegalDocument(Base):
         # A value that is not a string is left to the database constraint.
         if isinstance(value, str):
             self.source_url_norm = normalize_source_url(value)
+        return value
+
+    @validates("content")
+    def _set_content_hash(self, _key: str, value: object) -> object:
+        if isinstance(value, str):
+            self.content_hash = content_hash(value)
         return value
 
 
