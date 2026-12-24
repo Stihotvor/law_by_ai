@@ -336,6 +336,8 @@ def test_search_uses_the_gin_index(owner_url: str) -> None:
         with engine.connect() as conn:  # never committed: the rows go away with the rollback
             conn.execute(text("SELECT set_config('app.current_tenant', :t, true)"), {"t": TENANT})
             conn.execute(INSERT_MANY, {"t": TENANT})
+            # Rows of earlier tests wait in the pending list and make the index look expensive.
+            conn.execute(text(f"SELECT gin_clean_pending_list('{INDEX}')"))
             conn.execute(text("ANALYZE legal_document"))
             plan = conn.exec_driver_sql(f"EXPLAIN {compiled}", compiled.params).scalars().all()
     finally:
