@@ -1,6 +1,8 @@
 """Search expressions of ``legal_document.search_vector`` (issue #85).
 
-No ORM session is used here, so a migration can call these functions.
+No ORM session is used here, so a migration can call these functions. Revision
+``f3b8c1d52a47`` imports :func:`search_vector` and :func:`terms_of`, so both
+signatures must stay compatible with it.
 """
 
 from __future__ import annotations

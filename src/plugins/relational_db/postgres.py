@@ -208,6 +208,11 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
     )
 
 
+def _changes_text(document: dict[str, Any]) -> bool:
+    """Whether a payload can change the text that ``search_vector`` indexes."""
+    return "title" in document or "content" in document
+
+
 def _set_search_vector(row: LegalDocument, terms: tuple[str, str] | None) -> None:
     """Set the vector from *terms*, else from the merged values of *row*."""
     row.search_vector = search_vector(*(terms or terms_of(row.title, row.content)))
@@ -522,7 +527,8 @@ class PostgreSQLStore(UserStoreMixin):
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
                 dropped = _apply_update(writable, document)
-                _set_search_vector(writable, terms)
+                if _changes_text(document):
+                    _set_search_vector(writable, terms)
             _commit(session, doc_id)
         _warn_dropped("save_document", dropped)
         return doc_id
@@ -680,7 +686,8 @@ class PostgreSQLStore(UserStoreMixin):
                 raise _not_found(document_id)
             _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
             dropped = _apply_update(row, document)
-            _set_search_vector(row, terms)
+            if _changes_text(document):
+                _set_search_vector(row, terms)
             _commit(session, document_id)
         _warn_dropped("update_document", dropped)
 

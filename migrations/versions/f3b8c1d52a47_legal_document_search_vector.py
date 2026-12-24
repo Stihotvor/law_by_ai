@@ -4,6 +4,8 @@ Adds the column, fills existing rows and creates the index. ``migrations/env.py`
 runs the upgrade in one transaction, so the table stays locked until the end.
 The fill calls ``core.polish_text``: a later change of the reduction rules needs
 a new migration that fills the column again.
+This revision imports ``search_vector`` and ``terms_of`` from
+``plugins.relational_db.search``, so both signatures must stay compatible with it.
 
 Offline mode (``--sql``) emits the column and the index only.
 

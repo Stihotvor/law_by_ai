@@ -29,6 +29,8 @@ REPEAT_COST: int = 2
 MAX_TERM_REPEATS: int = 255
 # Bounds the size of the search expression built from one query.
 MAX_QUERY_GROUPS: int = 32
+# Bounds the analysis work for one query; the group limit does not stop repeated words.
+MAX_QUERY_CHARS: int = 1000
 
 _WORD = re.compile(r"[^\W_]+")
 _SOFT_HYPHEN = "\u00ad"
@@ -117,7 +119,7 @@ def index_terms(title: str, content: str) -> tuple[str, str]:
 def query_groups(query: str) -> list[tuple[str, ...]]:
     """Return one group of base forms for each distinct word of the query."""
     distinct: dict[str, str] = {}
-    for word in _words(query):
+    for word in _words(query[:MAX_QUERY_CHARS]):
         distinct.setdefault(word.lower(), word)
         if len(distinct) == MAX_QUERY_GROUPS:
             break

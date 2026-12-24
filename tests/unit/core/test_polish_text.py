@@ -116,3 +116,11 @@ def test_analyser_cannot_load(monkeypatch: pytest.MonkeyPatch, call: Callable[[]
 
     with pytest.raises(RuntimeError, match="no dictionary"):
         call()
+
+
+def test_query_is_cut_before_analysis() -> None:
+    limit = polish_text.MAX_QUERY_CHARS
+    query = "q0x".ljust(limit) + "q1x"
+
+    assert limit == 1000
+    assert query_groups(query) == [("q0x",)]
