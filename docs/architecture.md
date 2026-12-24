@@ -99,7 +99,7 @@ Known limits:
 
 ## Direct integrations (ADR-0014)
 
-- **Graph** (planned): Neo4j **AuraDB Free** (cloud-managed). (ADR-0002)
+- **Graph** (planned): **Memgraph Community**, self-hosted. (ADR-0019)
 - **Vector** (built): Qdrant.
 - **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
   and filesystem ETL modules are planned.
@@ -128,7 +128,7 @@ graph TB
     subgraph Stores
         PG[(PostgreSQL)]
         VDB[(Qdrant)]
-        GDB[(Neo4j AuraDB)]
+        GDB[(Memgraph)]
         EMB[Embedding Models]
         OCR[OCR Models]
     end
@@ -182,7 +182,7 @@ graph TB
 ### 2. Agents Layer
 
 Each agent is a Python class that consumes the direct integrations
-(`PostgreSQLStore` today; later Qdrant, Neo4j, LLM/embedding clients). Agents
+(`PostgreSQLStore` today; later Qdrant, Memgraph, LLM/embedding clients). Agents
 are invoked by Celery tasks (async) or directly from the UI (synchronous).
 
 ```mermaid
