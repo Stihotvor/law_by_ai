@@ -56,6 +56,7 @@ classDiagram
         +save_document()
         +get_document()
         +search_documents()
+        +facet_counts()
         +get_recent_changes()
         +delete_document()
         +update_document()
@@ -86,6 +87,11 @@ via RLS (`tenant_id`). (ADR-0003)
   `last_updated`, then `id`.
 - **Tenant rule**: a tenant gets its own and shared documents. A caller with no
   tenant gets shared documents only. The filter applies before the limit.
+- **Filters**: `DocumentFilters` (`core/documents.py`) filters by area of law,
+  jurisdiction, document type, review status and `last_updated`, joined with AND.
+  `facet_counts` counts the matching documents for each area, jurisdiction and
+  document type. An admin sets the area at approve. The fetch task saves the
+  document type. Nothing sets the jurisdiction yet.
 
 Known limits:
 
