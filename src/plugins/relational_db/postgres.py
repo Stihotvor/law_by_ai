@@ -51,7 +51,6 @@ from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
 from core.documents import (
-    MAX_SOURCES,
     DocumentFilters,
     DocumentPage,
     DocumentSummary,
@@ -80,6 +79,7 @@ from plugins.relational_db.search import (
     terms_of,
     ts_query,
 )
+from plugins.relational_db.sources import list_sources_stmt
 from plugins.relational_db.tenant_models import Tenant, User
 from plugins.relational_db.user_store import UserStoreMixin
 
@@ -399,17 +399,6 @@ def _set_statement_timeout(session: Session, timeout_ms: int) -> None:
     )
 
 
-def _list_sources_stmt(tenant: str | None) -> Select[Any]:
-    """Distinct sources over readable rows, sorted, capped at ``MAX_SOURCES``."""
-    return (
-        select(LegalDocument.source)
-        .distinct()
-        .where(_readable_by(tenant))
-        .order_by(LegalDocument.source)
-        .limit(MAX_SOURCES)
-    )
-
-
 class PostgreSQLStore(UserStoreMixin):
     """Direct PostgreSQL data store (ADR-0014, replaces the old plugin).
 
@@ -685,7 +674,7 @@ class PostgreSQLStore(UserStoreMixin):
     def list_document_sources(self, *, tenant_id: str | None = None) -> list[str]:
         """Distinct sources of readable rows, sorted, at most ``MAX_SOURCES``."""
         self._ensure_initialized()
-        stmt = _list_sources_stmt(_resolve_tenant(tenant_id))
+        stmt = list_sources_stmt(_resolve_tenant(tenant_id))
         with Session(self._engine) as session:
             return list(session.execute(stmt).scalars().all())
 

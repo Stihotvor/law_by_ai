@@ -80,6 +80,7 @@ class LegalDocument(Base):
             text("last_updated DESC"),
             text("id DESC"),
         ),
+        Index("ix_legal_document_tenant_source", "tenant_id", "source"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
