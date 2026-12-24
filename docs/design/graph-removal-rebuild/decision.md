@@ -55,7 +55,8 @@ The trigger also sees changes made with plain SQL. `TRUNCATE` fires no row trigg
 
 - `sync` reads the present state only. So it is safe to repeat and the order does not matter.
 - One law with all links into it is one Memgraph transaction. A reader sees the old or the
-  new law, never half of it.
+  new law, never half of it. The links go in parts of 5,000 rows inside the transaction. With
+  108,000 links this took 270 MiB, and 630 MiB with all rows in one statement.
 - `done` removes the queue row only when `version` did not change. A change during the sync
   is synced again.
 - One run at a time: a PostgreSQL advisory lock (`GRAPH_LOCK_KEY`). A second run ends at once.
@@ -71,8 +72,8 @@ calls them too. The graph does not use it. It is there for stores without a trig
 foreign key: the row must outlive the document. No `tenant_id` and no RLS, like
 `legal_document`. Only the worker reads it. `ix_legal_document_eli` finds the copies of a law.
 
-Memgraph gets an index on `document_id` for nodes and one for edges, so a removal does not
-read the whole graph.
+Memgraph gets an index on `document_id` for nodes. Edges have none: with 2,000,000 edges it
+took about 300 MiB, and a removal that reads all edges took 0.9 to 1.6 s. Removals are rare.
 
 ## Limits
 

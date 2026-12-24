@@ -240,6 +240,15 @@ def test_replace_law_moves_only_the_links_of_its_tenant(
     assert driver.queries[-1][1]["rows"][0]["tenant"] == SHARED_VALUE
 
 
+def test_replace_law_sends_many_incoming_links_in_parts(
+    driver: FakeDriver, store: MemgraphStore
+) -> None:
+    links = [("A", "x", Edge(f"DU/1/{n}", Relationship.CITES, "DU/2/1")) for n in range(5001)]
+    store.replace_law("DU/2/1", None, links, tenant_id=SHARED)
+    sizes = [len(params["rows"]) for _, params in driver.queries if "rows" in params]
+    assert sizes == [5000, 1]
+
+
 def test_document_calls(driver: FakeDriver, store: MemgraphStore) -> None:
     store.remove_document("d")
     assert [params for _, params in driver.queries] == [{"document_id": "d"}] * 2

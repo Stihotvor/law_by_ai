@@ -66,6 +66,9 @@ _MAX_LIMIT: Final = 500
 _MAX_EDGES: Final = 2000
 # Most nodes, and most edges, of one batch write. One transaction holds them in memory.
 _MAX_BATCH: Final = 50_000
+# Rows of one statement for links into a law. Memgraph holds the rows of a statement in
+# memory, and a law can have more than 100,000 such links.
+_INCOMING_ROWS: Final = 5_000
 # Pause before a write that lost a race is tried again.
 _RETRY_PAUSE_S: Final = 0.05
 # Server messages of a lost write race that the driver does not retry itself.
@@ -158,9 +161,9 @@ _UPSERT_NODE: Final = (
 _SCHEMA: Final[tuple[LiteralString, ...]] = (
     "CREATE INDEX ON :Legal(tenant, key)",
     "CREATE CONSTRAINT ON (n:Legal) ASSERT n.tenant, n.key IS UNIQUE",
-    # Both find the data of one document, for its removal.
+    # Finds the nodes of one document, for its removal. Edges have no such index on purpose:
+    # it takes about 300 MiB for 2 million edges, and a scan takes 1 to 2 s.
     "CREATE INDEX ON :Legal(document_id)",
-    "CREATE GLOBAL EDGE INDEX ON :(document_id)",
 )
 
 
@@ -562,7 +565,9 @@ class MemgraphStore:
             await _write_edges(tx, edge_rows, base)
             for relationship, rows in incoming_rows.items():
                 query = cast("LiteralString", _write_incoming_query(relationship))
-                await (await tx.run(query, {"rows": rows, "shared": SHARED_VALUE})).consume()
+                for start in range(0, len(rows), _INCOMING_ROWS):
+                    part = rows[start : start + _INCOMING_ROWS]
+                    await (await tx.run(query, {"rows": part, "shared": SHARED_VALUE})).consume()
 
         self._call("replace_law", lambda: self._write(work))
 
