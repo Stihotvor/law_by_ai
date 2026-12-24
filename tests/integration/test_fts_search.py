@@ -133,7 +133,7 @@ def test_upgrade_downgrade_and_upgrade(scratch: ScratchDb) -> None:
 
     command.upgrade(cfg, "head")
     assert _schema(scratch.owner_url) == (True, True)
-    command.downgrade(cfg, "-1")
+    command.downgrade(cfg, PREVIOUS_REVISION)
     assert _schema(scratch.owner_url) == (False, False)
     command.upgrade(cfg, "head")
     assert _schema(scratch.owner_url) == (True, True)

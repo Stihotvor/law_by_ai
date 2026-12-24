@@ -142,15 +142,15 @@ def test_activated_user_logs_in_again(
     seed_user(store, TENANT_A, admin_email, "admin")
     email = unique_email("user")
     user = seed_user(store, TENANT_A, email, "user")
-    service = UserService(store, _OpenLimiter(), FakeLimiter())
+    service = UserService(store, _OpenLimiter(), FakeLimiter(), FakeLimiter())
     principal = RequestPrincipal(email=admin_email, role="admin")
 
     with patch.object(auth, "_store", lambda: store):
         with tenant_context(TENANT_A), principal_context(principal):
-            assert service.deactivate_user(user) is True
+            assert service.deactivate_user(user, admin_password=SEED_PLAIN) is True
         assert auth.authenticate(email, SEED_PLAIN) is None
         with tenant_context(TENANT_A), principal_context(principal):
-            assert service.activate_user(user) is True
+            assert service.activate_user(user, admin_password=SEED_PLAIN) is True
         result = auth.authenticate(email, SEED_PLAIN)
 
     assert result is not None
