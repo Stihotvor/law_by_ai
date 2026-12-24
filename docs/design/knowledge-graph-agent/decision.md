@@ -19,7 +19,9 @@ Non-goals: extraction of links from law text, removal and rebuild, a graph page.
 4. **Batch writes.** One call writes the nodes, then the edges, in one transaction. A
    law with 1,000 articles is one round trip, not 2,000, and is never half written.
 5. **`dependents` answers "which laws cite law X".** The store could only follow
-   outgoing edges. `kind="law"` leaves out the articles.
+   outgoing edges. `kind="law"` leaves out the articles. It follows edges between law
+   nodes only. So the writer of a link between two articles must also write the link
+   between their laws, as the link extraction does.
 6. **The result is a `Subgraph`**: the start node, the nodes with their distance, the
    edges between these nodes, and a `truncated` flag. A page can draw it.
 7. No LLM call, so `LLM_MODEL_KNOWLEDGE_GRAPH` stays unused.
