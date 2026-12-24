@@ -1,8 +1,10 @@
 """User service: principal binding, input checks, hashing and audit.
 
-Uses only the ``UserRepository``, ``CreateRateLimiter`` and
-``ResetRateLimiter`` ports. The tenant
-comes from the context and is never an argument. Logs never hold a password or a password hash.
+Uses only the ports of ``core.users.ports``. The tenant comes from the context and is
+never an argument. Logs never hold a password or a password hash.
+
+Every action that changes a user needs a step-up: the acting admin sends their own
+password (``admin_password``) and the service checks it before anything else.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from types import TracebackType
 
 from core.security import (
     PrincipalRequiredError,
+    check_password,
     get_current_tenant,
     hash_password,
     require_admin_principal,
@@ -24,12 +27,20 @@ from .errors import (
     SelfDeactivationError,
     SelfPasswordResetError,
     SelfRoleChangeError,
+    StepUpFailedError,
+    StepUpThrottledError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
 )
-from .ports import CreateRateLimiter, ResetRateLimiter, UserRecord, UserRepository
-from .rules import create_input_problems, password_problems
+from .ports import (
+    CreateRateLimiter,
+    ResetRateLimiter,
+    StepUpLimiter,
+    UserRecord,
+    UserRepository,
+)
+from .rules import create_input_problems, password_problems, role_action
 
 _log = logging.getLogger(__name__)
 
@@ -40,6 +51,8 @@ _REFUSALS: tuple[type[Exception], ...] = (
     SelfDeactivationError,
     SelfPasswordResetError,
     SelfRoleChangeError,
+    StepUpFailedError,
+    StepUpThrottledError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
@@ -77,11 +90,16 @@ class UserService:
     """Admin-only user management in the current tenant."""
 
     def __init__(
-        self, repo: UserRepository, limiter: CreateRateLimiter, reset_limiter: ResetRateLimiter
+        self,
+        repo: UserRepository,
+        limiter: CreateRateLimiter,
+        reset_limiter: ResetRateLimiter,
+        step_up_limiter: StepUpLimiter,
     ) -> None:
         self._repo = repo
         self._limiter = limiter
         self._reset_limiter = reset_limiter
+        self._step_up_limiter = step_up_limiter
 
     def _actor(self) -> UserRecord:
         """Return the active admin row of the current principal in the current tenant."""
@@ -93,23 +111,48 @@ class UserService:
             raise PrincipalRequiredError("request principal is not an active admin")
         return actor
 
-    def create_user(self, email: str, password: str, role: str, name: str) -> UserRecord:
-        """Count the attempt of the acting admin, then validate, hash and insert a new user.
+    def _step_up(self, actor_id: str, admin_password: str) -> None:
+        """Check the acting admin's own password; every admin action calls this first.
 
-        Every attempt that passes the actor check counts, also one with invalid input.
+        The attempt is counted before the check, so parallel guesses cannot pass the
+        limit. A right password clears the count.
+
+        Raises:
+            StepUpThrottledError: over the attempt limit (also with the right password).
+            PrincipalRequiredError: the actor stopped being an active admin.
+            StepUpFailedError: the password is wrong.
+            RedisError: the limiter is unreachable (fail closed, nothing is changed).
+        """
+        if not self._step_up_limiter.hit(actor_id):
+            raise StepUpThrottledError("too many password attempts, try again later")
+        stored = self._repo.admin_password_hash(actor_id)
+        if stored is None:
+            raise PrincipalRequiredError("request principal is not an active admin")
+        if not check_password(admin_password, stored):
+            raise StepUpFailedError("the admin password is wrong")
+        self._step_up_limiter.reset(actor_id)
+
+    def create_user(
+        self, email: str, password: str, role: str, name: str, *, admin_password: str
+    ) -> UserRecord:
+        """Check the step-up, count the attempt, then validate, hash and insert a new user.
+
+        Every attempt that passes the step-up counts, also one with invalid input.
         The service still counts every attempt it receives; the page stops typos before the call.
 
         Raises:
             PrincipalRequiredError: no tenant, or the caller is not an active admin.
+            StepUpThrottledError, StepUpFailedError: see ``_step_up``.
             UserCreateThrottledError: the actor is over the create limit (before input checks).
             UserCreateRefusedError: invalid input or a taken email.
-            RedisError: the limiter is unreachable (fail closed, nothing is inserted).
+            RedisError: a limiter is unreachable (fail closed, nothing is inserted).
 
         Known refusals are logged at WARNING before they propagate.
         """
         with _RefusalLog("create_user") as refusal:
             actor = self._actor()
             refusal.actor_id = actor["id"]
+            self._step_up(actor["id"], admin_password)
             if not self._limiter.hit(actor["id"]):
                 raise UserCreateThrottledError("too many user creations, try again later")
             email = normalise_email(email)
@@ -126,65 +169,75 @@ class UserService:
         _audit(actor["id"], record["id"], "create_user", changed=True)
         return record
 
-    def deactivate_user(self, user_id: str) -> bool:
+    def deactivate_user(self, user_id: str, *, admin_password: str) -> bool:
         """Deactivate *user_id*; return ``True`` if the row changed.
 
+        Step-up errors (see ``_step_up``) come first; no store write follows them.
         Port errors (not found, self, last admin) propagate unchanged.
         Known refusals are logged at WARNING before they propagate.
         """
         with _RefusalLog("deactivate_user") as refusal:
             actor = self._actor()
             refusal.actor_id = actor["id"]
+            self._step_up(actor["id"], admin_password)
             changed = self._repo.deactivate_user(user_id, actor_id=actor["id"])
         _audit(actor["id"], user_id, "deactivate_user", changed=changed)
         return changed
 
-    def activate_user(self, user_id: str) -> bool:
+    def activate_user(self, user_id: str, *, admin_password: str) -> bool:
         """Activate *user_id*; return ``True`` if the row changed.
 
+        Step-up errors (see ``_step_up``) come first; no store write follows them.
         Port errors (not found, actor not an admin) propagate unchanged.
         Known refusals are logged at WARNING before they propagate.
         """
         with _RefusalLog("activate_user") as refusal:
             actor = self._actor()
             refusal.actor_id = actor["id"]
+            self._step_up(actor["id"], admin_password)
             changed = self._repo.activate_user(user_id, actor_id=actor["id"])
         _audit(actor["id"], user_id, "activate_user", changed=changed)
         return changed
 
-    def set_role(self, user_id: str, role: str) -> bool:
+    def set_role(self, user_id: str, role: str, *, admin_password: str) -> bool:
         """Set the role of *user_id*; return ``True`` if the row changed.
 
         Raises ``UserCreateRefusedError`` for an unknown role (before any store call).
+        Step-up errors (see ``_step_up``) come first; no store write follows them.
         Port errors (not found, self, last admin) propagate unchanged.
-        Known refusals are logged at WARNING before they propagate.
+        Known refusals are logged at WARNING before they propagate. The log uses the action
+        name of the audit row (``promote_user`` or ``demote_user``).
         """
-        with _RefusalLog("set_role") as refusal:
+        action = role_action(role) if valid_role(role) else "set_role"
+        with _RefusalLog(action) as refusal:
             actor = self._actor()
             refusal.actor_id = actor["id"]
+            self._step_up(actor["id"], admin_password)
             if not valid_role(role):
                 raise UserCreateRefusedError("The role is not valid.")
             changed = self._repo.set_role(user_id, role, actor_id=actor["id"])
-        _audit(actor["id"], user_id, "set_role", changed=changed, role=role)
+        _audit(actor["id"], user_id, action, changed=changed, role=role)
         return changed
 
-    def reset_password(self, user_id: str, password: str) -> None:
+    def reset_password(self, user_id: str, password: str, *, admin_password: str) -> None:
         """Set a new password for *user_id*; the target's sessions end.
 
-        Order: actor, own row, password rule (not counted), throttle, hash, store.
+        Order: actor, step-up, own row, password rule (not counted), throttle, hash, store.
 
         Raises:
             PrincipalRequiredError: no tenant, or the caller is not an active admin.
+            StepUpThrottledError, StepUpFailedError: see ``_step_up``.
             SelfPasswordResetError: *user_id* is the acting admin.
             UserCreateRefusedError: the password breaks the rule.
             UserCreateThrottledError: the actor is over the reset limit.
-            RedisError: the limiter is unreachable (fail closed, nothing is changed).
+            RedisError: a limiter is unreachable (fail closed, nothing is changed).
         Port errors (not found, self, actor) propagate unchanged.
         Known refusals are logged at WARNING before they propagate.
         """
         with _RefusalLog("reset_password") as refusal:
             actor = self._actor()
             refusal.actor_id = actor["id"]
+            self._step_up(actor["id"], admin_password)
             if user_id == actor["id"]:
                 raise SelfPasswordResetError("cannot reset own password")
             problems = password_problems(password)
