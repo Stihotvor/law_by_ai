@@ -166,11 +166,12 @@ def test_list_facet(seeded: QdrantStore) -> None:
 
 
 @pytest.mark.security
-def test_server_refuses_a_request_without_the_key() -> None:
+@pytest.mark.parametrize("key", [None, "wrong-key"])
+def test_server_refuses_a_request_without_the_right_key(key: str | None) -> None:
     cfg = Settings()
     if not cfg.qdrant_api_key:
         pytest.skip("the server under test runs without a key")
-    client = QdrantClient(url=cfg.qdrant_url)
+    client = QdrantClient(url=cfg.qdrant_url, api_key=key)
     try:
         with pytest.raises(UnexpectedResponse) as info:
             client.get_collections()

@@ -387,6 +387,13 @@ def test_key_over_http_with_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(q, "QdrantClient", FakeClient)
     with QdrantStore(_settings("http://qdrant:6333", FAKE_API_KEY, allow_http_key=True)) as s:
         assert fake(s).kwargs["api_key"] == FAKE_API_KEY
+        assert fake(s).kwargs["trust_env"] is False
+        assert fake(s).kwargs["check_compatibility"] is False
+
+
+def test_proxy_settings_apply_without_opt_in(store: QdrantStore) -> None:
+    assert fake(store).kwargs["trust_env"] is True
+    assert fake(store).kwargs["check_compatibility"] is True
 
 
 def test_context_manager_closes(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -126,12 +126,17 @@ class QdrantStore:
             cfg = settings or get_settings()
             self._collection: str = cfg.qdrant_collection
             self._size: int = cfg.qdrant_vector_size
-            if not cfg.qdrant_allow_http_key:
+            private = cfg.qdrant_allow_http_key
+            if not private:
                 require_https_for_key(cfg.qdrant_url, cfg.qdrant_api_key)
             self._client = QdrantClient(
                 url=cfg.qdrant_url,
                 api_key=cfg.qdrant_api_key or None,
                 timeout=math.ceil(cfg.qdrant_timeout),
+                # A plain-http key must not reach an environment proxy. The version
+                # check ignores trust_env, so it is off too.
+                trust_env=not private,
+                check_compatibility=not private,
             )
         except Exception:
             raise VectorStoreError("configure", "qdrant configure failed") from None
