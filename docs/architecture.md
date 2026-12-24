@@ -306,8 +306,8 @@ classDiagram
 - **Reranking** — local model (ADR-0014).
 - **LLM/SLM** — **OpenAI-compatible endpoints**; each agent may use its own
   model (ADR-0014).
-- **OCR** — model chosen by **evaluation on Polish documents**; runs inside
-  `DocumentFetcherAgent` under the RAM budget.
+- **OCR** — local Tesseract, chosen by **evaluation on Polish documents**; runs
+  inside `DocumentFetcherAgent` under the RAM budget. Mistral is an option (ADR-0016).
 
 ---
 
@@ -586,7 +586,7 @@ Tenant
 | **Embeddings**   | Dedicated embedding provider (eval-selected, ADR-0009)           |
 | **Reranking**    | Local model (ADR-0014)                                           |
 | **LLM/SLM**      | OpenAI-compatible endpoints; per-agent models (ADR-0014)         |
-| **OCR**          | Tesseract/EasyOCR (eval-selected, ADR-0009)                      |
+| **OCR**          | Local Tesseract (eval-selected), Mistral optional (ADR-0016)     |
 | **Observability**| structlog JSON + OTel → Grafana Alloy → Grafana Cloud (ADR-0005) |
 | **Health checks**| Docker healthchecks per service                                  |
 | **Deployment**   | Docker-Compose                                                   |

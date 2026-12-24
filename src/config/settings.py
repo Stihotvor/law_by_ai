@@ -590,8 +590,16 @@ class Settings:
     # --- OCR ---------------------------------------------------------------
     @property
     def ocr_enabled(self) -> bool:
-        """Whether document content may be sent to the OCR provider."""
+        """Whether scans are read with OCR (``OCR_PROVIDER`` picks the engine)."""
         return os.getenv("OCR_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+    @property
+    def ocr_provider(self) -> str:
+        """OCR engine: ``tesseract`` (local, default) or ``mistral`` (cloud API)."""
+        value = (os.getenv("OCR_PROVIDER") or "tesseract").strip().lower()
+        if value not in {"tesseract", "mistral"}:
+            raise ValueError("OCR_PROVIDER must be 'tesseract' or 'mistral'")
+        return value
 
     @property
     def mistral_api_key(self) -> str:
@@ -610,12 +618,12 @@ class Settings:
 
     @property
     def ocr_timeout(self) -> float:
-        """Total timeout in seconds for one OCR request."""
+        """Total timeout in seconds for the OCR of one document."""
         return _positive("OCR_TIMEOUT", "120.0", float)
 
     @property
     def ocr_max_bytes(self) -> int:
-        """Maximum size in bytes of one OCR input before base64."""
+        """Maximum size in bytes of one OCR input (before base64)."""
         return _positive("OCR_MAX_BYTES", "20971520", int)
 
     # --- Document fetch ------------------------------------------------------

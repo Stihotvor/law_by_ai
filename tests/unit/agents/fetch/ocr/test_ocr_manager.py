@@ -72,6 +72,7 @@ def test_enable_logs_one_warning(caplog: pytest.LogCaptureFixture) -> None:
 
 def test_factory_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OCR_ENABLED", "true")
+    monkeypatch.setenv("OCR_PROVIDER", "mistral")
     monkeypatch.setenv("MISTRAL_API_KEY", KEY)
     monkeypatch.setenv("MISTRAL_BASE_URL", "https://x.example/v1")
     monkeypatch.setenv("MISTRAL_OCR_MODEL", "m1")
@@ -95,6 +96,7 @@ def test_factory_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_factory_enabled_empty_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OCR_ENABLED", "true")
+    monkeypatch.setenv("OCR_PROVIDER", "mistral")
     monkeypatch.setenv("MISTRAL_API_KEY", "")
     provider_cls = MagicMock()
     monkeypatch.setattr(manager_mod, "MistralOcrProvider", provider_cls)
@@ -102,6 +104,33 @@ def test_factory_enabled_empty_key(monkeypatch: pytest.MonkeyPatch) -> None:
         get_ocr_manager()
     assert KEY not in str(exc.value)
     provider_cls.assert_not_called()
+
+
+def test_local_provider_logs_that_content_stays(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    fake = FakeProvider()
+    fake.destination = None
+    OcrManager(fake)
+    assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+        (logging.INFO, "OCR enabled: documents are read on this host (fake)")
+    ]
+
+
+@pytest.mark.parametrize("provider", ["", "tesseract"])
+def test_factory_uses_tesseract_by_default(monkeypatch: pytest.MonkeyPatch, provider: str) -> None:
+    """A Mistral key in the settings does not send anything to Mistral."""
+    monkeypatch.setenv("OCR_ENABLED", "true")
+    monkeypatch.setenv("OCR_PROVIDER", provider)
+    monkeypatch.setenv("MISTRAL_API_KEY", KEY)
+    monkeypatch.setenv("OCR_TIMEOUT", "7.5")
+    monkeypatch.setenv("OCR_MAX_BYTES", "99")
+    mistral_cls = MagicMock()
+    tesseract_cls = MagicMock(return_value=FakeProvider("local"))
+    monkeypatch.setattr(manager_mod, "MistralOcrProvider", mistral_cls)
+    monkeypatch.setattr(manager_mod, "TesseractOcrProvider", tesseract_cls)
+    assert get_ocr_manager().read_pdf(b"x") == "local"
+    tesseract_cls.assert_called_once_with(timeout=7.5, max_bytes=99)
+    mistral_cls.assert_not_called()
 
 
 def test_error_family() -> None:
