@@ -22,6 +22,11 @@ _FAILURE_TEXTS: dict[str, str] = {
     "SourceConfigError": "The source is not configured.",
 }
 
+_SAVED_TEXTS: dict[object, str] = {
+    "saved": "Saved.",
+    "updated": "Updated the document that was saved before.",
+}
+
 
 def failure_text(exc: object) -> str:
     """Return a fixed reason for a failed task. Never reads the message or args."""
@@ -57,8 +62,8 @@ def result_text(payload: Mapping[str, object]) -> tuple[str, bool]:
         return "This source does not support fetch by id.", True
     if status == "skipped":
         return "An admin rejected this document before. It was not fetched again.", False
-    if status == "saved":
+    if status in _SAVED_TEXTS:
         document_id = _field(payload, "document_id")
         source_url = _field(payload, "source_url")
-        return f"Saved. Document id: {document_id}. Source: {source_url}.", False
+        return f"{_SAVED_TEXTS[status]} Document id: {document_id}. Source: {source_url}.", False
     return "Fetch finished.", False

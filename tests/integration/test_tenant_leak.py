@@ -69,7 +69,7 @@ CATALOG_TABLES_SQL = """
       AND (c.relname = 'tenants' OR EXISTS (
             SELECT 1 FROM pg_attribute a
             WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
-      AND c.relname <> 'legal_document'
+      AND c.relname NOT IN ('legal_document', 'legal_document_duplicate')
 """
 RLS_STATE_SQL = """
     SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
@@ -88,9 +88,9 @@ NO_POLICY_SQL = (
     "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'legal_document'"
 )
 INSERT_SHARED_DOCUMENT = (
-    "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
-    "is_processed, tenant_id) VALUES (:id, 'shared', 'body', 'test', "
-    "'https://example.invalid/shared', now(), false, NULL)"
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, tenant_id) VALUES (:id, 'shared', 'body', 'test', "
+    "'https://example.invalid/shared', 'https://example.invalid/shared', now(), false, NULL)"
 )
 
 INSERT_TENANT = "INSERT INTO tenants (id, name) VALUES (:id, 'leak test')"
@@ -248,6 +248,17 @@ def test_every_tenant_owned_table_is_in_this_file(scratch: ScratchDb) -> None:
         for table, cases in TABLE_TEST_CASES.items()
     }
     assert not any(missing.values()), missing
+
+
+def test_app_role_cannot_read_the_duplicate_archive(scratch: ScratchDb) -> None:
+    """The archive holds rows of every tenant and has no RLS: only the owner may touch it."""
+    rows = tenant_sql(
+        scratch.app_url,
+        "",
+        "SELECT p FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p "
+        "WHERE has_table_privilege('lawbyai_app', 'public.legal_document_duplicate', p)",
+    )
+    assert rows == []
 
 
 def test_every_rls_table_is_enabled_forced_and_has_a_policy(scratch: ScratchDb) -> None:

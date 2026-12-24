@@ -40,10 +40,17 @@ INSERT_DOC = text(
     "(id, title, content, source, source_url, last_updated, is_processed) "
     "VALUES (:id, 't', 'c', 'test', 'https://example.invalid/', now(), false)"
 )
-INSERT_DOC_WITH_STATUS = text(
+INSERT_DOC_AT_HEAD = text(
     "INSERT INTO legal_document "
-    "(id, title, content, source, source_url, last_updated, is_processed, status) "
-    "VALUES (:id, 't', 'c', 'test', 'https://example.invalid/', now(), false, :status)"
+    "(id, title, content, source, source_url, source_url_norm, last_updated, is_processed) "
+    "VALUES (:id, 't', 'c', 'test', 'u-' || CAST(:id AS varchar), "
+    "'u-' || CAST(:id AS varchar), now(), false)"
+)
+INSERT_DOC_WITH_STATUS = text(
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, status) "
+    "VALUES (:id, 't', 'c', 'test', 'u-' || CAST(:id AS varchar), "
+    "'u-' || CAST(:id AS varchar), now(), false, :status)"
 )
 
 
@@ -116,7 +123,7 @@ def test_existing_rows_backfilled_to_approved(engine: Engine, scratch: ScratchDb
 def test_new_rows_default_to_needs_review(engine: Engine) -> None:
     doc_id = _doc_id()
     with engine.begin() as conn:
-        conn.execute(INSERT_DOC, {"id": doc_id})
+        conn.execute(INSERT_DOC_AT_HEAD, {"id": doc_id})
 
     assert _status(engine, doc_id) == DocumentStatus.NEEDS_REVIEW.value
 

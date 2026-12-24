@@ -1,4 +1,4 @@
-"""Types and argument rules for the Documents page list.
+"""Types and argument rules for the document store calls.
 
 No database access here. ``DocumentSummary`` has no tenant id on purpose:
 the store derives ``shared`` from ``tenant_id IS NULL`` and the tenant id
@@ -7,6 +7,7 @@ never leaves the store. Errors name the argument, never its value.
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 
 from data.models import DocumentStatus
 
@@ -22,6 +23,21 @@ MAX_SOURCE_CHARS = 256
 MAX_SOURCES = 100
 
 ALLOWED_STATUSES: frozenset[str] = frozenset(s.value for s in DocumentStatus)
+
+
+class SaveOutcome(StrEnum):
+    """What a save by source URL did to the stored document."""
+
+    NEW = "new"
+    UPDATED = "updated"
+
+
+@dataclass(frozen=True)
+class SavedDocument:
+    """Result of a save by source URL: the row id and what happened to the row."""
+
+    document_id: str
+    outcome: SaveOutcome
 
 
 @dataclass(frozen=True)

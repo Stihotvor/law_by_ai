@@ -1,8 +1,9 @@
 """Shared ORM models (issue #16).
 
-Holds the SQLAlchemy declarative ``Base``, the ``LegalDocument`` model, the
-``RejectedDocument`` audit model (issue #92) and the procedure knowledge base
-tables ``Procedure``, ``ProcedureStep`` and ``ProcedureRevision``.
+Holds the SQLAlchemy declarative ``Base``, the ``LegalDocument`` model, its
+``LegalDocumentDuplicate`` archive, the ``RejectedDocument`` audit model (issue
+#92) and the procedure knowledge base tables ``Procedure``, ``ProcedureStep`` and
+``ProcedureRevision``.
 ``Base`` is shared with the user/tenant models in
 ``plugins.relational_db.postgres``, so all tables live on one
 ``Base.metadata`` that Alembic autogenerates against (``migrations/env.py``).
@@ -29,8 +30,10 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 from sqlalchemy.sql.elements import conv
+
+from core.source_url import normalize_source_url
 
 
 class DocumentStatus(StrEnum):
@@ -53,7 +56,11 @@ class Base(DeclarativeBase):
 
 
 class LegalDocument(Base):
-    """Legal document model."""
+    """Legal document model: one row per tenant and normalized source URL.
+
+    Assigning ``source_url`` also sets ``source_url_norm``, so no writer can set one
+    without the other. A row with an empty URL is outside the unique index.
+    """
 
     __tablename__ = "legal_document"
     __table_args__ = (
@@ -62,6 +69,15 @@ class LegalDocument(Base):
             name=conv("ck_legal_document_status"),
         ),
         Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
+        # Two shared rows (NULL tenant) with one URL are duplicates too.
+        Index(
+            "uq_legal_document_source_url_norm_tenant",
+            "source_url_norm",
+            "tenant_id",
+            unique=True,
+            postgresql_nulls_not_distinct=True,
+            postgresql_where=text("source_url_norm <> ''"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -69,6 +85,7 @@ class LegalDocument(Base):
     content: Mapped[str] = mapped_column(String())
     source: Mapped[str] = mapped_column(String(256))
     source_url: Mapped[str] = mapped_column(String(1024))
+    source_url_norm: Mapped[str] = mapped_column(String(1024))
     last_updated: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
     metadata_: Mapped[dict[str, Any] | None] = mapped_column(JSONB, name="metadata")
     is_processed: Mapped[bool]
@@ -80,6 +97,37 @@ class LegalDocument(Base):
     )
     # Base forms of title and content, written by the store; reads do not load it.
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
+
+    @validates("source_url")
+    def _set_source_url_norm(self, _key: str, value: object) -> object:
+        # A value that is not a string is left to the database constraint.
+        if isinstance(value, str):
+            self.source_url_norm = normalize_source_url(value)
+        return value
+
+
+class LegalDocumentDuplicate(Base):
+    """Archive of the duplicate rows that revision ``d3f18a7c4b20`` removed.
+
+    A full copy of each removed ``legal_document`` row, the id of the row that was
+    kept and the time. No app code reads it and ``lawbyai_app`` has no grant on it.
+    """
+
+    __tablename__ = "legal_document_duplicate"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(String(512))
+    content: Mapped[str] = mapped_column(String())
+    source: Mapped[str] = mapped_column(String(256))
+    source_url: Mapped[str] = mapped_column(String(1024))
+    last_updated: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+    metadata_: Mapped[dict[str, Any] | None] = mapped_column(JSONB, name="metadata")
+    is_processed: Mapped[bool]
+    tenant_id: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(32))
+    search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
+    kept_document_id: Mapped[str] = mapped_column(String(64))
+    archived_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
 
 
 class RejectedDocument(Base):

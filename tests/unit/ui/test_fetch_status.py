@@ -72,6 +72,14 @@ def test_result_text_saved() -> None:
     assert result_text(payload) == ("Saved. Document id: d1. Source: http://s/1.", False)
 
 
+def test_result_text_updated() -> None:
+    payload = {"status": "updated", "document_id": "d1", "source_url": "http://s/1"}
+    assert result_text(payload) == (
+        "Updated the document that was saved before. Document id: d1. Source: http://s/1.",
+        False,
+    )
+
+
 def test_result_text_skipped() -> None:
     assert result_text({"status": "skipped"}) == (
         "An admin rejected this document before. It was not fetched again.",

@@ -8,6 +8,7 @@ skipped if ``POSTGRES_URL`` (or its defaults) is unreachable.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 
 import pytest
@@ -94,7 +95,7 @@ def make_document() -> Callable:
             "title": "Untitled",
             "content": "Body",
             "source": "test",
-            "source_url": "https://example.invalid/",
+            "source_url": f"https://example.invalid/{uuid.uuid4().hex}",
             "metadata": {"pages": 1, "language": "pl"},
             "is_processed": False,
         }

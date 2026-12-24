@@ -44,13 +44,20 @@ from sqlalchemy import (
     text,
     update,
 )
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
-from core.documents import MAX_SOURCES, DocumentPage, DocumentSummary, check_list_args
+from core.documents import (
+    MAX_SOURCES,
+    DocumentPage,
+    DocumentSummary,
+    SavedDocument,
+    SaveOutcome,
+    check_list_args,
+)
 from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal
@@ -87,6 +94,7 @@ __all__ = [
     "LegalDocument",
     "PostgreSQLStore",
     "SchemaNotAtHeadError",
+    "StoreDocumentDuplicateError",
     "StoreDocumentNotFoundError",
     "StoreDocumentRejectedError",
     "StoreQueryTimedOutError",
@@ -102,6 +110,11 @@ POOL_TIMEOUT_SECONDS = 30
 # First key of the two-int advisory lock on a source URL. It must differ from
 # MIGRATION_LOCK_KEY (migrations/env.py) so a URL lock never meets the migration lock.
 URL_LOCK_NAMESPACE = 0x75726C6B
+# Unique index of data.models.LegalDocument: one row per tenant and normalized URL.
+SOURCE_URL_INDEX = "uq_legal_document_source_url_norm_tenant"
+# Tries of a save by source URL. A second try finds the row that won the first one;
+# a third covers a delete in between.
+UPSERT_ATTEMPTS = 3
 
 
 class StoreDocumentNotFoundError(KeyError):
@@ -116,6 +129,13 @@ class StoreDocumentNotFoundError(KeyError):
 
 class StoreDocumentRejectedError(Exception):
     """The document source URL was rejected by an admin; nothing was written.
+
+    The message holds the document id, never the URL.
+    """
+
+
+class StoreDocumentDuplicateError(Exception):
+    """Another row of the same tenant has this source URL; nothing was written.
 
     The message holds the document id, never the URL.
     """
@@ -183,13 +203,38 @@ def _owned_row_for_update(document_id: str, tenant: str | None) -> Select[LegalD
     )
 
 
+def _is_duplicate_url(error: IntegrityError) -> bool:
+    diag = getattr(error.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == SOURCE_URL_INDEX
+
+
 def _commit(session: Session, document_id: str) -> None:
-    """Commit (which flushes); a ``StaleDataError`` from it rolls back and raises not found."""
+    """Commit (which flushes) and map two failures to store errors, after a rollback.
+
+    ``StaleDataError`` gives not found. A second row for one source URL gives
+    :class:`StoreDocumentDuplicateError`; its cause is dropped, because it holds the URL.
+    """
     try:
         session.commit()
     except StaleDataError as exc:
         session.rollback()
         raise _not_found(document_id) from exc
+    except IntegrityError as exc:
+        session.rollback()
+        if not _is_duplicate_url(exc):
+            raise
+        raise StoreDocumentDuplicateError(
+            f"Another document has this source URL: {document_id}"
+        ) from None
+
+
+def _owned_row_by_url(norm: str, tenant: str | None) -> Select[LegalDocument]:
+    """``SELECT ... FOR UPDATE`` of the row *tenant* owns for a normalized URL (NULL-safe)."""
+    return (
+        select(LegalDocument)
+        .where(LegalDocument.source_url_norm == norm, _owned_by(tenant))
+        .with_for_update()
+    )
 
 
 def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> LegalDocument:
@@ -505,7 +550,9 @@ class PostgreSQLStore(UserStoreMixin):
         the normalised source URL (payload URL if present, else the stored one),
         then the rejected check, then the write. A rejected URL raises
         :class:`StoreDocumentRejectedError`; nothing is written and ``id`` is not
-        written back. Dropped key names (never values) are logged as one warning.
+        written back. A URL that another row of the same tenant has raises
+        :class:`StoreDocumentDuplicateError`; use :meth:`upsert_document_by_source_url`
+        to write by URL. Dropped key names (never values) are logged as one warning.
         Guard limit: a caller with no tenant can write every shared row; caller RBAC
         (``admin``) is the only guard until RLS exists.
         """
@@ -520,7 +567,6 @@ class PostgreSQLStore(UserStoreMixin):
                 new_row = _new_document(doc_id, document, tenant)
                 _lock_url_and_check(session, doc_id, document["source_url"])
                 _set_search_vector(new_row, terms)
-                document["id"] = doc_id
                 session.add(new_row)
                 dropped = sorted(k for k in ("status", "tenant_id") if k in document)
             else:
@@ -530,8 +576,58 @@ class PostgreSQLStore(UserStoreMixin):
                 if _changes_text(document):
                     _set_search_vector(writable, terms)
             _commit(session, doc_id)
+        document["id"] = doc_id
         _warn_dropped("save_document", dropped)
         return doc_id
+
+    def upsert_document_by_source_url(
+        self, document: dict[str, Any], tenant_id: str | None = None
+    ) -> SavedDocument:
+        """Write the one row that the caller tenant has for ``document["source_url"]``.
+
+        The tenant is resolved as in :meth:`save_document`, and URLs are compared in
+        their normalized form. No row: insert one (``needs_review``). A row exists:
+        update it and keep its id. If its text changes, it goes back to
+        ``needs_review``, because the approval was for the old text. A row of another
+        tenant, or a shared row when the caller has a tenant, is not touched.
+        A payload ``id``, ``status`` or ``tenant_id`` is not used.
+
+        Lock order as in :meth:`save_document`. Raises :class:`StoreDocumentRejectedError`
+        for a rejected URL and ``ValueError`` for an empty one; nothing is written then.
+        """
+        self._ensure_initialized()
+        tenant = _resolve_tenant(tenant_id)
+        norm = normalize_source_url(document["source_url"])
+        if not norm:
+            raise ValueError("source_url is empty")
+        # The payload is analysed before any lock is taken.
+        terms = terms_of(document["title"], document["content"])
+        for _ in range(UPSERT_ATTEMPTS - 1):
+            try:
+                return self._upsert_once(document, norm, tenant, terms)
+            except StoreDocumentDuplicateError:
+                continue  # another writer inserted the row first: update that row
+        return self._upsert_once(document, norm, tenant, terms)
+
+    def _upsert_once(
+        self, document: dict[str, Any], norm: str, tenant: str | None, terms: tuple[str, str]
+    ) -> SavedDocument:
+        with Session(self._engine) as session:
+            row = session.execute(_owned_row_by_url(norm, tenant)).scalar_one_or_none()
+            doc_id = str(uuid.uuid4()) if row is None else row.id
+            _lock_url_and_check(session, doc_id, document["source_url"])
+            if row is None:
+                outcome = SaveOutcome.NEW
+                row = _new_document(doc_id, document, tenant)
+                session.add(row)
+            else:
+                outcome = SaveOutcome.UPDATED
+                if row.content != document["content"]:
+                    row.status = DocumentStatus.NEEDS_REVIEW.value
+                _apply_update(row, document)
+            _set_search_vector(row, terms)
+            _commit(session, doc_id)
+        return SavedDocument(doc_id, outcome)
 
     def get_document(self, document_id: str, tenant_id: str | None = None) -> dict[str, Any] | None:
         """Return a row the caller tenant can read as a dict; ``None`` if missing or foreign.
@@ -675,7 +771,8 @@ class PostgreSQLStore(UserStoreMixin):
         on the owner's lock. The effective ``source_url`` (the payload value, else the stored one)
         is checked after the row lock and the advisory lock on its normalised form. A rejected URL
         raises :class:`StoreDocumentRejectedError` and nothing is written. A same-URL row
-        that was saved before the reject therefore cannot be updated.
+        that was saved before the reject therefore cannot be updated. A new URL that another
+        row of the tenant has raises :class:`StoreDocumentDuplicateError`.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)

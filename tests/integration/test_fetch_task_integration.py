@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -107,6 +108,29 @@ def test_task_saves_fetched_document(store: PostgreSQLStore, source_url: str) ->
     assert row["content"] == _BODY
     assert row["status"] == "needs_review"
     assert row["tenant_id"] == "tenant-a"
+
+
+def test_second_fetch_updates_the_same_row(
+    store: PostgreSQLStore, source_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = _run(source_url)
+    with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.approve(first["document_id"])
+    before = store.get_document(first["document_id"])
+    monkeypatch.setattr(FakeStrategy, "read", lambda _self, _ref: b"Nowa wersja")
+    monkeypatch.setattr("fakes.fetch.FAKE_FETCHED_AT", datetime(2026, 2, 1, tzinfo=UTC))
+
+    second = _run(source_url)
+
+    assert second == {**first, "status": "updated"}
+    assert len(_rows(source_url)) == 1
+    after = store.get_document(first["document_id"])
+    assert before is not None
+    assert after is not None
+    assert before["status"] == "approved"
+    assert after["content"] == "Nowa wersja"
+    assert after["status"] == "needs_review"
+    assert after["last_updated"] > before["last_updated"]
 
 
 def test_task_skips_rejected_url(store: PostgreSQLStore, source_url: str) -> None:
