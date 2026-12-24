@@ -1,17 +1,24 @@
-"""Build ``legal_document.search_vector`` for the store and the migration (issue #85).
+"""Search expressions of ``legal_document.search_vector`` (issue #85).
 
 No ORM session is used here, so a migration can call these functions.
 """
 
 from __future__ import annotations
 
+from functools import reduce
 from typing import Any
 
-from sqlalchemy import Text, func, literal, literal_column
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy import SQLColumnExpression, Text, bindparam, func, literal, literal_column
+from sqlalchemy.dialects.postgresql import TSQUERY, TSVECTOR
 from sqlalchemy.sql import ColumnElement
 
 from core.polish_text import index_terms
+
+# PostgreSQL gives these operators equal precedence. These values make SQLAlchemy
+# put parentheses around an OR group inside AND, and around both on the right of @@.
+_OR_PRECEDENCE = 5
+_AND_PRECEDENCE = 6
+_MATCH_PRECEDENCE = 7
 
 
 def search_vector(title_terms: str, content_terms: str) -> ColumnElement[Any]:
@@ -39,3 +46,28 @@ def payload_terms(document: dict[str, Any]) -> tuple[str, str] | None:
     if "title" not in document or "content" not in document:
         return None
     return terms_of(document["title"], document["content"])
+
+
+def _form_query(form: str) -> ColumnElement[Any]:
+    # The name keeps the anonymous ``param_N`` numbering for the other values.
+    value = bindparam("form", form, type_=Text, unique=True)
+    return func.plainto_tsquery(literal_column("'simple'"), value, type_=TSQUERY)
+
+
+def ts_query(groups: list[tuple[str, ...]]) -> ColumnElement[Any]:
+    """Return the ``tsquery``: forms of one word joined with OR, words with AND."""
+    any_of = (
+        reduce(
+            lambda left, right: left.op("||", _OR_PRECEDENCE, return_type=TSQUERY)(right),
+            map(_form_query, forms),
+        )
+        for forms in groups
+    )
+    return reduce(
+        lambda left, right: left.op("&&", _AND_PRECEDENCE, return_type=TSQUERY)(right), any_of
+    )
+
+
+def matches(vector: SQLColumnExpression[Any], query: ColumnElement[Any]) -> ColumnElement[bool]:
+    """Return ``vector @@ query``."""
+    return vector.op("@@", _MATCH_PRECEDENCE, is_comparison=True)(query)

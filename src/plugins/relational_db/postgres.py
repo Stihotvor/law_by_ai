@@ -38,6 +38,7 @@ from sqlalchemy import (
     event,
     exists,
     func,
+    literal_column,
     or_,
     select,
     text,
@@ -50,6 +51,7 @@ from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
 from core.documents import MAX_SOURCES, DocumentPage, DocumentSummary, check_list_args
+from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal
 from core.source_url import normalize_source_url
@@ -61,7 +63,13 @@ from plugins.relational_db.mappers import parse_dt as _parse_dt
 from plugins.relational_db.procedures import PostgresProcedureRepository
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from plugins.relational_db.schema_check import check_schema_head as _check_schema_head
-from plugins.relational_db.search import payload_terms, search_vector, terms_of
+from plugins.relational_db.search import (
+    matches,
+    payload_terms,
+    search_vector,
+    terms_of,
+    ts_query,
+)
 from plugins.relational_db.tenant_models import Tenant, User
 from plugins.relational_db.user_store import UserStoreMixin
 
@@ -336,6 +344,21 @@ def _list_count_stmt(preds: list[ColumnElement[bool]]) -> Select[Any]:
     return select(func.count()).select_from(LegalDocument).where(*preds)
 
 
+def _search_stmt(
+    groups: list[tuple[str, ...]], tenant: str | None, limit: int
+) -> Select[LegalDocument]:
+    """Readable rows that match *groups*, best rank first, then newest, then ``id``."""
+    query = ts_query(groups)
+    # Flag 1 divides the rank by the document length.
+    rank = func.ts_rank(LegalDocument.search_vector, query, literal_column("1"))
+    return (
+        select(LegalDocument)
+        .where(matches(LegalDocument.search_vector, query), _readable_by(tenant))
+        .order_by(rank.desc(), LegalDocument.last_updated.desc(), LegalDocument.id)
+        .limit(limit)
+    )
+
+
 def _set_statement_timeout(session: Session, timeout_ms: int) -> None:
     """Transaction-scoped ``statement_timeout`` via ``set_config`` (bound parameter).
 
@@ -520,24 +543,28 @@ class PostgreSQLStore(UserStoreMixin):
     def search_documents(
         self, query: str, *, limit: int = 10, tenant_id: str | None = None
     ) -> list[dict[str, Any]]:
-        """Case-insensitive LIKE search over title and content, newest first.
+        """Full-text search over title and content by Polish base forms, best match first.
 
-        Only rows the caller can read (see :meth:`get_document`), filtered before *limit*.
+        A document matches when it holds a base form of every word of *query*; a
+        query with no words returns ``[]`` without a database call. Only rows the
+        caller can read (see :meth:`get_document`), filtered before *limit*. A
+        server-side cancellation (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
         """
+        groups = query_groups(query)
+        if not groups:
+            return []
         self._ensure_initialized()
-        pattern = f"%{query}%"
-        stmt = (
-            select(LegalDocument)
-            .where(
-                LegalDocument.title.ilike(pattern) | LegalDocument.content.ilike(pattern),
-                _readable_by(_resolve_tenant(tenant_id)),
-            )
-            .order_by(LegalDocument.last_updated.desc())
-            .limit(limit)
-        )
-        with Session(self._engine) as session:
-            rows = session.execute(stmt).scalars().all()
-            return [_doc_to_dict(r) for r in rows]
+        stmt = _search_stmt(groups, _resolve_tenant(tenant_id), limit)
+        timeout_ms = get_settings().documents_search_statement_timeout_ms
+        try:
+            with Session(self._engine) as session, session.begin():
+                _set_statement_timeout(session, timeout_ms)
+                rows = session.execute(stmt).scalars().all()
+                return [_doc_to_dict(r) for r in rows]
+        except SQLAlchemyError as exc:
+            if _sqlstate(exc) == _QUERY_CANCELED_SQLSTATE:
+                raise StoreQueryTimedOutError("documents search query canceled") from None
+            raise
 
     def list_documents(
         self,

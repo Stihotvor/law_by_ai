@@ -12,19 +12,26 @@ on a live database.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fakes.postgres_session import FakeSession, make_doc, make_store, store_warnings
+from sqlalchemy import literal_column
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
+from sqlalchemy.sql.elements import TextClause
 
 from core.security import tenant_context
 from data.models import LegalDocument
-from plugins.relational_db import postgres
+from plugins.relational_db import postgres, search
 from plugins.relational_db.postgres import (
     StoreDocumentNotFoundError,
+    StoreQueryTimedOutError,
     _require_writable,
     _resolve_tenant,
 )
@@ -45,6 +52,13 @@ def _row(tenant: str | None = "A", **overrides: Any) -> LegalDocument:
         "status": "needs_review",
     }
     return LegalDocument(**{**fields, **overrides})
+
+
+class _Session(FakeSession):
+    """``FakeSession`` with the explicit transaction that ``search_documents`` opens."""
+
+    def begin(self) -> _Session:
+        return self
 
 
 # --- _resolve_tenant ---------------------------------------------------------
@@ -271,14 +285,15 @@ _READS: dict[str, Callable[[postgres.PostgreSQLStore, str | None], object]] = {
 def _read_sql(
     monkeypatch: pytest.MonkeyPatch, call: str, arg: str | None, context: str | None
 ) -> tuple[str, dict[str, Any]]:
-    """Run read *call* once; return its only SQL statement and its params."""
-    session = FakeSession(None)
+    """Run read *call* once; return its read statement (the last one) and its params."""
+    session = _Session(None)
     store = make_store(monkeypatch, session)
     with tenant_context(context):
         _READS[call](store, arg)
     assert session.get_kwargs == []
-    assert len(session.statements) == 1
-    return session.statements[0], session.params[0]
+    # search_documents records its statement timeout first.
+    assert len(session.statements) == (2 if call == "search_documents" else 1)
+    return session.statements[-1], session.params[-1]
 
 
 @pytest.mark.parametrize("call", list(_READS))
@@ -312,7 +327,7 @@ def test_read_without_tenant_sends_shared_only(
 def test_search_filters_tenant_before_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     sql, params = _read_sql(monkeypatch, "search_documents", "A", None)
     assert sql.index(_READABLE_BY_TENANT) < sql.index("LIMIT")
-    assert "ILIKE" in sql
+    assert "@@" in sql
     assert params["param_1"] == 10
 
 
@@ -341,7 +356,7 @@ def test_list_reads_return_readable_rows(
     monkeypatch: pytest.MonkeyPatch, row_tenant: str | None, caller: str | None, found: bool
 ) -> None:
     row = _row(row_tenant, last_updated=datetime(2025, 1, 1, tzinfo=UTC))
-    store = make_store(monkeypatch, FakeSession(row))
+    store = make_store(monkeypatch, _Session(row))
     expected = ["d1"] if found else []
     assert [d["id"] for d in store.search_documents("c", tenant_id=caller)] == expected
     assert [d["id"] for d in store.get_recent_changes(tenant_id=caller)] == expected
@@ -367,6 +382,59 @@ def test_get_document_returns_dict_or_none(
     assert (result is not None) is found
     if result is not None:
         assert result["id"] == "d1"
+
+
+# --- search_documents: empty query, expression, timeout -----------------------
+
+
+@pytest.mark.parametrize("query", ["", "?!"], ids=["empty", "punctuation"])
+def test_search_without_words_makes_no_database_call(
+    monkeypatch: pytest.MonkeyPatch, query: str
+) -> None:
+    used: list[str] = []
+    store = postgres.PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: used.append("initialize"))
+    monkeypatch.setattr(postgres, "Session", lambda _engine: used.append("session"))
+    assert store.search_documents(query) == []
+    assert used == []
+
+
+@pytest.mark.parametrize(
+    ("groups", "expected"),
+    [
+        ([("a",)], "v @@ q(a)"),
+        ([("a", "b")], "v @@ (q(a) || q(b))"),
+        ([("a",), ("b",)], "v @@ (q(a) && q(b))"),
+        ([("a", "b"), ("c", "d")], "v @@ ((q(a) || q(b)) && (q(c) || q(d)))"),
+        ([("a",), ("b", "c"), ("d",)], "v @@ ((q(a) && (q(b) || q(c))) && q(d))"),
+    ],
+    ids=["one", "or", "and", "or-inside-and", "three-words"],
+)
+def test_search_expression_keeps_its_grouping(groups: list[tuple[str, ...]], expected: str) -> None:
+    vector = literal_column("v")
+    stmt = search.matches(vector, search.ts_query(groups))
+    sql = str(stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+    assert re.sub(r"plainto_tsquery\('simple', '(\w+)'\)", r"q(\1)", sql) == expected
+
+
+class _CancelingSession(_Session):
+    """The database cancels every statement that reads documents."""
+
+    def execute(self, stmt: Any, params: dict[str, Any] | None = None) -> Any:
+        if not isinstance(stmt, TextClause):
+            error = SQLAlchemyError("canceling statement due to statement timeout")
+            error.orig = SimpleNamespace(sqlstate="57014")  # type: ignore[attr-defined]
+            raise error
+        return super().execute(stmt, params)
+
+
+def test_search_canceled_by_the_database_raises_timed_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = make_store(monkeypatch, _CancelingSession(None))
+    with pytest.raises(StoreQueryTimedOutError) as info:
+        store.search_documents("secretword")
+    assert "secretword" not in str(info.value)
 
 
 # --- delete guard: delete_document --------------------------------------------

@@ -21,7 +21,8 @@ from factories.scratch_db import ScratchDb, scratch_database
 from sqlalchemy import create_engine, inspect, text
 
 from config.settings import get_settings
-from plugins.relational_db import search
+from core.polish_text import query_groups
+from plugins.relational_db import postgres, search
 from plugins.relational_db.postgres import PostgreSQLStore
 
 pytestmark = pytest.mark.integration
@@ -74,10 +75,10 @@ def save(store: PostgreSQLStore, owner_sql: Callable[..., list[Any]]) -> Iterato
     """Save a document and delete every saved id after the test."""
     ids: list[str] = []
 
-    def run(**overrides: Any) -> str:
+    def run(*, tenant: str | None = TENANT, **overrides: Any) -> str:
         document = _document(**overrides)
         ids.append(document["id"])
-        return store.save_document(document, tenant_id=TENANT)
+        return store.save_document(document, tenant_id=tenant)
 
     yield run
     owner_sql(TENANT, "DELETE FROM legal_document WHERE id = ANY(:ids)", ids=ids)
@@ -239,3 +240,87 @@ def test_analyser_failure_stops_the_write(
     assert store.get_document(new_id, tenant_id=TENANT) is None
     assert store.get_document(doc_id, tenant_id=TENANT) == before
     assert lexemes(doc_id) == vector
+
+
+# --- search_documents ---------------------------------------------------------
+
+
+def _word() -> str:
+    """A word of letters that no other row holds."""
+    return "zq" + uuid.uuid4().hex.translate(str.maketrans("0123456789abcdef", "bcdfghjklmnprstw"))
+
+
+def _found(store: PostgreSQLStore, query: str, tenant: str | None = TENANT) -> list[str]:
+    hits = store.search_documents(query, limit=1000, tenant_id=tenant)
+    return [hit["id"] for hit in hits]
+
+
+def test_inflected_forms_match(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(tenant=None, content="dziecko")
+
+    assert doc_id in _found(store, "dzieci")
+
+
+def test_ambiguous_word_matches_each_base_form(store: PostgreSQLStore, save: Save) -> None:
+    ids = {save(content=word) for word in ("rok", "lato", "lata\u0107")}
+
+    assert ids <= set(_found(store, "lata"))
+
+
+def test_words_are_joined_with_and_forms_with_or(store: PostgreSQLStore, save: Save) -> None:
+    both = save(content="rok dziecko")
+    one = save(content="lato")
+
+    assert set(_found(store, "dzieci lata")) & {both, one} == {both}
+
+
+def test_unknown_words_and_numbers_match(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(content="PESEL 2024")
+
+    assert doc_id in _found(store, "pesel 2024")
+
+
+def test_rank_then_newer_then_id(store: PostgreSQLStore, save: Save) -> None:
+    word = _word()
+    prefix = f"fts-{uuid.uuid4().hex}"
+    older, newer = "2024-01-01T00:00:00+00:00", "2025-01-01T00:00:00+00:00"
+    save(id=f"{prefix}-long", content=f"{word} " + "podatek " * 200, last_updated=newer)
+    save(id=f"{prefix}-c", content=word, last_updated=older)
+    save(id=f"{prefix}-b", content=word, last_updated=newer)
+    save(id=f"{prefix}-a", content=word, last_updated=older)
+
+    assert _found(store, word) == [f"{prefix}-{end}" for end in ("b", "a", "c", "long")]
+
+
+def test_tenant_read_rules(store: PostgreSQLStore, save: Save) -> None:
+    word = _word()
+    own = save(tenant="fts-a", content=word)
+    save(tenant="fts-b", content=word)
+    shared = save(tenant=None, content=word)
+
+    assert set(_found(store, word, "fts-a")) == {own, shared}
+    assert _found(store, word, None) == [shared]
+
+
+def test_tenant_filter_applies_before_the_limit(store: PostgreSQLStore, save: Save) -> None:
+    word = _word()
+    own = save(tenant="fts-a", content=word, last_updated="2024-01-01T00:00:00+00:00")
+    save(tenant="fts-b", content=word, last_updated="2025-01-01T00:00:00+00:00")
+
+    hits = store.search_documents(word, limit=1, tenant_id="fts-a")
+
+    assert [hit["id"] for hit in hits] == [own]
+
+
+def test_search_uses_the_gin_index(store: PostgreSQLStore, postgres_url: str) -> None:
+    stmt = postgres._search_stmt(query_groups("dzieci lata"), TENANT, 10)
+    engine = create_engine(postgres_url, future=True)
+    try:
+        compiled = stmt.compile(engine)
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL enable_seqscan = off"))
+            plan = conn.exec_driver_sql(f"EXPLAIN {compiled}", compiled.params).scalars().all()
+    finally:
+        engine.dispose()
+
+    assert INDEX in "\n".join(plan)
