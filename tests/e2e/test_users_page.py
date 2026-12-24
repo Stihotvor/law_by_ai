@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from playwright.sync_api import expect
 
 from config.settings import Settings
 from core.security import tenant_context
@@ -36,6 +37,27 @@ CLIPPED_JS = """el => {
 }"""
 REASON = "email must hold one @"
 WIDE = {"width": 1280, "height": 800}
+# The rerun after a direct load comes about 0.4 s after the page is ready; 2 s leaves margin.
+STABLE_MS = 2000
+# Reads the main block width on every frame; resolves when it holds, rejects after the limit.
+STABLE_WIDTH_JS = """([stableMs, limitMs]) => new Promise((resolve, reject) => {
+  const start = performance.now();
+  let width = null;
+  let since = start;
+  const check = () => {
+    const now = performance.now();
+    const el = document.querySelector('[data-testid="stMainBlockContainer"]');
+    const current = el ? el.getBoundingClientRect().width : null;
+    if (current !== width) {
+      width = current;
+      since = now;
+    }
+    if (width !== null && now - since >= stableMs) return resolve(width);
+    if (now - start > limitMs) return reject(new Error('main block width does not settle'));
+    requestAnimationFrame(check);
+  };
+  check();
+})"""
 RESET_DONE = "Password reset. The user must log in again with the new password."
 
 
@@ -92,6 +114,7 @@ def test_users_page_label_own_row_and_create_form(
     page.set_viewport_size(WIDE)
     _check_labels(page, rows)
     page.set_viewport_size(NARROW)
+    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
     _check_labels(page, rows)
 
     own = _row(page, admin_credentials[0])
@@ -103,9 +126,9 @@ def test_users_page_label_own_row_and_create_form(
     email.fill("abc")
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text(REASON))
-    assert page.get_by_label("Email", exact=True).input_value() == "abc"
-    assert page.get_by_label("Password", exact=True).input_value() == ""
-    assert page.get_by_label("Name", exact=True).input_value() == "E2E Name"
+    expect(page.get_by_label("Email", exact=True)).to_have_value("abc")
+    expect(page.get_by_label("Password", exact=True)).to_have_value("")
+    expect(page.get_by_label("Name", exact=True)).to_have_value("E2E Name")
 
     new_email = f"e2e-new-{uuid4().hex[:8]}@example.com"
     page.get_by_label("Email", exact=True).fill(new_email)
@@ -114,21 +137,21 @@ def test_users_page_label_own_row_and_create_form(
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text("User created."))
     for label in ("Email", "Name", "Password"):
-        assert page.get_by_label(label, exact=True).input_value() == ""
+        expect(page.get_by_label(label, exact=True)).to_have_value("")
 
 
-def _main_width(page: Any) -> float:
-    box = page.locator('[data-testid="stMainBlockContainer"]').bounding_box()
-    return float(box["width"])
+def _stable_main_width(page: Any) -> float:
+    """Return the width once it holds for STABLE_MS: a rerun after the load can still change it."""
+    return float(page.evaluate(STABLE_WIDTH_JS, [STABLE_MS, WAIT_MS]))
 
 
 def test_sidebar_navigation_resets_layout(page: Any, admin_credentials: Creds) -> None:
     page.set_viewport_size(WIDE)
     _open_users(page, admin_credentials)
-    assert _main_width(page) > 900
+    assert _stable_main_width(page) > 900
     page.get_by_role("link", name="Home", exact=True).click()
     wait_idle(page, page.get_by_role("heading", name="Law by AI"))
-    assert _main_width(page) < 800
+    assert _stable_main_width(page) < 800
 
 
 def test_users_page_activate_and_role_change(
@@ -189,6 +212,7 @@ def test_reset_password_flow(
     button.wait_for(state="visible")
     assert not _clipped(button)
     page.set_viewport_size(NARROW)
+    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
     assert not _clipped(button)
     page.set_viewport_size(WIDE)
 
@@ -198,11 +222,12 @@ def test_reset_password_flow(
     page.get_by_label("New password", exact=True).fill(new_password)
     page.get_by_role("button", name="Confirm", exact=True).click()
     wait_idle(page, page.get_by_text(RESET_DONE))
-    assert page.get_by_label("New password", exact=True).count() == 0
+    # The field leaves the page shortly after the success text shows.
+    page.get_by_label("New password", exact=True).wait_for(state="detached", timeout=WAIT_MS)
 
     _row(page, other).get_by_role("button", name="Reset password", exact=True).click()
     wait_idle(page, page.get_by_label("New password", exact=True))
-    assert page.get_by_label("New password", exact=True).input_value() == ""
+    expect(page.get_by_label("New password", exact=True)).to_have_value("")
 
     assert _try_login(browser, browser_context_args, other, new_password, fail_on_unexpected_404)
     assert not _try_login(
