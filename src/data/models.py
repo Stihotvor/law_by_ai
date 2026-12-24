@@ -48,7 +48,17 @@ class DocumentStatus(StrEnum):
     APPROVED = "approved"
 
 
+class LegalArea(StrEnum):
+    """Area of law of a document (charter areas). An admin sets it at approve."""
+
+    FAMILY = "family"
+    CHILD_CARE = "child_care"
+    TAXES = "taxes"
+    ANTI_DISCRIMINATION = "anti_discrimination"
+
+
 _STATUS_SQL_VALUES = ", ".join(f"'{s.value}'" for s in DocumentStatus)
+_AREA_SQL_VALUES = ", ".join(f"'{a.value}'" for a in LegalArea)
 
 
 class Base(DeclarativeBase):
@@ -68,6 +78,7 @@ class LegalDocument(Base):
             f"status IN ({_STATUS_SQL_VALUES})",
             name=conv("ck_legal_document_status"),
         ),
+        CheckConstraint(f"area IN ({_AREA_SQL_VALUES})", name=conv("ck_legal_document_area")),
         Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
         # Two shared rows (NULL tenant) with one URL are duplicates too.
         Index(
@@ -78,6 +89,14 @@ class LegalDocument(Base):
             postgresql_nulls_not_distinct=True,
             postgresql_where=text("source_url_norm <> ''"),
         ),
+        Index(
+            "ix_legal_document_tenant_status_updated",
+            "tenant_id",
+            "status",
+            text("last_updated DESC"),
+            text("id DESC"),
+        ),
+        Index("ix_legal_document_tenant_source", "tenant_id", "source"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -95,6 +114,10 @@ class LegalDocument(Base):
         default=DocumentStatus.NEEDS_REVIEW.value,
         server_default=DocumentStatus.NEEDS_REVIEW.value,
     )
+    # Facets. All are optional; the source gives doc_type in its own words ("Ustawa").
+    doc_type: Mapped[str | None] = mapped_column(String(128))
+    jurisdiction: Mapped[str | None] = mapped_column(String(16))
+    area: Mapped[str | None] = mapped_column(String(32))
     # Base forms of title and content, written by the store; reads do not load it.
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
 
@@ -125,6 +148,9 @@ class LegalDocumentDuplicate(Base):
     is_processed: Mapped[bool]
     tenant_id: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(32))
+    doc_type: Mapped[str | None] = mapped_column(String(128))
+    jurisdiction: Mapped[str | None] = mapped_column(String(16))
+    area: Mapped[str | None] = mapped_column(String(32))
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
     kept_document_id: Mapped[str] = mapped_column(String(64))
     archived_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))

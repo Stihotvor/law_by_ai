@@ -32,7 +32,7 @@ FETCHED_AT = datetime(2026, 1, 2, tzinfo=UTC)
 
 def _fetched(tenant_id: str | None = None) -> FetchedDocument:
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
-    meta = DocumentMeta(ref=ref, title="Act 1", extra={"k": "v"})
+    meta = DocumentMeta(ref=ref, title="Act 1", doc_type="Ustawa", extra={"k": "v"})
     return FetchedDocument(
         meta=meta,
         content=b"raw",
@@ -114,6 +114,7 @@ def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:
         "last_updated": FETCHED_AT,
         "metadata": {"k": "v"},
         "is_processed": False,
+        "doc_type": "Ustawa",
     }
 
 

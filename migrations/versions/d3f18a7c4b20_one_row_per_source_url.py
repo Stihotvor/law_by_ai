@@ -23,7 +23,7 @@ Offline mode (``--sql``) cannot fill the column or find duplicates, so its scrip
 works on an empty table only and stops at ``SET NOT NULL`` on any other.
 
 Revision ID: d3f18a7c4b20
-Revises: d1c7a5e09b34
+Revises: a2c5e81f7d36
 Create Date: 2026-12-24 18:00:00.000000
 """
 
@@ -36,7 +36,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
 
 # revision identifiers, used by Alembic.
 revision: str = "d3f18a7c4b20"
-down_revision: str | Sequence[str] | None = "d1c7a5e09b34"
+down_revision: str | Sequence[str] | None = "a2c5e81f7d36"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -52,7 +52,7 @@ BATCH = 1000
 # Frozen: the columns of legal_document at the previous revision.
 COPIED = (
     "id, title, content, source, source_url, last_updated, metadata, is_processed, "
-    "tenant_id, status, search_vector"
+    "tenant_id, status, doc_type, jurisdiction, area, search_vector"
 )
 SELECT_BATCH_SQL = (
     f"SELECT id, source_url FROM public.{TABLE} WHERE {COLUMN} IS NULL ORDER BY id LIMIT {BATCH}"  # noqa: S608
@@ -116,6 +116,9 @@ def _create_archive() -> None:
         sa.Column("is_processed", sa.Boolean(), nullable=False),
         sa.Column("tenant_id", sa.String(64), nullable=True),
         sa.Column("status", sa.String(32), nullable=False),
+        sa.Column("doc_type", sa.String(128), nullable=True),
+        sa.Column("jurisdiction", sa.String(16), nullable=True),
+        sa.Column("area", sa.String(32), nullable=True),
         sa.Column("search_vector", TSVECTOR, nullable=True),
         sa.Column("kept_document_id", sa.String(64), nullable=False),
         sa.Column("archived_at", TIMESTAMP(timezone=True), nullable=False),
