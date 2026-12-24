@@ -80,7 +80,8 @@ st.session_state[HOME_PAGE_KEY] = _pages[0]
 if _user is None:
     remember_target(_page)
     login_gate(_cookie, _settings.auth_cookie_name)
-enter_session(_user, _cookie)
+# The switch ends the run, so it comes before the pending cookie write of enter_session.
 follow_target(_pages, _page)
+enter_session(_user, _cookie)
 render_health_status()
 _page.run()

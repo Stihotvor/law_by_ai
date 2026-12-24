@@ -8,14 +8,12 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
 
-from config.settings import Settings
 from core.security import tenant_context
 
-from .helpers import WAIT_MS, login, wait_idle
+from .helpers import WAIT_MS, login, submit_login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
-COOKIE = Settings().auth_cookie_name
 
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
@@ -63,7 +61,6 @@ RESET_DONE = "Password reset. The user must log in again with the new password."
 
 def _open_users(page: Any, creds: Creds) -> None:
     login(page, *creds)
-    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/users")
     wait_idle(page, page.get_by_role("heading", name="Users", exact=True))
 
@@ -222,9 +219,7 @@ def _try_login(
         page = context.new_page()
         track_404(page)
         page.goto("/")
-        page.get_by_label("Email", exact=True).fill(email)
-        page.get_by_label("Password", exact=True).fill(password)
-        page.get_by_role("button", name="Log in", exact=True).click()
+        submit_login(page, email, password)
         home = page.get_by_role("heading", name="Law by AI")
         failed = page.get_by_text("Invalid email or password.")
         home.or_(failed).first.wait_for(state="visible", timeout=WAIT_MS)

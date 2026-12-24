@@ -14,7 +14,6 @@ import redis
 import streamlit as st
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
-from streamlit_authenticator.models import CookieModel
 
 from config.settings import get_settings
 from core.security.login_throttle import LoginThrottle, normalise_email
@@ -23,6 +22,7 @@ from core.security.principal import RequestPrincipal, reset_principal, set_princ
 from core.security.rbac import check_privilege_escalation, is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
+from ui.components.auth_cookie import CookieModel
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -323,7 +323,11 @@ def remember_target(page: Any) -> None:
 
 
 def follow_target(pages: list[Any], current: Any) -> None:
-    """Pop the stored target and switch to it when it names another page of the list."""
+    """Pop the stored target and switch to it when it names another page of the list.
+
+    Call it before ``enter_session``: the switch ends the run, and a cookie component
+    of that run would never reach the browser.
+    """
     target = st.session_state.pop(RETURN_PAGE_KEY, None)
     if target is None:
         return

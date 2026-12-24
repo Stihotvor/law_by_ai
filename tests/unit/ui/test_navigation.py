@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import streamlit as st
 from auth_page_driver import login_form_shown, submit_login
-from factories.auth import LoginEnv
+from factories.auth import FakeCookie, LoginEnv
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
@@ -191,6 +191,26 @@ def test_logout_then_another_role_gets_home(spy: Spy) -> None:
     assert not at.exception
     assert _titles(at) == [HOME]
     assert at.warning == []
+
+
+def test_login_redirect_comes_before_the_cookie_write(spy: Spy) -> None:
+    """A switch ends the run, so a cookie component of that run never reaches the browser."""
+    at = submit_login(_open("users").run(), "admin@x.com")
+    at.button(key="logout_button").click()
+    at.run()
+    FakeCookie.calls.clear()
+    at_switch: list[list[str]] = []
+    real_switch = st.switch_page
+
+    def switch_page(page: Any) -> None:
+        at_switch.append(list(FakeCookie.calls))
+        real_switch(page)
+
+    with patch("streamlit.switch_page", switch_page):
+        at = submit_login(at, "admin@x.com")
+    assert _titles(at) == [HOME]
+    assert at_switch == [[]]
+    assert FakeCookie.calls == ["set"]
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 from playwright.sync_api import expect
 
-from config.settings import Settings
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
 from .helpers import WAIT_MS, login, wait_idle
@@ -16,7 +15,6 @@ pytestmark = pytest.mark.e2e
 
 # Same text as T1 SEED_QUESTIONS["pesel"]: a clear match that never needs the model.
 SEED_QUESTION = "How do I get a PESEL as a non-EU citizen?"
-COOKIE = Settings().auth_cookie_name
 UNAVAILABLE = "The assistant is not available. Try again later."
 
 
@@ -25,8 +23,6 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
 ) -> None:
     email, password = make_user("user")
     login(page, email, password)
-    # The cookie is written by the page script: a full navigation needs it set first.
-    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/ask")
     wait_idle(page, page.get_by_role("heading", name="Ask"))
     # The notice is on the page before the first question (a new user has no history).

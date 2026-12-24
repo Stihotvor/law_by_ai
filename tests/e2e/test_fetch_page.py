@@ -6,7 +6,7 @@ import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
-from .helpers import WAIT_MS, login, wait_idle
+from .helpers import WAIT_MS, login, open_select, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -47,7 +47,7 @@ def test_fetch_page_polls_then_stops_without_worker(
     page.goto("/fetch")
     wait_idle(page, page.get_by_role("heading", name="Fetch a document"))
 
-    page.get_by_label("Source", exact=True).click()
+    open_select(page, "Source")
     page.get_by_role("option", name="sejm_eli", exact=True).click()
     page.get_by_label("Document id or URL (for example DU/2024/1)").fill("DU/2020/1")
     page.get_by_role("button", name="Fetch", exact=True).click()
