@@ -1,7 +1,7 @@
 # Agents
 
 Business logic of the platform. Each agent is a Python class that consumes the
-direct integrations (`PostgreSQLStore` today; later Qdrant, Neo4j, LLM /
+direct integrations (`PostgreSQLStore` today; later Qdrant, Memgraph, LLM /
 embedding clients), invoked asynchronously via Celery tasks or synchronously
 from the UI. Human-in-the-loop: users trigger or approve each step.
 

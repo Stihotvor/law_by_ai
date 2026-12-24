@@ -25,7 +25,7 @@ store, accessed via `PostgreSQLStore` and managed with **Alembic migrations**.
 |---|---|---|
 | **PostgreSQL** | Document storage, users/tenants, full-text search | Direct (`PostgreSQLStore`) + Alembic migrations |
 | **Qdrant** | Semantic search via embeddings | Direct client (`QdrantStore`) |
-| **Neo4j AuraDB** | Law article cross-reference graph | Direct client (planned) |
+| **Memgraph** | Law article cross-reference graph | Direct client (planned) |
 | **LLM/SLM** | Q&A, analysis | OpenAI-compatible endpoints, per-agent models |
 | **Reranking** | Hybrid search precision | Local model (planned) |
 
@@ -40,7 +40,7 @@ Early implementation phase. The work is organized into **7 milestones**:
 |---|---|---|
 | **1 — Minimal Example** | End-to-end fetch → process → display |
 | **2 — Foundation** | Data store, models, config, migrations |
-| **3 — Core Integrations** | PostgreSQL store, Qdrant, Neo4j |
+| **3 — Core Integrations** | PostgreSQL store, Qdrant, Memgraph |
 | **4 — ETL & Embedding** | Web/Git ETL, embedding provider |
 | **5 — Agents** | All 6 agents (Fetcher, Processor, Researcher, etc.) |
 | **6 — Tasks & UI** | Celery tasks + full Streamlit UI |

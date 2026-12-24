@@ -225,17 +225,17 @@ classDiagram
     DocumentFetcherAgent --> PostgreSQLStore
     DocumentProcessorAgent --> PostgreSQLStore
     DocumentProcessorAgent --> Qdrant
-    DocumentProcessorAgent --> Neo4j
+    DocumentProcessorAgent --> Memgraph
     DocumentProcessorAgent --> Embeddings
     LegalResearchAgent --> Qdrant
-    LegalResearchAgent --> Neo4j
+    LegalResearchAgent --> Memgraph
     LegalResearchAgent --> Embeddings
     ChangeTrackerAgent --> PostgreSQLStore
-    ChangeTrackerAgent --> Neo4j
-    KnowledgeGraphAgent --> Neo4j
+    ChangeTrackerAgent --> Memgraph
+    KnowledgeGraphAgent --> Memgraph
     KnowledgeGraphAgent --> PostgreSQLStore
     AnalysisAgent --> Qdrant
-    AnalysisAgent --> Neo4j
+    AnalysisAgent --> Memgraph
     AnalysisAgent --> Embeddings
     BureaucracyAssistantAgent --> PostgreSQLStore
     BureaucracyAssistantAgent --> Qdrant
@@ -284,13 +284,17 @@ classDiagram
 - **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014).
   Compose service `qdrant` on the backend network.
 
-### 6. Neo4j AuraDB (cloud-managed)
+### 6. Memgraph (planned, not built)
 
 - **Role**: Graph store for cross-reference tracking.
 - **Data**: Law articles and their relationships (amends, refers-to, depends-on,
-  cited-by).
-- **Hosting**: Neo4j **AuraDB Free** tier. (ADR-0002)
-- **Integration**: direct client (ADR-0014).
+  cited-by). It is derived data: PostgreSQL stays the source of truth, and the
+  graph can be rebuilt from it.
+- **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
+  a set memory limit. (ADR-0019)
+- **Multi-tenant**: isolation is enforced in the application.
+- **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
+  ADR-0019).
 
 ### 7. Embedding, Reranking & LLM
 
@@ -377,10 +381,10 @@ Source (PDF / DOCX / HTML / Web / Git)
      │       │
      ▼       ▼
   Embedding   Graph
-  (direct)   (Neo4j)
+  (direct)   (Memgraph)
      │           │
      ▼           ▼
-   Qdrant     Neo4j      PostgreSQL
+   Qdrant    Memgraph    PostgreSQL
   (vectors)  (graph)    (chunks)
 ```
 
@@ -388,7 +392,7 @@ Source (PDF / DOCX / HTML / Web / Git)
 2. **DocumentFetcherAgent** runs OCR if needed, wraps the result in a
    `LegalDocument` model, and persists it via `PostgreSQLStore`.
 3. **DocumentProcessorAgent** chunks the text, generates embeddings via the
-   embedding provider, stores vectors in Qdrant, and builds graph edges in Neo4j.
+   embedding provider, stores vectors in Qdrant, and builds graph edges in Memgraph.
 
 ### Search & Q&A
 
@@ -414,7 +418,7 @@ PostgreSQL  Qdrant
        │
        ▼
 ┌──────────────────┐
-│ Graph-Guided     │  Neo4j AuraDB traversal
+│ Graph-Guided     │  Memgraph traversal
 │ Multi-Hop        │
 └──────┬───────────┘
        │
@@ -516,7 +520,8 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
 - **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
 - **Qdrant**: one shared collection; every point has a `tenant` payload key.
   A read matches own and shared points, and the point id includes the tenant.
-- **Neo4j**: subgraph per tenant (label-based).
+- **Memgraph** (planned): subgraph per tenant (label-based), enforced in the
+  application (ADR-0019).
 - Tenant context is threaded through agents and the data store via the
   `tenant_id` field and enforced by middleware.
 - **Leak tests** (ADR-0003): automated tests assert no cross-tenant read/write.
@@ -553,7 +558,7 @@ Tenant
   │     │     ├── text
   │     │     ├── embedding (→ Qdrant)
   │     │     └── position (page, offset)
-  │     └── GraphNode (→ Neo4j)
+  │     └── GraphNode (→ Memgraph)
   │            ├── article_id
   │            └── relationships: amends, refers-to, depends-on, cited-by
   ├── Answer                           [per-tenant, per-user, purged after retention]
@@ -574,7 +579,7 @@ Tenant
 | **Task queue**   | Celery + Redis                                                   |
 | **Relational DB**| PostgreSQL — direct integration + Alembic migrations (ADR-0014)  |
 | **Vector store** | Qdrant                                                           |
-| **Graph store**  | Neo4j **AuraDB Free** (cloud) (ADR-0002)                         |
+| **Graph store**  | Memgraph Community, self-hosted (planned, ADR-0019)              |
 | **Embeddings**   | Dedicated embedding provider (eval-selected, ADR-0009)           |
 | **Reranking**    | Local model (ADR-0014)                                           |
 | **LLM/SLM**      | OpenAI-compatible endpoints; per-agent models (ADR-0014)         |
@@ -622,7 +627,7 @@ Records. See the [ADR index](adr/index.md) for full records.
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-0001](adr/0001-plugin-architecture.md) | Protocol-based plugins with YAML registration | Superseded by ADR-0014 |
-| [ADR-0002](adr/0002-graph-database.md) | Neo4j AuraDB Free as the graph database | Proposed |
+| [ADR-0002](adr/0002-graph-database.md) | Neo4j AuraDB Free as the graph database | Superseded by ADR-0019 |
 | [ADR-0003](adr/0003-multi-tenancy.md) | Shared document storage, per-tenant state | Accepted |
 | [ADR-0004](adr/0004-auth-rbac.md) | JWT auth + RBAC (admin/user) — JWT superseded by ADR-0013, RBAC retained | Superseded | 2026-07-31 |
 | [ADR-0005](adr/0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Proposed |
@@ -635,6 +640,7 @@ Records. See the [ADR index](adr/index.md) for full records.
 | [ADR-0012](adr/0012-license-contribution-model.md) | MIT license + contribution model (DCO, invite-only) | Proposed |
 | [ADR-0013](adr/0013-streamlit-authenticator.md) | streamlit-authenticator for the core app (JWT replaced) | Accepted |
 | [ADR-0014](adr/0014-hardcoded-postgresql.md) | Hardcoded PostgreSQL; plugin system deprecated | Accepted |
+| [ADR-0019](adr/0019-memgraph-graph-database.md) | Self-hosted Memgraph Community as the graph database | Accepted |
 
 ---
 

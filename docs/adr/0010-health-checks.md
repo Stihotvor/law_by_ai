@@ -7,8 +7,9 @@ status: proposed
 ## Context
 
 Docker-Compose runs many services (PostgreSQL, Qdrant, Redis, Celery workers,
-Streamlit, Alloy). Neo4j runs as cloud-managed AuraDB Free, outside Compose. For SLA tracking and fast failure
-detection, each service must expose liveness/health.
+Streamlit, Alloy). Memgraph (planned, not built) also runs as a Compose service
+(ADR-0019). For SLA tracking and fast failure detection, each service must
+expose liveness/health.
 
 ## Decision
 
