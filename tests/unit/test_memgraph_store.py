@@ -1,0 +1,250 @@
+"""Unit tests for MemgraphStore: validation, configuration, tenant rule, error mapping."""
+
+from __future__ import annotations
+
+import asyncio
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from neo4j.exceptions import ClientError, ServiceUnavailable
+
+from core.security import PrincipalRequiredError, tenant_context
+from storage import memgraph
+from storage.memgraph import (
+    SHARED_VALUE,
+    Dependency,
+    GraphStoreError,
+    MemgraphStore,
+    NodeNotFoundError,
+)
+
+PASSWORD = "s3cret-graph-password"  # noqa: S105
+
+
+def make_settings(**overrides: Any) -> Any:
+    values = {
+        "memgraph_url": "bolt://localhost:7687",
+        "memgraph_user": "lawbyai",
+        "memgraph_password": PASSWORD,
+        "memgraph_timeout": 5.0,
+        "memgraph_allow_plaintext": False,
+    }
+    return SimpleNamespace(**(values | overrides))
+
+
+class FakeResult:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+    async def consume(self) -> None:
+        return None
+
+    async def single(self) -> dict[str, Any] | None:
+        return self.rows[0] if self.rows else None
+
+    async def data(self) -> list[dict[str, Any]]:
+        return self.rows
+
+
+class FakeDriver:
+    """Stands at the driver edge: records queries, answers from ``rows`` or raises."""
+
+    def __init__(self) -> None:
+        self.queries: list[tuple[str, dict[str, Any]]] = []
+        self.rows: list[dict[str, Any]] = []
+        self.errors: list[BaseException] = []
+        self.closed = False
+
+    def session(self) -> FakeDriver:
+        return self
+
+    async def __aenter__(self) -> FakeDriver:
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        return None
+
+    async def run(self, query: str, params: dict[str, Any] | None = None) -> FakeResult:
+        self.queries.append((query, params or {}))
+        if self.errors:
+            raise self.errors.pop(0)
+        return FakeResult(self.rows)
+
+    async def execute_write(self, work: Any) -> Any:
+        return await work(self)
+
+    execute_read = execute_write
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+@pytest.fixture
+def driver(monkeypatch: pytest.MonkeyPatch) -> FakeDriver:
+    fake = FakeDriver()
+    monkeypatch.setattr(memgraph.AsyncGraphDatabase, "driver", lambda *a, **k: fake)
+    return fake
+
+
+@pytest.fixture
+def store(driver: FakeDriver) -> Iterator[MemgraphStore]:
+    with MemgraphStore(make_settings()) as s:
+        yield s
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"memgraph_url": "neo4j://localhost:7687"},
+        {"memgraph_url": "bolt+ssc://localhost:7687"},
+        {"memgraph_url": "bolt://user:pw@localhost:7687"},
+        {"memgraph_url": "bolt://"},
+        {"memgraph_url": "bolt://memgraph:7687"},
+        {"memgraph_user": ""},
+        {"memgraph_password": ""},
+        {"memgraph_timeout": float("inf")},
+    ],
+)
+def test_bad_configuration_is_refused(driver: FakeDriver, overrides: dict[str, Any]) -> None:
+    with pytest.raises(GraphStoreError) as info:
+        MemgraphStore(make_settings(**overrides))
+    assert info.value.operation == "configure"
+    assert PASSWORD not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"memgraph_url": "bolt+s://graph.example:7687"},
+        {"memgraph_url": "bolt://memgraph:7687", "memgraph_allow_plaintext": True},
+        {"memgraph_url": "bolt://memgraph:7687", "memgraph_user": "", "memgraph_password": ""},
+    ],
+)
+def test_allowed_configuration(driver: FakeDriver, overrides: dict[str, Any]) -> None:
+    MemgraphStore(make_settings(**overrides)).close()
+    assert driver.closed
+
+
+@pytest.mark.parametrize(
+    ("call", "error"),
+    [
+        (lambda s: s.upsert_node("", "law", document_id="d", tenant_id="A"), ValueError),
+        (lambda s: s.upsert_node("k" * 513, "law", document_id="d", tenant_id="A"), ValueError),
+        (lambda s: s.upsert_node("k", "case", document_id="d", tenant_id="A"), ValueError),
+        (lambda s: s.upsert_node("k", "law", document_id="d" * 65, tenant_id="A"), ValueError),
+        (lambda s: s.upsert_node("k", "law", document_id="d", tenant_id="*shared*"), ValueError),
+        (lambda s: s.upsert_node("k", "law", document_id="d"), PrincipalRequiredError),
+        (
+            lambda s: s.upsert_edge("a", "CITES]->() DELETE", "b", document_id="d", tenant_id="A"),
+            ValueError,
+        ),
+        (lambda s: s.dependencies("k", "CITES", depth=0), ValueError),
+        (lambda s: s.dependencies("k", "CITES", depth=6), ValueError),
+        (lambda s: s.dependencies("k", "CITES", depth=True), ValueError),
+        (lambda s: s.dependencies("k", "CITES", limit=501), ValueError),
+        (lambda s: s.dependencies("k", "CITES", tenant_id="*shared*"), ValueError),
+    ],
+)
+def test_bad_input_makes_no_query(
+    driver: FakeDriver, store: MemgraphStore, call: Any, error: type[Exception]
+) -> None:
+    with pytest.raises(error):
+        call(store)
+    assert driver.queries == []
+
+
+def test_read_tenant_rule(driver: FakeDriver, store: MemgraphStore) -> None:
+    store.dependencies("k", "CITES")
+    store.dependencies("k", "CITES", tenant_id="A")
+    with tenant_context("B"):
+        store.dependencies("k", "CITES")
+    visible = [params["visible"] for _, params in driver.queries]
+    assert visible == [[SHARED_VALUE], ["A", SHARED_VALUE], ["B", SHARED_VALUE]]
+
+
+def test_own_copy_wins(driver: FakeDriver, store: MemgraphStore) -> None:
+    copies = [[SHARED_VALUE, "law", "shared-doc"], ["A", "article", "own-doc"]]
+    driver.rows = [{"key": "k2", "depth": 1, "copies": copies}]
+    assert store.dependencies("k1", "CITES", tenant_id="A") == [
+        Dependency("k2", "article", "own-doc", 1)
+    ]
+
+
+def test_missing_endpoint_raises(driver: FakeDriver, store: MemgraphStore) -> None:
+    driver.rows = [{"written": 0}]
+    with pytest.raises(NodeNotFoundError):
+        store.upsert_edge("a", "CITES", "b", document_id="d", tenant_id="A")
+
+
+def test_lost_race_is_retried(driver: FakeDriver, store: MemgraphStore) -> None:
+    class LostRace(ClientError):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "message":
+                return "Unable to commit due to unique constraint violation"
+            return super().__getattribute__(name)
+
+    driver.errors = [LostRace()]
+    store.upsert_node("k", "law", document_id="d", tenant_id="A")
+    assert len(driver.queries) == 2
+
+
+@pytest.mark.parametrize("error", [ServiceUnavailable(PASSWORD), OSError(PASSWORD)])
+def test_errors_hold_no_server_text(
+    driver: FakeDriver, store: MemgraphStore, error: Exception
+) -> None:
+    driver.errors = [error]
+    with pytest.raises(GraphStoreError) as info:
+        store.ping()
+    assert str(info.value) == f"memgraph ping failed: {type(error).__name__}"
+    assert info.value.__cause__ is None
+
+
+@pytest.fixture
+def silent_server() -> Iterator[int]:
+    """A server that accepts connections and never answers."""
+    server = socket.create_server(("127.0.0.1", 0))
+    accepted: list[socket.socket] = []
+
+    def accept() -> None:
+        try:
+            while True:
+                accepted.append(server.accept()[0])
+        except OSError:
+            return
+
+    threading.Thread(target=accept, daemon=True).start()
+    yield server.getsockname()[1]
+    server.close()
+    for connection in accepted:
+        connection.close()
+
+
+def test_silent_server_hits_the_deadline(silent_server: int) -> None:
+    settings = make_settings(memgraph_url=f"bolt://127.0.0.1:{silent_server}")
+    start = time.monotonic()
+    with MemgraphStore(settings, timeout=0.5) as store, pytest.raises(GraphStoreError):
+        store.ping()
+    assert time.monotonic() - start < 3
+
+
+def test_busy_store_times_out(driver: FakeDriver) -> None:
+    store = MemgraphStore(make_settings(), timeout=0.05)
+    assert store._lock.acquire()
+    with pytest.raises(GraphStoreError, match="TimeoutError"):
+        store.ping()
+    store._lock.release()
+    store.close()
+    store.close()
+
+
+def test_not_usable_inside_an_event_loop(store: MemgraphStore) -> None:
+    async def call() -> None:
+        store.ping()
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(call())

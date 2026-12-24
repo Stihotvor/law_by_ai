@@ -53,6 +53,11 @@ Variable                          Purpose                             Default
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
 ``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``1024``
 ``QDRANT_TIMEOUT``                Qdrant request timeout (s, > 0)     ``10``
+``MEMGRAPH_URL``                  Memgraph Bolt URL                   ``bolt://localhost:7687``
+``MEMGRAPH_USER``                 Memgraph user                       *(empty)*
+``MEMGRAPH_PASSWORD``             Memgraph password                   *(empty)*
+``MEMGRAPH_TIMEOUT``              seconds per Memgraph call (> 0)     ``10``
+``MEMGRAPH_ALLOW_PLAINTEXT``      send the password over plain bolt   ``false``
 ``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
@@ -538,6 +543,33 @@ class Settings:
     def qdrant_timeout(self) -> float:
         """Qdrant request timeout in seconds (``QDRANT_TIMEOUT``, above 0)."""
         return _positive("QDRANT_TIMEOUT", "10", float)
+
+    # --- Memgraph ----------------------------------------------------------
+    @property
+    def memgraph_url(self) -> str:
+        """Memgraph Bolt URL (plain string, the store checks it)."""
+        return os.getenv("MEMGRAPH_URL") or "bolt://localhost:7687"
+
+    @property
+    def memgraph_user(self) -> str:
+        """Memgraph user (empty when unset)."""
+        return os.getenv("MEMGRAPH_USER") or ""
+
+    @property
+    def memgraph_password(self) -> str:
+        """Memgraph password (secret, env only, empty when unset)."""
+        return os.getenv("MEMGRAPH_PASSWORD") or ""
+
+    @property
+    def memgraph_timeout(self) -> float:
+        """Deadline of one Memgraph call in seconds (``MEMGRAPH_TIMEOUT``, above 0)."""
+        return _positive("MEMGRAPH_TIMEOUT", "10", float)
+
+    @property
+    def memgraph_allow_plaintext(self) -> bool:
+        """Whether the password may cross plain bolt (private network only)."""
+        value = os.getenv("MEMGRAPH_ALLOW_PLAINTEXT", "false")
+        return value.strip().lower() in {"1", "true", "yes", "on"}
 
     @property
     def min_confidence(self) -> float:
