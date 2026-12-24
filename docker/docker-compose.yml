@@ -151,7 +151,7 @@ services:
 
   qdrant:
     <<: *hardening
-    image: qdrant/qdrant:v1.16.3-unprivileged@sha256:9dfabc51ededc48158899a288a19a04de1ab54a11d8c512e1c40eebbd5e2bc92
+    image: qdrant/qdrant:v1.21.0-unprivileged@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da
     user: "1000:1000"
     environment:
       QDRANT__TELEMETRY_DISABLED: "true"
