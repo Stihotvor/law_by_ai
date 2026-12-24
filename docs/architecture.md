@@ -561,6 +561,13 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   `ANSWER_RETENTION_DAYS` after the last tick. A daily Celery beat task calls the
   SECURITY DEFINER function `purge_expired_progress`.
 
+## Erasure of stored user data
+
+- A user erases their own answers and ticks on the Ask page. A tenant admin erases
+  them for any user of the tenant on the Users page. The account stays.
+- One transaction deletes the rows and appends an `erase_user_data` row without
+  content to `admin_action_audit`.
+
 ---
 
 ## Data Model (Conceptual)

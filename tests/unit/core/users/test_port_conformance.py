@@ -61,6 +61,8 @@ def test_port_declares_expected_methods() -> None:
     assert port_methods() == [
         "activate_user",
         "deactivate_user",
+        "erase_own_data",
+        "erase_user_data",
         "find_active_admin",
         "insert_user",
         "list_users",
@@ -96,6 +98,12 @@ class _RenamedParamStore:
         return False
 
     def reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -> bool:
+        return False
+
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        return False
+
+    def erase_own_data(self, *, email: str) -> bool:
         return False
 
 

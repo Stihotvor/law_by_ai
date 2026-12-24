@@ -285,6 +285,16 @@ take a short lock on `users`, `tenants` and `procedure`. `lock_timeout` is 5 s.
 Downgrade guard. The downgrade stops, and changes nothing, while the table holds
 rows. Use the same method as for the answer tables.
 
+## Audit action for erased user data
+
+Revision `c7e2b95a4d18` lets `admin_action_audit.action` also hold `erase_user_data`.
+It replaces the CHECK, which takes a short ACCESS EXCLUSIVE lock on the table.
+`lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while an audit row uses the
+new name. These rows are the proof of an erasure, so export them first, with the method
+for the admin audit table above.
+
 ## Search vector of documents
 
 Revision `f3b8c1d52a47` adds `legal_document.search_vector` and its GIN index,

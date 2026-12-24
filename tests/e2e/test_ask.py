@@ -17,6 +17,7 @@ pytestmark = pytest.mark.e2e
 # Same text as T1 SEED_QUESTIONS["pesel"]: a clear match that never needs the model.
 SEED_QUESTION = "How do I get a PESEL as a non-EU citizen?"
 COOKIE = Settings().auth_cookie_name
+ERASED = "Your stored questions, answers and ticked steps are erased."
 UNAVAILABLE = "The assistant is not available. Try again later."
 
 
@@ -108,3 +109,26 @@ def test_ticked_step_is_there_after_a_new_login(
         expect(_state(other, 1)).not_to_be_checked()
     finally:
         context.close()
+
+
+def test_user_erases_own_data(page: Any, make_user: Callable[[str], tuple[str, str]]) -> None:
+    email, password = make_user("user")
+    login(page, email, password)
+    _open_ask(page)
+    page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
+    page.get_by_role("button", name="Ask", exact=True).click()
+    expect(_state(page, 1)).not_to_be_checked(timeout=WAIT_MS)
+    _box(page, 1).locator("label").click()
+    expect(page.get_by_text("Ticked on")).to_have_count(1, timeout=WAIT_MS)
+
+    page.get_by_role("button", name="Erase my data", exact=True).click()
+    page.get_by_role("button", name="Confirm", exact=True).click()
+    expect(page.get_by_text(ERASED, exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_test_id("stCheckbox")).to_have_count(0)
+
+    # Also from the database: a new page load has no session state.
+    page.goto("/ask")
+    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_role("heading", name="Saved checklists")).to_have_count(0)

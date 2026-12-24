@@ -336,6 +336,12 @@ class _DeactivatesActorBeforeWrite:
     def reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -> bool:
         return self._store.reset_password(user_id, password_hash, actor_id=actor_id)
 
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        return self._store.erase_user_data(user_id, actor_id=actor_id)
+
+    def erase_own_data(self, *, email: str) -> bool:
+        return self._store.erase_own_data(email=email)
+
 
 def test_actor_deactivated_between_check_and_write_is_refused(
     store: PostgreSQLStore, owner_sql: OwnerSql
