@@ -163,7 +163,7 @@ Detailed targets live in ADR-0011.
 
 ## 🚀 Delivery & Timeline
 
-**55.** *Minimum Viable Product* – Data collection, processing, annotation, push to PostgreSQL (schema via Alembic migrations), vector store (Qdrant), graph store (Neo4j AuraDB), **citations with confidence**, **filters**, **document diffs**, **bureaucracy assistant**, and answering complex questions / internal data research — all on the **4–6 GB RAM + SLM** budget.
+**55.** *Minimum Viable Product* – Data collection, processing, push to PostgreSQL (schema via Alembic migrations), vector store (Qdrant), graph store (Neo4j AuraDB), **citations with confidence**, **filters**, **document diffs**, **bureaucracy assistant**, and answering complex questions / internal data research — all on the **4–6 GB RAM + SLM** budget.
 
 **56.** *Target timeline* – **MVP**: planning date **2027-02-28**. If work overruns, the date moves and the scope stays. **v1**: the date is set after the MVP.
 
