@@ -12,6 +12,7 @@ import json
 import sys
 import uuid
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -22,6 +23,7 @@ import agents.fetch.sources.sejm_eli  # noqa: F401  (registers the source and ma
 from agents.fetch.strategies.rest_api import RestApiStrategy
 from config.settings import get_settings
 from plugins.relational_db.postgres import PostgreSQLStore
+from storage.git_versions import GitVersionRepository
 from tasks import fetch
 from tasks.celery_app import FETCH_DOCUMENT, app
 
@@ -135,9 +137,11 @@ def clean_db(postgres_url: str) -> Iterator[None]:
 
 
 @pytest.fixture
-def store(clean_db: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[PostgreSQLStore]:
-    """Real store that the task gets from ``_make_store``."""
-    s = PostgreSQLStore()
+def store(
+    clean_db: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[PostgreSQLStore]:
+    """Real store that the task gets from ``_make_store``, with a real Git repository."""
+    s = PostgreSQLStore(version_repository=GitVersionRepository(tmp_path / "versions"))
     s.initialize()
     monkeypatch.setattr(fetch, "_store", None)
     monkeypatch.setattr(fetch, "_make_store", lambda: s)
@@ -200,6 +204,9 @@ def test_refetch_skips_the_same_text_and_records_a_change(
     assert after is not None
     assert "Art. 2." in after["content"]
     assert after["last_updated"] > before["last_updated"]
+    diff = store.version_store().diff(first["document_id"], 1, 2, tenant_id=_TENANT)
+    assert any(line.startswith("-") and "Art. 1." in line for line in diff.text.splitlines())
+    assert any(line.startswith("+") and "Art. 2." in line for line in diff.text.splitlines())
 
 
 def test_task_rejects_url_as_id_without_http(

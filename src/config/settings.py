@@ -91,6 +91,8 @@ Variable                          Purpose                             Default
                                   chars)
 ``AUTH_COOKIE_NAME``              auth cookie name                    ``law_by_ai_auth``
 ``AUTH_COOKIE_EXPIRY_DAYS``       auth cookie lifetime in days        ``30``
+``DOCUMENT_VERSIONS_PATH``        Git repository of document texts    ``var/document-versions``
+                                                                      in the repo root
 ``ANSWER_RETENTION_DAYS``         days a stored answer is kept        ``90``
                                   (30 to 3650)
 ``FAILED_TASK_RETENTION_DAYS``    days a failed-task record is kept   ``30``
@@ -511,6 +513,13 @@ class Settings:
     def rerank_model_path(self) -> str:
         """Local rerank model path (empty when unset)."""
         return os.getenv("RERANK_MODEL_PATH") or ""
+
+    # --- Document versions (ADR-0007) ----------------------------------------
+    @property
+    def document_versions_path(self) -> Path:
+        """Directory of the Git repository that holds the document versions."""
+        raw = os.getenv("DOCUMENT_VERSIONS_PATH")
+        return Path(raw) if raw else ROOT_DIR / "var" / "document-versions"
 
     # --- Qdrant and retrieval ------------------------------------------------
     @property

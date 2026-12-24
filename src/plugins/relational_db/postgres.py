@@ -26,7 +26,8 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -51,6 +52,7 @@ from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
 from core.content_hash import content_hash
+from core.document_versions import VersionRepository
 from core.documents import (
     MAX_SOURCES,
     DocumentPage,
@@ -83,6 +85,7 @@ from plugins.relational_db.user_store import UserStoreMixin
 
 if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
+    from plugins.relational_db.document_versions import PostgresVersionStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
 
 _log = logging.getLogger(__name__)
@@ -209,14 +212,15 @@ def _is_duplicate_url(error: IntegrityError) -> bool:
     return getattr(diag, "constraint_name", None) == SOURCE_URL_INDEX
 
 
-def _commit(session: Session, document_id: str) -> None:
-    """Commit (which flushes) and map two failures to store errors, after a rollback.
+@contextmanager
+def _write_errors(session: Session, document_id: str) -> Iterator[None]:
+    """Map two failures of a flush or commit to store errors, after a rollback.
 
     ``StaleDataError`` gives not found. A second row for one source URL gives
     :class:`StoreDocumentDuplicateError`; its cause is dropped, because it holds the URL.
     """
     try:
-        session.commit()
+        yield
     except StaleDataError as exc:
         session.rollback()
         raise _not_found(document_id) from exc
@@ -227,6 +231,12 @@ def _commit(session: Session, document_id: str) -> None:
         raise StoreDocumentDuplicateError(
             f"Another document has this source URL: {document_id}"
         ) from None
+
+
+def _commit(session: Session, document_id: str) -> None:
+    """Commit (which flushes), with the errors of :func:`_write_errors`."""
+    with _write_errors(session, document_id):
+        session.commit()
 
 
 def _unchanged_id_stmt(norm: str, tenant: str | None, digest: str) -> Select[str]:
@@ -457,6 +467,7 @@ class PostgreSQLStore(UserStoreMixin):
         on_document_deleted: Callable[[str], None] | None = None,
         *,
         pool: PoolConfig | None = None,
+        version_repository: VersionRepository | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
@@ -465,6 +476,8 @@ class PostgreSQLStore(UserStoreMixin):
         self._on_document_deleted = on_document_deleted
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
+        # Where a save by source URL stores each text. None records no version.
+        self._version_repository = version_repository
 
     # --- lifecycle ----------------------------------------------------------
 
@@ -531,6 +544,22 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresAnswerStore(self._engine)
+
+    def version_store(self) -> PostgresVersionStore:
+        """Return the version reader on this store's engine (not cached, like ``answer_store``).
+
+        Raises ``RuntimeError`` when the store was built without a version repository.
+        """
+        from plugins.relational_db.document_versions import (
+            PostgresVersionStore,
+        )  # local import: document_versions.py imports this module
+
+        if self._version_repository is None:
+            raise RuntimeError("PostgreSQLStore has no version repository")
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresVersionStore(self._engine, self._version_repository)
 
     def failed_task_store(self) -> PostgresFailedTaskStore:
         """Return a failed-task store on this store's engine (not cached, like ``answer_store``)."""
@@ -603,8 +632,12 @@ class PostgreSQLStore(UserStoreMixin):
         tenant, or a shared row when the caller has a tenant, is not touched.
         A payload ``id``, ``status`` or ``tenant_id`` is not used.
 
+        With a version repository, each new text becomes a version in the same transaction.
+        If the stored text has no version yet, it is recorded first.
+
         Lock order as in :meth:`save_document`. Raises :class:`StoreDocumentRejectedError`
-        for a rejected URL and ``ValueError`` for an empty one; nothing is written then.
+        for a rejected URL, ``ValueError`` for an empty one and ``VersionStoreError`` when
+        the repository fails; nothing is written to the database then.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
@@ -637,6 +670,7 @@ class PostgreSQLStore(UserStoreMixin):
             row = session.execute(_owned_row_by_url(norm, tenant)).scalar_one_or_none()
             doc_id = str(uuid.uuid4()) if row is None else row.id
             _lock_url_and_check(session, doc_id, document["source_url"])
+            texts: list[tuple[str, datetime]] = []
             if row is None:
                 outcome = SaveOutcome.NEW
                 row = _new_document(doc_id, document, tenant)
@@ -646,11 +680,31 @@ class PostgreSQLStore(UserStoreMixin):
                 return SavedDocument(doc_id, SaveOutcome.UNCHANGED)
             else:
                 outcome = SaveOutcome.UPDATED
+                texts.append((row.content, row.last_updated))
                 row.status = DocumentStatus.NEEDS_REVIEW.value
                 _apply_update(row, document)
             _set_search_vector(row, terms)
+            if self._version_repository is not None:
+                texts.append((row.content, row.last_updated))
+                self._record_versions(session, self._version_repository, doc_id, texts)
             _commit(session, doc_id)
         return SavedDocument(doc_id, outcome)
+
+    @staticmethod
+    def _record_versions(
+        session: Session,
+        repository: VersionRepository,
+        document_id: str,
+        texts: list[tuple[str, datetime]],
+    ) -> None:
+        from plugins.relational_db.document_versions import (
+            record_versions,
+        )  # local import: document_versions.py imports this module
+
+        # The document row first: a lost race then ends here, before any Git work.
+        with _write_errors(session, document_id):
+            session.flush()
+        record_versions(session, repository, document_id, texts)
 
     def get_document(self, document_id: str, tenant_id: str | None = None) -> dict[str, Any] | None:
         """Return a row the caller tenant can read as a dict; ``None`` if missing or foreign.

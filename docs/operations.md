@@ -49,10 +49,10 @@ The S3 service has no published port. Only the services on the backend network c
 $COMPOSE down
 ```
 
-`down` removes the containers. It keeps the `pgdata` and `s3data` volumes, but it discards the queued tasks and results in `redis`, which keeps no data on disk.
+`down` removes the containers. It keeps the `pgdata`, `s3data` and `document_versions` volumes, but it discards the queued tasks and results in `redis`, which keeps no data on disk.
 
 !!! warning
-    `down -v` deletes the `pgdata` and `s3data` volumes. All database rows and all stored files are lost. Make a dump first if you need the data.
+    `down -v` deletes the `pgdata`, `s3data` and `document_versions` volumes. All database rows, all stored files and all document versions are lost. Make a dump first if you need the data.
 
 ```bash
 $COMPOSE down -v
@@ -151,6 +151,19 @@ A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing dat
 The S3 key pair comes from `docker/.env` on each start of the `s3` service. To change it, update `docker/.env` and run `$COMPOSE up -d`.
 
 Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. Change that password in the app.
+
+## Back up the document versions
+
+The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together:
+
+```bash
+$COMPOSE stop celery-worker
+$COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > dump.sql
+$COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > versions.tar
+$COMPOSE start celery-worker
+```
+
+If the volume is lost, new fetches still work. A diff that needs a lost version fails. If a worker was killed during a save, a file `refs/heads/documents/*.lock` can stay in the volume. Fetches of that document then fail. Stop the worker and delete the file.
 
 ## Upgrade to Postgres 18
 

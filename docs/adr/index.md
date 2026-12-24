@@ -18,7 +18,7 @@ status: new
 | [ADR-0004](0004-auth-rbac.md) | JWT auth + RBAC (admin/user) | Superseded by ADR-0013 | 2026-07-31 |
 | [ADR-0005](0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Proposed | 2026-07-31 |
 | [ADR-0006](0006-celery-reliability.md) | Celery retries + in-DB failed-task registry | Proposed | 2026-07-31 |
-| [ADR-0007](0007-document-diffs.md) | Git-backed document-level diffs | Proposed | 2026-07-31 |
+| [ADR-0007](0007-document-diffs.md) | Git-backed document-level diffs | Accepted | 2026-12-24 |
 | [ADR-0008](0008-mvp-scope.md) | MVP scope | Accepted | 2026-07-31 |
 | [ADR-0009](0009-model-evals.md) | Embedding/OCR/rerank/hybrid-search evaluation for Polish | Proposed | 2026-07-31 |
 | [ADR-0010](0010-health-checks.md) | Container health checks | Proposed | 2026-07-31 |

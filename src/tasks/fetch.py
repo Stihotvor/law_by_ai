@@ -2,7 +2,8 @@
 
 A new source URL gives the ``saved`` status. A URL that the tenant has already
 updates that row and gives the ``updated`` status. If the text is the same as in
-that row, the task saves nothing and gives the ``unchanged`` status.
+that row, the task saves nothing and gives the ``unchanged`` status. Each new text is
+also stored as a version (ADR-0007).
 
 The fetcher builds the canonical document URL from the source and the id.
 An id the source does not accept gives the ``invalid`` status.
@@ -30,6 +31,7 @@ from agents.fetch.errors import (
 from config.settings import get_settings
 from core.documents import SaveOutcome
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
+from storage.git_versions import GitVersionRepository
 from tasks.celery_app import FETCH_DOCUMENT, app
 
 _log = logging.getLogger(__name__)
@@ -57,7 +59,11 @@ def _make_store() -> PostgreSQLStore:
     # Call only inside a task: never at import time or in the parent (pre-fork) process.
     global _store
     if _store is None:
-        _store = PostgreSQLStore(pool=get_settings().worker_pool_config())
+        settings = get_settings()
+        _store = PostgreSQLStore(
+            pool=settings.worker_pool_config(),
+            version_repository=GitVersionRepository(settings.document_versions_path),
+        )
     return _store
 
 

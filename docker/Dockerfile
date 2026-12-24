@@ -25,7 +25,12 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
 
-RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser
+# git stores the document versions (ADR-0007).
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser \
+    && install -d -o appuser -g appuser -m 0700 /var/lib/law-by-ai/versions
 
 WORKDIR /app
 

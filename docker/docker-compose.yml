@@ -377,6 +377,10 @@ services:
       SEJM_MIN_INTERVAL:
       WORKER_POSTGRES_POOL_SIZE:
       WORKER_POSTGRES_MAX_OVERFLOW:
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
+    volumes:
+      # Git repository of the document versions (ADR-0007). Back it up with pgdata.
+      - document_versions:/var/lib/law-by-ai/versions
     tmpfs:
       - /tmp
     # Two 5,000,000-character saves at once peaked at 487 MiB. At 304m both children died.
@@ -456,6 +460,7 @@ volumes:
   s3data:
   qdrant_storage:
   memgraph_data:
+  document_versions:
 
 networks:
   backend:

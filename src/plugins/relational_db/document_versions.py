@@ -1,0 +1,120 @@
+"""PostgreSQL side of the document version store (ADR-0007).
+
+``record_versions`` runs in the transaction of a save by source URL, so a version row
+and the document text commit together. ``PostgresVersionStore`` reads: every query joins
+``legal_document`` and applies its read rule, so a foreign document looks like a missing one.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import Engine, Select, select
+from sqlalchemy.orm import Session
+
+from core.content_hash import content_hash
+from core.document_versions import (
+    DocumentDiff,
+    DocumentVersion,
+    VersionNotFoundError,
+    VersionRepository,
+)
+from data.models import LegalDocument, LegalDocumentVersion
+from plugins.relational_db.postgres import _readable_by, _resolve_tenant
+
+# Most versions of one document that a call returns, newest first; bounds the timeline.
+MAX_VERSIONS = 200
+
+
+def _latest(session: Session, document_id: str) -> LegalDocumentVersion | None:
+    stmt = (
+        select(LegalDocumentVersion)
+        .where(LegalDocumentVersion.document_id == document_id)
+        .order_by(LegalDocumentVersion.number.desc())
+        .limit(1)
+    )
+    return session.execute(stmt).scalar_one_or_none()
+
+
+def record_versions(
+    session: Session,
+    repository: VersionRepository,
+    document_id: str,
+    texts: list[tuple[str, datetime]],
+) -> None:
+    """Add a version for each (text, time) that differs from the version before it.
+
+    The caller holds the row lock of the document, and the row exists in the database.
+    Raises ``VersionStoreError``; the caller must then roll back.
+    """
+    last = _latest(session, document_id)
+    for text, created_at in texts:
+        digest = content_hash(text)
+        if last is not None and last.content_hash == digest:
+            continue
+        number = 1 if last is None else last.number + 1
+        parent = None if last is None else last.commit_id
+        last = LegalDocumentVersion(
+            document_id=document_id,
+            number=number,
+            content_hash=digest,
+            commit_id=repository.commit(
+                document_id, number, text, parent=parent, created_at=created_at
+            ),
+            created_at=created_at,
+        )
+        session.add(last)
+
+
+def _to_version(row: LegalDocumentVersion) -> DocumentVersion:
+    return DocumentVersion(row.number, row.content_hash, row.commit_id, row.created_at)
+
+
+def _versions_stmt(document_id: str, tenant: str | None) -> Select[LegalDocumentVersion]:
+    return (
+        select(LegalDocumentVersion)
+        .join(LegalDocument, LegalDocument.id == LegalDocumentVersion.document_id)
+        .where(LegalDocument.id == document_id, _readable_by(tenant))
+    )
+
+
+class PostgresVersionStore:
+    """Read calls for versions and diffs. The tenant is resolved as in ``get_document``."""
+
+    def __init__(self, engine: Engine, repository: VersionRepository) -> None:
+        self._engine = engine
+        self._repository = repository
+
+    def list_versions(
+        self, document_id: str, *, tenant_id: str | None = None
+    ) -> list[DocumentVersion]:
+        """Versions of a readable document, newest first, at most ``MAX_VERSIONS``.
+
+        A missing or foreign document and a document with no version give ``[]``.
+        """
+        stmt = (
+            _versions_stmt(document_id, _resolve_tenant(tenant_id))
+            .order_by(LegalDocumentVersion.number.desc())
+            .limit(MAX_VERSIONS)
+        )
+        with Session(self._engine) as session:
+            return [_to_version(row) for row in session.execute(stmt).scalars()]
+
+    def diff(
+        self, document_id: str, old_number: int, new_number: int, *, tenant_id: str | None = None
+    ) -> DocumentDiff:
+        """Compare two versions of a readable document.
+
+        Raises ``VersionNotFoundError`` when the caller can read no such version, and
+        ``VersionStoreError`` when the repository fails.
+        """
+        stmt = _versions_stmt(document_id, _resolve_tenant(tenant_id)).where(
+            LegalDocumentVersion.number.in_((old_number, new_number))
+        )
+        with Session(self._engine) as session:
+            found = {row.number: _to_version(row) for row in session.execute(stmt).scalars()}
+        if old_number not in found or new_number not in found:
+            raise VersionNotFoundError("Document version not found")
+        old, new = found[old_number], found[new_number]
+        text, truncated = self._repository.diff(old.commit_id, new.commit_id)
+        return DocumentDiff(old, new, text, truncated)
