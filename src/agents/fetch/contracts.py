@@ -1,7 +1,7 @@
 """Pydantic contracts for fetching documents."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -74,3 +74,9 @@ class FetchedDocument(_Model):
         if value.utcoffset() is None:
             raise ValueError("datetime must be timezone-aware")
         return value
+
+
+class ParsedText(_Model):
+    text: str
+    # "scan": the text comes from OCR, so it can hold reading errors.
+    origin: Literal["text", "scan"] = "text"

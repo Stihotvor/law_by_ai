@@ -27,7 +27,7 @@ def clear_manager_cache() -> Iterator[None]:
 
 class FakeProvider:
     name = "fake"
-    destination = "ocr.example"
+    destination: str | None = "ocr.example"
 
     def __init__(self, text: str = "ocr text") -> None:
         self.text = text

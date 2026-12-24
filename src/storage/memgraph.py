@@ -15,7 +15,7 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from types import TracebackType
@@ -42,11 +42,15 @@ __all__ = [
     "SHARED",
     "SHARED_VALUE",
     "Dependency",
+    "Direction",
+    "Edge",
     "GraphStoreError",
     "MemgraphStore",
+    "Node",
     "NodeNotFoundError",
     "Relationship",
     "Shared",
+    "Subgraph",
 ]
 
 # Longest node key: an ELI or a source id with an article path fits.
@@ -57,6 +61,10 @@ _MAX_DOCUMENT_ID: Final = 64
 _MAX_DEPTH: Final = 5
 # Most rows of one dependency query, to bound the reply.
 _MAX_LIMIT: Final = 500
+# Most edges of one subgraph, to bound the reply: 500 nodes can hold far more.
+_MAX_EDGES: Final = 2000
+# Most nodes, and most edges, of one batch write. One transaction holds them in memory.
+_MAX_BATCH: Final = 50_000
 # Pause before a write that lost a race is tried again.
 _RETRY_PAUSE_S: Final = 0.05
 # Server messages of a lost write race that the driver does not retry itself.
@@ -73,6 +81,13 @@ class Relationship(StrEnum):
     REPEALS = "REPEALS"
 
 
+class Direction(StrEnum):
+    """Which way a traversal follows the edges."""
+
+    OUT = "out"
+    IN = "in"
+
+
 class GraphStoreError(RuntimeError):
     """A safe graph store failure (no URL, no password, no query, no data)."""
 
@@ -87,12 +102,43 @@ class NodeNotFoundError(GraphStoreError):
 
 @dataclass(frozen=True)
 class Dependency:
-    """One node that the start node depends on."""
+    """One node of a traversal; ``depth`` is its distance from the start node."""
 
     key: str
     kind: str
     document_id: str
     depth: int
+
+
+@dataclass(frozen=True)
+class Node:
+    """A node to write."""
+
+    key: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class Edge:
+    """A directed link between two node keys."""
+
+    source_key: str
+    relationship: Relationship
+    target_key: str
+
+
+@dataclass(frozen=True)
+class Subgraph:
+    """The nodes around ``start`` and the edges between them.
+
+    ``start`` is ``None`` when the start node is missing or not visible. ``truncated``
+    says that a limit cut nodes or edges.
+    """
+
+    start: Dependency | None
+    nodes: tuple[Dependency, ...]
+    edges: tuple[Edge, ...]
+    truncated: bool
 
 
 # A node write matches on (tenant, key) only, so the last write sets the rest.
@@ -118,16 +164,58 @@ def _edge_query(relationship: Relationship) -> str:
     )
 
 
-def _dependency_query(relationship: Relationship, depth: int) -> str:
-    # The type and the depth cannot be parameters: both are checked by the caller.
+def _related_query(relationships: Sequence[Relationship], direction: Direction, depth: int) -> str:
+    # Types, direction and depth cannot be parameters: the caller checks all three.
+    types = "|".join(r.value for r in relationships)
+    left, right = ("<-", "-") if direction is Direction.IN else ("-", "->")
     return (
         "MATCH (s:Legal {key: $key}) WHERE s.tenant IN $visible "
-        f"MATCH (s)-[path:{relationship.value} *BFS 1..{depth} "
-        "(e, n | e.tenant IN $visible AND n.tenant IN $visible)]->(t:Legal) "
-        "WHERE t.key <> $key "
+        f"MATCH (s){left}[path:{types} *BFS 1..{depth} "
+        f"(e, n | e.tenant IN $visible AND n.tenant IN $visible)]{right}(t:Legal) "
+        "WHERE t.key <> $key AND ($kind IS NULL OR t.kind = $kind) "
         "WITH t.key AS key, min(size(path)) AS depth, "
         "collect([t.tenant, t.kind, t.document_id]) AS copies "
         "RETURN key, depth, copies ORDER BY depth, key LIMIT $limit"
+    )
+
+
+_START: Final[LiteralString] = (
+    "MATCH (s:Legal {key: $key}) WHERE s.tenant IN $visible "
+    "WITH s.key AS key, 0 AS depth, collect([s.tenant, s.kind, s.document_id]) AS copies "
+    "RETURN key, depth, copies"
+)
+
+
+def _edges_between_query(relationships: Sequence[Relationship]) -> str:
+    types = "|".join(r.value for r in relationships)
+    return (
+        "UNWIND $visible AS tenant UNWIND $keys AS key "
+        f"MATCH (s:Legal {{tenant: tenant, key: key}})-[r:{types}]->(t:Legal) "
+        "WHERE r.tenant IN $visible AND t.tenant IN $visible AND t.key IN $keys "
+        "RETURN DISTINCT s.key AS source, type(r) AS relationship, t.key AS target "
+        "ORDER BY source, relationship, target LIMIT $limit"
+    )
+
+
+_WRITE_NODES: Final[LiteralString] = (
+    "UNWIND $rows AS row MERGE (n:Legal {tenant: $tenant, key: row.key}) "
+    "SET n.kind = row.kind, n.document_id = $document_id"
+)
+
+
+def _write_edges_query(relationship: Relationship) -> str:
+    # The endpoint rule of _edge_query, for many rows. Returns the rows it wrote.
+    return (
+        "UNWIND $rows AS row "
+        "OPTIONAL MATCH (own_s:Legal {tenant: $tenant, key: row.source}) "
+        "OPTIONAL MATCH (shared_s:Legal {tenant: $shared, key: row.source}) "
+        "OPTIONAL MATCH (own_t:Legal {tenant: $tenant, key: row.target}) "
+        "OPTIONAL MATCH (shared_t:Legal {tenant: $shared, key: row.target}) "
+        "WITH row, coalesce(own_s, shared_s) AS s, coalesce(own_t, shared_t) AS t "
+        "WHERE s IS NOT NULL AND t IS NOT NULL "
+        f"MERGE (s)-[r:{relationship.value} "
+        "{tenant: $tenant, document_id: $document_id}]->(t) "
+        "RETURN row.index AS written"
     )
 
 
@@ -141,6 +229,24 @@ def _check_int(name: str, value: object, maximum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
         raise ValueError(f"{name} must be 1 to {maximum}")
     return value
+
+
+def _check_kind(value: object) -> str:
+    if value not in _KINDS:
+        raise ValueError("kind must be law or article")
+    return cast("str", value)
+
+
+def _check_relationships(values: Iterable[str]) -> tuple[Relationship, ...]:
+    kinds = tuple(dict.fromkeys(Relationship(value) for value in values))
+    if not kinds:
+        raise ValueError("at least one relationship is required")
+    return kinds
+
+
+def _check_batch(name: str, size: int) -> None:
+    if size > _MAX_BATCH:
+        raise ValueError(f"a batch holds at most {_MAX_BATCH} {name}")
 
 
 def _write_tenant(tenant_id: str | Shared | None) -> str:
@@ -257,6 +363,10 @@ class MemgraphStore:
                     raise
             await asyncio.sleep(_RETRY_PAUSE_S)
 
+    async def _read[T](self, work: Callable[[AsyncManagedTransaction], Awaitable[T]]) -> T:
+        async with self._driver.session() as session:
+            return await session.execute_read(work)
+
     def ping(self) -> None:
         """Log in and run ``RETURN 1``."""
 
@@ -286,11 +396,9 @@ class MemgraphStore:
         tenant_id: str | Shared | None = None,
     ) -> None:
         """Create or update the node ``(tenant, key)``."""
-        if kind not in _KINDS:
-            raise ValueError("kind must be law or article")
         params = {
             "key": _check_text("key", key, _MAX_KEY),
-            "kind": kind,
+            "kind": _check_kind(kind),
             "document_id": _check_text("document_id", document_id, _MAX_DOCUMENT_ID),
             "tenant": _write_tenant(tenant_id),
         }
@@ -332,6 +440,39 @@ class MemgraphStore:
         if not self._call("upsert_edge", lambda: self._write(work)):
             raise NodeNotFoundError("upsert_edge", "memgraph upsert_edge failed: node not found")
 
+    def write_batch(
+        self,
+        nodes: Sequence[Node],
+        edges: Sequence[Edge],
+        *,
+        document_id: str,
+        tenant_id: str | Shared | None = None,
+    ) -> list[Edge]:
+        """Write the nodes, then the edges, of one document in one transaction.
+
+        Returns the edges that were not written because an endpoint is missing or
+        belongs to another tenant (the rule of :meth:`upsert_edge`).
+        """
+        _check_batch("nodes", len(nodes))
+        _check_batch("edges", len(edges))
+        base = {
+            "document_id": _check_text("document_id", document_id, _MAX_DOCUMENT_ID),
+            "tenant": _write_tenant(tenant_id),
+            "shared": SHARED_VALUE,
+        }
+        node_rows = [
+            {"key": _check_text("key", n.key, _MAX_KEY), "kind": _check_kind(n.kind)} for n in nodes
+        ]
+        edge_rows = _edge_rows(edges)
+
+        async def work(tx: AsyncManagedTransaction) -> set[int]:
+            if node_rows:
+                await (await tx.run(_WRITE_NODES, {**base, "rows": node_rows})).consume()
+            return await _write_edges(tx, edge_rows, base)
+
+        written = self._call("write_batch", lambda: self._write(work))
+        return [edge for index, edge in enumerate(edges) if index not in written]
+
     def dependencies(
         self,
         key: str,
@@ -349,18 +490,97 @@ class MemgraphStore:
         params = {
             "key": _check_text("key", key, _MAX_KEY),
             "visible": _visible(tenant),
+            "kind": None,
             "limit": rows,
         }
-        query = cast("LiteralString", _dependency_query(kind, hops))
+        query = cast("LiteralString", _related_query([kind], Direction.OUT, hops))
 
         async def work(tx: AsyncManagedTransaction) -> list[dict[str, Any]]:
             return await (await tx.run(query, params)).data()
 
-        async def read() -> list[dict[str, Any]]:
-            async with self._driver.session() as session:
-                return await session.execute_read(work)
+        found = self._call("dependencies", lambda: self._read(work))
+        return [_dependency(row, tenant) for row in found]
 
-        return [_dependency(row, tenant) for row in self._call("dependencies", read)]
+    def related(
+        self,
+        key: str,
+        relationships: Iterable[str],
+        *,
+        direction: Direction = Direction.OUT,
+        depth: int = 1,
+        limit: int = 100,
+        kind: str | None = None,
+        tenant_id: str | None = None,
+    ) -> Subgraph:
+        """Nodes reached from ``key`` by edges of the given types, nearest first.
+
+        ``Direction.IN`` follows incoming edges ("which nodes point to ``key``").
+        ``kind`` filters the returned nodes, not the nodes on the way.
+        """
+        types = _check_relationships(relationships)
+        way = Direction(direction)
+        hops = _check_int("depth", depth, _MAX_DEPTH)
+        rows = _check_int("limit", limit, _MAX_LIMIT)
+        tenant = _read_tenant(tenant_id)
+        visible = _visible(tenant)
+        params = {
+            "key": _check_text("key", key, _MAX_KEY),
+            "visible": visible,
+            "kind": None if kind is None else _check_kind(kind),
+            # One more row than asked for shows that the limit cut the result.
+            "limit": rows + 1,
+        }
+        node_query = cast("LiteralString", _related_query(types, way, hops))
+        edge_query = cast("LiteralString", _edges_between_query(types))
+
+        async def work(tx: AsyncManagedTransaction) -> Subgraph:
+            start = await (await tx.run(_START, params)).data()
+            found = await (await tx.run(node_query, params)).data()
+            keys = [key, *(row["key"] for row in found[:rows])]
+            edges = await (
+                await tx.run(
+                    edge_query, {"keys": keys, "visible": visible, "limit": _MAX_EDGES + 1}
+                )
+            ).data()
+            return Subgraph(
+                start=_dependency(start[0], tenant) if start else None,
+                nodes=tuple(_dependency(row, tenant) for row in found[:rows]),
+                edges=tuple(
+                    Edge(e["source"], Relationship(e["relationship"]), e["target"])
+                    for e in edges[:_MAX_EDGES]
+                ),
+                truncated=len(found) > rows or len(edges) > _MAX_EDGES,
+            )
+
+        return self._call("related", lambda: self._read(work))
+
+
+def _edge_rows(edges: Sequence[Edge]) -> dict[Relationship, list[dict[str, Any]]]:
+    """Checked edge rows by type: the type cannot be a query parameter."""
+    rows: dict[Relationship, list[dict[str, Any]]] = {}
+    for index, edge in enumerate(edges):
+        rows.setdefault(Relationship(edge.relationship), []).append(
+            {
+                "index": index,
+                "source": _check_text("source_key", edge.source_key, _MAX_KEY),
+                "target": _check_text("target_key", edge.target_key, _MAX_KEY),
+            }
+        )
+    return rows
+
+
+async def _write_edges(
+    tx: AsyncManagedTransaction,
+    rows: dict[Relationship, list[dict[str, Any]]],
+    params: dict[str, Any],
+) -> set[int]:
+    """Write the edges of each type; return the indexes of the written ones."""
+    written: set[int] = set()
+    for relationship, items in rows.items():
+        query = cast("LiteralString", _write_edges_query(relationship))
+        found = await (await tx.run(query, {**params, "rows": items})).data()
+        written.update(row["written"] for row in found)
+    return written
 
 
 def _dependency(row: dict[str, Any], tenant: str | None) -> Dependency:
