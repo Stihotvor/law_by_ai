@@ -7,6 +7,7 @@ import pytest
 from agents.fetch.errors import InvalidReferenceError
 from agents.fetch.sources import SOURCES
 from agents.fetch.sources._sejm_urls import act_id_from_url
+from agents.fetch.sources.base import LegalSource
 from agents.fetch.sources.sejm_eli import SejmEliSource
 
 ACT = "DU/2024/1"
@@ -117,3 +118,8 @@ def test_every_registered_source_answers_for_a_foreign_url() -> None:
     for name in SOURCES.names():
         with pytest.raises(InvalidReferenceError):
             SOURCES.get(name).to_external_id("https://evil.example/eli/acts/DU/2024/1")
+
+
+def test_source_without_url_forms_refuses_every_url() -> None:
+    with pytest.raises(InvalidReferenceError, match="accepts no document URL"):
+        LegalSource.to_external_id(API)
