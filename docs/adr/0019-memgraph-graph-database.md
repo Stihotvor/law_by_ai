@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ADR-0019: Self-hosted Memgraph Community as the graph database
@@ -74,7 +74,7 @@ Facts about Memgraph, read on 2026-12-24:
 - Cypher written for Memgraph does not fully carry over to Neo4j. Constraints,
   path search and some functions differ.
 - The operator owns backups, upgrades and authentication of the service.
-- When this ADR is accepted, mark ADR-0002 as superseded. Then update the graph
+- ADR-0002 is superseded. Update the graph
   database in the charter, the architecture document, ADR-0003, ADR-0010,
   ADR-0014, `README.md` and `CLAUDE.md`.
 

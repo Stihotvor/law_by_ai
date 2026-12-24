@@ -1,8 +1,11 @@
 ---
-status: proposed
+status: superseded
 ---
 
 # ADR-0002: Neo4j AuraDB Free as the graph database
+
+> **Superseded by [ADR-0019](0019-memgraph-graph-database.md).** Self-hosted
+> Memgraph Community is now the graph database.
 
 ## Context
 
