@@ -8,6 +8,7 @@ status: completed
 > This document now serves as the project charter.
 > Rev. 3 — incorporates the plugin deprecation and hardcoded PostgreSQL
 > direction (ADR-0014); Rev. 2 covered ADRs 1–11.
+> Rev. 4 — self-hosted Memgraph replaces Neo4j AuraDB (ADR-0019), see #18.
 
 ---
 
@@ -56,6 +57,8 @@ status: completed
 **17.** *Vector database* – **Qdrant**. (ADR-0014)
 
 **18.** *Graph database* – **Memgraph Community**, self-hosted in Docker Compose. (ADR-0019, ADR-0014)
+Until 2026-12-24 the choice was Neo4j AuraDB Free, cloud-managed (ADR-0002).
+This change also applies to #50 and #55.
 
 **19.** *LLM provider* – **OpenAI-compatible endpoints**; each agent may use its
 own model (SLM or hosted). (ADR-0014)

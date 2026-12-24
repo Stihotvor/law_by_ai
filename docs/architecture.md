@@ -291,7 +291,8 @@ classDiagram
   cited-by). It is derived data: PostgreSQL stays the source of truth, and the
   graph can be rebuilt from it.
 - **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
-  a set memory limit. (ADR-0019)
+  a set memory limit. (ADR-0019) Until 2026-12-24 the plan was Neo4j AuraDB
+  Free, cloud-managed (ADR-0002, superseded).
 - **Multi-tenant**: isolation is enforced in the application.
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019).

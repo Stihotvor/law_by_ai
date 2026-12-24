@@ -36,7 +36,7 @@ does not justify a plugin interface.
 3. **Fixed production stack** (single provider per concern):
    - PostgreSQL — relational store, schema via Alembic migrations
    - Redis — Celery broker / result backend
-   - Memgraph Community — graph database, self-hosted (ADR-0019, planned)
+   - Memgraph Community — graph database, self-hosted (ADR-0019, planned; see Amendment)
    - Qdrant — vector store
    - Grafana Cloud (free tier) + **Grafana Alloy** locally — observability
      (ADR-0005)
@@ -67,6 +67,12 @@ removed in one step. This replaces the incremental removal in Decision 2 and in
 Consequences. The code no longer stays in the tree, and the rule about
 `config/plugins.yaml` no longer applies. The ban on new plugin types stays. No
 production code used the scaffolding. Git history keeps the protocols.
+
+## Amendment: graph database is Memgraph
+
+Changed on 2026-12-24 (ADR-0019). The fixed stack listed "Neo4j AuraDB Free —
+graph database (ADR-0002, cloud-managed)". ADR-0019 gives the reasons for the
+change. ADR-0002 stays in the index as superseded.
 
 ## Consequences
 
