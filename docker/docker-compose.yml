@@ -202,8 +202,9 @@ services:
       QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
     tmpfs:
       - /tmp
-    mem_limit: 128m
-    memswap_limit: 128m
+    # The search migration filled two 5,000,000-character documents at a peak of 144 MiB.
+    mem_limit: 256m
+    memswap_limit: 256m
     cpus: 0.5
     pids_limit: 100
     depends_on:
@@ -340,8 +341,9 @@ services:
       WORKER_POSTGRES_MAX_OVERFLOW:
     tmpfs:
       - /tmp
-    mem_limit: 304m
-    memswap_limit: 304m
+    # Two 5,000,000-character saves at once peaked at 487 MiB. At 304m both children died.
+    mem_limit: 640m
+    memswap_limit: 640m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
