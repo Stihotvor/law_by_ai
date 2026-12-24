@@ -29,8 +29,8 @@ from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
-from data.models import LegalArea
 from plugins.relational_db.postgres import StoreDocumentNotFoundError, StoreQueryTimedOutError
+from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_source
 from ui.components.no_access import render_no_access
@@ -274,12 +274,6 @@ _QUESTIONS = {
 }
 # A scan is read by OCR, so its text needs a closer look. Older documents have no origin.
 _ORIGIN_LABELS = {ORIGIN_SCAN: "Scan (read by OCR)", ORIGIN_TEXT: "Text"}
-_AREA_LABELS = {
-    LegalArea.FAMILY.value: "Family",
-    LegalArea.CHILD_CARE.value: "Child care",
-    LegalArea.TAXES.value: "Taxes",
-    LegalArea.ANTI_DISCRIMINATION.value: "Anti-discrimination",
-}
 _NO_AREA = "Not set"
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
@@ -327,7 +321,7 @@ def _updated_text(value: Any) -> str:
 
 
 def _area_label(area: str | None) -> str:
-    return _NO_AREA if area is None else _AREA_LABELS.get(area, area)
+    return _NO_AREA if area is None else AREA_LABELS.get(area, area)
 
 
 def _show_detail(doc: dict[str, Any]) -> None:
@@ -412,9 +406,7 @@ def _confirmation(store: Any, user: dict[str, Any], pending: dict[str, Any]) -> 
     st.text(_QUESTIONS[action])
     area = None
     if action == _APPROVE:
-        area = st.selectbox(
-            "Area of law", [None, *_AREA_LABELS], format_func=_area_label, key=_AREA
-        )
+        area = st.selectbox("Area of law", [None, *AREA_LABELS], format_func=_area_label, key=_AREA)
     if st.button("Confirm", key="documents_confirm"):
         _confirm(store, user, action, str(pending["id"]), area)
     elif st.button("Cancel", key="documents_cancel"):

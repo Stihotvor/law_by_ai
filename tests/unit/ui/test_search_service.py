@@ -1,0 +1,58 @@
+"""Wiring of the hybrid search for the pages."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from config.settings import get_settings
+from core.embeddings import EmbeddingClient
+from core.search.errors import SearchSourceError
+from core.search.hybrid import HybridSearch
+from ui import search_service
+
+
+@pytest.fixture(autouse=True)
+def fresh() -> Iterator[None]:
+    cached = search_service._embedder  # a test can replace the name
+    cached.clear()
+    get_settings.cache_clear()
+    yield
+    cached.clear()
+    get_settings.cache_clear()
+
+
+def test_the_query_client_has_the_short_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EMBEDDING_BASE_URL", "http://localhost:1/v1")
+    monkeypatch.setenv("SEARCH_EMBEDDING_TIMEOUT", "2.5")
+    client = search_service._embedder()
+    assert isinstance(client, EmbeddingClient)
+    assert client._timeout == 2.5
+    client.close()
+
+
+@pytest.mark.parametrize(
+    ("key", "value"), [("EMBEDDING_BASE_URL", "nonsense"), ("EMBEDDING_BATCH_SIZE", "0")]
+)
+def test_bad_embedding_settings_only_turn_the_vector_search_off(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, key: str, value: str
+) -> None:
+    monkeypatch.setenv(key, value)
+    client = search_service._embedder()
+    with pytest.raises(SearchSourceError):
+        client.embed(["wniosek"])
+    assert "embedding client not configured" in caplog.text
+
+
+def test_get_search_joins_the_shared_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    store, embedder, vectors = MagicMock(), MagicMock(), MagicMock()
+    monkeypatch.setattr(search_service, "get_store", lambda: store)
+    monkeypatch.setattr(search_service, "_embedder", lambda: embedder)
+    monkeypatch.setattr(search_service, "_vectors", lambda: vectors)
+    search = search_service.get_search()
+    assert isinstance(search, HybridSearch)
+    assert search._reader is store.search_reader.return_value
+    assert (search._embedder, search._vectors) == (embedder, vectors)
+    assert search._min_similarity == get_settings().search_min_similarity

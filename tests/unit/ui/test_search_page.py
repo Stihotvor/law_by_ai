@@ -1,0 +1,241 @@
+"""Search page: facets, results, empty and error states, throttle and session rules.
+
+The search, the counts and Redis are faked one level below the page.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from redis.exceptions import RedisError
+from streamlit.testing.v1 import AppTest
+
+from core.documents import DocumentFilters, FacetCount
+from core.search.errors import SearchUnavailableError
+from core.search.hybrid import FoundDocument, SearchHit, SearchResult
+from ui.components.no_access import NO_ACCESS_MESSAGE
+
+PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "search.py")
+WHEN = datetime(2026, 1, 2, tzinfo=UTC)
+COUNTS = [
+    FacetCount("area", "family", 3),
+    FacetCount("area", "taxes", 1),
+    FacetCount("doc_type", "Ustawa", 4),
+]
+
+
+def _hit(name: str, area: str | None = "family") -> SearchHit:
+    document = FoundDocument(
+        name, f"**{name}**", "sejm_eli", f"https://example.org/{name}", WHEN, area, None, "Ustawa"
+    )
+    return SearchHit(document, f"<b>quote {name}</b>", 0.8)
+
+
+@dataclass
+class Env:
+    """The fake search and what the page asked."""
+
+    hits: list[SearchHit] = field(default_factory=lambda: [_hit("a"), _hit("b", "taxes")])
+    unavailable: frozenset[str] = frozenset()
+    error: Exception | None = None
+    counts: list[FacetCount] = field(default_factory=lambda: list(COUNTS))
+    counts_error: Exception | None = None
+    count_filters: list[DocumentFilters] = field(default_factory=list)
+    searches: list[tuple[str, DocumentFilters]] = field(default_factory=list)
+    tenant: str | None = "t-1"
+    throttled: bool = False
+    redis_error: Exception | None = None
+
+    def search(self, query: str, *, filters: DocumentFilters, limit: int) -> SearchResult:
+        self.searches.append((query, filters))
+        if self.error is not None:
+            raise self.error
+        hits = [h for h in self.hits if filters.area in (None, h.document.area)]
+        return SearchResult(tuple(hits), self.unavailable)
+
+    def facet_counts(self, *, filters: DocumentFilters) -> list[FacetCount]:
+        self.count_filters.append(filters)
+        if self.counts_error is not None:
+            raise self.counts_error
+        return self.counts
+
+    def hit(self, user_id: str) -> bool:
+        if self.redis_error is not None:
+            raise self.redis_error
+        return not self.throttled
+
+
+@pytest.fixture
+def env() -> Iterator[Env]:
+    state = Env()
+    with (
+        patch("ui.components.auth._store", lambda: state),
+        patch("ui.components.auth._redis_client", lambda: object()),
+        patch("ui.search_service.get_search", lambda: state),
+        patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
+        patch("core.security.actor_throttle.ActorThrottle", lambda *_: state),
+    ):
+        yield state
+
+
+def _page(user_id: str | None = "u1") -> AppTest:
+    at = AppTest.from_file(PAGE, default_timeout=30)
+    if user_id is not None:
+        at.session_state["user"] = {"id": user_id, "role": "user", "email": "u@x.com"}
+    return _run(at)
+
+
+def _run(at: AppTest) -> AppTest:
+    at.run()
+    assert not at.exception
+    return at
+
+
+def _search(at: AppTest, text: str) -> AppTest:
+    at.text_input[0].set_value(text)
+    at.button[0].click()
+    return _run(at)
+
+
+def _texts(at: AppTest) -> list[str]:
+    return [t.value for t in at.text]
+
+
+def _errors(at: AppTest) -> list[str]:
+    return [e.value for e in at.error]
+
+
+def test_the_page_searches_only_after_a_submit(env: Env) -> None:
+    at = _page()
+    assert env.searches == []
+    assert [t.value for t in at.title] == ["Search"]
+    _search(at, " wniosek ")
+    assert [q for q, _ in env.searches] == ["wniosek"]
+
+
+def test_hits_show_as_plain_text_with_a_link(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    texts = _texts(at)
+    assert "**a**" in texts
+    assert "sejm_eli | Ustawa | Family | Updated 2026-01-02" in texts
+    assert any("[Source](https://example.org/a)" in m.value for m in at.markdown)
+    assert not at.warning
+    assert not at.error
+
+
+def test_facets_show_counts_of_approved_documents(env: Env) -> None:
+    at = _page()
+    boxes = {b.label: b.options for b in at.sidebar.selectbox}
+    assert boxes == {
+        "Area of law": ["All", "Family (3)", "Taxes (1)"],
+        "Document type": ["All", "Ustawa (4)"],
+    }
+    assert env.count_filters == [DocumentFilters(status="approved")]
+
+
+def test_a_facet_choice_changes_the_results_without_a_new_submit(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    assert {"**a**", "**b**"} <= set(_texts(at))
+    at.sidebar.selectbox[0].select("taxes")
+    _run(at)
+    assert "**a**" not in _texts(at)
+    assert "**b**" in _texts(at)
+    query, filters = env.searches[-1]
+    assert (query, filters.area, filters.doc_type) == ("wniosek", "taxes", None)
+
+
+def test_a_chosen_facet_stays_when_its_count_is_gone(env: Env) -> None:
+    at = _page()
+    at.sidebar.selectbox[0].select("taxes")
+    env.counts = [FacetCount("area", "family", 3)]
+    _search(at, "wniosek")
+    assert at.sidebar.selectbox[0].value == "taxes"
+    assert "Taxes (0)" in at.sidebar.selectbox[0].options
+    assert env.searches[-1][1].area == "taxes"
+
+
+def test_zero_hits_show_no_results_and_no_error(env: Env) -> None:
+    env.hits = []
+    at = _search(_page(), "wniosek")
+    assert "No results." in _texts(at)
+    assert not at.error
+    assert not at.warning
+
+
+def test_one_source_down_shows_a_warning_and_the_hits(env: Env) -> None:
+    env.unavailable = frozenset({"vector"})
+    at = _search(_page(), "wniosek")
+    assert [w.value for w in at.warning] == [
+        "One part of the search is not available now. Some results can be missing."
+    ]
+    assert "**a**" in _texts(at)
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (SearchUnavailableError("secret"), "Search is not available now. Try again later."),
+        (RuntimeError("secret"), "Search is not available now. Try again later."),
+        (ValueError("secret"), "Search text is not valid."),
+    ],
+)
+def test_a_failed_search_shows_a_fixed_text(
+    env: Env, caplog: pytest.LogCaptureFixture, error: Exception, message: str
+) -> None:
+    env.error = error
+    at = _search(_page(), "wniosek")
+    assert _errors(at) == [message]
+    assert "No results." not in _texts(at)
+    assert "secret" not in caplog.text
+    assert "wniosek" not in caplog.text
+
+
+def test_failed_counts_do_not_stop_the_search(env: Env) -> None:
+    env.counts_error = RuntimeError("secret")
+    at = _search(_page(), "wniosek")
+    assert [e.value for e in at.sidebar.error] == ["Filters cannot be read now."]
+    assert "**a**" in _texts(at)
+
+
+def test_a_blank_query_is_refused(env: Env) -> None:
+    at = _search(_page(), "   ")
+    assert _errors(at) == ["Enter search words."]
+    assert env.searches == []
+
+
+def test_too_many_searches_are_stopped(env: Env) -> None:
+    env.throttled = True
+    at = _search(_page(), "wniosek")
+    assert _errors(at) == ["Too many searches in a short time. Try again later."]
+    assert env.searches == []
+
+
+def test_redis_down_stops_the_search(env: Env) -> None:
+    env.redis_error = RedisError("secret")
+    at = _search(_page(), "wniosek")
+    assert _errors(at) == ["Search is not available now. Try again later."]
+    assert env.searches == []
+
+
+def test_another_user_does_not_see_the_last_search(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    at.sidebar.selectbox[0].select("taxes")
+    _run(at)
+    env.searches.clear()
+    at.session_state["user"] = {"id": "u2", "role": "user", "email": "v@x.com"}
+    _run(at)
+    assert env.searches == []
+    assert at.sidebar.selectbox[0].value is None
+
+
+def test_no_user_or_no_tenant_shows_nothing(env: Env) -> None:
+    assert not _page(user_id=None).title
+    env.tenant = None
+    at = _page()
+    assert [e.value for e in (*at.error, *at.warning, *at.text)] == [NO_ACCESS_MESSAGE]
+    assert env.count_filters == []
