@@ -188,7 +188,9 @@ services:
     # Without MAGE (ADR-0019). Community: one database, no roles.
     image: memgraph/memgraph:3.15.0@sha256:ef5353310857d9f3b7d706b5648dc52dd11d9bd8f0864304ba6ce9e533166ac7
     user: "101:103"
-    command: ["--memory-limit=1024", "--telemetry-enabled=false"]
+    # Limits from the load test (docs/evals/graph-memory.md). --memory-limit stays below
+    # mem_limit: with equal values the kernel killed the process.
+    command: ["--memory-limit=1280", "--telemetry-enabled=false"]
     environment:
       MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
       MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
@@ -197,8 +199,8 @@ services:
     tmpfs:
       - /tmp
       - /var/log/memgraph:uid=101,gid=103
-    mem_limit: 1g
-    memswap_limit: 1g
+    mem_limit: 1536m
+    memswap_limit: 1536m
     cpus: 1.0
     pids_limit: 200
     healthcheck:

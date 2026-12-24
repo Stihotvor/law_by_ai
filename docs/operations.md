@@ -129,9 +129,10 @@ Measured limits:
 | `app` | 54 MiB | 256m | 1.0 | 200 | Provisional. One browser session only. |
 | `postgres` | 58 MiB | 128m | 1.0 | 200 | Provisional. Light load only. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
+| `memgraph` | 1198 MiB | 1536m | 1.0 | 200 | Synthetic graph of 500,000 nodes and 2,000,000 edges ([report](evals/graph-memory.md)). |
 | `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-The `celery-worker` and `init` rows were measured on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1552 MiB, and with `qdrant` (384m) to 1936 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `celery-worker`, `memgraph` and `init` rows were measured on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1552 MiB, and with `qdrant` (384m) to 1936 MiB, inside the 2 GiB budget. `memgraph` comes on top: 3472 MiB in all, without a model. Re-measure the provisional rows with several sessions and a large database before you rely on them.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 
