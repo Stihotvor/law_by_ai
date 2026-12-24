@@ -169,9 +169,13 @@ def test_error_class_is_truncated() -> None:
     assert ERROR_CLASS_PATTERN.fullmatch(name)
 
 
-def test_beat_schedule_has_both_entries_and_handler_module_is_included() -> None:
+def test_beat_schedule_has_the_daily_entries_and_handler_module_is_included() -> None:
     tasks = {e["task"]: e["schedule"] for e in app.conf.beat_schedule.values()}
-    assert set(tasks) == {"purge_expired_answers", PURGE_EXPIRED_FAILED_TASKS}
+    assert set(tasks) == {
+        "purge_expired_answers",
+        PURGE_EXPIRED_FAILED_TASKS,
+        "backfill_document_vectors",
+    }
     assert (tasks[PURGE_EXPIRED_FAILED_TASKS].hour, tasks[PURGE_EXPIRED_FAILED_TASKS].minute) == (
         {3},
         {10},

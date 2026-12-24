@@ -1,27 +1,42 @@
-"""PostgreSQL store of document chunks (table ``chunk``).
+"""PostgreSQL side of the document processor: chunks and the "is indexed" mark.
 
-Chunks are derived data of one document. ``replace`` is for the document processor
-only: it does not check a tenant, because the processor works on every document.
+Every call is for the document processor only. No call checks a tenant, because the
+processor works on the documents of every tenant. A user request must not use this store.
+
+``legal_document.is_processed`` is true when the chunks and the vectors of the stored text
+are complete. A row with false is pending: a later run picks it up.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import hashlib
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 
-from sqlalchemy import Engine, delete, insert, select
+from sqlalchemy import Engine, delete, func, insert, literal_column, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
-from core.chunks import DocumentChunk
+from core.chunks import DocumentChunk, DocumentState, IndexableDocument
 from data.models import Chunk, LegalDocument
+from plugins.relational_db.mappers import doc_to_dict
 from plugins.relational_db.search import search_vector, terms_of
+from storage.advisory_lock import advisory_lock
 
 __all__ = ["ChunkDocumentMissingError", "PostgresChunkStore"]
 
 INSERT_BATCH = 200  # rows per INSERT; bounds the memory of one statement
+LOCK_WAIT_SECONDS = 5.0  # wait for another run on the same document; then the task retries
 
 
 class ChunkDocumentMissingError(LookupError):
     """The document of the chunks does not exist (any more)."""
+
+
+def _content_hash() -> ColumnElement[str]:
+    """SHA-256 of the stored text as hex; the same text always gives the same value."""
+    raw = func.convert_to(LegalDocument.content, literal_column("'UTF8'"))
+    return func.encode(func.sha256(raw), literal_column("'hex'"))
 
 
 def _row(chunk: DocumentChunk) -> dict[str, object]:
@@ -85,3 +100,76 @@ class PostgresChunkStore:
         stmt = select(Chunk).where(Chunk.document_id == document_id).order_by(Chunk.position)
         with Session(self._engine) as session:
             return [_to_chunk(row) for row in session.execute(stmt).scalars()]
+
+    @contextmanager
+    def exclusive(self, document_id: str) -> Iterator[None]:
+        """Let one run at a time work on a document; the lock ends with the connection.
+
+        It uses one connection of the pool for the whole block, outside a transaction.
+        Raises ``AdvisoryLockTimeout`` when another run keeps the document.
+        """
+        digest = hashlib.sha256(f"document-index:{document_id}".encode()).digest()
+        key = int.from_bytes(digest[:8], "big") >> 1  # a positive PostgreSQL bigint
+        with self._engine.connect() as conn, advisory_lock(conn, key, LOCK_WAIT_SECONDS):
+            yield
+
+    def load(self, document_id: str) -> IndexableDocument | None:
+        """Return the document with its text and a hash of the text; ``None`` if it is gone."""
+        stmt = select(LegalDocument, _content_hash()).where(LegalDocument.id == document_id)
+        with Session(self._engine) as session:
+            found = session.execute(stmt).one_or_none()
+            if found is None:
+                return None
+            row, content_hash = found
+            return IndexableDocument(
+                document=doc_to_dict(row),
+                tenant_id=row.tenant_id,
+                content_hash=content_hash,
+                is_processed=row.is_processed,
+            )
+
+    def state(self, document_id: str) -> DocumentState | None:
+        """Return the values that the vectors copy, without the text; ``None`` if it is gone."""
+        stmt = select(LegalDocument.status, LegalDocument.metadata_).where(
+            LegalDocument.id == document_id
+        )
+        with Session(self._engine) as session:
+            found = session.execute(stmt).one_or_none()
+        if found is None:
+            return None
+        status, raw = found
+        metadata = raw if isinstance(raw, dict) else {}
+
+        def facet(key: str) -> str | None:
+            value = metadata.get(key)
+            return value if isinstance(value, str) and value else None
+
+        return DocumentState(
+            status=status,
+            area=facet("area"),
+            jurisdiction=facet("jurisdiction"),
+            doc_type=facet("doc_type"),
+        )
+
+    def mark_processed(self, document_id: str, content_hash: str) -> bool:
+        """Set ``is_processed`` if the stored text still has *content_hash*; else ``False``."""
+        stmt = (
+            update(LegalDocument)
+            .where(LegalDocument.id == document_id, _content_hash() == content_hash)
+            .values(is_processed=True)
+            .returning(LegalDocument.id)
+            .execution_options(synchronize_session=False)
+        )
+        with Session(self._engine) as session, session.begin():
+            return session.execute(stmt).scalar_one_or_none() is not None
+
+    def document_ids(self, *, after: str = "", limit: int = 500) -> list[str]:
+        """Return up to *limit* document ids above *after*, in id order (all tenants)."""
+        stmt = (
+            select(LegalDocument.id)
+            .where(LegalDocument.id > after)
+            .order_by(LegalDocument.id)
+            .limit(limit)
+        )
+        with Session(self._engine) as session:
+            return list(session.execute(stmt).scalars())

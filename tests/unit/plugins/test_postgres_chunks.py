@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy.dialects import postgresql
 
 from core.chunks import DocumentChunk
+from data.models import LegalDocument
 from plugins.relational_db import chunks
 from plugins.relational_db.chunks import (
     INSERT_BATCH,
@@ -102,3 +103,83 @@ def test_accessor_uses_the_store_engine(monkeypatch: pytest.MonkeyPatch) -> None
     store._engine = engine
 
     assert store.chunk_store()._engine is engine
+
+
+def test_exclusive_holds_a_positive_bigint_lock_per_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lock = MagicMock()
+    monkeypatch.setattr(chunks, "advisory_lock", lock)
+    engine = MagicMock()
+    store = PostgresChunkStore(engine)
+    for document_id in ("a", "a", "b"):
+        with store.exclusive(document_id):
+            pass
+    keys = [call.args[1] for call in lock.call_args_list]
+    assert keys[0] == keys[1] != keys[2]
+    assert all(0 <= key < 2**63 for key in keys)
+    assert lock.call_args.args[2] == chunks.LOCK_WAIT_SECONDS
+
+
+def test_state_of_a_document(session: MagicMock) -> None:
+    row = ("approved", {"area": "tax", "jurisdiction": 5})
+    session.execute.return_value.one_or_none.return_value = row
+    state = PostgresChunkStore(MagicMock()).state("d")
+    assert state is not None
+    assert state.facets() == {
+        "status": "approved",
+        "area": "tax",
+        "jurisdiction": None,
+        "type": None,
+    }
+
+
+def test_state_and_load_of_a_missing_document(session: MagicMock) -> None:
+    session.execute.return_value.one_or_none.return_value = None
+    store = PostgresChunkStore(MagicMock())
+    assert store.state("d") is None
+    assert store.load("d") is None
+
+
+def test_state_without_metadata(session: MagicMock) -> None:
+    row = ("needs_review", None)
+    session.execute.return_value.one_or_none.return_value = row
+    state = PostgresChunkStore(MagicMock()).state("d")
+    assert state is not None
+    assert state.area is None
+
+
+def test_load_returns_the_text_and_its_hash(session: MagicMock) -> None:
+    row = LegalDocument(
+        id="d",
+        title="t",
+        content="c",
+        source="s",
+        source_url=URL,
+        tenant_id="t1",
+        is_processed=True,
+        last_updated=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    session.execute.return_value.one_or_none.return_value = (row, "ab")
+    found = PostgresChunkStore(MagicMock()).load("d")
+    assert found is not None
+    assert (found.tenant_id, found.content_hash, found.is_processed) == ("t1", "ab", True)
+    assert found.document["content"] == "c"
+
+
+@pytest.mark.parametrize(("returned", "expected"), [("d", True), (None, False)])
+def test_mark_processed_tells_if_the_text_is_the_same(
+    session: MagicMock, returned: str | None, expected: bool
+) -> None:
+    session.execute.return_value.scalar_one_or_none.return_value = returned
+    assert PostgresChunkStore(MagicMock()).mark_processed("d", "ab") is expected
+    (sql,) = _sql(session)
+    assert "encode(sha256(convert_to(legal_document.content, 'UTF8')), 'hex') =" in sql
+
+
+def test_document_ids_pages_by_key(session: MagicMock) -> None:
+    session.execute.return_value.scalars.return_value = iter(["b", "c"])
+    assert PostgresChunkStore(MagicMock()).document_ids(after="a", limit=2) == ["b", "c"]
+    (sql,) = _sql(session)
+    assert "legal_document.id >" in sql
+    assert "ORDER BY legal_document.id" in sql

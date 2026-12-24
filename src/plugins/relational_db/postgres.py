@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -95,6 +95,9 @@ __all__ = [
     "User",
     "apply_tenant_rls",
 ]
+
+# Called with the id of a document after its change is committed.
+DocumentListener = Callable[[str], None]
 
 # Session setting used by the RLS policies. Empty string == no rows (fail closed).
 TENANT_SETTING = "app.current_tenant"
@@ -207,6 +210,12 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
         tenant_id=tenant,
         status=DocumentStatus.NEEDS_REVIEW.value,
     )
+
+
+def _keep_processed(row: LegalDocument, document: dict[str, Any], old_content: str) -> None:
+    """Mark *row* as pending when its text changed, unless the payload sets the flag itself."""
+    if row.content != old_content and "is_processed" not in document:
+        row.is_processed = False
 
 
 def _changes_text(document: dict[str, Any]) -> bool:
@@ -389,6 +398,14 @@ def _list_sources_stmt(tenant: str | None) -> Select[Any]:
     )
 
 
+def _listeners(
+    value: DocumentListener | Sequence[DocumentListener] | None,
+) -> tuple[DocumentListener, ...]:
+    if value is None:
+        return ()
+    return (value,) if callable(value) else tuple(value)
+
+
 class PostgreSQLStore(UserStoreMixin):
     """Direct PostgreSQL data store (ADR-0014, replaces the old plugin).
 
@@ -400,15 +417,17 @@ class PostgreSQLStore(UserStoreMixin):
 
     def __init__(
         self,
-        on_document_deleted: Callable[[str], None] | None = None,
+        on_document_deleted: DocumentListener | Sequence[DocumentListener] | None = None,
         *,
+        on_document_approved: DocumentListener | Sequence[DocumentListener] | None = None,
         pool: PoolConfig | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
-        # Called once with the document id after a reject commits (issue #92).
-        # Errors it raises are logged, not re-raised.
-        self._on_document_deleted = on_document_deleted
+        # Each is called once with the document id after the reject or approve commits.
+        # An error of one listener is logged, not re-raised, and the next one still runs.
+        self._on_document_deleted = _listeners(on_document_deleted)
+        self._on_document_approved = _listeners(on_document_approved)
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
 
@@ -534,7 +553,9 @@ class PostgreSQLStore(UserStoreMixin):
             else:
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
+                old_content = writable.content
                 dropped = _apply_update(writable, document)
+                _keep_processed(writable, document, old_content)
                 if _changes_text(document):
                     _set_search_vector(writable, terms)
             _commit(session, doc_id)
@@ -693,7 +714,9 @@ class PostgreSQLStore(UserStoreMixin):
             if row is None:
                 raise _not_found(document_id)
             _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
+            old_content = row.content
             dropped = _apply_update(row, document)
+            _keep_processed(row, document, old_content)
             if _changes_text(document):
                 _set_search_vector(row, terms)
             _commit(session, document_id)
@@ -735,7 +758,7 @@ class PostgreSQLStore(UserStoreMixin):
                     rejected_at=datetime.now(UTC),
                 )
             )
-        self._notify_document_deleted(document_id)
+        self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def approve(self, document_id: str) -> None:
         """Set a ``needs_review`` document to ``approved`` (admin only, global).
@@ -743,7 +766,8 @@ class PostgreSQLStore(UserStoreMixin):
         Raises ``PrincipalRequiredError`` before any database access when no principal is
         set, the principal is not an admin, or its email is blank. An already approved row
         is a silent no-op. An unknown id raises :class:`StoreDocumentNotFoundError`.
-        ``last_updated`` is not touched. A real change logs the document id only.
+        ``last_updated`` is not touched. A real change logs the document id only and then
+        calls the ``on_document_approved`` listeners.
         """
         require_admin_principal()
         self._ensure_initialized()
@@ -757,15 +781,16 @@ class PostgreSQLStore(UserStoreMixin):
                     raise _not_found(document_id)
                 return
         _log.info("document approved: %s", document_id)
+        self._notify("on_document_approved", self._on_document_approved, document_id)
 
-    def _notify_document_deleted(self, document_id: str) -> None:
-        """Call the deletion hook; log and swallow its errors (the reject is done)."""
-        if self._on_document_deleted is None:
-            return
-        try:
-            self._on_document_deleted(document_id)
-        except Exception:
-            _log.exception("on_document_deleted hook failed for document %s", document_id)
+    @staticmethod
+    def _notify(hook: str, listeners: tuple[DocumentListener, ...], document_id: str) -> None:
+        """Call each listener; log and swallow its errors (the write is committed)."""
+        for listener in listeners:
+            try:
+                listener(document_id)
+            except Exception:
+                _log.exception("%s hook failed for document %s", hook, document_id)
 
     def is_rejected(self, source_url: str) -> bool:
         """True when a rejected document has the same normalized URL as *source_url*.

@@ -55,6 +55,14 @@ def reset_store(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fetch, "_store", None)
 
 
+@pytest.fixture(autouse=True)
+def queued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Ids for which the task queued an index run; no broker is needed."""
+    ids: list[str] = []
+    monkeypatch.setattr(fetch, "queue_document_index", ids.append)
+    return ids
+
+
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     mock = MagicMock()
@@ -252,3 +260,34 @@ def test_store_rejection_at_save_gives_skipped(store: MagicMock, agent: MagicMoc
 
     assert _run() == {"status": "skipped", "source_url": URL}
     agent.close.assert_called_once()
+
+
+def test_saved_document_is_queued_for_the_index(
+    store: MagicMock, agent: MagicMock, queued: list[str]
+) -> None:
+    _run()
+    assert queued == ["doc-1"]
+
+
+def test_rejected_document_is_not_queued_for_the_index(
+    store: MagicMock, agent: MagicMock, queued: list[str]
+) -> None:
+    agent.fetch_document.side_effect = DocumentRejectedError(URL)
+    _run()
+    assert queued == []
+
+
+def test_a_queue_error_does_not_fail_the_fetch(
+    store: MagicMock,
+    agent: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(
+        fetch, "queue_document_index", MagicMock(side_effect=ConnectionError("redis://:pw@h"))
+    )
+    with caplog.at_level(logging.WARNING, logger=fetch.__name__):
+        result = _run()
+    assert result["status"] == "saved"
+    assert "index not queued for doc-1: ConnectionError" in caplog.text
+    assert "pw" not in caplog.text

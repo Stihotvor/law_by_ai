@@ -14,7 +14,7 @@ DAYS = 45
 
 def test_beat_schedule_has_the_daily_answer_entry() -> None:
     schedule = app.conf.beat_schedule
-    assert len(schedule) == 2
+    assert len(schedule) == 3
     entry = schedule["purge-expired-answers"]
     assert entry["task"] == PURGE_EXPIRED_ANSWERS
     assert entry["schedule"].hour == {3}

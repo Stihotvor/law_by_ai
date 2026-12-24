@@ -113,6 +113,25 @@ $COMPOSE run --rm init
 
 It is safe to repeat. Init checks the state first and creates only what is missing.
 
+## Index documents for search
+
+The worker indexes a document after a fetch saves it and after an admin approves it. It
+splits the text into chunks, gets their vectors from the embedding server and writes them
+to Qdrant. Set `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` and `QDRANT_VECTOR_SIZE` first. The
+size must be the number of values that the model returns.
+
+Every night at 03:20 (UTC) the worker checks all documents again. It indexes each document
+that is still pending, for example after the embedding server was down.
+
+Documents that existed before this feature, and documents from the demo seed, are pending
+too. To index them now, queue the check once:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call backfill_document_vectors
+```
+
+You can run it again at any time. A document that is complete is not embedded again.
+
 ## Check health and resources
 
 ```bash

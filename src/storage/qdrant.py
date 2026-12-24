@@ -20,6 +20,7 @@ from qdrant_client.models import (
     MatchAny,
     PayloadSchemaType,
     PointStruct,
+    Range,
     VectorParams,
 )
 
@@ -46,7 +47,9 @@ __all__ = [
 
 _NAMESPACE: Final = uuid.UUID("6f0b6c1e-2d5a-4c1b-9a8e-3e7d2b9c4a51")
 _FACET_KEYS: Final = ("area", "jurisdiction", "type", "status")
-_INDEXED_KEYS: Final = ("tenant", *_FACET_KEYS)
+_DOCUMENT_KEY: Final = "document_id"
+_POSITION_KEY: Final = "position"
+_INDEXED_KEYS: Final = ("tenant", *_FACET_KEYS, _DOCUMENT_KEY)
 _RESERVED_KEYS: Final = ("tenant", "chunk_id")
 _MAX_LIMIT: Final = 100
 _MISMATCH: Final = "qdrant ensure_collection failed: collection vector size or distance differs"
@@ -113,6 +116,16 @@ def _filter(tenant: str | None, facets: Mapping[str, FacetValue] | None) -> Filt
         if key not in _FACET_KEYS:
             raise ValueError(f"unknown facet key: {key}")
         must.append(FieldCondition(key=key, match=MatchAny(any=_facet_values(key, value))))
+    return Filter(must=must)  # type: ignore[arg-type]
+
+
+def _document_filter(document_id: str, from_position: int = 0) -> Filter:
+    """Points of one document, any tenant; a document id is unique across tenants."""
+    if not (isinstance(document_id, str) and document_id):
+        raise ValueError("document_id must be a non-empty str")
+    must = [FieldCondition(key=_DOCUMENT_KEY, match=MatchAny(any=[document_id]))]
+    if from_position > 0:
+        must.append(FieldCondition(key=_POSITION_KEY, range=Range(gte=from_position)))
     return Filter(must=must)  # type: ignore[arg-type]
 
 
@@ -241,6 +254,42 @@ class QdrantStore:
         payload = {**point.payload, "tenant": tenant, "chunk_id": point.chunk_id}
         point_id = str(uuid.uuid5(_NAMESPACE, f"{tenant}:{point.chunk_id}"))
         return PointStruct(id=point_id, vector=vector, payload=payload)
+
+    # -- one document (worker only) ------------------------------------------
+    #
+    # These calls check no tenant: the caller is the document processor, which works for
+    # every tenant. A user request must never reach them with an id it chose.
+
+    def delete_document(self, document_id: str, *, from_position: int = 0) -> None:
+        """Delete the points of one document, or only those at *from_position* and later.
+
+        The points need ``document_id`` and ``position`` in their payload. No match is no
+        error, so a repeated call is safe.
+        """
+        flt = _document_filter(document_id, from_position)
+        try:
+            self._client.delete(self._collection, points_selector=flt, wait=True)
+        except _ERRORS as exc:
+            raise _wrap("delete_document", exc) from None
+
+    def set_document_facets(self, document_id: str, facets: Mapping[str, str | None]) -> None:
+        """Set the facet keys of every point of one document; ``None`` removes a key.
+
+        Other payload keys stay. A document with no points is no error.
+        """
+        flt = _document_filter(document_id)
+        if unknown := [key for key in facets if key not in _FACET_KEYS]:
+            raise ValueError(f"unknown facet key: {unknown[0]}")
+        present = {key: value for key, value in facets.items() if value is not None}
+        _check_payload(present)
+        absent = [key for key, value in facets.items() if value is None]
+        try:
+            if present:
+                self._client.set_payload(self._collection, payload=present, points=flt, wait=True)
+            if absent:
+                self._client.delete_payload(self._collection, keys=absent, points=flt, wait=True)
+        except _ERRORS as exc:
+            raise _wrap("set_document_facets", exc) from None
 
     # -- reads --------------------------------------------------------------
 

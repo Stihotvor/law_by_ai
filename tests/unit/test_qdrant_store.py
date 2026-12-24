@@ -12,6 +12,7 @@ from qdrant_client.models import (
     FieldCondition,
     Filter,
     MatchAny,
+    Range,
     VectorParams,
 )
 
@@ -71,6 +72,15 @@ class FakeClient:
 
     def upsert(self, *a: Any, **kw: Any) -> None:
         self._rec("upsert", *a, **kw)
+
+    def delete(self, *a: Any, **kw: Any) -> None:
+        self._rec("delete", *a, **kw)
+
+    def set_payload(self, *a: Any, **kw: Any) -> None:
+        self._rec("set_payload", *a, **kw)
+
+    def delete_payload(self, *a: Any, **kw: Any) -> None:
+        self._rec("delete_payload", *a, **kw)
 
     def query_points(self, *a: Any, **kw: Any) -> Any:
         self._rec("query_points", *a, **kw)
@@ -303,18 +313,18 @@ def test_ensure_collection_creates(store: QdrantStore) -> None:
     store.ensure_collection()
     names = fake(store).names()
     assert names[0] == "create_collection"
-    assert names.count("create_payload_index") == 5
+    assert names.count("create_payload_index") == 6
     kw = fake(store).calls[0][2]
     assert kw["vectors_config"] == VectorParams(size=SIZE, distance=Distance.COSINE, on_disk=True)
     assert kw["on_disk_payload"] is True
     keys = [c[2]["field_name"] for c in fake(store).calls[1:]]
-    assert keys == ["tenant", "area", "jurisdiction", "type", "status"]
+    assert keys == ["tenant", "area", "jurisdiction", "type", "status", "document_id"]
 
 
 def test_ensure_collection_on_conflict(store: QdrantStore) -> None:
     fake(store).create_error = _resp(409)
     store.ensure_collection()
-    assert fake(store).names().count("create_payload_index") == 5
+    assert fake(store).names().count("create_payload_index") == 6
 
 
 def test_ensure_collection_mismatch(store: QdrantStore) -> None:
@@ -400,3 +410,64 @@ def test_context_manager_closes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(q, "QdrantClient", FakeClient)
     with QdrantStore(_settings()) as s:
         assert isinstance(s, QdrantStore)
+
+
+def _document(document_id: str) -> FieldCondition:
+    return FieldCondition(key="document_id", match=MatchAny(any=[document_id]))
+
+
+def test_delete_document_selects_every_point_of_the_document(store: QdrantStore) -> None:
+    store.delete_document("d1")
+    ((name, args, kw),) = fake(store).calls
+    assert (name, args) == ("delete", ("col",))
+    assert kw == {"points_selector": Filter(must=[_document("d1")]), "wait": True}
+
+
+def test_delete_document_from_a_position(store: QdrantStore) -> None:
+    store.delete_document("d1", from_position=3)
+    tail = FieldCondition(key="position", range=Range(gte=3))
+    assert fake(store).calls[0][2]["points_selector"] == Filter(must=[_document("d1"), tail])
+
+
+def test_set_document_facets_sets_values_and_removes_absent_keys(store: QdrantStore) -> None:
+    store.set_document_facets("d1", {"status": "approved", "area": "tax", "type": None})
+    first, second = fake(store).calls
+    flt = Filter(must=[_document("d1")])
+    assert first[0] == "set_payload"
+    assert first[2] == {
+        "payload": {"status": "approved", "area": "tax"},
+        "points": flt,
+        "wait": True,
+    }
+    assert second[0] == "delete_payload"
+    assert second[2] == {"keys": ["type"], "points": flt, "wait": True}
+
+
+def test_set_document_facets_with_only_values_makes_one_call(store: QdrantStore) -> None:
+    store.set_document_facets("d1", {"status": "approved"})
+    store.set_document_facets("d1", {"area": None})
+    assert fake(store).names() == ["set_payload", "delete_payload"]
+
+
+@pytest.mark.parametrize("key", ["tenant", "document_id", "chunk_id"])
+def test_set_document_facets_refuses_other_keys(store: QdrantStore, key: str) -> None:
+    with pytest.raises(ValueError, match=f"unknown facet key: {key}"):
+        store.set_document_facets("d1", {key: "x"})
+    assert fake(store).calls == []
+
+
+@pytest.mark.parametrize("document_id", ["", None, 5])
+def test_document_calls_refuse_a_bad_id(store: QdrantStore, document_id: Any) -> None:
+    with pytest.raises(ValueError, match="document_id must be a non-empty str"):
+        store.delete_document(document_id)
+    with pytest.raises(ValueError, match="document_id must be a non-empty str"):
+        store.set_document_facets(document_id, {"status": "approved"})
+    assert fake(store).calls == []
+
+
+def test_document_calls_wrap_client_errors(store: QdrantStore) -> None:
+    fake(store).fail = _resp(500)
+    with pytest.raises(VectorStoreError, match="delete_document"):
+        store.delete_document("d1")
+    with pytest.raises(VectorStoreError, match="set_document_facets"):
+        store.set_document_facets("d1", {"status": "approved"})
