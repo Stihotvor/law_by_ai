@@ -23,7 +23,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -512,6 +512,15 @@ def test_qa_026_migration_lock_timeout(scratch: ScratchDb) -> None:
     ]
 
 
+def _delay_search(conn: Any, cursor: Any, statement: str, parameters: Any, *rest: Any) -> Any:
+    """Make the search statement slower than the timeout on any server."""
+    if "ts_rank" in statement:
+        statement = statement.replace(
+            "FROM legal_document", "FROM legal_document, (SELECT pg_sleep(0.5)) AS _slow", 1
+        )
+    return statement, parameters
+
+
 def test_qa_029_search_statement_timeout(
     monkeypatch: pytest.MonkeyPatch,
     store: PostgreSQLStore,
@@ -523,15 +532,19 @@ def test_qa_029_search_statement_timeout(
             TENANT,
             "INSERT INTO legal_document (id, title, content, source, source_url, "
             "last_updated, is_processed, tenant_id, search_vector) "
-            "SELECT :p || n, 't', 'dziecko', 'test', 'https://example.invalid/', now(), "
-            "false, :t, to_tsvector('simple', 'dziecko') FROM generate_series(1, 1000) AS n",
+            "VALUES (:p, 't', 'dziecko', 'test', 'https://example.invalid/', now(), "
+            "false, :t, to_tsvector('simple', 'dziecko'))",
             p=prefix,
             t=TENANT,
         )
-        monkeypatch.setenv("DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS", "1")
+        monkeypatch.setenv("DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS", "50")
 
-        with pytest.raises(postgres.StoreQueryTimedOutError):
-            store.search_documents("dzieci", tenant_id=TENANT)
+        event.listen(store._engine, "before_cursor_execute", _delay_search, retval=True)
+        try:
+            with pytest.raises(postgres.StoreQueryTimedOutError):
+                store.search_documents("dzieci", tenant_id=TENANT)
+        finally:
+            event.remove(store._engine, "before_cursor_execute", _delay_search)
     finally:
         owner_sql(TENANT, "DELETE FROM legal_document WHERE starts_with(id, :p)", p=prefix)
 

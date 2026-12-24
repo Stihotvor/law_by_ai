@@ -124,3 +124,12 @@ def test_query_is_cut_before_analysis() -> None:
 
     assert limit == 1000
     assert query_groups(query) == [("q0x",)]
+
+
+def test_a_word_with_a_digit_keeps_its_suffix() -> None:
+    assert query_groups("2024b") == [("2024b",)]
+
+
+def test_the_index_also_holds_the_number_of_a_word_with_a_digit() -> None:
+    assert index_terms("2024r", "5a 2024")[0].split() == ["2024r", "2024"]
+    assert index_terms("", "5a 2024")[1].split() == ["5a", "5", "2024"]

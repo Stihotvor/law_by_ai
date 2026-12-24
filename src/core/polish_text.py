@@ -33,6 +33,7 @@ MAX_QUERY_GROUPS: int = 32
 MAX_QUERY_CHARS: int = 1000
 
 _WORD = re.compile(r"[^\W_]+")
+_LEADING_DIGITS = re.compile(r"\d+")
 _SOFT_HYPHEN = "\u00ad"
 
 _create_lock = threading.Lock()
@@ -68,10 +69,23 @@ def _cached_forms(word: str) -> tuple[str, ...]:
 
 
 def base_forms(word: str) -> tuple[str, ...]:
-    """Return every base form of a word, or the word itself if it is unknown."""
-    if len(word) > MAX_WORD_LENGTH:
+    """Return every base form of a word, or the word itself if it is unknown.
+
+    A word with a digit is an identifier, such as "2024b". The analyser would cut
+    its letters off, so it stays whole.
+    """
+    if len(word) > MAX_WORD_LENGTH or any(char.isdigit() for char in word):
         return (word.lower(),)
     return _cached_forms(word)
+
+
+def _indexed_forms(word: str) -> tuple[str, ...]:
+    """Base forms, plus the number of a word such as "2024r" so "2024" finds it."""
+    forms = base_forms(word)
+    number = _LEADING_DIGITS.match(word)
+    if number is None or number.group() == word:
+        return forms
+    return (*forms, number.group())
 
 
 class _Budget:
@@ -88,7 +102,7 @@ class _Budget:
         for word in _words(text):
             if self.exhausted:
                 break
-            emitted.extend(self._take(base_forms(word)))
+            emitted.extend(self._take(_indexed_forms(word)))
         return " ".join(emitted)
 
     def _take(self, forms: tuple[str, ...]) -> list[str]:

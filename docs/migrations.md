@@ -282,15 +282,17 @@ and fills the column for existing rows. It follows revision `21c909dd73e4`.
 
 Upgrade order:
 
-1. Stop `app` and `celery-worker`. The table stays locked until the end of the
-   upgrade, and an old process can write a row with no vector.
+1. Stop `app`, `celery-worker` and any running `seed-demo` job. The table stays
+   locked until the end of the upgrade, and an old process can write a row with no
+   vector or leave an old one.
 2. Run the upgrade.
 3. Start the new `app` and `celery-worker`.
 
 The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time,
 it fails and changes nothing.
 
-A row written with plain SQL has no vector, so the search does not find it.
+Plain SQL does not maintain the vector. An inserted row has none, and an update of
+the text leaves the old one.
 
 Offline mode (`--sql`) emits the column and the index. It does not fill existing
 rows.
