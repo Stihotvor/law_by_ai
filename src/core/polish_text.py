@@ -19,7 +19,7 @@ _log = logging.getLogger(__name__)
 # Longer runs are not Polish words; this keeps junk out of the analyser and the cache.
 MAX_WORD_LENGTH: int = 64
 # Bounds the memory of the cache in a long-running process.
-CACHE_SIZE: int = 100_000
+CACHE_SIZE: int = 20_000
 # PostgreSQL limits a tsvector to 1 MB and `||` adds title and content, so both share this.
 INDEX_BUDGET: int = 900_000
 # Bytes a new term adds to a tsvector besides its text, and bytes a repeat adds.
