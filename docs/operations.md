@@ -125,13 +125,13 @@ Measured limits:
 | Service | Peak memory | Memory limit | CPUs | PIDs | Basis |
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
-| `celery-worker` | 229 MiB | 304m | 1.0 | 200 | The same upload, 10 pings. |
+| `celery-worker` | 487 MiB | 640m | 1.0 | 200 | Two saves of a 5,000,000-character document at the same time. |
 | `app` | 54 MiB | 256m | 1.0 | 200 | Provisional. One browser session only. |
 | `postgres` | 58 MiB | 128m | 1.0 | 200 | Provisional. Light load only. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
-| `init` | not measured | 128m | 0.5 | 100 | Runs once and exits. |
+| `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-Measured on 2026-11-05. No container was stopped for memory. The steady services add up to 1216 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `celery-worker` and `init` rows were measured on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1552 MiB, and with `qdrant` (384m) to 1936 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 

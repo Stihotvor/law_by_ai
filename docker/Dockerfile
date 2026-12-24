@@ -43,6 +43,8 @@ COPY --from=builder --chown=appuser:appuser /app/alembic.ini /app/alembic.ini
 COPY --from=builder --chown=appuser:appuser /app/migrations /app/migrations
 COPY --from=builder --chown=appuser:appuser /app/data/procedures /app/data/procedures
 COPY --from=builder --chown=appuser:appuser /app/.streamlit /app/.streamlit
+# Licence notice of Morfeusz 2 and its dictionary data.
+COPY --from=builder --chown=appuser:appuser /app/THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md
 
 USER appuser
 EXPOSE 8501

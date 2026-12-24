@@ -1,0 +1,58 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "issue": 85,
+   "title": "Morfeusz text module, dependency and notice",
+   "size": "M",
+   "depends_on": [],
+   "files": [
+    "src/core/polish_text.py",
+    "tests/unit/core/test_polish_text.py",
+    "pyproject.toml",
+    "uv.lock",
+    "THIRD_PARTY_NOTICES.md",
+    "docker/Dockerfile"
+   ],
+   "done_when": "pytest tests/unit/core/test_polish_text.py passes and uv sync --locked succeeds"
+  },
+  {
+   "id": "T2",
+   "issue": 85,
+   "title": "Search column, migration with fill, and store writes",
+   "size": "M",
+   "depends_on": [
+    "T1"
+   ],
+   "files": [
+    "src/data/models.py",
+    "migrations/versions",
+    "src/plugins/relational_db/search.py",
+    "src/plugins/relational_db/postgres.py",
+    "tests/integration/test_fts_search.py",
+    "docs/migrations.md"
+   ],
+   "done_when": "in the Docker suite, upgrade, downgrade and upgrade pass, old rows get a vector, and a 5,000,000-character save succeeds"
+  },
+  {
+   "id": "T3",
+   "issue": 85,
+   "title": "Ranked search in the store",
+   "size": "M",
+   "depends_on": [
+    "T2"
+   ],
+   "files": [
+    "src/plugins/relational_db/search.py",
+    "src/plugins/relational_db/postgres.py",
+    "tests/integration/test_fts_search.py",
+    "tests/unit/plugins/test_postgres_tenant_guard.py",
+    "tests/integration/plugins/test_postgres.py",
+    "docs/architecture.md",
+    "docs/design/polish-full-text-search/qa/results.md",
+    "docker/docker-compose.yml"
+   ],
+   "done_when": "in the Docker suite, a search for dzieci finds dziecko, EXPLAIN uses the GIN index, and the tenant tests pass, and the measured memory peak of each service is recorded and at most 90 percent of its limit"
+  }
+ ]
+}

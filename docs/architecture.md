@@ -70,6 +70,33 @@ classDiagram
 **MVP note**: shared document storage; per-tenant notes/states/chats isolated
 via RLS (`tenant_id`). (ADR-0003)
 
+### Document search
+
+`search_documents` is a Polish full-text search.
+
+- **Base forms**: Morfeusz 2 (`core/polish_text.py`) reduces each word of a
+  document and of a query to its base forms, so "dzieci" finds "dziecko".
+- **Index**: the store writes the forms to `legal_document.search_vector`
+  (title weight A, content weight D). The column has a GIN index. A title and a
+  content share 900,000 bytes of terms. The store does not index the words after
+  that, so a search for them can miss the document.
+- **Match**: the search reads the first 1,000 characters of a query and at most
+  32 distinct words. Each of these words must be present, in any of its base forms.
+- **Ranking**: `ts_rank`, reduced for long documents, then the newest
+  `last_updated`, then `id`.
+- **Tenant rule**: a tenant gets its own and shared documents. A caller with no
+  tenant gets shared documents only. The filter applies before the limit.
+
+Known limits:
+
+- There is no arm64 Linux install, because `morfeusz2` has no build for it.
+- Plain SQL does not maintain the vector. An inserted row has none, so the search
+  does not find it. An update of the text leaves the old vector.
+- Stop words are not removed, so a word such as "na" must be in the document.
+- Ranking is coarse for very long documents.
+- The filter on the Documents page is a substring match.
+- Nothing in `src/` calls `search_documents` yet.
+
 ## Direct integrations (ADR-0014)
 
 - **Graph** (planned): Neo4j **AuraDB Free** (cloud-managed). (ADR-0002)
