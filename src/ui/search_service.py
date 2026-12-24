@@ -10,6 +10,7 @@ import streamlit as st
 
 from config.settings import get_settings
 from core.embeddings import EmbeddingClient
+from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchSourceError
 from core.search.hybrid import HybridSearch, QueryEmbedder
 from storage.qdrant import QdrantStore
@@ -40,8 +41,10 @@ def _vectors() -> QdrantStore:
     return QdrantStore()
 
 
-def get_search() -> HybridSearch:
-    """Return the hybrid search over the shared store and clients."""
-    return HybridSearch(
-        get_store().search_reader(), _embedder(), _vectors(), get_settings().search_min_similarity
+def get_answer_service() -> CitedAnswerService:
+    """Return the cited answers over the shared store and clients."""
+    settings, store = get_settings(), get_store()
+    search = HybridSearch(
+        store.search_reader(), _embedder(), _vectors(), settings.search_min_similarity
     )
+    return CitedAnswerService(search, store.answer_store(), settings.min_confidence)

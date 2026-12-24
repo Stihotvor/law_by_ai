@@ -9,6 +9,7 @@ import pytest
 
 from config.settings import get_settings
 from core.embeddings import EmbeddingClient
+from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchSourceError
 from core.search.hybrid import HybridSearch
 from ui import search_service
@@ -46,12 +47,16 @@ def test_bad_embedding_settings_only_turn_the_vector_search_off(
     assert "embedding client not configured" in caplog.text
 
 
-def test_get_search_joins_the_shared_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_answer_service_joins_the_shared_parts(monkeypatch: pytest.MonkeyPatch) -> None:
     store, embedder, vectors = MagicMock(), MagicMock(), MagicMock()
     monkeypatch.setattr(search_service, "get_store", lambda: store)
     monkeypatch.setattr(search_service, "_embedder", lambda: embedder)
     monkeypatch.setattr(search_service, "_vectors", lambda: vectors)
-    search = search_service.get_search()
+    service = search_service.get_answer_service()
+    assert isinstance(service, CitedAnswerService)
+    assert service._store is store.answer_store.return_value
+    assert service._min_confidence == get_settings().min_confidence
+    search = service._search
     assert isinstance(search, HybridSearch)
     assert search._reader is store.search_reader.return_value
     assert (search._embedder, search._vectors) == (embedder, vectors)

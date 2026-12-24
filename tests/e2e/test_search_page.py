@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from config.settings import Settings
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
 from .helpers import WAIT_MS, login, wait_idle
 
@@ -44,6 +45,10 @@ def test_user_searches_and_narrows_by_area(
     link = page.get_by_role("link", name="Source", exact=True).first
     expect(link).to_have_attribute("href", re.compile(r"^https://example\.org/e2e-search-"))
 
+    expect(page.get_by_text("Alimenty na dziecko ustala sąd rodzinny.")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^Confidence: (0\.\d\d|1\.00)$"))).to_have_count(2)
+    expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True)).to_be_visible()
+
     area = page.get_by_test_id("stSelectbox").filter(has_text="Area of law")
     area.get_by_role("combobox").click()
     page.get_by_role("option", name="Taxes (1)", exact=True).click()
@@ -55,7 +60,9 @@ def test_zero_hits_show_no_results(page: Any, make_user: Callable[[str], tuple[s
     _open(page, make_user)
     _search(page, "helikopter")
     expect(page.get_by_text("No results.", exact=True)).to_be_visible(timeout=WAIT_MS)
-    expect(page.get_by_test_id("stAlert")).to_have_count(0)
+    # The notice is the only box: no error and no warning.
+    expect(page.get_by_test_id("stAlert")).to_have_count(1)
+    expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True)).to_be_visible()
 
 
 def test_a_visitor_sees_the_login_form(page: Any) -> None:

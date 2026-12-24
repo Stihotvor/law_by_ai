@@ -1,8 +1,11 @@
-"""Search page: search box, facet sidebar and the list of approved documents.
+"""Search page: search box, facet sidebar and an answer with quotes of approved documents.
 
 Titles and sources can hold markup, so they are shown with ``st.text``. Every failure shows
 one fixed text. The log holds class names only, never the search text. The page never passes
 a tenant id: the stores read it from the session context.
+
+A submit saves the answer or the refusal to the history of the user. A facet choice searches
+again and saves nothing.
 """
 
 from __future__ import annotations
@@ -16,17 +19,19 @@ import streamlit as st
 from redis.exceptions import RedisError
 
 from config.settings import get_settings
+from core.citations import Citation, NoReliableAnswer
 from core.documents import DocumentFilters, FacetCount
+from core.search.cited_answers import CitedAnswer, CitedAnswerService
 from core.search.errors import SearchUnavailableError
-from core.search.hybrid import FoundDocument, SearchResult
+from core.search.hybrid import FoundDocument
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from data.models import DocumentStatus
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
-from ui.components.citations import show_source
+from ui.components.citations import show_citation
 from ui.components.no_access import render_no_access
-from ui.search_service import get_search
+from ui.search_service import get_answer_service
 
 _log = logging.getLogger(__name__)
 
@@ -37,6 +42,9 @@ _THROTTLE_PREFIX = "search:query:"
 _BLANK = "Enter search words."
 _BAD_QUERY = "Search text is not valid."
 _NO_RESULTS = "No results."
+_REFUSAL = "No reliable answer."
+_REFUSAL_HINT = "The documents do not answer this with enough confidence. Ask the relevant office."
+_NOT_SAVED = "History not saved."
 _UNAVAILABLE = "Search is not available now. Try again later."
 _PARTIAL = "One part of the search is not available now. Some results can be missing."
 _THROTTLED = "Too many searches in a short time. Try again later."
@@ -137,10 +145,10 @@ def _allowed(user_id: str) -> bool:
     return allowed
 
 
-def _run(query: str, filters: DocumentFilters) -> SearchResult | None:
-    """Search; on failure show the fixed text and return ``None``."""
+def _run(service: CitedAnswerService, query: str, filters: DocumentFilters) -> CitedAnswer | None:
+    """Search and decide; on failure show the fixed text and return ``None``."""
     try:
-        return get_search().search(query, filters=filters, limit=_HITS)
+        return service.evaluate(query, filters=filters, limit=_HITS)
     except ValueError as exc:
         _fail(_BAD_QUERY, exc)
     except SearchUnavailableError as exc:
@@ -150,29 +158,46 @@ def _run(query: str, filters: DocumentFilters) -> SearchResult | None:
     return None
 
 
-def _show_document(document: FoundDocument) -> None:
-    st.text(document.title)
+def _details(document: FoundDocument) -> str:
     details = [document.source, document.doc_type, document.jurisdiction]
     if document.area is not None:
         details.append(AREA_LABELS.get(document.area, document.area))
     details.append("Updated " + document.last_updated.astimezone(UTC).strftime("%Y-%m-%d"))
-    st.text(" | ".join(d for d in details if d))
-    show_source(document.source_url)
+    return " | ".join(d for d in details if d)
 
 
-def _show_result(result: SearchResult) -> None:
-    if result.unavailable:
+def _show_hit(citation: Citation, documents: dict[str, FoundDocument]) -> None:
+    with st.container(border=True):
+        show_citation(citation, score=True)
+        if citation.document_id in documents:
+            st.text(_details(documents[citation.document_id]))
+
+
+def _show_answer(answer: CitedAnswer) -> None:
+    """Show every citation with its score, or a refusal without sources; always the notice."""
+    if answer.found.unavailable:
         st.warning(_PARTIAL)
-    if not result.hits:
+    documents = {hit.document.document_id: hit.document for hit in answer.found.hits}
+    if not answer.found.hits:
         st.text(_NO_RESULTS)
-        return
-    for hit in result.hits:
-        with st.container(border=True):
-            _show_document(hit.document)
+    elif isinstance(answer.result, NoReliableAnswer):
+        st.text(_REFUSAL)
+        st.text(_REFUSAL_HINT)
+    else:
+        for citation in answer.result.citations:
+            _show_hit(citation, documents)
+    st.info(answer.result.notice)
 
 
-def _form() -> None:
-    """Show the search box; a submit stores the query for this and later reruns."""
+def _save(service: CitedAnswerService, user_id: str, query: str, answer: CitedAnswer) -> None:
+    try:
+        service.save(user_id, query, answer)
+    except Exception as exc:
+        _fail(_NOT_SAVED, exc)
+
+
+def _form() -> bool:
+    """Show the search box; a submit stores the query for later reruns and returns True."""
     with st.form("search_form"):
         text: Any = st.text_input(
             "Search", value=st.session_state.get(_QUERY, ""), max_chars=_MAX_QUERY_CHARS
@@ -182,6 +207,7 @@ def _form() -> None:
         st.session_state[_QUERY] = str(text).strip()
         if not st.session_state[_QUERY]:
             st.error(_BLANK)
+    return bool(submitted)
 
 
 def _page() -> None:
@@ -195,14 +221,22 @@ def _page() -> None:
     user_id = str(user["id"])
     _init_state(user_id)
     st.title("Search")
-    _form()
+    submitted = _form()
     filters = _filters()
     query = st.session_state.get(_QUERY, "")
     if not query or not _allowed(user_id):
         return
-    result = _run(query, filters)
-    if result is not None:
-        _show_result(result)
+    try:
+        service = get_answer_service()
+    except Exception as exc:
+        _fail(_UNAVAILABLE, exc)
+        return
+    answer = _run(service, query, filters)
+    if answer is None:
+        return
+    _show_answer(answer)
+    if submitted:
+        _save(service, user_id, query, answer)
 
 
 _page()

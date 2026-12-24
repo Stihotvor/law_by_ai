@@ -32,7 +32,7 @@ per process.
 
 ## Not covered
 
-- The quote, the score and the notice: the next task, with the citation component.
+- The quote, the score and the notice: see `docs/design/search-citations/decision.md`.
 - Paging. The page shows the 10 best documents.
 
 ## Browser tests

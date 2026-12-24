@@ -1,6 +1,6 @@
-"""Search page: facets, results, empty and error states, throttle and session rules.
+"""Search page: facets, citations, refusal, notice, history, errors and session rules.
 
-The search, the counts and Redis are faked one level below the page.
+The search, the store and Redis are faked; the confidence rule is the real one.
 """
 
 from __future__ import annotations
@@ -9,13 +9,18 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 from redis.exceptions import RedisError
 from streamlit.testing.v1 import AppTest
 
+from core.answers import AnswerStoreError
+from core.citations import Answer, NoReliableAnswer
 from core.documents import DocumentFilters, FacetCount
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import FoundDocument, SearchHit, SearchResult
 from ui.components.no_access import NO_ACCESS_MESSAGE
@@ -29,11 +34,11 @@ COUNTS = [
 ]
 
 
-def _hit(name: str, area: str | None = "family") -> SearchHit:
+def _hit(name: str, area: str | None = "family", score: float = 0.8) -> SearchHit:
     document = FoundDocument(
         name, f"**{name}**", "sejm_eli", f"https://example.org/{name}", WHEN, area, None, "Ustawa"
     )
-    return SearchHit(document, f"<b>quote {name}</b>", 0.8)
+    return SearchHit(document, f"<b>quote {name}</b>", score)
 
 
 @dataclass
@@ -50,8 +55,22 @@ class Env:
     tenant: str | None = "t-1"
     throttled: bool = False
     redis_error: Exception | None = None
+    saved: list[tuple[str, str, Any]] = field(default_factory=list)
+    save_error: Exception | None = None
 
-    def search(self, query: str, *, filters: DocumentFilters, limit: int) -> SearchResult:
+    def service(self) -> CitedAnswerService:
+        store: Any = self
+        return CitedAnswerService(self, store, 0.5)
+
+    def save(self, user_id: str, question: str, result: Any) -> None:
+        self.saved.append((user_id, question, result))
+        if self.save_error is not None:
+            raise self.save_error
+
+    def search(
+        self, query: str, *, filters: DocumentFilters | None = None, limit: int = 10
+    ) -> SearchResult:
+        assert filters is not None
         self.searches.append((query, filters))
         if self.error is not None:
             raise self.error
@@ -76,7 +95,7 @@ def env() -> Iterator[Env]:
     with (
         patch("ui.components.auth._store", lambda: state),
         patch("ui.components.auth._redis_client", lambda: object()),
-        patch("ui.search_service.get_search", lambda: state),
+        patch("ui.search_service.get_answer_service", state.service),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("core.security.actor_throttle.ActorThrottle", lambda *_: state),
     ):
@@ -122,6 +141,8 @@ def test_hits_show_as_plain_text_with_a_link(env: Env) -> None:
     at = _search(_page(), "wniosek")
     texts = _texts(at)
     assert "**a**" in texts
+    assert "<b>quote a</b>" in texts
+    assert texts.count("Confidence: 0.80") == 2
     assert "sejm_eli | Ustawa | Family | Updated 2026-01-02" in texts
     assert any("[Source](https://example.org/a)" in m.value for m in at.markdown)
     assert not at.warning
@@ -159,6 +180,66 @@ def test_a_chosen_facet_stays_when_its_count_is_gone(env: Env) -> None:
     assert env.searches[-1][1].area == "taxes"
 
 
+def _notices(at: AppTest) -> list[str]:
+    return [i.value for i in at.info]
+
+
+@pytest.mark.parametrize("hits", [[_hit("a")], [_hit("a", score=0.2)], []])
+def test_every_answer_and_refusal_shows_the_notice(env: Env, hits: list[SearchHit]) -> None:
+    env.hits = hits
+    assert _notices(_page()) == []
+    assert _notices(_search(_page(), "wniosek")) == [NOT_LEGAL_ADVICE_NOTICE]
+
+
+def test_weak_hits_show_a_refusal_without_sources(env: Env) -> None:
+    env.hits = [_hit("a", score=0.2)]
+    at = _search(_page(), "wniosek")
+    assert "No reliable answer." in _texts(at)
+    assert not any("quote" in t for t in _texts(at))
+    assert not at.markdown
+
+
+def test_a_link_that_is_not_https_shows_as_text(env: Env) -> None:
+    document = FoundDocument("a", "T", "src", "http://example.org/a", WHEN)
+    env.hits = [SearchHit(document, "q", 0.8)]
+    at = _search(_page(), "wniosek")
+    assert "Source: http://example.org/a" in _texts(at)
+    assert not at.markdown
+
+
+def test_only_a_submit_saves_the_history(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    at.sidebar.selectbox[0].select("taxes")
+    _run(at)
+    assert len(env.searches) == 2
+    ((user_id, question, result),) = env.saved
+    assert (user_id, question) == ("u1", "wniosek")
+    assert isinstance(result, Answer)
+
+
+def test_a_refusal_is_saved(env: Env) -> None:
+    env.hits = []
+    _search(_page(), "wniosek")
+    assert isinstance(env.saved[0][2], NoReliableAnswer)
+
+
+@pytest.mark.parametrize("error", [AnswerStoreError("save", "23503"), RuntimeError("secret")])
+def test_a_failed_save_keeps_the_answer(
+    env: Env, caplog: pytest.LogCaptureFixture, error: Exception
+) -> None:
+    env.save_error = error
+    at = _search(_page(), "wniosek")
+    assert _errors(at) == ["History not saved."]
+    assert "**a**" in _texts(at)
+    assert "secret" not in caplog.text
+
+
+def test_a_wiring_failure_shows_the_fixed_text(env: Env) -> None:
+    with patch("ui.search_service.get_answer_service", side_effect=RuntimeError("secret")):
+        at = _search(_page(), "wniosek")
+    assert _errors(at) == ["Search is not available now. Try again later."]
+
+
 def test_zero_hits_show_no_results_and_no_error(env: Env) -> None:
     env.hits = []
     at = _search(_page(), "wniosek")
@@ -190,6 +271,7 @@ def test_a_failed_search_shows_a_fixed_text(
     env.error = error
     at = _search(_page(), "wniosek")
     assert _errors(at) == [message]
+    assert env.saved == []
     assert "No results." not in _texts(at)
     assert "secret" not in caplog.text
     assert "wniosek" not in caplog.text
