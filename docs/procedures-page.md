@@ -1,6 +1,6 @@
 # Procedures page
 
-This page tells admins how to add and update curated procedures. A procedure is a list of steps for a task, such as getting a PESEL number.
+This page tells admins how to add, approve and update curated procedures. A procedure is a list of steps for a task, such as getting a PESEL number.
 
 ## Where to find the page
 
@@ -51,14 +51,28 @@ If the file is not valid, the page shows the error. When the error belongs to on
 
 The page shows one of two results:
 
-- **New revision.** The content differs from the current revision. The page saves it as the next revision number.
-- **Unchanged.** The content equals the current revision. The page saves nothing. The revision number stays the same.
+- **New draft.** The content differs from the newest revision. The page saves it as the next revision number.
+- **Unchanged.** The content equals the newest revision. The page saves nothing. The revision number and its state stay the same.
 
-An upload goes live at once. There is no draft or approval step. Readers see the new revision right away.
+A draft is not live. Readers still see the newest approved revision. A procedure that has drafts only is not in their list, and the assistant does not use it.
+
+## Approve a draft
+
+The **Drafts** section lists the drafts that are newer than the approved revision. It shows up to 100 drafts, newest first.
+
+1. Choose the draft in **Review draft**. The page shows its YAML and the changes from the current revision.
+2. Check the text.
+3. Click **Approve draft**.
+
+Readers see the revision right away. Any admin can approve, also the admin who uploaded the draft. An approval is final. To correct a mistake, upload and approve a new file.
+
+You cannot reject or delete a draft. When you approve a newer revision, the older drafts leave the list and stay in the history.
+
+The files that come with the app are approved when they are installed. This is not a review of their text. An app update does not change a procedure whose newest revision comes from an admin, even if that revision is still a draft.
 
 ## Read the history
 
-The history lists the revisions of one procedure, newest first. The page shows up to 100 revisions. Each row shows the revision number, the actor and the time.
+The history lists the revisions of one procedure, newest first. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
 
 To see the content of a revision, choose it in **Show revision**. The page shows the YAML.
 
@@ -66,4 +80,4 @@ To see what changed, choose two revisions in **Compare revision** and **With rev
 
 ## Undo a change
 
-The page has no undo button. To undo a change, choose the old revision in **Show revision**, save the YAML as a file and upload it. The service saves it as a new revision. The old revisions stay in the history.
+The page has no undo button. To undo a change, choose the old revision in **Show revision**, save the YAML as a file, upload it and approve the draft. The service saves it as a new revision. The old revisions stay in the history.

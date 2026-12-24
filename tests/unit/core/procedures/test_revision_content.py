@@ -12,6 +12,7 @@ from core.procedures import (
     ProcedureService,
     ProcedureStoreError,
     RevisionDetail,
+    RevisionState,
     Step,
     parse_procedure_yaml,
     revision_yaml,
@@ -45,6 +46,7 @@ def _detail(revision: int, *texts: str) -> RevisionDetail:
         revision=revision,
         actor="a@x.org",
         created_at=datetime(2026, 11, 1, tzinfo=UTC),
+        state=RevisionState.APPROVED,
         procedure=procedure,
     )
 

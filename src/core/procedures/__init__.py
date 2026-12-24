@@ -7,10 +7,12 @@ from .errors import ProcedureNotFoundError, ProcedureStoreError, ProcedureValida
 from .models import (
     SCHEMA_VERSION,
     ImportResult,
+    PendingDraft,
     Procedure,
     ProcedureSummary,
     RevisionDetail,
     RevisionInfo,
+    RevisionState,
     Step,
 )
 from .parse import MAX_YAML_BYTES, parse_procedure_yaml
@@ -24,6 +26,7 @@ __all__ = [
     "SCHEMA_VERSION",
     "SEED_PRINCIPAL",
     "ImportResult",
+    "PendingDraft",
     "Procedure",
     "ProcedureNotFoundError",
     "ProcedureRepository",
@@ -33,6 +36,7 @@ __all__ = [
     "ProcedureValidationError",
     "RevisionDetail",
     "RevisionInfo",
+    "RevisionState",
     "SeedError",
     "SeedReport",
     "Step",

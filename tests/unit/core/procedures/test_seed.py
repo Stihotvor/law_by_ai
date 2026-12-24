@@ -24,7 +24,7 @@ from core.procedures import (
     ProcedureSummary,
     parse_procedure_yaml,
 )
-from core.procedures.models import RevisionInfo
+from core.procedures.models import RevisionInfo, RevisionState
 from core.security import PrincipalRequiredError
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -69,13 +69,23 @@ class FakeRepository(RepositoryStub):
         self.error: Exception | None = None
 
     def preload(self, slug: str, actor: str, content: dict[str, Any] | None = None) -> None:
-        info = RevisionInfo(revision=1, actor=actor, created_at=datetime(2026, 1, 1, tzinfo=UTC))
+        info = RevisionInfo(
+            revision=1,
+            actor=actor,
+            created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            state=RevisionState.APPROVED,
+        )
         self.revisions[slug] = [info]
         if content is not None:
             self.contents[slug] = content
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
         """Model the owner rule: with the flag, another newest actor means a skip."""
         if self.error is not None:
@@ -84,17 +94,22 @@ class FakeRepository(RepositoryStub):
         history = self.revisions.get(slug, [])
         if only_if_owner and history and history[0].actor != actor:
             skipped = history[0].revision
-            return ImportResult(slug=slug, revision=skipped, changed=False, skipped=True)
+            return ImportResult(
+                slug=slug, revision=skipped, state=history[0].state, changed=False, skipped=True
+            )
         content = procedure.model_dump(mode="json", exclude={"revision"})
         if self.contents.get(slug) == content:
-            return ImportResult(slug=slug, revision=history[0].revision, changed=False)
+            return ImportResult(
+                slug=slug, revision=history[0].revision, state=history[0].state, changed=False
+            )
         self.saved.append((procedure, actor))
         self.texts[slug] = procedure
         self.contents[slug] = content
         number = len(history) + 1
-        info = RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC))
+        state = RevisionState.APPROVED if approved else RevisionState.DRAFT
+        info = RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC), state=state)
         self.revisions.setdefault(slug, []).insert(0, info)
-        return ImportResult(slug=slug, revision=number, changed=True)
+        return ImportResult(slug=slug, revision=number, state=state, changed=True)
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         return list(self.revisions.get(slug, []))[:limit]
@@ -513,6 +528,7 @@ def test_seed_new_file(tmp_path: Path) -> None:
     report = seed_module.seed(tmp_path, _service(FakeRepository()), TODAY)
     assert len(report.results) == 1
     assert report.results[0].changed is True
+    assert report.results[0].state is RevisionState.APPROVED
     assert report.skipped == 0
 
 

@@ -28,6 +28,7 @@ from core.procedures.models import (
     MAX_STEP_TEXT_CHARS,
     MAX_STEPS,
     RevisionInfo,
+    RevisionState,
 )
 from core.procedures.parse import parse_procedure_yaml
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
@@ -58,18 +59,30 @@ class FakeRepository(RepositoryStub):
         self.error = error
         self.saved: list[tuple[Procedure, str]] = []
         self.flags: list[bool] = []
+        self.approvals: list[bool] = []
         self.get_calls: list[str] = []
         self.items: dict[str, Procedure] = {}
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
         self.flags.append(only_if_owner)
+        self.approvals.append(approved)
         if self.error is not None:
             raise self.error
         self.saved.append((procedure, actor))
         self.items[procedure.slug] = procedure
-        return ImportResult(slug=procedure.slug, revision=len(self.saved), changed=self.changed)
+        return ImportResult(
+            slug=procedure.slug,
+            revision=len(self.saved),
+            state=RevisionState.APPROVED if approved else RevisionState.DRAFT,
+            changed=self.changed,
+        )
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         return []
@@ -109,6 +122,17 @@ def test_only_if_owner_flag_reaches_save_and_bytes_import_does_not_set_it() -> N
     assert repo.flags == [True, False]
 
 
+def test_an_import_is_a_draft_unless_approved_is_asked() -> None:
+    """Scenario: an upload creates a draft."""
+    repo = FakeRepository()
+    service = _service(repo)
+    with principal_context(_admin()):
+        assert service.import_procedure_bytes(_yaml().encode("utf-8")).state is RevisionState.DRAFT
+        service.import_procedure(_yaml())
+        service.import_procedure(_yaml(), approved=True)
+    assert repo.approvals == [False, False, True]
+
+
 def test_qa_025_actor_comes_from_the_principal_even_with_the_flag() -> None:
     repo = FakeRepository()
     with principal_context(_admin("admin@example.com")):
@@ -140,7 +164,7 @@ def test_admin_import_saves_once_with_actor() -> None:
     procedure, actor = repo.saved[0]
     assert actor == "a@x.org"
     assert procedure.slug == "pesel"
-    assert result == ImportResult(slug="pesel", revision=1, changed=True)
+    assert result == ImportResult(slug="pesel", revision=1, state=RevisionState.DRAFT, changed=True)
 
 
 def test_identical_content_returns_unchanged() -> None:
