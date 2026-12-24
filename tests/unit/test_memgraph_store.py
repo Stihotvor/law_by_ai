@@ -18,9 +18,13 @@ from storage import memgraph
 from storage.memgraph import (
     SHARED_VALUE,
     Dependency,
+    Edge,
     GraphStoreError,
     MemgraphStore,
+    Node,
     NodeNotFoundError,
+    Relationship,
+    Subgraph,
 )
 
 PASSWORD = "s3cret-graph-password"  # noqa: S105
@@ -148,6 +152,29 @@ def test_allowed_configuration(driver: FakeDriver, overrides: dict[str, Any]) ->
         (lambda s: s.dependencies("k", "CITES", depth=True), ValueError),
         (lambda s: s.dependencies("k", "CITES", limit=501), ValueError),
         (lambda s: s.dependencies("k", "CITES", tenant_id="*shared*"), ValueError),
+        (lambda s: s.related("k", []), ValueError),
+        (lambda s: s.related("k", ["CITES", "x"]), ValueError),
+        (lambda s: s.related("k", ["CITES"], direction="]->() DELETE"), ValueError),
+        (lambda s: s.related("k", ["CITES"], kind="case"), ValueError),
+        (lambda s: s.related("k", ["CITES"], depth=6), ValueError),
+        (lambda s: s.related("k", ["CITES"], limit=501), ValueError),
+        (
+            lambda s: s.write_batch([Node("k", "case")], [], document_id="d", tenant_id="A"),
+            ValueError,
+        ),
+        (lambda s: s.write_batch([Node("k", "law")], [], document_id="d"), PrincipalRequiredError),
+        (
+            lambda s: s.write_batch(
+                [Node("k", "law")] * 50_001, [], document_id="d", tenant_id="A"
+            ),
+            ValueError,
+        ),
+        (
+            lambda s: s.write_batch(
+                [], [Edge("", Relationship.CITES, "b")], document_id="d", tenant_id="A"
+            ),
+            ValueError,
+        ),
     ],
 )
 def test_bad_input_makes_no_query(
@@ -173,6 +200,20 @@ def test_own_copy_wins(driver: FakeDriver, store: MemgraphStore) -> None:
     assert store.dependencies("k1", "CITES", tenant_id="A") == [
         Dependency("k2", "article", "own-doc", 1)
     ]
+
+
+def test_related_reads_only_visible_data(driver: FakeDriver, store: MemgraphStore) -> None:
+    assert store.related("k", ["CITES", "AMENDS"], tenant_id="A") == Subgraph(None, (), (), False)
+    assert [params["visible"] for _, params in driver.queries] == [["A", SHARED_VALUE]] * 3
+
+
+def test_batch_reports_edges_that_were_not_written(
+    driver: FakeDriver, store: MemgraphStore
+) -> None:
+    edges = [Edge("a", Relationship.CITES, "b"), Edge("a", Relationship.AMENDS, "missing")]
+    driver.rows = [{"written": 0}]
+    assert store.write_batch([], edges, document_id="d", tenant_id="A") == edges[1:]
+    assert store.write_batch([], [], document_id="d", tenant_id="A") == []
 
 
 def test_missing_endpoint_raises(driver: FakeDriver, store: MemgraphStore) -> None:
