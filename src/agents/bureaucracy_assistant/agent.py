@@ -16,10 +16,11 @@ from agents.bureaucracy_assistant.ports import ProcedureRetriever
 from agents.bureaucracy_assistant.text import fold
 from agents.bureaucracy_assistant.types import Candidate, Checklist, Step
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
-from core.llm.errors import LLMConfigError, LLMError
+from core.llm.errors import LLMConfigError, LLMError, LLMNotConfiguredError
 from core.llm.ports import ChatModel
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import Procedure, ProcedureService, ProcedureStoreError
+from core.procedures import Step as ProcedureStep
 
 MAX_QUESTION_LENGTH = 4000
 CANDIDATE_LIMIT = 3
@@ -43,6 +44,13 @@ def _is_polish(question: str) -> bool:
     if any(c in _POLISH_LETTERS for c in question.lower()):
         return True
     return any(word in _POLISH_WORDS for word in _WORD.findall(fold(question)))
+
+
+def _shown_text(step: ProcedureStep, polish: bool) -> str:
+    """Return the reviewed Polish text for a Polish question, else the English text."""
+    if polish and step.text_pl is not None:
+        return step.text_pl
+    return step.text
 
 
 def _is_near_tie(top: Candidate, second: Candidate) -> bool:
@@ -130,6 +138,10 @@ class BureaucracyAssistantAgent:
             reply = self._chat.chat(_AGENT_NAME, _messages(question, top, second))
         except LLMError as exc:
             raise BureaucracyAssistantError("language model call failed") from exc
+        except LLMNotConfiguredError:
+            # Running without a model is allowed. The tie stays open, so refuse; a guess
+            # could show the steps of the wrong procedure.
+            return None
         except LLMConfigError as exc:
             raise BureaucracyAssistantError("language model is not configured") from exc
         slug = reply.strip()
@@ -142,10 +154,11 @@ class BureaucracyAssistantAgent:
     def _decide(
         self, procedure: Procedure, candidate: Candidate, question: str
     ) -> Checklist | NoReliableAnswer:
+        polish = _is_polish(question)
         hits = [
             ScoredHit(
                 source_url=step.source_url,
-                quote=step.text,
+                quote=_shown_text(step, polish),
                 retrieval_score=candidate.score,
                 rerank_score=None,
                 document_id=step.key,
@@ -157,15 +170,15 @@ class BureaucracyAssistantAgent:
             return result
         if len(result.citations) < len(procedure.steps):
             return NoReliableAnswer(result.citations[:_CLOSEST_LIMIT], NOT_LEGAL_ADVICE_NOTICE)
-        return self._checklist(procedure, result, question)
+        return self._checklist(procedure, result, polish)
 
     @staticmethod
-    def _checklist(procedure: Procedure, answer: Answer, question: str) -> Checklist:
+    def _checklist(procedure: Procedure, answer: Answer, polish: bool) -> Checklist:
         kept = {c.document_id for c in answer.citations}
         steps = tuple(
             Step(
                 key=s.key,
-                text=s.text,
+                text=_shown_text(s, polish),
                 source_url=s.source_url,
                 last_checked=s.last_checked,
                 verify_with_office=s.verify_with_office,
@@ -177,7 +190,7 @@ class BureaucracyAssistantAgent:
             slug=procedure.slug,
             title=procedure.title,
             steps=steps,
-            language="pl" if _is_polish(question) else "en",
+            language="pl" if polish else "en",
             notice=NOT_LEGAL_ADVICE_NOTICE,
             answer=answer,
             revision=procedure.revision,

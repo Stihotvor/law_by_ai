@@ -1,6 +1,17 @@
-schema_version: 1
+schema_version: 2
 slug: residence-card
 title: "Temporary residence permit and residence card"
+aliases:
+  - "residence card"
+  - "residence permit"
+  - "temporary residence"
+  - "temporary residence permit"
+  - "MOS"
+  - "karta pobytu"
+  - "kartę pobytu"
+  - "pobyt czasowy"
+  - "zezwolenie na pobyt"
+  - "zezwolenie na pobyt czasowy"
 steps:
   - key: create-mos-account
     text: "Create an account in the MOS online system and log in with a trusted profile (profil zaufany). A parent or guardian does this for a minor. The old portal closed on 17 April 2026, so an old account does not work."

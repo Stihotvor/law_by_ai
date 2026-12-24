@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from fakes.procedures import InMemoryProcedureRepository
+from fakes.procedures import InMemoryProcedureRepository, load_seed_procedures
 
 import evals.bureaucracy_assistant as eval_set
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
@@ -15,30 +15,21 @@ from agents.bureaucracy_assistant.errors import (
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from agents.bureaucracy_assistant.types import Candidate, Checklist
 from core.citations import NoReliableAnswer
-from core.llm.errors import LLMError
+from core.llm.errors import LLMError, LLMNotConfiguredError
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import (
     Procedure,
     ProcedureService,
     ProcedureStoreError,
     Step,
-    parse_procedure_yaml,
 )
 
 ROOT = Path(__file__).resolve().parents[4]
-DATA_DIR = ROOT / "data" / "procedures"
 GOOD_URL = "https://www.gov.pl/web/pesel"
 PESEL_Q = "how do I get a PESEL"
 
 
-def _seeds() -> dict[str, Procedure]:
-    seeds: dict[str, Procedure] = {}
-    for path in sorted(DATA_DIR.glob("*.yaml")):
-        procedure = parse_procedure_yaml(
-            path.read_text(encoding="utf-8"), date.today(), source=path.name
-        )
-        seeds[procedure.slug] = procedure
-    return seeds
+_seeds = load_seed_procedures
 
 
 class FixedRetriever:
@@ -219,7 +210,10 @@ def test_qa_011_off_topic_question() -> None:
 
 
 def _tie() -> list[Candidate]:
-    return [Candidate("pesel", "Get a PESEL", 0.62), Candidate("residence-card", "Card", 0.60)]
+    return [
+        Candidate("pesel", "Get a PESEL", 0.62, revision=1),
+        Candidate("residence-card", "Card", 0.60, revision=1),
+    ]
 
 
 def test_qa_012_tie_resolved_by_model() -> None:
@@ -297,7 +291,7 @@ def test_qa_022_question_of_4001_characters() -> None:
 
 
 def test_qa_023_polish_question_with_shared_token() -> None:
-    """QA-023: Polish PESEL question gives pesel steps, language pl, English text."""
+    """QA-023: Polish PESEL question gives pesel steps, language pl, no text_pl: English text."""
     result = _checklist("jak uzyskać numer PESEL")
     assert result.slug == "pesel"
     assert result.language == "pl"
@@ -333,7 +327,7 @@ def test_qa_027_score_range() -> None:
     retriever = LexicalRetriever(service)
     none = retriever.search("zzzz qqqq", limit=3)
     pesel = _seeds()["pesel"]
-    every_term = " ".join([pesel.title, *(s.text for s in pesel.steps)] * 2)
+    every_term = " ".join(pesel.aliases * 2)
     full = retriever.search(every_term, limit=3)
     assert all(c.score == 0.0 for c in none)
     assert full[0].slug == "pesel"
@@ -423,10 +417,36 @@ def test_qa_048_punctuation_only_question() -> None:
     assert chat.calls == 0
 
 
-def test_qa_049_polish_matching_is_out_of_scope() -> None:
-    """QA-049: Polish question with no shared token gives no answer and 0 model calls."""
+def test_qa_049_polish_question_matches_by_alias() -> None:
+    """QA-049: a Polish question that shares no word with the English text gets its procedure."""
     chat = Chat()
-    result = _refused("jak dostać kartę pobytu", chat)
-    assert len(result.closest_sources) <= 3
-    assert result.notice == NOT_LEGAL_ADVICE_NOTICE
+    result = _agent(chat).answer("jak dostać kartę pobytu")
+    assert _as_checklist(result).slug == "residence-card"
     assert chat.calls == 0
+
+
+NO_MODEL = LLMNotConfiguredError("no LLM model for agent 'bureaucracy_assistant'")
+
+
+@pytest.mark.parametrize(
+    ("question", "slug", "language"),
+    [
+        ("How do I get a PESEL number at the municipal office?", "pesel", "en"),
+        ("How to apply for a PESEL number?", "pesel", "en"),
+        ("Jak złożyć wniosek o zezwolenie na pobyt czasowy?", "residence-card", "pl"),
+    ],
+)
+def test_live_findings_without_a_model(question: str, slug: str, language: str) -> None:
+    """Regression: wrong procedure, false outage and missed Polish question, seen live."""
+    chat = Chat(error=NO_MODEL)
+    result = _as_checklist(_agent(chat).answer(question))
+    assert (result.slug, result.language) == (slug, language)
+    assert chat.calls == 0
+
+
+def test_question_about_two_procedures_without_a_model_is_refused() -> None:
+    """A real tie is no outage when no model is configured, and no guess either."""
+    chat = Chat(error=NO_MODEL)
+    result = _refused("How do I get a PESEL if I have a residence card?", chat)
+    assert result == NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
+    assert chat.calls == 1

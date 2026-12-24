@@ -310,6 +310,19 @@ def test_import_accepts_4000_text_chars_and_refuses_4001() -> None:
     assert "aaaa" not in str(info.value)
 
 
+def test_import_accepts_4000_text_pl_chars_and_refuses_4001() -> None:
+    """A Polish text is saved as a citation quote too, so it has the same cap."""
+    repo = FakeRepository()
+    base = _steps_yaml(["one"]).replace("schema_version: 1", "schema_version: 2")
+    _import(repo, base + f"    text_pl: {'a' * 4000}\n")
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, base + f"    text_pl: {'a' * 4001}\n")
+    assert info.value.reason == "step text_pl is too long: over 4000 characters"
+    assert info.value.step_key == "one"
+    assert "aaaa" not in str(info.value)
+
+
 def test_import_accepts_64_key_chars_and_refuses_65() -> None:
     repo = FakeRepository()
     _import(repo, _steps_yaml(["a" * 64]))

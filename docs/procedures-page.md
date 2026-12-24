@@ -12,9 +12,10 @@ A procedure is one YAML file. The file has these keys:
 
 | Key | Meaning |
 |---|---|
-| `schema_version` | Must be `1`. |
+| `schema_version` | `2`, or `1` for a file without `aliases` and `text_pl`. |
 | `slug` | The procedure ID. Use lowercase words joined by hyphens, such as `pesel`. |
 | `title` | The procedure name. It must not be blank. |
+| `aliases` | Optional, version 2 only. Up to 50 phrases, English and Polish. The assistant finds a procedure only by these phrases. Without them it never shows the procedure. |
 | `steps` | A list with at least one step. |
 
 Each step has these keys:
@@ -23,11 +24,16 @@ Each step has these keys:
 |---|---|
 | `key` | The step ID. Use the same style as `slug`. Each key must be unique in the file. |
 | `text` | The step text. It must not be blank. |
+| `text_pl` | Optional, version 2 only. The reviewed Polish text. A Polish question shows it. Without it the question shows `text`. |
 | `source_url` | The source page. It must be an `https` URL without credentials. |
 | `last_checked` | The date you checked the source. It must not be in the future. |
 | `verify_with_office` | A note that tells the reader to confirm with the office. It must not be blank. |
 
 Other keys are not allowed. For working examples, see the seed files `data/procedures/pesel.yaml`, `data/procedures/residence-card.yaml` and `data/procedures/tax-id.yaml`.
+
+## Choose aliases
+
+An alias matches when the question holds all of its words, in any order. Polish endings do not matter: `karta pobytu` also finds "kartę pobytu". Use the words that only this procedure has. A general alias, such as `application`, matches questions about other procedures.
 
 ## File size limits
 

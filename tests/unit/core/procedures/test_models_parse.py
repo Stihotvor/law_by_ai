@@ -79,7 +79,9 @@ def test_valid_procedure_parses_in_position_order() -> None:
     assert isinstance(procedure, Procedure)
     assert [s.key for s in procedure.steps] == ["get-form", "fill-form", "submit-form"]
     assert procedure.slug == "pesel"
-    assert procedure.schema_version == SCHEMA_VERSION
+    assert procedure.schema_version == 1
+    assert procedure.aliases == ()
+    assert procedure.steps[0].text_pl is None
     assert procedure.revision is None
     assert procedure.steps[0].last_checked == date(2026, 11, 1)
 
@@ -204,7 +206,7 @@ def test_bad_url_is_rejected(url: str) -> None:
         "slug: [unclosed\n",
         "- a list\n",
         "",
-        _yaml(STEP_A, header=HEADER.replace("schema_version: 1", "schema_version: 2")),
+        _yaml(STEP_A, header=HEADER.replace("schema_version: 1", "schema_version: 3")),
         _yaml(STEP_A, header=HEADER.replace("pesel", "Bad Slug")),
     ],
     ids=[
@@ -317,6 +319,83 @@ def test_step_schema_is_pinned() -> None:
         "source_url",
         "last_checked",
         "verify_with_office",
+        "text_pl",
     ]
-    assert SCHEMA_VERSION == 1
+    assert SCHEMA_VERSION == 2
     assert Procedure.model_fields["schema_version"].annotation is not None
+
+
+# Schema version 2: aliases and text_pl
+
+HEADER_V2 = HEADER.replace("schema_version: 1", "schema_version: 2")
+STEP_PL = STEP_A + "    text_pl: Pobierz formularz.\n"
+
+
+def _aliases(*aliases: str) -> str:
+    return "aliases:\n" + "".join(f"  - {alias!r}\n" for alias in aliases)
+
+
+def test_version_2_file_carries_aliases_and_text_pl() -> None:
+    text = _yaml(STEP_PL, STEP_B, header=HEADER_V2 + _aliases("PESEL", "numer PESEL"))
+    procedure = parse_procedure_yaml(text, TODAY)
+    assert procedure.schema_version == SCHEMA_VERSION
+    assert procedure.aliases == ("PESEL", "numer PESEL")
+    assert [s.text_pl for s in procedure.steps] == ["Pobierz formularz.", None]
+
+
+def test_version_2_fields_are_optional() -> None:
+    procedure = parse_procedure_yaml(_yaml(STEP_A, header=HEADER_V2), TODAY)
+    assert procedure.aliases == ()
+
+
+def test_version_1_file_cannot_carry_aliases() -> None:
+    error = _raises(_yaml(STEP_A, header=HEADER + _aliases("PESEL")))
+    assert error.step_key is None
+    assert "aliases_need_version_2" in error.reason
+
+
+def test_version_1_file_cannot_carry_text_pl() -> None:
+    error = _raises(_yaml(STEP_B, STEP_PL))
+    assert error.step_key == "get-form"
+    assert "text_pl_needs_version_2" in error.reason
+
+
+def test_alias_count_limit() -> None:
+    fifty = [f"alias {n}" for n in range(50)]
+    ok = parse_procedure_yaml(_yaml(STEP_A, header=HEADER_V2 + _aliases(*fifty)), TODAY)
+    assert len(ok.aliases) == 50
+    _raises(_yaml(STEP_A, header=HEADER_V2 + _aliases(*fifty, "one more")))
+
+
+@pytest.mark.parametrize("alias", ["", "   ", "a\x1fb", "a\nb"])
+def test_blank_or_control_alias_is_rejected(alias: str) -> None:
+    data = parse_procedure_yaml(_yaml(STEP_A, header=HEADER_V2), TODAY).model_dump()
+    with pytest.raises(ValidationError):
+        Procedure.model_validate(data | {"aliases": [alias]})
+
+
+def test_blank_text_pl_is_rejected() -> None:
+    error = _raises(_yaml(STEP_A + "    text_pl: '  '\n", header=HEADER_V2))
+    assert error.step_key == "get-form"
+
+
+def test_version_1_content_has_the_stored_shape() -> None:
+    """A re-import of an unchanged version 1 file must equal its old revision row."""
+    content = parse_procedure_yaml(_yaml(STEP_A), TODAY).content()
+    assert set(content) == {"schema_version", "slug", "title", "steps"}
+    assert set(content["steps"][0]) == {
+        "key",
+        "text",
+        "source_url",
+        "last_checked",
+        "verify_with_office",
+    }
+    assert Procedure.model_validate(content).aliases == ()
+
+
+def test_version_2_content_has_the_new_fields_and_no_revision() -> None:
+    text = _yaml(STEP_PL, STEP_B, header=HEADER_V2 + _aliases("PESEL"))
+    content = parse_procedure_yaml(text, TODAY).model_copy(update={"revision": 4}).content()
+    assert "revision" not in content
+    assert content["aliases"] == ["PESEL"]
+    assert [s["text_pl"] for s in content["steps"]] == ["Pobierz formularz.", None]

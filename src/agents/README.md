@@ -19,7 +19,7 @@ A package, not a single file.
 
 - `agent.py` — `BureaucracyAssistantAgent`, the public entry point
 - `ports.py` — the `ProcedureRetriever` port
-- `lexical_retriever.py` — `LexicalRetriever`, the default adapter (term overlap)
+- `lexical_retriever.py` — `LexicalRetriever`, the default adapter (alias match)
 - `advice_guard.py` — `is_advice_request`, a fixed phrase check (English, Polish)
 - `types.py` — `Checklist`, `Step`, `Candidate`
 - `errors.py` — `BureaucracyAssistantError`, `QuestionTooLongError`
@@ -33,12 +33,16 @@ or a `NoReliableAnswer` (from `core.citations`). It takes a retriever, a
   with an absolute score. `LexicalRetriever` is the default.
 - The advice guard runs before any search. A request for legal advice gets a
   `NoReliableAnswer`. So do an empty question, no match, and low confidence.
+- `LexicalRetriever` compares the question with the `aliases` of each procedure, by
+  Polish base form. A procedure without aliases is never matched.
 - The model is called at most once, only to pick between two procedures whose
   scores are almost equal. Otherwise there is no LLM call. The question is
-  passed as untrusted data.
+  passed as untrusted data. With no model configured, such a question gets a
+  `NoReliableAnswer`.
 - `Checklist` holds the ordered `Step` items, the language (`pl` or `en`), the
   notice and the runner-up slug. Each step has its source URL, the date it was
-  last checked and where to verify it with the office.
+  last checked and where to verify it with the office. A Polish question gets the
+  reviewed Polish step text, or the English text when there is none.
 - Errors: `QuestionTooLongError` for a question over 4000 characters.
   `BureaucracyAssistantError` for a store or model failure.
 

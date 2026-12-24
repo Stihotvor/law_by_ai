@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from fakes.procedures import InMemoryProcedureRepository
+from fakes.procedures import SEED_DIR, InMemoryProcedureRepository, load_seed_procedures
 
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.agent import CANDIDATE_LIMIT, NEAR_TIE_MARGIN
@@ -14,7 +14,8 @@ from core.answers import validate_answer
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
 from core.procedures import Procedure, ProcedureService, parse_procedure_yaml
 
-DATA_DIR = Path(__file__).resolve().parents[4] / "data" / "procedures"
+ROOT = Path(__file__).resolve().parents[4]
+DRAFT_DIR = ROOT / "docs" / "design" / "polish-procedure-data" / "text-pl-draft"
 REQUIRED_SLUGS = {"pesel", "residence-card", "tax-id"}
 MIN_CONFIDENCE = 0.5
 SEED_QUESTIONS: dict[str, str] = {
@@ -22,15 +23,6 @@ SEED_QUESTIONS: dict[str, str] = {
     "residence-card": "How do I get a residence card?",
     "tax-id": "How do I get a NIP?",
 }
-
-
-def _load_seeds() -> dict[str, Procedure]:
-    seeds: dict[str, Procedure] = {}
-    for path in sorted(DATA_DIR.glob("*.yaml")):
-        text = path.read_text(encoding="utf-8")
-        procedure = parse_procedure_yaml(text, date.today(), source=path.name)
-        seeds[procedure.slug] = procedure
-    return seeds
 
 
 def _hits(procedure: Procedure) -> list[ScoredHit]:
@@ -46,7 +38,7 @@ def _hits(procedure: Procedure) -> list[ScoredHit]:
     ]
 
 
-SEEDS = _load_seeds()
+SEEDS = load_seed_procedures()
 
 
 def test_seed_procedures_exist() -> None:
@@ -106,3 +98,18 @@ def test_seed_question_maps_to_valid_answer(slug: str) -> None:
     assert isinstance(result, Checklist)
     assert result.slug == slug
     validate_answer(question, result.answer)
+
+
+@pytest.mark.parametrize("slug", sorted(REQUIRED_SLUGS))
+def test_text_pl_draft_differs_from_the_seed_only_in_text_pl(slug: str) -> None:
+    """The owner copies a reviewed draft over the seed, so nothing else may change."""
+    draft_text = (DRAFT_DIR / f"{slug}.yaml").read_text(encoding="utf-8")
+    draft = parse_procedure_yaml(draft_text, date.today(), source=slug)
+    seed_text = (SEED_DIR / f"{slug}.yaml").read_text(encoding="utf-8")
+    seed = parse_procedure_yaml(seed_text, date.today(), source=slug)
+
+    assert draft_text.startswith("# UNREVIEWED DRAFT")
+    assert all(step.text_pl for step in draft.steps)
+    without = [s.model_copy(update={"text_pl": None}) for s in draft.steps]
+    assert without == [s.model_copy(update={"text_pl": None}) for s in seed.steps]
+    assert (draft.title, draft.aliases) == (seed.title, seed.aliases)

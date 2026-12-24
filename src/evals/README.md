@@ -6,7 +6,7 @@ The OCR eval is `scripts/eval_ocr.py`.
 
 ## Bureaucracy assistant eval
 
-`bureaucracy_assistant.py` holds 30 English in-scope questions (10 for each of
+`bureaucracy_assistant.py` holds 30 English and 30 Polish in-scope questions (10 of each for
 `pesel`, `residence-card`, `tax-id`), 10 off-topic and 10 advice questions (some Polish). CI runs it on the
 deterministic path with a fake model (`tests/unit/evals/test_bureaucracy_assistant_eval.py`).
 
@@ -19,5 +19,5 @@ of the design record):
 3. Call `evals.bureaucracy_assistant.run_timed(agent, print)`. It prints one line per
    question (ok or FAIL, latency, expected slug) and a summary with the counts and p95.
 
-Targets: at least 27 of 30 in-scope questions right, 20 of 20 with no steps, p95 of 10
+Targets: at least 27 of 30 in-scope questions right in each language, 20 of 20 with no steps, p95 of 10
 seconds or less per question on 4-6 GB RAM.
