@@ -126,7 +126,8 @@ class QdrantStore:
             cfg = settings or get_settings()
             self._collection: str = cfg.qdrant_collection
             self._size: int = cfg.qdrant_vector_size
-            require_https_for_key(cfg.qdrant_url, cfg.qdrant_api_key)
+            if not cfg.qdrant_allow_http_key:
+                require_https_for_key(cfg.qdrant_url, cfg.qdrant_api_key)
             self._client = QdrantClient(
                 url=cfg.qdrant_url,
                 api_key=cfg.qdrant_api_key or None,

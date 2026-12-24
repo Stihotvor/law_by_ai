@@ -87,10 +87,13 @@ class FakeClient:
         return [c[0] for c in self.calls]
 
 
-def _settings(url: str = "http://localhost:6333", key: str = "") -> Any:
+def _settings(
+    url: str = "http://localhost:6333", key: str = "", allow_http_key: bool = False
+) -> Any:
     return SimpleNamespace(
         qdrant_url=url,
         qdrant_api_key=key,
+        qdrant_allow_http_key=allow_http_key,
         qdrant_collection="col",
         qdrant_vector_size=SIZE,
         qdrant_timeout=10.0,
@@ -378,6 +381,12 @@ def test_key_over_http(monkeypatch: pytest.MonkeyPatch) -> None:
     assert info.value.operation == "configure"
     assert FAKE_API_KEY not in str(info.value)
     assert "example.com" not in str(info.value)
+
+
+def test_key_over_http_with_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(q, "QdrantClient", FakeClient)
+    with QdrantStore(_settings("http://qdrant:6333", FAKE_API_KEY, allow_http_key=True)) as s:
+        assert fake(s).kwargs["api_key"] == FAKE_API_KEY
 
 
 def test_context_manager_closes(monkeypatch: pytest.MonkeyPatch) -> None:

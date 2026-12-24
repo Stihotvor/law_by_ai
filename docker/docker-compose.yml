@@ -52,7 +52,9 @@ x-app-env: &app-env
   RERANK_MODEL_NAME:
   RERANK_MODEL_PATH:
   QDRANT_URL: http://qdrant:6333
-  QDRANT_API_KEY:
+  QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+  # The key crosses the internal `backend` network over plain http.
+  QDRANT_ALLOW_HTTP_KEY: "true"
   QDRANT_COLLECTION:
   QDRANT_VECTOR_SIZE:
   QDRANT_TIMEOUT:
@@ -153,6 +155,7 @@ services:
     user: "1000:1000"
     environment:
       QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
     volumes:
       - qdrant_storage:/qdrant/storage
     tmpfs:
@@ -195,6 +198,8 @@ services:
       INIT_ADMIN_NAME:
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:?set INIT_ADMIN_PASSWORD in docker/.env}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
+      # Init only refuses a placeholder key. It makes no Qdrant call.
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
     tmpfs:
       - /tmp
     mem_limit: 128m
