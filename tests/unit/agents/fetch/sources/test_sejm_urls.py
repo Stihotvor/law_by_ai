@@ -121,5 +121,23 @@ def test_every_registered_source_answers_for_a_foreign_url() -> None:
 
 
 def test_source_without_url_forms_refuses_every_url() -> None:
-    with pytest.raises(InvalidReferenceError, match="accepts no document URL"):
+    with pytest.raises(InvalidReferenceError) as info:
         LegalSource.to_external_id(API)
+    assert str(info.value) == "source accepts no document URL"
+
+
+@pytest.mark.parametrize(
+    ("url", "reason"),
+    [
+        (f"{API}?q={'x' * 500}", "unsafe URL"),
+        (f"{API}?q=\\", "unsafe URL"),
+        ("https://[bad/eli/acts/DU/2024/1", "unsafe URL"),
+        ("ftp://api.sejm.gov.pl/eli/acts/DU/2024/1", "unsafe URL"),
+        ("https://api.sejm.gov.pl:8443/eli/acts/DU/2024/1", "unsafe URL"),
+        ("https://evil.example/eli/acts/DU/2024/1", "URL is not a known act address"),
+    ],
+)
+def test_refusal_reason(url: str, reason: str) -> None:
+    with pytest.raises(InvalidReferenceError) as info:
+        act_id_from_url(url)
+    assert str(info.value) == reason
