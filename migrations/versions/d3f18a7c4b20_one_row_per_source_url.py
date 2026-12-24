@@ -23,7 +23,7 @@ Offline mode (``--sql``) cannot fill the column or find duplicates, so its scrip
 works on an empty table only and stops at ``SET NOT NULL`` on any other.
 
 Revision ID: d3f18a7c4b20
-Revises: f3b8c1d52a47
+Revises: d1c7a5e09b34
 Create Date: 2026-12-24 18:00:00.000000
 """
 
@@ -36,7 +36,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
 
 # revision identifiers, used by Alembic.
 revision: str = "d3f18a7c4b20"
-down_revision: str | Sequence[str] | None = "f3b8c1d52a47"
+down_revision: str | Sequence[str] | None = "d1c7a5e09b34"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

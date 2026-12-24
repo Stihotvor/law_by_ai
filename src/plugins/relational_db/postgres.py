@@ -64,6 +64,7 @@ from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal
 from core.source_url import normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
+from plugins.relational_db.chunks import PostgresChunkStore
 from plugins.relational_db.mappers import apply_update as _apply_update
 from plugins.relational_db.mappers import doc_to_dict as _doc_to_dict
 from plugins.relational_db.mappers import login_user_to_dict as _login_user_to_dict  # noqa: F401 (re-export)
@@ -542,6 +543,13 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresFailedTaskStore(self._engine)
+
+    def chunk_store(self) -> PostgresChunkStore:
+        """Return a chunk store on this store's engine (not cached, like ``answer_store``)."""
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresChunkStore(self._engine)
 
     # --- documents (issue #9) -----------------------------------------------
 

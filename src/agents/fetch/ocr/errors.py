@@ -6,19 +6,19 @@ class OcrError(Exception):
 
 
 class OcrDisabledError(OcrError):
-    """OCR is off; nothing was sent."""
+    """OCR is off; nothing was read or sent."""
 
 
 class OcrConfigError(OcrError):
-    """OCR is enabled but the key or URL is invalid."""
+    """OCR is enabled but the key, the URL or the local program is missing or invalid."""
 
 
 class OcrInputError(OcrError):
-    """Input is empty, too large, or has an unsupported media type."""
+    """Input is empty, too large, corrupt, or has an unsupported media type."""
 
 
 class OcrProviderError(OcrError):
-    """HTTP, transport or response failure."""
+    """HTTP, transport, timeout or response failure."""
 
     def __init__(self, message: str, *, status_code: int | None = None) -> None:
         super().__init__(message)
