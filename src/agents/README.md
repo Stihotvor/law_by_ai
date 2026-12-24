@@ -6,7 +6,7 @@ embedding clients), invoked asynchronously via Celery tasks or synchronously
 from the UI. Human-in-the-loop: users trigger or approve each step.
 
 - `fetch/` — fetch + parse + OCR + persist (strategies, sources, formats)
-- `document_processor.py` — chunk, embed, store vectors, build graph edges
+- `document_processor.py` — split a document into chunks with offsets and metadata
 - `legal_research.py` — answer questions with citations + confidence
 - `change_tracker.py` — document diffs (ADR-0007)
 - `knowledge_graph.py` — citation parsing, dependency graph

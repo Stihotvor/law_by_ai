@@ -1,7 +1,7 @@
 """Shared ORM models (issue #16).
 
 Holds the SQLAlchemy declarative ``Base``, the ``LegalDocument`` model, the
-``RejectedDocument`` audit model (issue #92) and the procedure knowledge base
+``RejectedDocument`` audit model (issue #92), the ``Chunk`` table and the procedure knowledge base
 tables ``Procedure``, ``ProcedureStep`` and ``ProcedureRevision``.
 ``Base`` is shared with the user/tenant models in
 ``plugins.relational_db.postgres``, so all tables live on one
@@ -80,6 +80,42 @@ class LegalDocument(Base):
     )
     # Base forms of title and content, written by the store; reads do not load it.
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
+
+
+class Chunk(Base):
+    """One slice of a document text, made by the document processor.
+
+    A chunk belongs to its document: the foreign key removes the chunks when the
+    document row is deleted. There is no ``tenant_id``, so a reader must join
+    ``legal_document`` and apply its tenant rule. ``search_vector`` holds the base
+    forms of ``text``; search uses it to pick the best quote of a document.
+    """
+
+    __tablename__ = "chunk"
+    __table_args__ = (
+        PrimaryKeyConstraint("document_id", "position", name=conv("pk_chunk")),
+        CheckConstraint("position >= 0", name=conv("ck_chunk_position")),
+        CheckConstraint(
+            "start_offset >= 0 AND end_offset - start_offset = char_length(text) "
+            "AND end_offset > start_offset",
+            name=conv("ck_chunk_offsets"),
+        ),
+    )
+
+    document_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("legal_document.id", name=conv("fk_chunk_document_id"), ondelete="CASCADE"),
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    start_offset: Mapped[int] = mapped_column(Integer)
+    end_offset: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str] = mapped_column(String(1024))
+    area: Mapped[str | None] = mapped_column(Text)
+    jurisdiction: Mapped[str | None] = mapped_column(Text)
+    doc_type: Mapped[str | None] = mapped_column(Text)
+    doc_date: Mapped[date | None] = mapped_column(Date)
+    search_vector: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
 
 
 class RejectedDocument(Base):
