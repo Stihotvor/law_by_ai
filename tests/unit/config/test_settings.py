@@ -40,6 +40,7 @@ _ENV_KEYS = (
     "LLM_TIMEOUT",
     "QDRANT_URL",
     "QDRANT_API_KEY",
+    "QDRANT_ALLOW_HTTP_KEY",
     "QDRANT_COLLECTION",
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_SERVICE_NAME",
@@ -651,3 +652,17 @@ def test_web_min_interval_rejects_zero(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValueError, match="WEB_MIN_INTERVAL"):
         _ = Settings().web_min_interval
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, False), ("", False), ("false", False), ("0", False), ("true", True), (" On ", True)],
+)
+def test_qdrant_allow_http_key_is_off_unless_set(
+    monkeypatch: pytest.MonkeyPatch, value: str | None, expected: bool
+) -> None:
+    _isolate_env(monkeypatch)
+    if value is not None:
+        monkeypatch.setenv("QDRANT_ALLOW_HTTP_KEY", value)
+
+    assert Settings().qdrant_allow_http_key is expected

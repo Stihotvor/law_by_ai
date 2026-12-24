@@ -17,7 +17,7 @@ if ! flock -n 9; then
   echo "Another scripts/e2e.sh run is active on this host. Wait for it to end, then run again." >&2
   exit 6
 fi
-for v in POSTGRES_PASSWORD LAWBYAI_OWNER_PASSWORD LAWBYAI_APP_PASSWORD REDIS_PASSWORD MINIO_SECRET_KEY INIT_ADMIN_PASSWORD AUTH_COOKIE_KEY; do
+for v in POSTGRES_PASSWORD LAWBYAI_OWNER_PASSWORD LAWBYAI_APP_PASSWORD REDIS_PASSWORD MINIO_SECRET_KEY INIT_ADMIN_PASSWORD AUTH_COOKIE_KEY QDRANT_API_KEY; do
   export "$v=$(openssl rand -hex 24)"
 done
 export E2E_UID="$(id -u)" E2E_GID="$(id -g)"

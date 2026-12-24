@@ -29,7 +29,7 @@ COMPOSE="docker compose -f docker/docker-compose.yml"
     chmod 600 docker/.env
     ```
 
-2. Replace every value that starts with `change-me`. Init stops with exit code 2 while `INIT_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY` or `REDIS_PASSWORD` still starts with `change-me`. Use letters and digits only in `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY`.
+2. Replace every value that starts with `change-me`. Init stops with exit code 2 while `INIT_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY`, `REDIS_PASSWORD` or `QDRANT_API_KEY` still starts with `change-me`. Use letters and digits only in `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY`.
 3. Start the stack and check it:
 
     ```bash
@@ -159,9 +159,17 @@ The stack uses Postgres 18. Postgres 18 cannot open data from an older major ver
 - Delete the data with `$COMPOSE down -v`, then start again.
 - Dump the data with the old stack (`pg_dump`). Start the new stack. Restore the dump (`psql` or `pg_restore`).
 
+## Upgrade to the Qdrant API key
+
+Qdrant now requires a key. Add `QDRANT_API_KEY` to your settings file before the next Compose command. Use letters and digits only.
+
+Qdrant upgrades one minor version at a time. Upgrade a `qdrant_storage` volume from before 1.15 through 1.15 first.
+
 ## Security facts
 
 - Published ports bind to `127.0.0.1` only.
+- Qdrant requires an API key. The key crosses the internal backend network in clear text.
+- The Qdrant health probe sends no key. `up` means that the server answers, not that the key is correct.
 - The backend network has no internet access. Only `app` and `celery-worker` also join the edge network.
 - Containers run as non-root users with all Linux capabilities dropped.
 - The S3 service runs as UID 1000. This UID owns `/data` in the image.

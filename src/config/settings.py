@@ -49,6 +49,7 @@ Variable                          Purpose                             Default
 ``RERANK_MODEL_PATH``             local rerank model path             *(empty)*
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
 ``QDRANT_API_KEY``                Qdrant API key                      *(empty)*
+``QDRANT_ALLOW_HTTP_KEY``         send the key over plain http        ``false``
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
 ``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``1024``
 ``QDRANT_TIMEOUT``                Qdrant request timeout (s, > 0)     ``10``
@@ -516,6 +517,12 @@ class Settings:
     def qdrant_api_key(self) -> str:
         """Qdrant API key (secret, env only, empty when unset)."""
         return os.getenv("QDRANT_API_KEY") or ""
+
+    @property
+    def qdrant_allow_http_key(self) -> bool:
+        """Whether the Qdrant key may cross plain http (private network only)."""
+        value = os.getenv("QDRANT_ALLOW_HTTP_KEY", "false")
+        return value.strip().lower() in {"1", "true", "yes", "on"}
 
     @property
     def qdrant_collection(self) -> str:
