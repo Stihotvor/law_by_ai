@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 from celery.exceptions import Retry
 
-from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument
+from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument, ParsedText
 from agents.fetch.document_fetcher import DocumentFetcherAgent
 from agents.fetch.errors import DocumentRejectedError, FetchTransportError
 from agents.fetch.formats.base import FormatError
@@ -59,7 +59,7 @@ def reset_store(monkeypatch: pytest.MonkeyPatch) -> None:
 def queued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Ids for which the task queued an index run; no broker is needed."""
     ids: list[str] = []
-    monkeypatch.setattr(fetch, "queue_document_index", ids.append)
+    monkeypatch.setattr(fetch, "queue_document_index", lambda doc, tenant: ids.append(doc))
     return ids
 
 
@@ -77,7 +77,7 @@ def agent(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     mock = MagicMock()
     mock.make_ref.side_effect = real.make_ref
     mock.fetch_document.return_value = _fetched()
-    mock.parse.return_value = "parsed text"
+    mock.parse_document.return_value = ParsedText("parsed text", scanned=False)
     monkeypatch.setattr(fetch, "_make_agent", lambda rejection: mock)
     yield mock
     real.close()
@@ -113,7 +113,7 @@ def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:
         "source": SOURCE,
         "source_url": URL,
         "last_updated": FETCHED_AT,
-        "metadata": {"k": "v"},
+        "metadata": {"k": "v", "text_origin": "text"},
         "is_processed": False,
     }
 
@@ -123,7 +123,7 @@ def test_agent_gets_canonical_ref_tenant_and_parse_args(store: MagicMock, agent:
 
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
     agent.fetch_document.assert_called_once_with(SOURCE, ref, tenant_id="t1")
-    agent.parse.assert_called_once_with(b"raw", URL, "text/plain")
+    agent.parse_document.assert_called_once_with(b"raw", URL, "text/plain")
 
 
 def test_transport_error_schedules_a_retry_and_saves_nothing(
@@ -143,12 +143,12 @@ def test_rejected_document_is_skipped(store: MagicMock, agent: MagicMock) -> Non
 
     assert _run() == {"status": "skipped", "source_url": URL}
     store.save_document.assert_not_called()
-    agent.parse.assert_not_called()
+    agent.parse_document.assert_not_called()
     agent.close.assert_called_once()
 
 
 def test_parse_error_reaches_caller_and_saves_nothing(store: MagicMock, agent: MagicMock) -> None:
-    agent.parse.side_effect = FormatError("bad format")
+    agent.parse_document.side_effect = FormatError("bad format")
 
     with pytest.raises(FormatError):
         _run()
@@ -267,6 +267,28 @@ def test_saved_document_is_queued_for_the_index(
 ) -> None:
     _run()
     assert queued == ["doc-1"]
+
+
+def test_scanned_document_keeps_its_origin(store: MagicMock, agent: MagicMock) -> None:
+    agent.parse_document.return_value = ParsedText("ocr text", scanned=True)
+    _run()
+    document = store.save_document.call_args.args[0]
+    assert (document["content"], document["metadata"]["text_origin"]) == ("ocr text", "scan")
+
+
+@pytest.mark.parametrize(("header", "expected"), [("t-1", "t-1"), (None, None), (7, None)])
+def test_index_message_carries_the_tenant_of_the_fetch(
+    monkeypatch: pytest.MonkeyPatch, header: object, expected: str | None
+) -> None:
+    queue = MagicMock()
+    monkeypatch.setattr(fetch, "queue_document_index", queue)
+    task: Any = fetch.fetch_document
+    task.push_request(headers={"tenant_id": header})
+    try:
+        fetch._queue_index("doc-1")
+    finally:
+        task.pop_request()
+    queue.assert_called_once_with("doc-1", expected)
 
 
 def test_rejected_document_is_not_queued_for_the_index(

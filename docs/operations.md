@@ -121,7 +121,9 @@ to Qdrant. Set `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` and `QDRANT_VECTOR_SIZE` 
 size must be the number of values that the model returns.
 
 Every night at 03:20 (UTC) the worker checks all documents again. It indexes each document
-that is still pending, for example after the embedding server was down.
+that is still pending, for example after the embedding server was down. It also removes
+vectors of deleted documents. The Failed tasks page shows index runs that failed, with a
+Re-run button.
 
 Documents that existed before this feature, and documents from the demo seed, are pending
 too. To index them now, queue the check once:

@@ -1,5 +1,6 @@
 """Pydantic contracts for fetching documents."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -59,6 +60,14 @@ class DocumentFilter(_Model):
 class DocumentPage(_Model):
     items: tuple[DocumentRef, ...]
     next_cursor: str | None = None
+
+
+@dataclass(frozen=True)
+class ParsedText:
+    """The plain text of a document. ``scanned`` is true when OCR read it from an image."""
+
+    text: str
+    scanned: bool
 
 
 class FetchedDocument(_Model):

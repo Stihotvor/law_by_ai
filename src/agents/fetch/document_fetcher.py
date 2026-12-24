@@ -13,6 +13,7 @@ from agents.fetch.contracts import (
     DocumentPage,
     DocumentRef,
     FetchedDocument,
+    ParsedText,
 )
 from agents.fetch.errors import (
     DocumentRejectedError,
@@ -22,6 +23,7 @@ from agents.fetch.errors import (
     UnknownSourceError,
 )
 from agents.fetch.formats.base import FormatError, charset_of, find_parser
+from agents.fetch.formats.image import ImageParser
 from agents.fetch.formats.pdf import NoTextLayerError, PdfParser
 from agents.fetch.formats.text import finish_ocr_text
 from agents.fetch.ocr.errors import OcrError
@@ -159,15 +161,22 @@ class DocumentFetcherAgent:
         return result.model_copy(update={"tenant_id": tenant_id})
 
     def parse(self, doc_bytes: bytes, name: str, mime: str | None = None) -> str:
-        """Turn raw bytes into plain text. Raises FormatError subclasses or OcrError (PARSE_ERRORS).
+        """Return the plain text of :meth:`parse_document`."""
+        return self.parse_document(doc_bytes, name, mime).text
 
+    def parse_document(self, doc_bytes: bytes, name: str, mime: str | None = None) -> ParsedText:
+        """Turn raw bytes into plain text and tell if OCR read it.
+
+        Raises FormatError subclasses or OcrError (PARSE_ERRORS).
         UnsupportedFormatError: no parser matches the name or MIME type.
         TextLimitError: extracted text is over the character cap.
         """
         parser = find_parser(name, mime)
         try:
-            return parser.parse(doc_bytes, charset=charset_of(mime))
+            text = parser.parse(doc_bytes, charset=charset_of(mime))
+            return ParsedText(text, scanned=isinstance(parser, ImageParser))
         except NoTextLayerError:
             if not isinstance(parser, PdfParser):
                 raise
-            return finish_ocr_text(get_ocr_manager().read_pdf(doc_bytes))
+            text = finish_ocr_text(get_ocr_manager().read_pdf(doc_bytes))
+            return ParsedText(text, scanned=True)

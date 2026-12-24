@@ -424,7 +424,7 @@ class PostgreSQLStore(UserStoreMixin):
     ) -> None:
         self._engine = None
         self._initialized = False
-        # Each is called once with the document id after the reject or approve commits.
+        # Each is called once with the document id after the reject, delete or approve commits.
         # An error of one listener is logged, not re-raised, and the next one still runs.
         self._on_document_deleted = _listeners(on_document_deleted)
         self._on_document_approved = _listeners(on_document_approved)
@@ -676,18 +676,22 @@ class PostgreSQLStore(UserStoreMixin):
         """Delete a row the caller tenant owns (write rule) in one ``DELETE`` statement.
 
         A missing, foreign or (for a tenant) shared id deletes nothing, with no
-        error. Guard limit: a caller with no tenant can delete every shared row;
+        error. A real delete calls the ``on_document_deleted`` listeners. Guard limit: a
+        caller with no tenant can delete every shared row;
         caller RBAC (``admin``) is the only guard until RLS exists.
         """
         self._ensure_initialized()
         stmt = (
             delete(LegalDocument)
             .where(LegalDocument.id == document_id, _owned_by(_resolve_tenant(tenant_id)))
+            .returning(LegalDocument.id)
             .execution_options(synchronize_session=False)
         )
         with Session(self._engine) as session:
-            session.execute(stmt)
+            deleted = session.execute(stmt).scalar_one_or_none()
             session.commit()
+        if deleted is not None:
+            self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def update_document(
         self, document_id: str, document: dict[str, Any], tenant_id: str | None = None

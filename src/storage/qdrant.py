@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Any, Final
@@ -18,6 +18,7 @@ from qdrant_client.models import (
     Filter,
     HnswConfigDiff,
     MatchAny,
+    MatchValue,
     PayloadSchemaType,
     PointStruct,
     Range,
@@ -290,6 +291,28 @@ class QdrantStore:
                 self._client.delete_payload(self._collection, keys=absent, points=flt, wait=True)
         except _ERRORS as exc:
             raise _wrap("set_document_facets", exc) from None
+
+    def document_id_pages(self, size: int) -> Iterator[list[str]]:
+        """Yield the ids of all documents that have points, at most *size* in one list.
+
+        It reads the first point of each document (``position`` 0).
+        """
+        first = Filter(must=[FieldCondition(key=_POSITION_KEY, match=MatchValue(value=0))])
+        offset = None
+        while True:
+            try:
+                records, offset = self._client.scroll(
+                    self._collection,
+                    scroll_filter=first,
+                    limit=size,
+                    offset=offset,
+                    with_payload=[_DOCUMENT_KEY],
+                )
+            except _ERRORS as exc:
+                raise _wrap("document_id_pages", exc) from None
+            yield [str((record.payload or {})[_DOCUMENT_KEY]) for record in records]
+            if offset is None:
+                return
 
     # -- reads --------------------------------------------------------------
 

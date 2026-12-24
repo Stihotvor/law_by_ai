@@ -163,6 +163,13 @@ class PostgresChunkStore:
         with Session(self._engine) as session, session.begin():
             return session.execute(stmt).scalar_one_or_none() is not None
 
+    def missing(self, document_ids: Sequence[str]) -> list[str]:
+        """Return the ids of *document_ids* that have no document, in the same order."""
+        stmt = select(LegalDocument.id).where(LegalDocument.id.in_(document_ids))
+        with Session(self._engine) as session:
+            present = set(session.execute(stmt).scalars())
+        return [document_id for document_id in document_ids if document_id not in present]
+
     def document_ids(self, *, after: str = "", limit: int = 500) -> list[str]:
         """Return up to *limit* document ids above *after*, in id order (all tenants)."""
         stmt = (

@@ -17,7 +17,14 @@ import streamlit as st
 from redis.exceptions import RedisError
 
 from config.settings import get_settings
-from core.documents import MAX_OFFSET, DocumentPage, DocumentSummary
+from core.documents import (
+    MAX_OFFSET,
+    ORIGIN_SCAN,
+    ORIGIN_TEXT,
+    TEXT_ORIGIN,
+    DocumentPage,
+    DocumentSummary,
+)
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
@@ -263,6 +270,8 @@ _QUESTIONS = {
     _APPROVE: "Approve this document?",
     _REJECT: "Reject this document? The document is deleted.",
 }
+# A scan is read by OCR, so its text needs a closer look. Older documents have no origin.
+_ORIGIN_LABELS = {ORIGIN_SCAN: "Scan (read by OCR)", ORIGIN_TEXT: "Text"}
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
 
@@ -312,6 +321,9 @@ def _show_detail(doc: dict[str, Any]) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
     st.text(f"Status: {doc['status']}")
+    origin = str((doc["metadata"] or {}).get(TEXT_ORIGIN))
+    if origin in _ORIGIN_LABELS:
+        st.text(f"Text origin: {_ORIGIN_LABELS[origin]}")
     st.text(_updated_text(doc["last_updated"]))
     show_source(str(doc["source_url"]))
     if doc["metadata"]:

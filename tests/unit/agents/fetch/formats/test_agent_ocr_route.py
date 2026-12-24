@@ -126,6 +126,19 @@ def test_image_through_agent(monkeypatch: pytest.MonkeyPatch) -> None:
         DocumentFetcherAgent().parse(PNG, "a.png", "image/png")
 
 
+def test_parse_document_tells_if_ocr_read_the_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    _use(monkeypatch, OcrManager(Fake()))
+    monkeypatch.setattr(image_mod, "get_ocr_manager", MagicMock(return_value=OcrManager(Fake())))
+    agent = DocumentFetcherAgent()
+    blank = PdfWriter()
+    blank.add_blank_page(72, 72)
+    buf = BytesIO()
+    blank.write(buf)
+    assert agent.parse_document(PNG, "a.png", "image/png").scanned
+    assert agent.parse_document(buf.getvalue(), "a.pdf").scanned
+    assert not agent.parse_document(b"tekst", "a.txt").scanned
+
+
 def test_parse_errors_and_unsupported() -> None:
     assert (FormatError, OcrError) == PARSE_ERRORS
     with pytest.raises(UnsupportedFormatError):

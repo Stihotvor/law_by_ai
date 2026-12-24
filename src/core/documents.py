@@ -21,6 +21,11 @@ MAX_SOURCE_CHARS = 256
 # Most distinct sources offered in the source filter; bounds that list.
 MAX_SOURCES = 100
 
+# Metadata key and values that tell how the text of a fetched document was read.
+TEXT_ORIGIN = "text_origin"
+ORIGIN_SCAN = "scan"
+ORIGIN_TEXT = "text"
+
 ALLOWED_STATUSES: frozenset[str] = frozenset(s.value for s in DocumentStatus)
 
 

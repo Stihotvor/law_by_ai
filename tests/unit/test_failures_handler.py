@@ -8,11 +8,15 @@ from typing import Any
 
 import pytest
 
+from agents.document_indexer import DocumentChangedError
 from agents.fetch.errors import FetchTransportError, RedirectNotAllowedError
+from core.embeddings import EmbeddingError
 from core.failed_tasks import ERROR_CLASS_PATTERN
 from core.security import get_current_tenant
+from storage.advisory_lock import AdvisoryLockTimeout
+from storage.qdrant import VectorStoreError
 from tasks import failures
-from tasks.celery_app import FETCH_DOCUMENT, PURGE_EXPIRED_FAILED_TASKS, app
+from tasks.celery_app import FETCH_DOCUMENT, INDEX_DOCUMENT, PURGE_EXPIRED_FAILED_TASKS, app
 
 SECRET = "secret-message-text"  # noqa: S105  (test text, not a password)
 
@@ -93,6 +97,21 @@ def test_kwargs_are_used(store: Store) -> None:
 def test_tenant_falls_back_to_headers(store: Store) -> None:
     _fire(Sender(request=Request(None, {"tenant_id": "t-9"})))
     assert store.tenants == ["t-9"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        VectorStoreError("upsert"),
+        EmbeddingError("down", 503),
+        DocumentChangedError("d"),
+        AdvisoryLockTimeout(1, 5.0, None),
+    ],
+)
+def test_failed_index_is_recorded_with_its_document(store: Store, error: Exception) -> None:
+    _fire(Sender(name=INDEX_DOCUMENT), error, args=("doc-1",))
+    _, name, args, _, reason = store.calls[0]
+    assert (name, args, reason) == (INDEX_DOCUMENT, {"document_id": "doc-1"}, "retries_exhausted")
 
 
 def test_other_task_is_skipped(store: Store, caplog: pytest.LogCaptureFixture) -> None:

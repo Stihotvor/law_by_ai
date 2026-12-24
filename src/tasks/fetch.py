@@ -15,7 +15,7 @@ from typing import Any
 
 from celery.signals import worker_process_shutdown
 
-from agents.fetch.contracts import DocumentRef, FetchedDocument
+from agents.fetch.contracts import DocumentRef, FetchedDocument, ParsedText
 from agents.fetch.document_fetcher import DocumentFetcherAgent, RejectionChecker
 from agents.fetch.errors import (
     DocumentRejectedError,
@@ -24,8 +24,9 @@ from agents.fetch.errors import (
     RedirectNotAllowedError,
 )
 from config.settings import get_settings
+from core.documents import ORIGIN_SCAN, ORIGIN_TEXT, TEXT_ORIGIN
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
-from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index
+from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index, request_tenant
 
 _log = logging.getLogger(__name__)
 
@@ -77,15 +78,16 @@ def _close_quietly(agent: DocumentFetcherAgent) -> None:
         _log.warning("fetch agent close failed", exc_info=True)
 
 
-def _to_document(ref: DocumentRef, fetched: FetchedDocument, text: str) -> dict[str, Any]:
+def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
     """Build the dict that ``PostgreSQLStore.save_document`` stores."""
+    origin = ORIGIN_SCAN if parsed.scanned else ORIGIN_TEXT
     return {
         "title": fetched.meta.title,
-        "content": text,
+        "content": parsed.text,
         "source": ref.source,
         "source_url": ref.url,
         "last_updated": fetched.fetched_at,
-        "metadata": fetched.meta.extra,
+        "metadata": {**fetched.meta.extra, TEXT_ORIGIN: origin},
         "is_processed": False,
     }
 
@@ -93,10 +95,13 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, text: str) -> dict[
 def _queue_index(document_id: str) -> None:
     """Queue the indexing; a queue error is logged, because the document is saved.
 
+    The message carries the tenant that asked for the fetch, so its admins see a failure.
     The document stays pending (``is_processed`` is false) and the daily backfill takes it.
     """
     try:
-        queue_document_index(document_id)
+        task: Any = fetch_document
+        tenant = request_tenant(task.request)
+        queue_document_index(document_id, tenant if isinstance(tenant, str) else None)
     except Exception as exc:
         _log.warning("index not queued for %s: %s", document_id, type(exc).__name__)
 
@@ -125,11 +130,11 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
             fetched = agent.fetch_document(source, ref, tenant_id=tenant_id)
         except DocumentRejectedError:
             return {"status": "skipped", "source_url": ref.url}
-        text = agent.parse(fetched.content, ref.url, fetched.content_type)
+        parsed = agent.parse_document(fetched.content, ref.url, fetched.content_type)
     finally:
         _close_quietly(agent)
     try:
-        document_id = store.save_document(_to_document(ref, fetched, text), tenant_id)
+        document_id = store.save_document(_to_document(ref, fetched, parsed), tenant_id)
     except StoreDocumentRejectedError:
         return {"status": "skipped", "source_url": ref.url}
     _queue_index(document_id)

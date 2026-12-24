@@ -7,6 +7,8 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from celery.app.trace import trace_task
+from factories.scratch_db import tenant_sql
 from fakes.embeddings import FakeEmbeddings, embedding_server
 from qdrant_client.models import FieldCondition, Filter, MatchAny
 from sqlalchemy import create_engine, text
@@ -15,8 +17,9 @@ from config.settings import Settings, get_settings
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.advisory_lock import AdvisoryLockTimeout
-from storage.qdrant import QdrantStore
+from storage.qdrant import QdrantStore, VectorStoreError
 from tasks import fetch, index
+from tasks.celery_app import app
 
 pytestmark = pytest.mark.integration
 
@@ -51,7 +54,7 @@ def server(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeE
 @pytest.fixture
 def store(server: FakeEmbeddings) -> Iterator[PostgreSQLStore]:
     task: Any = index.index_document
-    s = PostgreSQLStore(on_document_approved=task)
+    s = PostgreSQLStore(on_document_approved=task, on_document_deleted=task)
     s.initialize()
     yield s
     s.close()
@@ -65,6 +68,7 @@ def doc_id(store: PostgreSQLStore) -> Iterator[str]:
     engine = create_engine(get_settings().postgres_owner_url)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM legal_document WHERE id = :i"), {"i": value})
+        conn.execute(text("DELETE FROM rejected_document WHERE document_id = :i"), {"i": value})
     engine.dispose()
 
 
@@ -184,3 +188,74 @@ def test_two_runs_on_one_document_do_not_overlap(
             pass
     with documents.exclusive(doc_id):
         pass
+
+
+def test_a_rejected_document_has_no_points(store: PostgreSQLStore, doc_id: str) -> None:
+    index.index_document(doc_id)
+    assert _count() >= 3
+    with principal_context(ADMIN_USER):
+        store.reject(doc_id)
+    assert _count() == 0
+
+
+def test_a_deleted_document_has_no_points(store: PostgreSQLStore, doc_id: str) -> None:
+    index.index_document(doc_id)
+    store.delete_document(doc_id)
+    assert _count() == 0
+
+
+def test_backfill_removes_points_of_a_lost_delete_event(
+    store: PostgreSQLStore, doc_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    index.index_document(doc_id)
+    silent = PostgreSQLStore()
+    silent.initialize()
+    silent.delete_document(doc_id)
+    silent.close()
+    assert _count() >= 3
+
+    def run_now(document_id: str) -> None:
+        if document_id == doc_id:
+            index.index_document(document_id)
+
+    monkeypatch.setattr(index, "queue_document_index", run_now)
+    index.backfill_document_vectors()
+    assert _count() == 0
+
+
+def test_a_failed_vector_cleanup_is_recorded_and_can_run_again(
+    store: PostgreSQLStore, doc_id: str, owner_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Qdrant is down during the last retry: an admin sees the row and runs the task again."""
+    index.index_document(doc_id)
+    silent = PostgreSQLStore()  # no listener, as if the event waits in the queue
+    silent.delete_document(doc_id)
+    silent.close()
+    tenant = f"index-{uuid.uuid4().hex[:12]}"
+    tenant_sql(owner_url, tenant, "INSERT INTO tenants (id, name) VALUES (:t, :t)", t=tenant)
+    try:
+        good = index._make_vectors()
+        down = QdrantStore(Settings())
+        monkeypatch.setattr(down, "delete_document", _qdrant_down)
+        monkeypatch.setattr(index, "_vectors", down)
+        task_id = uuid.uuid4().hex
+        request = {"id": task_id, "retries": index.MAX_RETRIES, "tenant_id": tenant}
+        trace_task(index.index_document, task_id, (doc_id,), {}, request=request, app=app)
+        assert _count() >= 3
+
+        monkeypatch.setattr(index, "_vectors", good)
+        with tenant_context(tenant):
+            failed = store.failed_task_store()
+            (row,) = failed.list_failed()
+            assert (row.task_name, row.args) == ("index_document", {"document_id": doc_id})
+            assert row.reason_code == "retries_exhausted"
+            assert failed.mark_requeued(row.id) is not None
+        assert index.index_document(**row.args) == "removed"
+        assert _count() == 0
+    finally:
+        tenant_sql(owner_url, tenant, "DELETE FROM failed_tasks WHERE tenant_id = :t", t=tenant)
+        tenant_sql(owner_url, tenant, "DELETE FROM tenants WHERE id = :t", t=tenant)
+
+
+def _qdrant_down(*_: object, **__: object) -> None:
+    raise VectorStoreError("delete_document")

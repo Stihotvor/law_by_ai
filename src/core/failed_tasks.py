@@ -16,13 +16,19 @@ from uuid import UUID
 # Input rules. The store checks them before it writes, so a bad value gives
 # ValueError and not a database error. The migration repeats the same rules as
 # CHECK constraints for writers that skip the store. Change both together.
-TASK_NAMES: frozenset[str] = frozenset({"fetch_document"})  # ck_failed_tasks_task_name
+# The recorded tasks with their arguments in positional order. The names must match
+# ck_failed_tasks_task_name; the arguments are the allowlist (no CHECK).
+TASK_ARGS: Mapping[str, tuple[str, ...]] = {
+    "fetch_document": ("source", "external_id"),
+    "index_document": ("document_id",),
+}
+TASK_NAMES: frozenset[str] = frozenset(TASK_ARGS)  # ck_failed_tasks_task_name
 REASON_RETRIES_EXHAUSTED = "retries_exhausted"  # ck_failed_tasks_reason_code
 REASON_PERMANENT = "permanent"  # ck_failed_tasks_reason_code
 REASON_CODES: frozenset[str] = frozenset({REASON_RETRIES_EXHAUSTED, REASON_PERMANENT})
 STATE_FAILED = "failed"  # ck_failed_tasks_state
 STATE_REQUEUED = "requeued"  # ck_failed_tasks_state
-ARG_KEYS: frozenset[str] = frozenset({"source", "external_id"})  # allowlist, no CHECK
+ARG_KEYS: frozenset[str] = frozenset(k for keys in TASK_ARGS.values() for k in keys)
 MAX_ARGS_BYTES: int = 4096  # ck_failed_tasks_args_size: octet_length(args::text)
 MAX_TASK_ID_LENGTH: int = 64  # failed_tasks.task_id varchar(64)
 ERROR_CLASS_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,127}")  # ck_failed_tasks_error_class

@@ -183,3 +183,8 @@ def test_document_ids_pages_by_key(session: MagicMock) -> None:
     (sql,) = _sql(session)
     assert "legal_document.id >" in sql
     assert "ORDER BY legal_document.id" in sql
+
+
+def test_missing_keeps_the_order_of_the_ids(session: MagicMock) -> None:
+    session.execute.return_value.scalars.return_value = iter(["b"])
+    assert PostgresChunkStore(MagicMock()).missing(["c", "b", "a"]) == ["c", "a"]
