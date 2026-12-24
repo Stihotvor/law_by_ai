@@ -24,6 +24,7 @@ from config.settings import get_settings
 from core.answers import AnswerStore, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import NoReliableAnswer
 from core.llm.client import LLMClient
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import ProcedureService
 from core.security import PrincipalRequiredError
 from core.security.tenant import get_current_tenant
@@ -199,6 +200,8 @@ def _page() -> None:
         st.stop()
     st.title("Ask")
     st.info(PROCEDURE_DRAFT_NOTICE)
+    # Also before the first answer: a reader must know this before the first question.
+    st.info(NOT_LEGAL_ADVICE_NOTICE)
     submitted, question = _form()
     answers = _store_or_stop()
     user_id = str(user["id"])
