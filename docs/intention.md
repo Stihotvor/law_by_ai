@@ -146,7 +146,7 @@ The plugin system is **removed**. (ADR-0014)
 **50.** *Multi-tenant isolation* – Enforced at every layer:
 - PostgreSQL — row-level isolation with `tenant_id` (shared document store, per-tenant notes/states/chats).
 - Qdrant — collection or partition per tenant.
-- Memgraph — subgraph per tenant, enforced in the application.
+- Memgraph — a `tenant` property on every node and edge, enforced in the application (until 2026-12-24: a subgraph per tenant).
 
 **51.** *Tenant leak tests* – Automated tests assert that no tenant can access another tenant's data. (ADR-0003)
 

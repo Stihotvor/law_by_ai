@@ -36,7 +36,7 @@ does not justify a plugin interface.
 3. **Fixed production stack** (single provider per concern):
    - PostgreSQL — relational store, schema via Alembic migrations
    - Redis — Celery broker / result backend
-   - Memgraph Community — graph database, self-hosted (ADR-0019, planned; see Amendment)
+   - Memgraph Community — graph database, self-hosted (ADR-0019, see Amendment)
    - Qdrant — vector store
    - Grafana Cloud (free tier) + **Grafana Alloy** locally — observability
      (ADR-0005)

@@ -27,8 +27,8 @@ private. Fully duplicating documents per tenant wastes the 4–6 GB RAM budget.
     only `PostgreSQLStore` enforces this.
   - Qdrant — one shared collection; every point has a `tenant` payload key,
     and a read returns own and shared points.
-  - Memgraph — subgraph per tenant, enforced in the application (ADR-0019;
-    planned, not built; see Amendment).
+  - Memgraph — every node and edge has a `tenant` property, and only
+    `MemgraphStore` enforces it (ADR-0019; see Amendments).
 - **Automated leak tests** assert no tenant can read or write another tenant's
   state.
 
@@ -37,6 +37,13 @@ private. Fully duplicating documents per tenant wastes the 4–6 GB RAM budget.
 Changed on 2026-12-24 (ADR-0019). The enforcement list read "Neo4j — subgraph
 per tenant (planned, not built)". The subgraph per tenant stays. The engine is
 now Memgraph Community, where the application enforces the isolation.
+
+## Amendment: tenant property in the graph
+
+Changed on 2026-12-24, when `MemgraphStore` was built. The enforcement list read
+"Memgraph — subgraph per tenant, enforced in the application (ADR-0019; planned,
+not built)". One database holds all tenants. A read returns own and shared data,
+as in Qdrant.
 
 ## Consequences
 

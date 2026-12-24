@@ -26,7 +26,7 @@ Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (P
 ## Architecture (docs/architecture.md, ADRs in docs/adr/)
 - ADR-0014 (accepted): PostgreSQL is a hardcoded integration (`PostgreSQLStore`, `src/plugins/relational_db/postgres.py`). The plugin system (ADR-0001) is removed and each backend is, or will be, a direct integration.
 - ADR-0013 (accepted): auth with streamlit-authenticator, bcrypt, signed cookie. RBAC: `admin` manages data, `user` is read-only (`src/core/security/`).
-- Planned stores: Qdrant (vectors), self-hosted Memgraph Community (graph, ADR-0019), local rerank model, OpenAI-compatible LLM per agent, dedicated embedding provider.
+- Stores: Qdrant (vectors) and self-hosted Memgraph Community (graph, ADR-0019) are built. Planned: local rerank model, OpenAI-compatible LLM per agent, dedicated embedding provider.
 - Multi-tenancy: shared documents, per-tenant data isolated by `tenant_id` and PostgreSQL RLS (ADR-0003).
 - Celery + Redis, failed tasks persisted in DB, user re-runs from UI (ADR-0006). Observability: structlog + OTel to Grafana Alloy (ADR-0005).
 - ADR-0005 through ADR-0007 and ADR-0009 through ADR-0012 are still `proposed`.
@@ -40,7 +40,7 @@ Open tenant gaps: no RLS on `legal_document` (the store filter is the only isola
 Open LLM client limits (2026-11-27): no host allowlist (`http://` allowed without a key), `trust_env=False` ignores custom CA bundles, and the deadline fix sets the private `httpx.HTTPTransport._pool` (check on each httpx upgrade).
 Procedure knowledge base (2026-11-27, design record `procedure-kb`): module `src/core/procedures/` (frozen pydantic models, YAML parser, `ProcedureService` with `import_procedure`, `get_procedure` and `list_procedures`, repository port), SQL adapter `src/plugins/relational_db/procedures.py`, shared tables `procedure`, `procedure_step` and append-only `procedure_revision` (no RLS, no tenant, the app role cannot update or delete revisions), 3 seed procedures in `data/procedures/` (PESEL, residence card, tax ID, drafted by an AI from the pages named in each step and still waiting for the owner review) and `scripts/seed_db.py` (migrate, then seed). Writes need the admin principal and are guarded in code only. No upload page and no draft state yet.
 Answer persistence (2026-12-01, design record `answer-persistence`): tables `answer` and `citation` (`tenant_id` NOT NULL, forced RLS with one tenant-only policy each, composite tenant keys, `lawbyai_app` has SELECT, INSERT and DELETE on `answer`, SELECT and INSERT on `citation`, no UPDATE, no TRUNCATE). `PostgresAnswerStore` (`src/plugins/relational_db/answers.py`) has `save`, `get`, `list_for_user(user_id, limit)` and `purge_expired`. It takes the tenant from `get_current_tenant()` only, never from an argument. Input rules and caps are in `src/core/answers.py`. Errors are `AnswerStoreError` with the operation and the SQLSTATE only. `ANSWER_RETENTION_DAYS` (30 to 3650, default 90) sets retention. A daily Celery beat task makes one call (batch 10000) to the `SECURITY DEFINER` function `public.purge_expired_answers(integer, integer)`. `lawbyai_auth` owns it and now owns two functions. The worker runs `--beat`, which is safe with one worker process only. Not built: `erase_user` and `erase_tenant` (they wait for the RODO rule), a list cursor, and any UI or agent that calls the store. Open: the retention period for RODO needs the owner.
-Not built: other agents (only `src/agents/fetch/` exists), Qdrant, Memgraph, embeddings, search, observability (`src/core/observability/` is an empty package), health checks, most UI pages.
+Not built: other agents (only `src/agents/fetch/` exists), Qdrant, the graph agent and graph delete and rebuild jobs, embeddings, search, observability (`src/core/observability/` is an empty package), health checks, most UI pages.
 ## Work hierarchy
 ADR > milestone > issue > branch > PR. An ADR records a decision. A milestone groups the issues that deliver it. An issue is one task. A branch is named after its issue. A PR closes the issue (`Closes #N`). Status, phase, priority and size live on the board (Project 5).
 Do not write issue or PR numbers in docs, code comments or this file.
@@ -48,7 +48,7 @@ The only planning layer in the repo is the design record of a task, in `docs/des
 The MVP planning date is 2027-02-28. Rerank is local (Cohere dropped), and an eval picks the model.
 
 ## Known drift (verify before work)
-- Issues from the plugin era (protocols, a graph plugin) describe a design that ADR-0014 and the charter replaced. Check each one with the owner before work. Memgraph itself is planned, not built, as a direct integration (ADR-0019).
+- Issues from the plugin era (protocols, a graph plugin) describe a design that ADR-0014 and the charter replaced. Check each one with the owner before work. Memgraph itself is built as a direct integration (`MemgraphStore`, `src/storage/memgraph.py`, design record `memgraph-store`), with no caller yet.
 - Issues use "Todo" only on the board. No issue is marked In Progress.
 
 ## Working rules for this repo
