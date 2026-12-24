@@ -39,7 +39,7 @@ _DB_TIMEOUT = "5s"  # shorter than _WAIT_SECONDS, so the join limit is never rea
 # Distinctive payload tenant: it must never show up in a warning.
 _PAYLOAD_TENANT = "tenant-secret-b7"
 # Keys in a ``get_document`` dict (``mappers.doc_to_dict``).
-_DOCUMENT_FIELD_COUNT = 10
+_DOCUMENT_FIELD_COUNT = 13
 
 
 def _owner_exec(sql: str) -> None:

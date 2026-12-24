@@ -87,6 +87,7 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, text: str) -> dict[
         "last_updated": fetched.fetched_at,
         "metadata": fetched.meta.extra,
         "is_processed": False,
+        "doc_type": fetched.meta.doc_type,
     }
 
 

@@ -309,6 +309,25 @@ def test_approve_missing_document_raises_not_found_without_log(
     assert [r for r in caplog.records if r.name == _LOGGER] == []
 
 
+def test_approve_bad_area_does_not_initialize(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = PostgreSQLStore()
+    calls: list[int] = []
+    monkeypatch.setattr(store, "initialize", lambda: calls.append(1))
+    with (
+        principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")),
+        pytest.raises(ValueError, match="area is invalid"),
+    ):
+        store.approve("doc-1", "tax")
+    assert calls == []
+
+
+def test_approve_stmt_sets_a_given_area() -> None:
+    stmt = pg._approve_stmt("doc-1", "taxes")
+    assert "area=" in _sql(stmt)
+    assert _params(stmt)["area"] == "taxes"
+    assert "area=" not in _sql(pg._approve_stmt("doc-1"))
+
+
 def test_approve_stmt_sets_status_only_and_guards_on_needs_review() -> None:
     stmt = pg._approve_stmt("doc-1")
     sql = _sql(stmt)
