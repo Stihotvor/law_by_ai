@@ -13,6 +13,7 @@ callbacks before the script, so a callback would skip the auth checks of this re
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
@@ -21,10 +22,13 @@ from core.procedures import (
     MAX_YAML_BYTES,
     ImportResult,
     Procedure,
+    ProcedureNotFoundError,
     ProcedureService,
     ProcedureStoreError,
     ProcedureSummary,
     ProcedureValidationError,
+    RevisionInfo,
+    revision_yaml,
 )
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
@@ -40,6 +44,9 @@ _FLASH_KEY = "procedures_flash"
 
 _STORE_ERROR = "Procedure store error. Try again later."
 _HISTORY_ERROR = "Could not load the revision history."
+_REVISION_ERROR = "Could not load the revision."
+_SAME_REVISION = "Choose two different revisions."
+_NO_DIFFERENCE = "The two revisions have the same content."
 _SIGN_IN = "Session expired. Sign in again."
 _TOO_LARGE = f"File is too large. The limit is {MAX_YAML_BYTES // 1024} KiB."
 _STORE_ERRORS = (ProcedureStoreError, ValueError, SQLAlchemyError)
@@ -107,6 +114,52 @@ def _show_history(slug: str) -> None:
         [{"Revision": r.revision, "Actor": r.actor, "Time": r.created_at} for r in revisions],
         hide_index=True,
     )
+    _show_revision(service, slug, revisions)
+    if len(revisions) > 1:
+        _show_diff(service, slug, revisions)
+
+
+def _choose_revision(label: str, slug: str, revisions: list[RevisionInfo]) -> int | None:
+    """Select one listed revision. The key holds the slug, so another slug starts empty."""
+    numbers = [r.revision for r in revisions]
+    return st.selectbox(label, numbers, index=None, key=f"{label} {slug}")
+
+
+def _show_loaded(load: Callable[[], str], language: str) -> None:
+    """Show the text from *load* as code (never as markdown), or the fixed error text."""
+    try:
+        text = load()
+    except PrincipalRequiredError:
+        st.error(_SIGN_IN)
+        st.stop()
+    except (ProcedureNotFoundError, *_STORE_ERRORS) as exc:
+        _log.error("procedure revision failed: %s", type(exc).__name__)
+        st.error(_REVISION_ERROR)
+        return
+    if text:
+        st.code(text, language=language)
+    else:
+        st.caption(_NO_DIFFERENCE)
+
+
+def _show_revision(service: ProcedureService, slug: str, revisions: list[RevisionInfo]) -> None:
+    chosen = _choose_revision("Show revision", slug, revisions)
+    if chosen is not None:
+        _show_loaded(lambda: revision_yaml(service.get_revision(slug, chosen)), "yaml")
+
+
+def _show_diff(service: ProcedureService, slug: str, revisions: list[RevisionInfo]) -> None:
+    left, right = st.columns(2)
+    with left:
+        old = _choose_revision("Compare revision", slug, revisions)
+    with right:
+        new = _choose_revision("With revision", slug, revisions)
+    if old is None or new is None:
+        return
+    if old == new:
+        st.caption(_SAME_REVISION)
+        return
+    _show_loaded(lambda: service.diff_revisions(slug, old, new), "diff")
 
 
 @admin_only

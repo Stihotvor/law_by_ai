@@ -6,11 +6,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from factories.bootstrap import FakeStore
+from fakes.procedures import RepositoryStub
 
 from core.procedures import ImportResult, Procedure, ProcedureSummary, RevisionInfo
 
 
-class FakeProcedureRepository:
+class FakeProcedureRepository(RepositoryStub):
     """In-memory procedure repository: revisions per slug, newest first."""
 
     def __init__(self) -> None:

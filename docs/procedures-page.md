@@ -58,8 +58,12 @@ An upload goes live at once. There is no draft or approval step. Readers see the
 
 ## Read the history
 
-The history lists the revisions of one procedure, newest first. The page shows up to 100 revisions. Each row shows the revision number, the actor and the time. The history does not show the content of old revisions.
+The history lists the revisions of one procedure, newest first. The page shows up to 100 revisions. Each row shows the revision number, the actor and the time.
+
+To see the content of a revision, choose it in **Show revision**. The page shows the YAML.
+
+To see what changed, choose two revisions in **Compare revision** and **With revision**. Lines that start with `-` are only in the first one. Lines that start with `+` are only in the second one.
 
 ## Undo a change
 
-The page has no undo button. To undo a change, upload the old YAML again. The service saves it as a new revision. The old revisions stay in the history.
+The page has no undo button. To undo a change, choose the old revision in **Show revision**, save the YAML as a file and upload it. The service saves it as a new revision. The old revisions stay in the history.
