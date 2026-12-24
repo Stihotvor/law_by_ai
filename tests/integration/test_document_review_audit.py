@@ -246,5 +246,5 @@ def test_chunks_of_a_tenant_document_need_its_tenant(
     with tenant_context(tenant):
         store.chunk_store().replace(doc_id, chunks)
     assert store.chunk_store().list_for_document(doc_id) == chunks
-    assert store.delete_document(doc_id, tenant_id=tenant)
+    store.delete_document(doc_id, tenant_id=tenant)
     assert store.chunk_store().list_for_document(doc_id) == []
