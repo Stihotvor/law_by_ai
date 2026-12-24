@@ -101,6 +101,7 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText)
         "last_updated": fetched.fetched_at,
         "metadata": metadata,
         "is_processed": False,
+        "doc_type": fetched.meta.doc_type,
     }
 
 

@@ -21,6 +21,7 @@ from plugins.relational_db.postgres import (
     StoreDocumentNotFoundError,
     StoreQueryTimedOutError,
 )
+from plugins.relational_db.sources import list_sources_stmt
 
 
 def _sql(stmt: Any) -> str:
@@ -69,12 +70,19 @@ def test_list_blank_query_adds_no_search_predicate(query: str) -> None:
     assert "ESCAPE" not in _sql(pg._list_count_stmt(preds))
 
 
-def test_list_sources_stmt_is_distinct_sorted_and_capped() -> None:
-    stmt = pg._list_sources_stmt(None)
-    sql = _sql(stmt)
-    assert "DISTINCT" in sql
-    assert "ORDER BY legal_document.source" in sql
-    assert 100 in _params(stmt).values()
+def test_list_sources_stmt_jumps_by_index_and_is_capped() -> None:
+    sql = _sql(list_sources_stmt(None))
+    assert sql.startswith("WITH RECURSIVE")
+    assert "ORDER BY legal_document.tenant_id, legal_document.source" in sql
+    assert "least(" not in sql
+    assert 100 in _params(list_sources_stmt(None)).values()
+
+
+def test_list_sources_stmt_reads_shared_and_own_rows() -> None:
+    stmt = list_sources_stmt("t1")
+    assert "least(" in _sql(stmt)
+    assert _sql(stmt).count("legal_document.tenant_id IS NULL") == 2
+    assert list(_params(stmt).values()).count("t1") == 2
 
 
 class _FakeSession:
@@ -307,6 +315,25 @@ def test_approve_missing_document_raises_not_found_without_log(
     ):
         _approve(monkeypatch, updated=False, found=False)
     assert [r for r in caplog.records if r.name == _LOGGER] == []
+
+
+def test_approve_bad_area_does_not_initialize(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = PostgreSQLStore()
+    calls: list[int] = []
+    monkeypatch.setattr(store, "initialize", lambda: calls.append(1))
+    with (
+        principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")),
+        pytest.raises(ValueError, match="area is invalid"),
+    ):
+        store.approve("doc-1", "tax")
+    assert calls == []
+
+
+def test_approve_stmt_sets_a_given_area() -> None:
+    stmt = pg._approve_stmt("doc-1", "taxes")
+    assert "area=" in _sql(stmt)
+    assert _params(stmt)["area"] == "taxes"
+    assert "area=" not in _sql(pg._approve_stmt("doc-1"))
 
 
 def test_approve_stmt_sets_status_only_and_guards_on_needs_review() -> None:

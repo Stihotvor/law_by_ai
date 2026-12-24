@@ -20,20 +20,20 @@ from plugins.relational_db.postgres import SOURCE_URL_INDEX
 
 pytestmark = pytest.mark.integration
 
-PREVIOUS_REVISION = "d1c7a5e09b34"
+PREVIOUS_REVISION = "a2c5e81f7d36"
 NEW_REVISION = "d3f18a7c4b20"
 ARCHIVE = "legal_document_duplicate"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INSERT_OLD = text(
     "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, metadata, "
-    "is_processed, tenant_id, status, search_vector) "
+    "is_processed, tenant_id, status, doc_type, jurisdiction, area, search_vector) "
     "VALUES (:id, 't ' || CAST(:id AS varchar), 'c ' || CAST(:id AS varchar), "
     "'test', :url, :day, '{\"k\": 1}', true, :tenant, "
-    ":status, to_tsvector('simple', CAST(:id AS varchar)))"
+    ":status, 'Ustawa', 'PL', 'family', to_tsvector('simple', CAST(:id AS varchar)))"
 )
 ALL_COLUMNS = (
     "id, title, content, source, source_url, last_updated, metadata, is_processed, "
-    "tenant_id, status, search_vector::text"
+    "tenant_id, status, doc_type, jurisdiction, area, search_vector::text"
 )
 # id, URL, day, tenant, status. The kept row of each group is marked.
 ROWS = [
