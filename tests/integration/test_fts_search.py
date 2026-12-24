@@ -9,18 +9,26 @@ from __future__ import annotations
 
 import io
 import itertools
+import logging
+import time
+import unicodedata
 import uuid
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import morfeusz2
 import pytest
 from alembic import command
 from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from config.settings import get_settings
+from core import polish_text
 from core.polish_text import query_groups
 from plugins.relational_db import postgres, search
 from plugins.relational_db.postgres import PostgreSQLStore
@@ -324,3 +332,255 @@ def test_search_uses_the_gin_index(store: PostgreSQLStore, postgres_url: str) ->
         engine.dispose()
 
     assert INDEX in "\n".join(plan)
+
+
+# --- QA cases (docs/design/polish-full-text-search/qa/cases.md) ----------------
+
+
+def test_qa_002_base_form_matches_inflected(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(content="Zasiłek na dzieci")
+
+    assert doc_id in _found(store, "dziecko")
+
+
+def test_qa_004_every_word_and_number_must_match(store: PostgreSQLStore, save: Save) -> None:
+    d1 = save(content="Numer PESEL wydany w 2024")
+    d2 = save(content="Numer NIP wydany w 2023")
+
+    assert set(_found(store, "pesel 2024")) & {d1, d2} == {d1}
+
+
+def test_qa_007_operator_characters_are_harmless(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(tenant="fts-b", content="dziecko")
+
+    hits = _found(store, "dziecko' | !x & (y):* ; DROP TABLE legal_document; --", "fts-a")
+
+    assert hits == []
+    assert store.get_document(doc_id, tenant_id="fts-b") is not None
+
+
+@pytest.mark.parametrize(
+    ("content", "query"),
+    [
+        ("dziecko", "dzieci dzieci dzieci"),
+        (" ".join(str(n) for n in range(1, 33)), " ".join(str(n) for n in range(1, 34))),
+        ("a" * 65, "a" * 65),
+        (unicodedata.normalize("NFD", "dzie\u00adcko śpi"), "dzieci śpi"),
+    ],
+    ids=["qa_009_repeat", "qa_010_cap", "qa_011_long_word", "qa_012_soft_hyphen_nfd"],
+)
+def test_qa_009_to_012_query_text(
+    store: PostgreSQLStore, save: Save, content: str, query: str
+) -> None:
+    doc_id = save(content=content)
+
+    assert _found(store, query).count(doc_id) == 1
+
+
+def test_qa_013_agglutinated_parts_are_dropped(store: PostgreSQLStore, save: Save) -> None:
+    d1 = save(content="Byłbym w domu")
+    d2 = save(content="Może by poszedł")
+
+    assert set(_found(store, "byłbym")) & {d1, d2} == {d1}
+
+
+def test_qa_014_title_match_ranks_first(store: PostgreSQLStore, save: Save) -> None:
+    other = " ".join(_word() for _ in range(10))
+    d1 = save(title="Dziecko", content=f"{other} kodeks", last_updated="2024-01-01T00:00:00+00:00")
+    d2 = save(title="Kodeks", content=f"{other} dziecko", last_updated="2025-01-01T00:00:00+00:00")
+
+    assert [i for i in _found(store, "dzieci") if i in (d1, d2)] == [d1, d2]
+
+
+def test_qa_018_019_update_replaces_terms(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(title="Ulga", content="pies")
+
+    store.update_document(doc_id, {"content": "dziecko"}, tenant_id=TENANT)
+
+    assert doc_id in _found(store, "dzieci")
+    assert doc_id not in _found(store, "psy")
+
+
+def test_qa_020_title_update_is_searchable(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(title="Ulga", content="dziecko")
+
+    store.update_document(doc_id, {"title": "Podatek"}, tenant_id=TENANT)
+
+    assert doc_id in _found(store, "podatki dzieci")
+
+
+def test_qa_021_foreign_update_keeps_terms(store: PostgreSQLStore, save: Save) -> None:
+    doc_id = save(tenant="fts-b", content="dziecko")
+
+    with pytest.raises(postgres.StoreDocumentNotFoundError):
+        store.update_document(doc_id, {"content": "kot"}, tenant_id="fts-a")
+
+    assert doc_id in _found(store, "dzieci", "fts-b")
+
+
+def test_qa_022_maximum_size_is_searchable(store: PostgreSQLStore, save: Save) -> None:
+    content = ("dziecko " * (LARGE_SIZE // 8 + 1))[:LARGE_SIZE]
+
+    doc_id = save(content=content)
+
+    assert doc_id in _found(store, "dzieci")
+
+
+def test_qa_023_distinct_words_warn_and_stay_searchable(
+    store: PostgreSQLStore, save: Save, caplog: pytest.LogCaptureFixture
+) -> None:
+    content = " ".join(f"w{n:06d}" for n in range(1, 625_002))[:LARGE_SIZE]
+
+    with caplog.at_level(logging.WARNING, logger="core.polish_text"):
+        doc_id = save(title="Rejestr", content=content)
+
+    assert "budget" in caplog.text
+    assert doc_id in _found(store, "w000001")
+
+
+def _old_database(scratch: ScratchDb, contents: list[str]) -> Config:
+    """Migrate to the revision before the change and insert one row per content."""
+    cfg = _alembic_config(scratch.owner_url)
+    command.upgrade(cfg, PREVIOUS_REVISION)
+    engine = create_engine(scratch.owner_url, future=True)
+    try:
+        with engine.begin() as conn:
+            for number, content in enumerate(contents):
+                conn.execute(INSERT_OLD, {"id": f"old-{number}", "title": "t", "content": content})
+    finally:
+        engine.dispose()
+    return cfg
+
+
+def _scratch_rows(scratch: ScratchDb, sql: str) -> list[tuple[Any, ...]]:
+    engine = create_engine(scratch.owner_url, future=True)
+    try:
+        with engine.connect() as conn:
+            return [tuple(row) for row in conn.execute(text(sql))]
+    finally:
+        engine.dispose()
+
+
+def test_qa_024_old_documents_are_searchable(scratch: ScratchDb) -> None:
+    large = ("dziecko " * (LARGE_SIZE // 8 + 1))[:LARGE_SIZE]
+    cfg = _old_database(scratch, ["dziecko", "dziecko", large])
+
+    command.upgrade(cfg, "head")
+
+    engine = create_engine(scratch.owner_url, future=True)
+    try:
+        with Session(engine) as session:
+            stmt = postgres._search_stmt(query_groups("dzieci"), None, 10)
+            found = {row.id for row in session.execute(stmt).scalars()}
+    finally:
+        engine.dispose()
+    assert found == {"old-0", "old-1", "old-2"}
+
+
+def test_qa_025_round_trip_keeps_documents(scratch: ScratchDb) -> None:
+    cfg = _old_database(scratch, ["dziecko", "Zasiłek na dzieci"])
+    sql = "SELECT id, title, content FROM legal_document ORDER BY id"
+    before = _scratch_rows(scratch, sql)
+
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "-1")
+    command.upgrade(cfg, "head")
+
+    assert len(before) == 2
+    assert _scratch_rows(scratch, sql) == before
+
+
+def test_qa_026_migration_lock_timeout(scratch: ScratchDb) -> None:
+    cfg = _old_database(scratch, [])
+    engine = create_engine(scratch.owner_url, future=True)
+    try:
+        with engine.connect() as holder:
+            # The server ends a holder after 30 s, so a missing timeout cannot hang the run.
+            holder.execute(text("SET idle_in_transaction_session_timeout = '30s'"))
+            holder.execute(text("LOCK TABLE legal_document IN ACCESS EXCLUSIVE MODE"))
+            started = time.monotonic()
+            with pytest.raises(OperationalError, match="lock timeout"):
+                command.upgrade(cfg, "head")
+            elapsed = time.monotonic() - started
+            holder.rollback()
+    finally:
+        engine.dispose()
+
+    assert 4 <= elapsed <= 15
+    assert _scratch_rows(scratch, "SELECT version_num FROM alembic_version") == [
+        (PREVIOUS_REVISION,)
+    ]
+
+
+def test_qa_029_search_statement_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+    store: PostgreSQLStore,
+    owner_sql: Callable[..., list[Any]],
+) -> None:
+    prefix = f"fts-qa029-{uuid.uuid4().hex}"
+    try:
+        owner_sql(
+            TENANT,
+            "INSERT INTO legal_document (id, title, content, source, source_url, "
+            "last_updated, is_processed, tenant_id, search_vector) "
+            "SELECT :p || n, 't', 'dziecko', 'test', 'https://example.invalid/', now(), "
+            "false, :t, to_tsvector('simple', 'dziecko') FROM generate_series(1, 1000) AS n",
+            p=prefix,
+            t=TENANT,
+        )
+        monkeypatch.setenv("DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS", "1")
+
+        with pytest.raises(postgres.StoreQueryTimedOutError):
+            store.search_documents("dzieci", tenant_id=TENANT)
+    finally:
+        owner_sql(TENANT, "DELETE FROM legal_document WHERE starts_with(id, :p)", p=prefix)
+
+
+def test_qa_032_migration_fails_without_analyser(
+    monkeypatch: pytest.MonkeyPatch, scratch: ScratchDb
+) -> None:
+    cfg = _old_database(scratch, ["dziecko", "dzieci"])
+
+    def broken(**_: object) -> None:
+        raise RuntimeError("no dictionary")
+
+    monkeypatch.setattr(morfeusz2, "Morfeusz", broken)
+    monkeypatch.setattr(polish_text, "_analyser", None)
+    polish_text._cached_forms.cache_clear()
+
+    with pytest.raises(RuntimeError, match="no dictionary"):
+        command.upgrade(cfg, "head")
+
+    assert _schema(scratch.owner_url) == (False, False)
+    assert _scratch_rows(scratch, "SELECT version_num FROM alembic_version") == [
+        (PREVIOUS_REVISION,)
+    ]
+
+
+def test_qa_034_concurrent_saves_and_searches(
+    monkeypatch: pytest.MonkeyPatch,
+    store: PostgreSQLStore,
+    save: Save,
+    owner_sql: Callable[..., list[Any]],
+) -> None:
+    monkeypatch.setattr(polish_text, "_analyser", None)
+    polish_text._cached_forms.cache_clear()
+    source = f"qa034-{uuid.uuid4().hex}"
+
+    def work(_: int) -> None:
+        for _number in range(10):
+            save(source=source, content="dziecko")
+            store.search_documents("dzieci", tenant_id=TENANT)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(work, range(8)))
+
+    rows = owner_sql(TENANT, "SELECT count(*) FROM legal_document WHERE source = :s", s=source)
+    assert rows[0][0] == 80
+
+
+def test_qa_038_documents_filter_is_not_full_text(store: PostgreSQLStore, save: Save) -> None:
+    source = f"qa038-{uuid.uuid4().hex}"
+    save(source=source, title="Prawa dziecko", content="Treść")
+
+    assert store.list_documents(query="dzieci", source=source, tenant_id=TENANT).total == 0
