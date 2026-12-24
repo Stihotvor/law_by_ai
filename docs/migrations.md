@@ -274,3 +274,26 @@ rows. It reports the row count. Export the rows, erase them, then run the
 downgrade again. Row level security is forced, so the owner sees no rows
 without `app.current_tenant`. Use the same single-transaction method as for
 the admin audit table above.
+
+## Search vector of documents
+
+Revision `f3b8c1d52a47` adds `legal_document.search_vector` and its GIN index,
+and fills the column for existing rows. It follows revision `21c909dd73e4`.
+
+Upgrade order:
+
+1. Stop `app` and `celery-worker`. The table stays locked until the end of the
+   upgrade, and an old process can write a row with no vector.
+2. Run the upgrade.
+3. Start the new `app` and `celery-worker`.
+
+The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time,
+it fails and changes nothing.
+
+A row written with plain SQL has no vector, so the search does not find it.
+
+Offline mode (`--sql`) emits the column and the index. It does not fill existing
+rows.
+
+A later change of the reduction rules in `core.polish_text` needs a new
+migration that fills the column again.

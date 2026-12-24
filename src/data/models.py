@@ -20,6 +20,7 @@ from sqlalchemy import (
     Date,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     PrimaryKeyConstraint,
     String,
@@ -27,7 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.sql.elements import conv
 
@@ -60,6 +61,7 @@ class LegalDocument(Base):
             f"status IN ({_STATUS_SQL_VALUES})",
             name=conv("ck_legal_document_status"),
         ),
+        Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -76,6 +78,8 @@ class LegalDocument(Base):
         default=DocumentStatus.NEEDS_REVIEW.value,
         server_default=DocumentStatus.NEEDS_REVIEW.value,
     )
+    # Base forms of title and content, written by the store; reads do not load it.
+    search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
 
 
 class RejectedDocument(Base):

@@ -61,6 +61,7 @@ from plugins.relational_db.mappers import parse_dt as _parse_dt
 from plugins.relational_db.procedures import PostgresProcedureRepository
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from plugins.relational_db.schema_check import check_schema_head as _check_schema_head
+from plugins.relational_db.search import payload_terms, search_vector, terms_of
 from plugins.relational_db.tenant_models import Tenant, User
 from plugins.relational_db.user_store import UserStoreMixin
 
@@ -197,6 +198,11 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
         tenant_id=tenant,
         status=DocumentStatus.NEEDS_REVIEW.value,
     )
+
+
+def _set_search_vector(row: LegalDocument, terms: tuple[str, str] | None) -> None:
+    """Set the vector from *terms*, else from the merged values of *row*."""
+    row.search_vector = search_vector(*(terms or terms_of(row.title, row.content)))
 
 
 # ---------------------------------------------------------------------------
@@ -478,11 +484,14 @@ class PostgreSQLStore(UserStoreMixin):
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         doc_id = document.get("id") or str(uuid.uuid4())
+        # A full payload is analysed before any lock is taken.
+        terms = payload_terms(document)
         with Session(self._engine) as session:
             row = session.get(LegalDocument, doc_id, with_for_update=True)
             if row is None:
                 new_row = _new_document(doc_id, document, tenant)
                 _lock_url_and_check(session, doc_id, document["source_url"])
+                _set_search_vector(new_row, terms)
                 document["id"] = doc_id
                 session.add(new_row)
                 dropped = sorted(k for k in ("status", "tenant_id") if k in document)
@@ -490,6 +499,7 @@ class PostgreSQLStore(UserStoreMixin):
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
                 dropped = _apply_update(writable, document)
+                _set_search_vector(writable, terms)
             _commit(session, doc_id)
         _warn_dropped("save_document", dropped)
         return doc_id
@@ -636,12 +646,14 @@ class PostgreSQLStore(UserStoreMixin):
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
+        terms = payload_terms(document)
         with Session(self._engine) as session:
             row = session.execute(_owned_row_for_update(document_id, tenant)).scalar_one_or_none()
             if row is None:
                 raise _not_found(document_id)
             _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
             dropped = _apply_update(row, document)
+            _set_search_vector(row, terms)
             _commit(session, document_id)
         _warn_dropped("update_document", dropped)
 
