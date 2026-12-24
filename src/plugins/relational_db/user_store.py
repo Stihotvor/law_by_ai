@@ -27,6 +27,7 @@ from core.users.errors import (
     UserNotFoundError,
 )
 from core.users.ports import UserRecord
+from core.users.rules import role_action
 from plugins.relational_db.mappers import tenant_to_dict as _tenant_to_dict
 from plugins.relational_db.mappers import user_to_dict as _user_to_dict
 from plugins.relational_db.mappers import user_to_record as _user_to_record
@@ -481,7 +482,7 @@ class UserStoreMixin:
                     session,
                     tenant=tenant,
                     actor_id=actor_id,
-                    action="promote_user" if role == "admin" else "demote_user",
+                    action=role_action(role),
                     target_id=user_id,
                 )
             return changed
