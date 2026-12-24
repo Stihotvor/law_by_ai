@@ -124,7 +124,7 @@ def test_scan_is_marked_in_the_metadata(store: MagicMock, agent: MagicMock) -> N
     agent.parse_document.return_value = ParsedText(text="read by OCR", origin="scan")
     _run()
 
-    document = store.save_document.call_args.args[0]
+    document = store.upsert_document_by_source_url.call_args.args[0]
     assert document["content"] == "read by OCR"
     assert document["metadata"] == {"k": "v", "origin": "scan"}
 
