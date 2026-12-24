@@ -16,8 +16,10 @@ from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
 from sqlalchemy.exc import DBAPIError
 
+from core.chunks import DocumentChunk
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db import postgres
+from plugins.relational_db.chunks import ChunkDocumentMissingError
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentNotFoundError
 
 pytestmark = [pytest.mark.integration, pytest.mark.security]
@@ -232,3 +234,17 @@ def test_downgrade_stops_while_audit_rows_exist(scratch: ScratchDb) -> None:
             "ten",
             "UPDATE legal_document SET area = 'tax' WHERE id = 'd'",
         )
+
+
+def test_chunks_of_a_tenant_document_need_its_tenant(
+    store: PostgreSQLStore, save: Save, tenant: str
+) -> None:
+    doc_id = save(tenant)
+    chunks = [DocumentChunk(doc_id, 0, 0, 6, "dzieci", "https://example.invalid/a")]
+    with pytest.raises(ChunkDocumentMissingError):
+        store.chunk_store().replace(doc_id, chunks)
+    with tenant_context(tenant):
+        store.chunk_store().replace(doc_id, chunks)
+    assert store.chunk_store().list_for_document(doc_id) == chunks
+    assert store.delete_document(doc_id, tenant_id=tenant)
+    assert store.chunk_store().list_for_document(doc_id) == []
