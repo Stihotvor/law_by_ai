@@ -15,7 +15,7 @@ The upgrade checks its prerequisites first and changes nothing when one fails.
 The downgrade stops, and changes nothing, while the table holds rows.
 
 Revision ID: d4c8a1e97f36
-Revises: f3b8c1d52a47
+Revises: d1c7a5e09b34
 Create Date: 2026-12-24 22:00:00.000000
 """
 
@@ -26,7 +26,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d4c8a1e97f36"
-down_revision: str | Sequence[str] | None = "f3b8c1d52a47"
+down_revision: str | Sequence[str] | None = "d1c7a5e09b34"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
