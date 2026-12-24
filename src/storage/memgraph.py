@@ -23,7 +23,7 @@ from typing import Any, Final, LiteralString, cast
 from urllib.parse import urlsplit
 
 from neo4j import AsyncDriver, AsyncGraphDatabase, AsyncManagedTransaction
-from neo4j.exceptions import DriverError, Neo4jError
+from neo4j.exceptions import DriverError, Neo4jError, TransientError
 
 from config.settings import Settings, get_settings
 from core.net import is_loopback
@@ -431,13 +431,21 @@ class MemgraphStore:
         self._call("ping", work)
 
     def ensure_schema(self) -> None:
-        """Create the index and the unique constraint. Safe to call again."""
+        """Create the indexes and the unique constraint. Safe to call again.
+
+        Memgraph refuses this while other queries run, so it tries again until the deadline.
+        """
 
         async def work() -> None:
             # Auto-commit: Memgraph refuses these inside a transaction.
             async with self._driver.session() as session:
                 for statement in _SCHEMA:
-                    await (await session.run(statement)).consume()
+                    while True:
+                        try:
+                            await (await session.run(statement)).consume()
+                            break
+                        except TransientError:
+                            await asyncio.sleep(_RETRY_PAUSE_S)
 
         self._call("ensure_schema", work)
 

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from neo4j.exceptions import ClientError, ServiceUnavailable
+from neo4j.exceptions import ClientError, ServiceUnavailable, TransientError
 
 from core.security import PrincipalRequiredError, tenant_context
 from storage import memgraph
@@ -247,6 +247,13 @@ def test_replace_law_sends_many_incoming_links_in_parts(
     store.replace_law("DU/2/1", None, links, tenant_id=SHARED)
     sizes = [len(params["rows"]) for _, params in driver.queries if "rows" in params]
     assert sizes == [5000, 1]
+
+
+def test_schema_waits_for_other_queries(driver: FakeDriver, store: MemgraphStore) -> None:
+    driver.errors = [TransientError("Cannot get read-only access to the storage")]
+    store.ensure_schema()
+    statements = [query for query, _ in driver.queries]
+    assert statements == [memgraph._SCHEMA[0], *memgraph._SCHEMA]
 
 
 def test_document_calls(driver: FakeDriver, store: MemgraphStore) -> None:
