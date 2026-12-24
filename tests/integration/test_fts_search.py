@@ -338,6 +338,8 @@ def test_search_uses_the_gin_index(owner_url: str) -> None:
         with engine.connect() as conn:  # never committed: the rows go away with the rollback
             conn.execute(text("SELECT set_config('app.current_tenant', :t, true)"), {"t": TENANT})
             conn.execute(INSERT_MANY, {"t": TENANT})
+            # Rows of other tests wait in the pending list of the index and raise its cost.
+            conn.execute(text("SELECT gin_clean_pending_list(CAST(:i AS regclass))"), {"i": INDEX})
             conn.execute(text("ANALYZE legal_document"))
             body = conn.execute(
                 text("SELECT prosrc FROM pg_proc WHERE proname = 'search_document_ids'")
