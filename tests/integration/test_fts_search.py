@@ -328,19 +328,27 @@ def test_tenant_filter_applies_before_the_limit(store: PostgreSQLStore, save: Sa
 
 
 def test_search_uses_the_gin_index(owner_url: str) -> None:
-    """With many rows in one tenant the planner picks the GIN index, not a tenant index."""
-    stmt = postgres._search_stmt(query_groups("dzieci lata"), TENANT, 10)
+    """The match in ``search_document_ids`` reads the GIN index when a tenant has many rows.
+
+    The store calls that function, and EXPLAIN does not show the plan inside it, so the test
+    explains the function body.
+    """
     engine = create_engine(owner_url, future=True)
     try:
-        compiled = stmt.compile(engine)
         with engine.connect() as conn:  # never committed: the rows go away with the rollback
             conn.execute(text("SELECT set_config('app.current_tenant', :t, true)"), {"t": TENANT})
             conn.execute(INSERT_MANY, {"t": TENANT})
             conn.execute(text("ANALYZE legal_document"))
-            plan = conn.exec_driver_sql(f"EXPLAIN {compiled}", compiled.params).scalars().all()
+            body = conn.execute(
+                text("SELECT prosrc FROM pg_proc WHERE proname = 'search_document_ids'")
+            ).scalar_one()
+            query = "(plainto_tsquery('simple', 'dziecko') && plainto_tsquery('simple', 'rok'))"
+            sql = "EXPLAIN " + body.replace("$1::tsquery", query)
+            plan = conn.exec_driver_sql(sql).scalars().all()
     finally:
         engine.dispose()
 
+    assert query not in body
     assert INDEX in "\n".join(plan)
 
 
@@ -477,7 +485,7 @@ def test_qa_024_old_documents_are_searchable(scratch: ScratchDb) -> None:
 
     command.upgrade(cfg, "head")
 
-    engine = create_engine(scratch.owner_url, future=True)
+    engine = create_engine(scratch.app_url, future=True)
     try:
         with Session(engine) as session:
             stmt = postgres._search_stmt(query_groups("dzieci"), None, 10)

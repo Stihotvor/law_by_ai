@@ -117,13 +117,13 @@ def test_facet_counts_maps_rows_under_a_statement_timeout(monkeypatch: pytest.Mo
     session = _Session([SimpleNamespace(field="area", value="taxes", documents=4)])
     assert _store(monkeypatch, session).facet_counts() == [FacetCount("area", "taxes", 4)]
     assert "statement_timeout" in session.statements[0]
-    assert "@@" not in session.statements[1]
+    assert "search_document_ids" not in session.statements[1]
 
 
 def test_facet_counts_uses_the_search_match(monkeypatch: pytest.MonkeyPatch) -> None:
     session = _Session([])
     assert _store(monkeypatch, session).facet_counts("dzieci") == []
-    assert "@@" in session.statements[1]
+    assert "search_document_ids" in session.statements[1]
 
 
 def test_query_without_words_counts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
