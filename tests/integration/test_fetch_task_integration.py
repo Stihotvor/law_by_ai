@@ -17,7 +17,7 @@ import pytest
 from fakes.fetch import FAKE_BODY, FAKE_SOURCE, FAKE_STRATEGY, FAKE_TITLE, FakeSource, FakeStrategy
 from sqlalchemy import create_engine, text
 
-from agents.fetch.contracts import DocumentRef, FetchedDocument
+from agents.fetch.contracts import DocumentRef, FetchedDocument, ParsedText
 from agents.fetch.registry import Registry
 from agents.fetch.sources.base import LegalSource, _validate_source
 from agents.fetch.strategies.base import FetchStrategy
@@ -159,8 +159,8 @@ def _spy_payloads(monkeypatch: pytest.MonkeyPatch, extra: dict[str, Any]) -> lis
     payloads: list[dict[str, Any]] = []
     real = fetch._to_document
 
-    def spy(ref: DocumentRef, fetched: FetchedDocument, body: str) -> dict[str, Any]:
-        payload = {**real(ref, fetched, body), **extra}
+    def spy(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
+        payload = {**real(ref, fetched, parsed), **extra}
         payloads.append(payload)
         return payload
 

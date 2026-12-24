@@ -1,0 +1,84 @@
+"""httpx transport with one hard deadline per call, shared by the LLM and embedding clients.
+
+httpx applies its timeout to each socket operation, so a server that sends one byte at a
+time is not stopped. Here every socket operation gets only the time left before the
+deadline of the call. No logging: a request can hold a key or document text.
+"""
+
+import time
+from contextvars import ContextVar
+
+import httpcore
+import httpx
+
+# httpx applies its timeout per phase (connect, write, pool, each read).
+HTTPX_PHASES = 4
+_WRITE_SLICE = 4096
+# Deadline of the call in progress in this thread, read by every socket operation.
+call_deadline: ContextVar[float | None] = ContextVar("http_deadline", default=None)
+
+
+def clip(timeout: float | None) -> float | None:
+    """Shrink a socket timeout to the time left before the call deadline."""
+    deadline = call_deadline.get()
+    if deadline is None:
+        return timeout
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise httpcore.ReadTimeout("deadline passed")
+    return left if timeout is None else min(timeout, left)
+
+
+class DeadlineStream(httpcore.NetworkStream):
+    """Socket stream whose reads and writes end at the call deadline.
+
+    httpx applies its timeout to each socket read, so a server that sends the
+    headers one byte at a time is not stopped. Here each read gets only the time left.
+    """
+
+    def __init__(self, stream: httpcore.NetworkStream) -> None:
+        self._stream = stream
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        return self._stream.read(max_bytes, clip(timeout))
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        # httpcore reuses one timeout for every partial send, so a peer that reads
+        # slowly could hold a large body past the deadline. Small slices re-clip often.
+        for start in range(0, len(buffer), _WRITE_SLICE):
+            self._stream.write(buffer[start : start + _WRITE_SLICE], clip(timeout))
+
+    def close(self) -> None:
+        self._stream.close()
+
+    def start_tls(
+        self, ssl_context: object, server_hostname: str | None = None, timeout: float | None = None
+    ) -> httpcore.NetworkStream:
+        stream = self._stream.start_tls(ssl_context, server_hostname, clip(timeout))  # type: ignore[arg-type]
+        return DeadlineStream(stream)
+
+    def get_extra_info(self, info: str) -> object:
+        return self._stream.get_extra_info(info)
+
+
+class _DeadlineBackend(httpcore.SyncBackend):
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: object = None,
+    ) -> httpcore.NetworkStream:
+        stream = super().connect_tcp(host, port, clip(timeout), local_address, socket_options)  # type: ignore[arg-type]
+        return DeadlineStream(stream)
+
+
+def deadline_transport() -> httpx.HTTPTransport:
+    transport = httpx.HTTPTransport(trust_env=False)
+    # httpx takes no network backend argument, so the pool is rebuilt with one.
+    transport._pool = httpcore.ConnectionPool(  # pyright: ignore[reportPrivateUsage]
+        ssl_context=httpx.create_ssl_context(trust_env=False),
+        network_backend=_DeadlineBackend(),
+    )
+    return transport

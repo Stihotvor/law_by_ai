@@ -4,11 +4,13 @@ No database and no model. The page script runs in-process by AppTest, so the hel
 ``_answer_store`` and ``_build_agent`` are faked one level down: ``get_store`` (their
 only source of the stores) and the classes ``_build_agent`` constructs. ``llms`` holds one
 entry per ``LLMClient`` built, so an empty list proves ``_build_agent`` did not run.
+The real ``ActorThrottle`` counts in ``FakeRedis``, one instance per test.
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -19,6 +21,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from fakes.valkey import FakeRedis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import SQLAlchemyError
 from streamlit.testing.v1 import AppTest
 
@@ -28,7 +32,7 @@ from agents.bureaucracy_assistant import (
     QuestionTooLongError,
     Step,
 )
-from core.answers import AnswerStoreError, ProcedureRef, StoredAnswer
+from core.answers import MAX_QUESTION_LENGTH, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security import PrincipalRequiredError
@@ -44,6 +48,10 @@ BLANK = "Enter a question."
 TOO_LONG = "The question is too long."
 UNAVAILABLE = "The assistant is not available. Try again later."
 WIRING = "Procedures cannot be read now."
+THROTTLED = "Too many questions in a short time. Try again later."
+LIMIT_DOWN = "Questions are not available now. Try again later."
+QUOTA = 20
+WINDOW = 3600
 NOT_SAVED = "History not saved."
 HISTORY_ERROR = "History cannot be read now."
 NO_HISTORY = "No answers yet."
@@ -162,6 +170,12 @@ class Env:
     llms: list[FakeLLM] = field(default_factory=list)
     tenant: str | None = "tenant-a"
     page_links: list[Any] = field(default_factory=list)
+    redis: FakeRedis = field(default_factory=FakeRedis)
+    settings: SimpleNamespace = field(
+        default_factory=lambda: SimpleNamespace(
+            min_confidence=0.5, ask_questions_max=QUOTA, ask_questions_window_seconds=WINDOW
+        )
+    )
 
 
 def _fake_current_user() -> dict[str, Any] | None:
@@ -184,8 +198,9 @@ def env() -> Iterator[Env]:
     with (
         patch("ui.components.auth.get_current_user", _fake_current_user),
         patch("ui.components.auth.get_store", lambda: state.store),
+        patch("ui.components.auth.get_redis", lambda: state.redis),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
-        patch("config.settings.get_settings", lambda: SimpleNamespace(min_confidence=0.5)),
+        patch("config.settings.get_settings", lambda: state.settings),
         patch("core.procedures.ProcedureService", lambda repo: object()),
         patch(
             "agents.bureaucracy_assistant.lexical_retriever.LexicalRetriever", lambda s: object()
@@ -200,17 +215,21 @@ def env() -> Iterator[Env]:
         yield state
 
 
-def _page(*, signed_in: bool = True) -> AppTest:
+def _page(*, signed_in: bool = True, user_id: str = USER_ID) -> AppTest:
     at = AppTest.from_file(PAGE)
     if signed_in:
-        at.session_state["user"] = {"id": USER_ID, "role": "user", "email": "u@x.com"}
+        at.session_state["user"] = {"id": user_id, "role": "user", "email": "u@x.com"}
     at.run()
     assert not at.exception
     return at
 
 
-def _ask(question: str = QUESTION) -> AppTest:
-    at = _page()
+def _ask(question: str = QUESTION, *, user_id: str = USER_ID) -> AppTest:
+    return _ask_again(_page(user_id=user_id), question)
+
+
+def _ask_again(at: AppTest, question: str = QUESTION) -> AppTest:
+    """Submit *question* in the same browser session."""
     at.text_area[0].input(question)
     at.button[0].click()
     at.run()
@@ -320,6 +339,101 @@ def test_markup_in_question_and_title_shows_as_text(env: Env) -> None:
     assert texts.count(question) == 1  # the history entry; the result does not echo it
     assert all(question not in m.value for m in at.markdown)
     assert all("<script>" not in e.label and "evil" not in e.label for e in at.expander)
+
+
+# --- quota per user ---------------------------------------------------------------
+
+
+def _use_quota(env: Env, count: int, user_id: str = USER_ID) -> None:
+    env.redis.values[f"ask:question:{user_id}"] = count
+
+
+def test_question_box_has_the_length_cap(env: Env) -> None:
+    assert _page().text_area[0].proto.max_chars == MAX_QUESTION_LENGTH
+
+
+def test_quota_counts_each_question_and_starts_one_window(env: Env) -> None:
+    at = _ask()
+    _ask_again(at)
+    key = f"ask:question:{USER_ID}"
+    assert env.redis.values == {key: 2}
+    assert 0 < env.redis.ttl[key] - time.time() <= WINDOW
+
+
+def test_last_question_of_the_quota_is_answered(env: Env) -> None:
+    _use_quota(env, QUOTA - 1)
+    at = _ask()
+    assert _errors(at) == []
+    assert env.agent.questions == [QUESTION]
+
+
+def test_over_the_quota_shows_the_message_and_calls_no_agent_and_no_store(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    at = _page()
+    _use_quota(env, QUOTA)
+    stores, lists = env.store.answer_store_calls, len(env.answers.lists)
+    with caplog.at_level(logging.INFO):
+        _ask_again(at)
+    assert _errors(at) == [THROTTLED]
+    assert env.llms == []
+    assert env.agent.questions == []
+    assert env.answers.saved == []
+    assert (env.store.answer_store_calls, len(env.answers.lists)) == (stores, lists)
+    assert "ask question throttled" in caplog.text
+    assert QUESTION not in caplog.text
+
+
+def test_quota_is_per_user_and_not_per_session(env: Env) -> None:
+    env.settings.ask_questions_max = 2
+    first, second = _page(), _page()
+    assert _errors(_ask_again(first)) == []
+    assert _errors(_ask_again(second)) == []
+    assert _errors(_ask_again(second)) == [THROTTLED]
+    assert _errors(_ask_again(first)) == [THROTTLED]
+    assert _errors(_ask(user_id="another-user")) == []
+    assert len(env.agent.questions) == 3
+
+
+def test_page_and_history_work_after_a_refused_question(env: Env) -> None:
+    env.answers.entries = [_stored("Old question", _answer())]
+    _use_quota(env, QUOTA)
+    at = _ask()
+    at.run()
+    assert _errors(at) == []
+    assert "Old question" in _texts(at)
+
+
+@pytest.mark.parametrize("question", ["", "   "])
+def test_blank_question_and_plain_rerun_do_not_count(env: Env, question: str) -> None:
+    at = _ask(question)
+    at.run()
+    assert env.redis.values == {}
+
+
+def test_failed_agent_call_counts(env: Env) -> None:
+    env.agent.error = BureaucracyAssistantError()
+    _ask()
+    assert env.redis.values == {f"ask:question:{USER_ID}": 1}
+
+
+def test_redis_error_fails_closed(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    env.redis.error = RedisConnectionError(SECRET)
+    with caplog.at_level(logging.INFO):
+        at = _ask()
+    assert _errors(at) == [LIMIT_DOWN]
+    assert env.llms == []
+    assert env.agent.questions == []
+    assert env.answers.saved == []
+    assert len(env.answers.lists) == 1  # the first run only
+    assert "ask quota unavailable: ConnectionError" in caplog.text
+    assert SECRET not in caplog.text
+
+
+def test_bad_limit_setting_fails_closed(env: Env) -> None:
+    del env.settings.ask_questions_max
+    assert _errors(_ask()) == [LIMIT_DOWN]
+    assert env.agent.questions == []
 
 
 # --- blank question, plain rerun ------------------------------------------------
