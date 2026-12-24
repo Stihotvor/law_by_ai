@@ -18,7 +18,7 @@ from core.security import ADMIN, RequestPrincipal, principal_context, tenant_con
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.advisory_lock import AdvisoryLockTimeout
 from storage.qdrant import QdrantStore, VectorStoreError
-from tasks import fetch, index
+from tasks import failures, fetch, index
 from tasks.celery_app import app
 
 pytestmark = pytest.mark.integration
@@ -227,6 +227,7 @@ def test_a_failed_vector_cleanup_is_recorded_and_can_run_again(
     store: PostgreSQLStore, doc_id: str, owner_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Qdrant is down during the last retry: an admin sees the row and runs the task again."""
+    assert "handle_task_failure" in vars(failures)  # the import connects the failure handler
     index.index_document(doc_id)
     silent = PostgreSQLStore()  # no listener, as if the event waits in the queue
     silent.delete_document(doc_id)
