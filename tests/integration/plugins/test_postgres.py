@@ -32,7 +32,7 @@ def plugin(tmp_path):
     # TRUNCATE needs the owner: lawbyai_app has DML grants only.
     engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE legal_document"))
+        conn.execute(text("TRUNCATE legal_document CASCADE"))
     engine.dispose()
     yield p
     p.close()
