@@ -25,6 +25,7 @@ from core.progress import ProgressStoreError
 from core.security import PrincipalRequiredError, tenant_context
 from plugins.relational_db.procedures import PostgresProcedureRepository
 from plugins.relational_db.progress import PostgresProgressStore
+from tasks import purge  # noqa: F401  (registers the purge tasks)
 from tasks.celery_app import PURGE_EXPIRED_PROGRESS, app
 
 pytestmark = pytest.mark.integration
