@@ -50,15 +50,25 @@ from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
-from core.documents import MAX_SOURCES, DocumentPage, DocumentSummary, check_list_args
+from core.documents import (
+    MAX_SOURCES,
+    DocumentFilters,
+    DocumentPage,
+    DocumentSummary,
+    FacetCount,
+    check_area,
+    check_list_args,
+)
 from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal
 from core.source_url import normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.chunks import PostgresChunkStore
+from plugins.relational_db.facets import facet_counts_stmt, filter_predicates
 from plugins.relational_db.mappers import apply_update as _apply_update
 from plugins.relational_db.mappers import doc_to_dict as _doc_to_dict
+from plugins.relational_db.mappers import facet_text as _facet_text
 from plugins.relational_db.mappers import login_user_to_dict as _login_user_to_dict  # noqa: F401 (re-export)
 from plugins.relational_db.mappers import parse_dt as _parse_dt
 from plugins.relational_db.procedures import PostgresProcedureRepository
@@ -194,7 +204,7 @@ def _commit(session: Session, document_id: str) -> None:
 
 
 def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> LegalDocument:
-    """Build an insert row; ``status`` and payload ``tenant_id`` are not read."""
+    """Build an insert row; ``status``, ``area`` and payload ``tenant_id`` are not read."""
     return LegalDocument(
         id=doc_id,
         title=document["title"],
@@ -206,6 +216,8 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
         is_processed=bool(document.get("is_processed", False)),
         tenant_id=tenant,
         status=DocumentStatus.NEEDS_REVIEW.value,
+        doc_type=_facet_text(document.get("doc_type")),
+        jurisdiction=_facet_text(document.get("jurisdiction")),
     )
 
 
@@ -286,15 +298,18 @@ def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
     return select(exists().where(RejectedDocument.source_url_norm == norm))
 
 
-def _approve_stmt(document_id: str) -> Update:
-    """UPDATE behind ``approve``: sets ``status`` only (not ``last_updated``)."""
+def _approve_stmt(document_id: str, area: str | None = None) -> Update:
+    """UPDATE behind ``approve``: sets ``status`` and a given *area* (not ``last_updated``)."""
+    values = {"status": DocumentStatus.APPROVED.value}
+    if area is not None:
+        values["area"] = area
     return (
         update(LegalDocument)
         .where(
             LegalDocument.id == document_id,
             LegalDocument.status == DocumentStatus.NEEDS_REVIEW.value,
         )
-        .values(status=DocumentStatus.APPROVED.value)
+        .values(values)
         .returning(LegalDocument.id)
         .execution_options(synchronize_session=False)
     )
@@ -351,7 +366,10 @@ def _list_count_stmt(preds: list[ColumnElement[bool]]) -> Select[Any]:
 
 
 def _search_stmt(
-    groups: list[tuple[str, ...]], tenant: str | None, limit: int
+    groups: list[tuple[str, ...]],
+    tenant: str | None,
+    limit: int,
+    filters: DocumentFilters | None = None,
 ) -> Select[LegalDocument]:
     """Readable rows that match *groups*, best rank first, then newest, then ``id``."""
     query = ts_query(groups)
@@ -359,7 +377,11 @@ def _search_stmt(
     rank = func.ts_rank(LegalDocument.search_vector, query, literal_column("1"))
     return (
         select(LegalDocument)
-        .where(matches(LegalDocument.search_vector, query), _readable_by(tenant))
+        .where(
+            matches(LegalDocument.search_vector, query),
+            _readable_by(tenant),
+            *filter_predicates(filters),
+        )
         .order_by(rank.desc(), LegalDocument.last_updated.desc(), LegalDocument.id)
         .limit(limit)
     )
@@ -507,7 +529,7 @@ class PostgreSQLStore(UserStoreMixin):
         written back into the dict. A new row gets the caller tenant and
         ``needs_review``. An existing row is updated only when the caller
         tenant owns it (a shared row only with no tenant); it keeps its
-        ``status``, ``tenant_id`` and ``id``. Otherwise
+        ``status``, ``area``, ``tenant_id`` and ``id``. Otherwise
         :class:`StoreDocumentNotFoundError` is raised, nothing is written and
         *document* is not changed. Lock order: row lock, then the advisory lock on
         the normalised source URL (payload URL if present, else the stored one),
@@ -530,7 +552,7 @@ class PostgreSQLStore(UserStoreMixin):
                 _set_search_vector(new_row, terms)
                 document["id"] = doc_id
                 session.add(new_row)
-                dropped = sorted(k for k in ("status", "tenant_id") if k in document)
+                dropped = sorted(k for k in ("area", "status", "tenant_id") if k in document)
             else:
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
@@ -555,20 +577,26 @@ class PostgreSQLStore(UserStoreMixin):
             return _doc_to_dict(row) if row is not None else None
 
     def search_documents(
-        self, query: str, *, limit: int = 10, tenant_id: str | None = None
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        tenant_id: str | None = None,
+        filters: DocumentFilters | None = None,
     ) -> list[dict[str, Any]]:
         """Full-text search over title and content by Polish base forms, best match first.
 
         A document matches when it holds a base form of every word of *query*; a
         query with no words returns ``[]`` without a database call. Only rows the
-        caller can read (see :meth:`get_document`), filtered before *limit*. A
-        server-side cancellation (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
+        caller can read (see :meth:`get_document`), filtered before *limit*;
+        *filters* are joined with AND and also apply before it. A server-side
+        cancellation (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
         """
         groups = query_groups(query)
         if not groups:
             return []
         self._ensure_initialized()
-        stmt = _search_stmt(groups, _resolve_tenant(tenant_id), limit)
+        stmt = _search_stmt(groups, _resolve_tenant(tenant_id), limit, filters)
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
             with Session(self._engine) as session, session.begin():
@@ -579,6 +607,40 @@ class PostgreSQLStore(UserStoreMixin):
             if _sqlstate(exc) == _QUERY_CANCELED_SQLSTATE:
                 raise StoreQueryTimedOutError("documents search query canceled") from None
             raise
+
+    def facet_counts(
+        self,
+        query: str = "",
+        *,
+        filters: DocumentFilters | None = None,
+        tenant_id: str | None = None,
+    ) -> list[FacetCount]:
+        """Number of readable documents for each ``area``, ``jurisdiction`` and ``doc_type``.
+
+        Counts the rows that :meth:`search_documents` matches for the same *query* and
+        *filters*, without its limit. A blank *query* counts all readable rows; a query
+        with no words counts none. A row with no value in a facet is not in that facet.
+        Order: the facets as named above, then the highest count, then the value; at most
+        ``MAX_FACET_COUNTS`` items. No match gives ``[]``. A server-side cancellation
+        (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
+        """
+        groups = query_groups(query)
+        if query.strip() and not groups:
+            return []
+        self._ensure_initialized()
+        preds = [_readable_by(_resolve_tenant(tenant_id)), *filter_predicates(filters)]
+        if groups:
+            preds.append(matches(LegalDocument.search_vector, ts_query(groups)))
+        timeout_ms = get_settings().documents_search_statement_timeout_ms
+        try:
+            with Session(self._engine) as session, session.begin():
+                _set_statement_timeout(session, timeout_ms)
+                rows = session.execute(facet_counts_stmt(preds)).all()
+        except SQLAlchemyError as exc:
+            if _sqlstate(exc) == _QUERY_CANCELED_SQLSTATE:
+                raise StoreQueryTimedOutError("documents facet query canceled") from None
+            raise
+        return [FacetCount(r.field, r.value, r.documents) for r in rows]
 
     def list_documents(
         self,
@@ -676,7 +738,7 @@ class PostgreSQLStore(UserStoreMixin):
         The caller tenant is resolved as in :meth:`save_document`. Raises
         :class:`StoreDocumentNotFoundError` (a ``KeyError``) with the same text
         for a missing row and a row of another tenant; nothing is written.
-        ``status``, ``tenant_id`` and unknown keys are dropped; their names
+        ``status``, ``area``, ``tenant_id`` and unknown keys are dropped; their names
         (never values) are logged as one warning. Guard limit: a caller with no
         tenant can write every shared row; caller RBAC is the only guard.
         Only a row the caller owns is locked, so a foreign update never waits
@@ -737,18 +799,22 @@ class PostgreSQLStore(UserStoreMixin):
             )
         self._notify_document_deleted(document_id)
 
-    def approve(self, document_id: str) -> None:
-        """Set a ``needs_review`` document to ``approved`` (admin only, global).
+    def approve(self, document_id: str, area: str | None = None) -> None:
+        """Set a ``needs_review`` document to ``approved`` and set its *area* (admin only, global).
 
+        *area* is a ``LegalArea`` value; ``None`` leaves the area empty. Another value raises
+        ``ValueError`` before any database access.
         Raises ``PrincipalRequiredError`` before any database access when no principal is
         set, the principal is not an admin, or its email is blank. An already approved row
-        is a silent no-op. An unknown id raises :class:`StoreDocumentNotFoundError`.
+        is a silent no-op, so it also keeps its area. An unknown id raises
+        :class:`StoreDocumentNotFoundError`.
         ``last_updated`` is not touched. A real change logs the document id only.
         """
         require_admin_principal()
+        check_area(area)
         self._ensure_initialized()
         with Session(self._engine) as session, session.begin():
-            changed = session.execute(_approve_stmt(document_id)).scalar_one_or_none()
+            changed = session.execute(_approve_stmt(document_id, area)).scalar_one_or_none()
             if changed is None:
                 found = session.execute(
                     select(exists().where(LegalDocument.id == document_id))
