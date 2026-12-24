@@ -303,7 +303,7 @@ migration that fills the column again.
 ## One row per source URL
 
 Revision `d3f18a7c4b20` adds `legal_document.source_url_norm` and the unique index
-`uq_legal_document_source_url_norm_tenant`. It follows revision `f3b8c1d52a47`.
+`uq_legal_document_source_url_norm_tenant`. It follows revision `d1c7a5e09b34`.
 **It removes rows from `legal_document`.** Make a backup before you run it on data
 that you cannot fetch again.
 
@@ -311,7 +311,8 @@ Which rows go: rows with the same tenant and the same normalized URL are one gro
 Shared rows (no tenant) are a group of their own. The row with the newest
 `last_updated` stays and does not change. If two are equal, the highest `id` stays.
 Every other row of the group moves to the table `legal_document_duplicate`. Rows
-with an empty URL are never merged.
+with an empty URL are never merged. The chunks of a removed row go too: they are
+derived data, and the document processor can make them again.
 
 An older row can be `approved` while the newest one is `needs_review`. The approval
 then moves to the archive with the older row, and an admin reviews the newest text.

@@ -62,3 +62,11 @@ flowchart LR
 - `tests/integration/`: migration test (upgrade: six CHECK names exactly, trigger definition lists `role`; downgrade: old trigger and two names restored, refused with new rows, `relforcerowsecurity` still true after a refused downgrade; `is_active` update with an unchanged role bumps exactly once), store tests (activate, promote, demote, no-op, inactive target, inactive admin target, self, foreign tenant leak, audit names, `session_version` +1 on a real role change and +0 on a no-op), service tests with the real store, and a login test (new role works, old cookie fails, activated user logs in).
 - `tests/e2e/test_users_page.py`: one case for Activate and one for a role change with Confirm. `scripts/e2e.sh` is unchanged.
 - Delivery: this PR uses `Refs #315`. PR 2 adds `reset_password`.
+
+## Follow-up: race tests, one log name, limit and deadlock decisions
+
+- **Race tests.** `tests/integration/test_user_action_races.py` runs two threads with their own connections, 20 runs per case. Two admins who demote each other give one success and one `PrincipalRequiredError` ("Admin role required."). A role change against a deactivation gives no error, and no call takes 5 seconds. The cases cover a target id before and after the ids of the acting admins.
+- **One log action name.** The log of a role change uses `promote_user` or `demote_user`, as the audit row does. `core.users.rules.role_action` is the one place that maps a role to the name. A refusal uses the same name. Only an unknown role logs `set_role`, because no audit name exists for it.
+- **Rate limit for activate and set role: no change.** Every admin action now needs the step-up password, and the step-up has its own attempt limit (design record `admin-step-up`). The audit trail covers the rest.
+- **Deadlock message: no change.** The lock order fix in `admin-step-up` removed the known deadlock. A retry or a mapped message waits until a log shows a new one.
+- Correction to plan item 5: `deactivate_user` and `set_role` on a user with role `user` no longer lock the actor and then the target. They lock both rows in id order.

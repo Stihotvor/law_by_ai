@@ -18,7 +18,7 @@ from typing import Any
 
 from celery.signals import worker_process_shutdown
 
-from agents.fetch.contracts import DocumentRef, FetchedDocument
+from agents.fetch.contracts import DocumentRef, FetchedDocument, ParsedText
 from agents.fetch.document_fetcher import DocumentFetcherAgent, RejectionChecker
 from agents.fetch.errors import (
     DocumentRejectedError,
@@ -83,15 +83,18 @@ def _close_quietly(agent: DocumentFetcherAgent) -> None:
         _log.warning("fetch agent close failed", exc_info=True)
 
 
-def _to_document(ref: DocumentRef, fetched: FetchedDocument, text: str) -> dict[str, Any]:
+def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
     """Build the dict that ``PostgreSQLStore.upsert_document_by_source_url`` stores."""
+    metadata = fetched.meta.extra
+    if parsed.origin == "scan":
+        metadata = {**metadata, "origin": "scan"}  # tells the reviewer that OCR read the text
     return {
         "title": fetched.meta.title,
-        "content": text,
+        "content": parsed.text,
         "source": ref.source,
         "source_url": ref.url,
         "last_updated": fetched.fetched_at,
-        "metadata": fetched.meta.extra,
+        "metadata": metadata,
         "is_processed": False,
     }
 
@@ -120,11 +123,11 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
             fetched = agent.fetch_document(source, ref, tenant_id=tenant_id)
         except DocumentRejectedError:
             return {"status": "skipped", "source_url": ref.url}
-        text = agent.parse(fetched.content, ref.url, fetched.content_type)
+        parsed = agent.parse_document(fetched.content, ref.url, fetched.content_type)
     finally:
         _close_quietly(agent)
     try:
-        saved = store.upsert_document_by_source_url(_to_document(ref, fetched, text), tenant_id)
+        saved = store.upsert_document_by_source_url(_to_document(ref, fetched, parsed), tenant_id)
     except StoreDocumentRejectedError:
         return {"status": "skipped", "source_url": ref.url}
     return {

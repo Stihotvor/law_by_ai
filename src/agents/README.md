@@ -6,10 +6,10 @@ embedding clients), invoked asynchronously via Celery tasks or synchronously
 from the UI. Human-in-the-loop: users trigger or approve each step.
 
 - `fetch/` — fetch + parse + OCR + persist (strategies, sources, formats)
-- `document_processor.py` — chunk, embed, store vectors, build graph edges
+- `document_processor.py` — split a document into chunks with offsets and metadata
 - `legal_research.py` — answer questions with citations + confidence
 - `change_tracker.py` — document diffs (ADR-0007)
-- `knowledge_graph.py` — citation parsing, dependency graph
+- `knowledge_graph/` — laws, articles and the links between them
 - `analysis.py` — impact / compliance / citation analysis
 - `bureaucracy_assistant/` — step-by-step administrative procedures (ADR-0008)
 
@@ -45,3 +45,14 @@ or a `NoReliableAnswer` (from `core.citations`). It takes a retriever, a
 Information only. Every result carries `NOT_LEGAL_ADVICE_NOTICE`. Every step
 starts as `needs_confirmation`, so the user confirms each one. The agent stores
 nothing.
+
+## knowledge_graph
+
+- `agent.py` — `KnowledgeGraphAgent`, the public entry point, on one `MemgraphStore`
+
+Public calls: `add_law` (law, articles and `PART_OF`), `add_links` (`CITES`,
+`AMENDS`, `REPEALS`), `dependencies` (outgoing) and `dependents` (incoming). The
+reads limit the depth (1 to 5) and the count (1 to 500) and return a `Subgraph`
+of nodes and edges. Keys are ELI ids (`DU/1964/93`, `DU/1964/93#art-5a`), see
+`core.law_keys`. There is no LLM call. Design record:
+`docs/design/knowledge-graph-agent/`.
