@@ -99,7 +99,7 @@ Known limits:
 
 ## Direct integrations (ADR-0014)
 
-- **Graph** (planned): **Memgraph Community**, self-hosted. (ADR-0019)
+- **Graph** (built): **Memgraph Community**, self-hosted. (ADR-0019)
 - **Vector** (built): Qdrant.
 - **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
   and filesystem ETL modules are planned.
@@ -284,18 +284,20 @@ classDiagram
 - **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014).
   Compose service `qdrant` on the backend network.
 
-### 6. Memgraph (planned, not built)
+### 6. Memgraph
 
 - **Role**: Graph store for cross-reference tracking.
 - **Data**: Law articles and their relationships (amends, refers-to, depends-on,
-  cited-by). It is derived data: PostgreSQL stays the source of truth, and the
-  graph can be rebuilt from it.
+  cited-by). It is derived data: PostgreSQL stays the source of truth. A job that
+  rebuilds the graph from it is not built.
 - **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
   a set memory limit. (ADR-0019) Until 2026-12-24 the plan was Neo4j AuraDB
   Free, cloud-managed (ADR-0002, superseded).
-- **Multi-tenant**: isolation is enforced in the application.
+- **Multi-tenant**: one database. Every node and edge has a `tenant` property.
+  A read returns own and shared data.
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
-  ADR-0019).
+  ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
+  service `memgraph` on the backend network. No agent calls it yet.
 
 ### 7. Embedding, Reranking & LLM
 
@@ -521,8 +523,8 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
 - **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
 - **Qdrant**: one shared collection; every point has a `tenant` payload key.
   A read matches own and shared points, and the point id includes the tenant.
-- **Memgraph** (planned): subgraph per tenant (label-based), enforced in the
-  application (ADR-0019).
+- **Memgraph**: one database; every node and edge has a `tenant` property,
+  enforced in the application (ADR-0019).
 - Tenant context is threaded through agents and the data store via the
   `tenant_id` field and enforced by middleware.
 - **Leak tests** (ADR-0003): automated tests assert no cross-tenant read/write.
@@ -580,7 +582,7 @@ Tenant
 | **Task queue**   | Celery + Redis                                                   |
 | **Relational DB**| PostgreSQL — direct integration + Alembic migrations (ADR-0014)  |
 | **Vector store** | Qdrant                                                           |
-| **Graph store**  | Memgraph Community, self-hosted (planned, ADR-0019)              |
+| **Graph store**  | Memgraph Community, self-hosted (ADR-0019)                       |
 | **Embeddings**   | Dedicated embedding provider (eval-selected, ADR-0009)           |
 | **Reranking**    | Local model (ADR-0014)                                           |
 | **LLM/SLM**      | OpenAI-compatible endpoints; per-agent models (ADR-0014)         |

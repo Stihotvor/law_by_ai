@@ -25,7 +25,7 @@ store, accessed via `PostgreSQLStore` and managed with **Alembic migrations**.
 |---|---|---|
 | **PostgreSQL** | Document storage, users/tenants, full-text search | Direct (`PostgreSQLStore`) + Alembic migrations |
 | **Qdrant** | Semantic search via embeddings | Direct client (`QdrantStore`) |
-| **Memgraph** | Law article cross-reference graph | Direct client (planned) |
+| **Memgraph** | Law article cross-reference graph | Direct client (`MemgraphStore`) |
 | **LLM/SLM** | Q&A, analysis | OpenAI-compatible endpoints, per-agent models |
 | **Reranking** | Hybrid search precision | Local model (planned) |
 

@@ -7,7 +7,7 @@ status: proposed
 ## Context
 
 Docker-Compose runs many services (PostgreSQL, Qdrant, Redis, Celery workers,
-Streamlit, Alloy). Memgraph (planned, not built) also runs as a Compose service
+Streamlit, Alloy). Memgraph also runs as a Compose service
 (ADR-0019, see Amendment). For SLA tracking and fast failure detection, each service must
 expose liveness/health.
 
