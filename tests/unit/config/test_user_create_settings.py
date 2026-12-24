@@ -5,6 +5,8 @@ from config.settings import Settings
 FIELDS = {
     "USER_CREATE_MAX": ("user_create_max", 10),
     "USER_CREATE_WINDOW_SECONDS": ("user_create_window_seconds", 3600),
+    "ASK_QUESTIONS_MAX": ("ask_questions_max", 20),
+    "ASK_QUESTIONS_WINDOW_SECONDS": ("ask_questions_window_seconds", 3600),
 }
 
 
