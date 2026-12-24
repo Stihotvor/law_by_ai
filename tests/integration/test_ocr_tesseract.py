@@ -157,8 +157,10 @@ def _fetch(external_id: str) -> Any:
 
 
 def _rows(external_id: str) -> list[Any]:
-    engine = create_engine(get_settings().postgres_owner_url, future=True)
+    engine = create_engine(get_settings().postgres_url, future=True)
     with engine.connect() as conn:
+        # Row level security hides the rows of a tenant until it is set.
+        conn.execute(text("SELECT set_config('app.current_tenant', 'tenant-a', true)"))
         rows = conn.execute(
             text("SELECT content, status, metadata FROM legal_document WHERE source_url = :u"),
             {"u": f"{FakeSource.base_url}/{external_id}"},
