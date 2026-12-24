@@ -20,7 +20,7 @@ import json
 import os
 import random
 import re
-import subprocess
+import subprocess  # nosec B404
 import sys
 import threading
 import time
@@ -45,7 +45,7 @@ COMPOSE = Path(__file__).resolve().parents[1] / "docker" / "docker-compose.yml"
 
 
 def docker(*args: str) -> str:
-    return subprocess.run(("docker", *args), check=True, capture_output=True, text=True).stdout
+    return subprocess.run(("docker", *args), check=True, capture_output=True, text=True).stdout  # nosec B603
 
 
 def image() -> str:
@@ -60,7 +60,7 @@ def start(limit_mb: int, server_limit_mb: int | None = None) -> str:
     docker(
         "run", "-d", "--name", NAME, "--user", "101:103", "--read-only",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-        "--tmpfs", "/tmp", "--tmpfs", "/var/log/memgraph:uid=101,gid=103",
+        "--tmpfs", "/tmp", "--tmpfs", "/var/log/memgraph:uid=101,gid=103",  # nosec B108
         "-v", f"{NAME}:/var/lib/memgraph",
         "--memory", f"{limit_mb}m", "--memory-swap", f"{limit_mb}m", "--cpus", "1.0",
         "-e", f"MEMGRAPH_USER={USER}", "-e", f"MEMGRAPH_PASSWORD={PASSWORD}",
@@ -155,7 +155,7 @@ class Graph:
                 yield {"key": self.article_key(law, art), "kind": "article", "d": doc_id(law)}
 
     def edges(self, relationship: str) -> Iterator[dict[str, str]]:
-        rng = random.Random(f"{self.seed}-{relationship}")
+        rng = random.Random(f"{self.seed}-{relationship}")  # nosec B311
         for law in range(self.laws):
             doc = doc_id(law)
             if relationship == "PART_OF":
@@ -233,7 +233,7 @@ def queries(settings: Settings, graph: Graph, count: int, threads: int) -> dict[
     """Depth 5 dependency queries with the largest page, on random and on hub nodes."""
 
     def work(worker: int) -> list[tuple[float, int]]:
-        rng = random.Random(worker)
+        rng = random.Random(worker)  # nosec B311
         done: list[tuple[float, int]] = []
         with MemgraphStore(settings, timeout=60) as store:
             for n in range(count // threads):
