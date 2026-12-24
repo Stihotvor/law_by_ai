@@ -17,6 +17,7 @@ from playwright.sync_api import Page, Response
 
 from core.security import tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
+from tasks.celery_app import app as celery_app
 
 READY_TIMEOUT_S = 120
 
@@ -162,3 +163,36 @@ def seeded_documents(store: PostgreSQLStore) -> Iterator[tuple[str, ...]]:
     yield DOC_IDS
     for doc_id in DOC_IDS:
         store.delete_document(doc_id)
+
+
+WORKER_REPLY_S = 20.0
+
+
+def _wait_consuming(expected: bool) -> None:
+    """Wait until the worker reports that it reads the default queue, or that it does not."""
+    deadline = time.monotonic() + WORKER_REPLY_S
+    while time.monotonic() < deadline:
+        # None: no worker answered in time. {name: []}: a worker that reads no queue.
+        queues = celery_app.control.inspect(timeout=1.0).active_queues()
+        if queues and all(bool(found) is expected for found in queues.values()):
+            return
+    pytest.fail(f"the Celery worker did not report consuming={expected} in {WORKER_REPLY_S} s")
+
+
+@pytest.fixture
+def paused_worker() -> Iterator[Callable[[], None]]:
+    """The worker runs but takes no task until the test calls the yielded function."""
+    queue = celery_app.conf.task_default_queue
+
+    def _resume() -> None:
+        celery_app.control.add_consumer(queue)
+        _wait_consuming(True)
+
+    celery_app.control.cancel_consumer(queue)
+    try:
+        _wait_consuming(False)
+        yield _resume
+    finally:
+        # A task that the test left in the queue must not run in a later test.
+        celery_app.control.purge()
+        _resume()

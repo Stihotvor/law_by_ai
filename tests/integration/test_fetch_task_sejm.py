@@ -170,6 +170,7 @@ def test_task_fetches_and_saves_sejm_act(
     assert row["id"] == result["document_id"]
     assert row["source"] == _SOURCE
     assert row["title"] == _TITLE
+    assert result["title"] == _TITLE
     assert _MARKER in row["content"]
     assert row["status"] == "needs_review"
     assert row["tenant_id"] == _TENANT
