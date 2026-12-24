@@ -7,6 +7,8 @@ services:
       EMBEDDING_API_KEY: ""
       MISTRAL_API_KEY: ""
       TAVILY_API_KEY: ""
+    volumes: !override
+      - {type: volume, source: document_versions, target: /var/lib/law-by-ai/versions, read_only: true, volume: {nocopy: true}}
     # Chromium forces https for the host "app": ".app" is an HSTS-preloaded TLD.
     # The browser uses this alias instead.
     networks: !override
@@ -27,7 +29,10 @@ services:
     read_only: true
     pids_limit: 300
     tmpfs: [/tmp]
-    volumes: ["../test-results:/app/test-results"]
+    # The tests save document versions, as the fetch worker does.
+    volumes:
+      - ../test-results:/app/test-results
+      - {type: volume, source: document_versions, target: /var/lib/law-by-ai/versions, volume: {nocopy: true}}
     environment:
       E2E_BASE_URL: http://lawbyai-app:${APP_PORT:-8501}
       HOME: /tmp
@@ -40,6 +45,11 @@ services:
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:?run scripts/e2e.sh}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/e2e.sh}
       AUTH_COOKIE_NAME:
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
     # pytest-playwright deletes and re-creates --output. Use a subfolder: the
     # mount point itself cannot be removed on a read-only root.
     command: ["pytest", "-m", "e2e", "tests/e2e", "--tracing", "retain-on-failure", "--screenshot", "only-on-failure", "--output", "test-results/run", "-p", "no:cacheprovider"]
+volumes:
+  # In memory and writable for the uid of the e2e container, which is the caller's.
+  document_versions:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "mode=1777,size=16m"}

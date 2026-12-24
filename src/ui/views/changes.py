@@ -1,0 +1,226 @@
+"""Changes page: recent document changes, the versions of one document and a diff.
+
+Read-only for every role: the page has no write action. Titles, sources and texts can
+hold markup, so they are shown as plain text or code, never as markdown. Every failure
+shows one fixed text. The log holds class names only. The page never passes a tenant id:
+the store reads it from the session context.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime
+from typing import Any
+
+import streamlit as st
+from redis.exceptions import RedisError
+
+from config.settings import get_settings
+from core.document_versions import (
+    ChangePage,
+    DocumentChange,
+    DocumentDiff,
+    DocumentVersion,
+    VersionNotFoundError,
+)
+from core.documents import MAX_OFFSET
+from core.security.actor_throttle import ActorThrottle
+from core.security.tenant import get_current_tenant
+from ui.components.auth import get_current_user, get_redis, get_store
+from ui.components.no_access import render_no_access
+
+_log = logging.getLogger(__name__)
+
+_PAGE_SIZE = 10
+# Longest diff sent to the browser, in characters; the browser colors every line of it.
+_MAX_DIFF_CHARS = 100_000
+_THROTTLE_PREFIX = "changes:view:"
+
+_CAPTION = "New and updated documents, newest first."
+_EMPTY = "No changes yet."
+_UNREADABLE = "Changes cannot be read now."
+_THROTTLED = "Too many requests in a short time. Try again later."
+_UNAVAILABLE = "Changes unavailable. Try again later."
+_NOT_FOUND = "This document or version does not exist any more."
+_FIRST_ONLY = "This is the first version. There is no older text to compare."
+_SAME = "Select two different versions."
+_NO_DIFF = "The texts of these versions are the same."
+_SHORTENED = "The difference is too long. Only the first part is shown."
+
+_PAGE = "changes_page"
+_SELECTED = "changes_selected"
+_OLD = "changes_old"
+_NEW = "changes_new"
+_USER = "changes_user"
+_KEYS = (_PAGE, _SELECTED, _OLD, _NEW)
+
+
+def _init_state(user: dict[str, Any]) -> None:
+    if st.session_state.get(_USER) != user["id"]:
+        for key in _KEYS:
+            st.session_state.pop(key, None)
+        st.session_state[_USER] = user["id"]
+    st.session_state.setdefault(_PAGE, 0)
+    st.session_state.setdefault(_SELECTED, None)
+
+
+def _stop_with(text: str, exc: Exception) -> None:
+    _log.error("changes page failed: %s", type(exc).__name__)
+    st.error(text)
+    st.stop()
+
+
+def _check_throttle(actor_id: str) -> None:
+    """Limit the reruns of one user: each can start a git process. Redis down fails closed."""
+    s = get_settings()
+    limiter = ActorThrottle(
+        get_redis(),
+        s.documents_search_throttle_max_hits,
+        s.documents_search_throttle_window_s,
+        _THROTTLE_PREFIX,
+    )
+    try:
+        allowed = limiter.hit(actor_id)
+    except RedisError as exc:
+        _stop_with(_UNAVAILABLE, exc)
+        raise  # unreachable: st.stop() raises
+    if not allowed:
+        _log.warning("changes page throttled")
+        st.error(_THROTTLED)
+        st.stop()
+
+
+def _stamp(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _badge(is_new: bool) -> None:
+    if is_new:
+        st.badge("New", color="green")
+    else:
+        st.badge("Updated", color="blue")
+
+
+def _open(change: DocumentChange) -> None:
+    st.session_state[_SELECTED] = {"id": change.document_id, "title": change.title}
+    st.session_state[_NEW] = change.number
+    st.session_state[_OLD] = max(change.number - 1, 1)
+
+
+def _show_change(change: DocumentChange) -> None:
+    badge, text, action = st.columns([2, 7, 2])
+    with badge:
+        _badge(change.is_new)
+    text.text(change.title)
+    scope = "Shared" if change.shared else "Tenant"
+    text.text(f"Version {change.number} | {_stamp(change.created_at)} | {change.source} | {scope}")
+    action.button(
+        "Open",
+        key=f"changes_open_{change.document_id}_{change.number}",
+        on_click=_open,
+        args=(change,),
+    )
+
+
+def _turn(step: int) -> None:
+    st.session_state[_PAGE] += step
+
+
+def _show_list(page: ChangePage) -> None:
+    number = st.session_state[_PAGE]
+    if not page.rows:
+        st.text(_EMPTY)
+    for change in page.rows:
+        _show_change(change)
+    if number == 0 and not page.has_more:
+        return
+    more = page.has_more and (number + 1) * _PAGE_SIZE <= MAX_OFFSET
+    newer, older = st.columns(2)
+    newer.button("Newer", key="changes_newer", disabled=number == 0, on_click=_turn, args=(-1,))
+    older.button("Older", key="changes_older", disabled=not more, on_click=_turn, args=(1,))
+
+
+def _show_timeline(versions: list[DocumentVersion]) -> None:
+    with st.container(height=220 if len(versions) > 4 else "content"):
+        for version in versions:
+            badge, text = st.columns([2, 9])
+            with badge:
+                _badge(version.number == 1)
+            text.text(f"Version {version.number} | {_stamp(version.created_at)}")
+
+
+def _show_diff(diff: DocumentDiff) -> None:
+    if not diff.text:
+        st.text(_NO_DIFF)
+        return
+    text = diff.text
+    if len(text) > _MAX_DIFF_CHARS:
+        text = text[:_MAX_DIFF_CHARS].rpartition("\n")[0] or text[:_MAX_DIFF_CHARS]
+    st.code(text, language="diff", wrap_lines=True)
+    if diff.truncated or len(text) < len(diff.text):
+        st.text(_SHORTENED)
+
+
+def _compare(store: Any, document_id: str, versions: list[DocumentVersion]) -> None:
+    numbers = [version.number for version in versions]
+    if len(numbers) == 1:
+        st.text(_FIRST_ONLY)
+        return
+    # The version can be gone from the list since the click: fall back to the newest two.
+    for key, fallback in ((_OLD, numbers[1]), (_NEW, numbers[0])):
+        if st.session_state.get(key) not in numbers:
+            st.session_state[key] = fallback
+    left, right = st.columns(2)
+    old = left.selectbox("From version", numbers, key=_OLD)
+    new = right.selectbox("To version", numbers, key=_NEW)
+    if old == new:
+        st.text(_FIRST_ONLY if new == 1 else _SAME)
+        return
+    _show_diff(store.diff(document_id, old, new))
+
+
+def _close() -> None:
+    st.session_state[_SELECTED] = None
+
+
+def _show_document(store: Any, selected: dict[str, str]) -> None:
+    st.button("Back to the list", key="changes_back", on_click=_close)
+    st.text(selected["title"])
+    st.subheader("Versions")
+    try:
+        versions = store.list_versions(selected["id"])
+        if not versions:
+            st.error(_NOT_FOUND)
+            return
+        _show_timeline(versions)
+        st.subheader("Difference")
+        _compare(store, selected["id"], versions)
+    except VersionNotFoundError:
+        st.error(_NOT_FOUND)
+
+
+def _page() -> None:
+    user = get_current_user()
+    if user is None:
+        st.stop()
+        return
+    if not get_current_tenant():
+        render_no_access()
+        st.stop()
+    _init_state(user)
+    st.title("Changes")
+    st.caption(_CAPTION)
+    _check_throttle(str(user["id"]))
+    try:
+        store = get_store().version_store()
+        selected = st.session_state[_SELECTED]
+        if selected is None:
+            offset = st.session_state[_PAGE] * _PAGE_SIZE
+            _show_list(store.list_changes(offset=offset, limit=_PAGE_SIZE))
+        else:
+            _show_document(store, selected)
+    except Exception as exc:
+        _stop_with(_UNREADABLE, exc)
+
+
+_page()

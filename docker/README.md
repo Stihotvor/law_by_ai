@@ -54,7 +54,7 @@ docker compose --profile test -f docker/docker-compose.yml run --rm test
 
 ## Demo
 
-The demo stack has the five working pages (login, Fetch, Users, Ask, Documents) with
+The demo stack has the six working pages (login, Fetch, Users, Ask, Documents, Changes) with
 sample data. The sample documents are fake and the source name starts with `DEMO DATA`.
 Use them for a demo only.
 
@@ -101,6 +101,7 @@ What each page shows:
 |---|---|---|
 | Login | Signs in and out. Repeated failures are throttled. | Same |
 | Documents | Lists the documents, filters by source and status, opens a document, approves or rejects one in `needs_review` | Same list and detail, no approve or reject button |
+| Changes | Lists new and updated documents, the versions of one document and the difference between two versions. Empty until a fetch saves a document: the sample documents have no version. | Same |
 | Ask | Answers a question with a checklist, a confidence score, source links and a history | Same |
 | Fetch | Queues a fetch (source `sejm_eli`, id such as `DU/2024/1`), shows the task status, the failure reason and a Retry button. A fetched document joins the Documents list. | Hidden |
 | Users | Lists, creates and deactivates users, changes roles, resets passwords | Hidden |

@@ -310,6 +310,10 @@ services:
       USER_CREATE_MAX:
       USER_CREATE_WINDOW_SECONDS:
       STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
+    volumes:
+      # The Changes page reads the document versions. Only the worker writes them.
+      - document_versions:/var/lib/law-by-ai/versions:ro
     ports:
       - "127.0.0.1:${APP_PORT:-8501}:${APP_PORT:-8501}"
     tmpfs:

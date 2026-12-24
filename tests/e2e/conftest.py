@@ -7,7 +7,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -15,8 +15,10 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import Page, Response
 
+from config.settings import Settings
 from core.security import tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
+from storage.git_versions import GitVersionRepository
 
 READY_TIMEOUT_S = 120
 
@@ -96,7 +98,7 @@ def admin_credentials() -> tuple[str, str]:
 
 @pytest.fixture(scope="session")
 def store() -> Iterator[PostgreSQLStore]:
-    db = PostgreSQLStore()
+    db = PostgreSQLStore(version_repository=GitVersionRepository(Settings().document_versions_path))
     yield db
     db.close()
 
@@ -162,3 +164,27 @@ def seeded_documents(store: PostgreSQLStore) -> Iterator[tuple[str, ...]]:
     yield DOC_IDS
     for doc_id in DOC_IDS:
         store.delete_document(doc_id)
+
+
+CHANGED_TITLE = "E2E changed act"
+
+
+@pytest.fixture
+def changed_document(store: PostgreSQLStore) -> Iterator[str]:
+    """One shared document with two versions, saved as the fetch task saves it."""
+    document = {
+        "title": CHANGED_TITLE,
+        "source": "e2e-source",
+        "source_url": "https://example.invalid/e2e/changed",
+    }
+    doc_id = ""
+    for hour, line in enumerate(("Old line.", "New line.")):
+        doc_id = store.upsert_document_by_source_url(
+            document
+            | {
+                "content": f"Art. 1.\n{line}\n",
+                "last_updated": datetime.now(UTC) + timedelta(hours=hour),
+            }
+        ).document_id
+    yield CHANGED_TITLE
+    store.delete_document(doc_id)

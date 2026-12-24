@@ -14,11 +14,14 @@ from sqlalchemy.orm import Session
 
 from core.content_hash import content_hash
 from core.document_versions import (
+    ChangePage,
+    DocumentChange,
     DocumentDiff,
     DocumentVersion,
     VersionNotFoundError,
     VersionRepository,
 )
+from core.documents import check_page_args
 from data.models import LegalDocument, LegalDocumentVersion
 from plugins.relational_db.postgres import _readable_by, _resolve_tenant
 
@@ -99,6 +102,33 @@ class PostgresVersionStore:
         )
         with Session(self._engine) as session:
             return [_to_version(row) for row in session.execute(stmt).scalars()]
+
+    def list_changes(
+        self, *, offset: int = 0, limit: int = 20, tenant_id: str | None = None
+    ) -> ChangePage:
+        """Versions of all readable documents, newest first.
+
+        Raises ``ValueError`` for a page argument out of range (``core.documents``).
+        """
+        check_page_args(offset, limit)
+        stmt = (
+            select(
+                LegalDocument.id,
+                LegalDocument.title,
+                LegalDocument.source,
+                LegalDocument.tenant_id.is_(None),
+                LegalDocumentVersion.number,
+                LegalDocumentVersion.created_at,
+            )
+            .join(LegalDocument, LegalDocument.id == LegalDocumentVersion.document_id)
+            .where(_readable_by(_resolve_tenant(tenant_id)))
+            .order_by(LegalDocumentVersion.created_at.desc(), LegalDocumentVersion.id.desc())
+            .offset(offset)
+            .limit(limit + 1)  # one more row tells whether an older page exists
+        )
+        with Session(self._engine) as session:
+            rows = [DocumentChange(*row) for row in session.execute(stmt)]
+        return ChangePage(tuple(rows[:limit]), len(rows) > limit)
 
     def diff(
         self, document_id: str, old_number: int, new_number: int, *, tenant_id: str | None = None

@@ -102,7 +102,7 @@ def test_anonymous_sees_login_only(spy: Spy, home_link: MagicMock) -> None:
 def test_user_menu(spy: Spy) -> None:
     at = _signed_in(USER)
     assert not at.exception
-    assert spy.visible() == ["Home", "Procedures", "Ask", "Documents"]
+    assert spy.visible() == ["Home", "Procedures", "Ask", "Documents", "Changes"]
     assert spy.hidden() == ["Fetch a document", "Failed tasks", "Users"]
     assert spy.calls[0][1]["position"] == "sidebar"
 
@@ -115,6 +115,7 @@ def test_admin_menu(spy: Spy) -> None:
         "Procedures",
         "Ask",
         "Documents",
+        "Changes",
         "Fetch a document",
         "Failed tasks",
         "Users",
@@ -131,6 +132,7 @@ def test_unknown_or_missing_role(spy: Spy, role: str | None) -> None:
         "Procedures",
         "Ask",
         "Documents",
+        "Changes",
         "Fetch a document",
         "Failed tasks",
         "Users",
@@ -201,6 +203,7 @@ def test_logout_then_another_role_gets_home(spy: Spy) -> None:
         (ADMIN, "procedures", "centered"),
         (ADMIN, "ask", "centered"),
         (ADMIN, "documents", "centered"),
+        (ADMIN, "changes", "centered"),
         (ADMIN, "fetch", "centered"),
         (ADMIN, "failed-tasks", "centered"),
         (USER, "users", "centered"),
