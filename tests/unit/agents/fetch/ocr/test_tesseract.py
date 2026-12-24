@@ -225,3 +225,10 @@ def test_program_that_does_not_start(run: FakeRun, provider: TesseractOcrProvide
     with pytest.raises(OcrProviderError) as exc:
         provider.ocr_image(b"img", "image/png")
     assert str(exc.value) == "ocr tool failed to start: PermissionError"
+
+
+def test_program_starts_with_the_last_second(run: FakeRun) -> None:
+    run.results = [(0, b"ok")]
+    provider = TesseractOcrProvider(timeout=0.5, max_bytes=10)
+    assert provider.ocr_image(b"img", "image/png") == "ok"
+    assert run.options[0]["timeout"] == 0.5

@@ -102,7 +102,7 @@ def test_factory_enabled_empty_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(manager_mod, "MistralOcrProvider", provider_cls)
     with pytest.raises(OcrConfigError) as exc:
         get_ocr_manager()
-    assert KEY not in str(exc.value)
+    assert str(exc.value) == "Mistral API key is not set"
     provider_cls.assert_not_called()
 
 
