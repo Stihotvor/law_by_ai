@@ -4,6 +4,9 @@ The agent runs in the request. The script body does the work after ``app.py`` si
 user in (never a widget callback). Question text, titles and stored text can hold markup,
 so they are shown with ``st.text``, never in a markdown label. Every failure shows one
 fixed text. The log holds class names (and the store operation) only, never the question.
+
+Each question counts against a quota per user in Redis before the agent runs. Over the quota,
+or when Redis is down (fail closed), the run stops with no agent and no answer store call.
 """
 
 from __future__ import annotations
@@ -21,14 +24,21 @@ from agents.bureaucracy_assistant import (
 )
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from config.settings import get_settings
-from core.answers import AnswerStore, AnswerStoreError, ProcedureRef, StoredAnswer
+from core.answers import (
+    MAX_QUESTION_LENGTH,
+    AnswerStore,
+    AnswerStoreError,
+    ProcedureRef,
+    StoredAnswer,
+)
 from core.citations import NoReliableAnswer
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import ProcedureService
 from core.security import PrincipalRequiredError
+from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
-from ui.components.auth import get_current_user, get_store
+from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation, show_source
 from ui.components.no_access import render_no_access
 
@@ -38,6 +48,9 @@ _HISTORY_LIMIT = 20
 _BLANK = "Enter a question."
 _TOO_LONG = "The question is too long."
 _UNAVAILABLE = "The assistant is not available. Try again later."
+_THROTTLE_PREFIX = "ask:question:"
+_THROTTLED = "Too many questions in a short time. Try again later."
+_LIMIT_DOWN = "Questions are not available now. Try again later."
 _WIRING = "Procedures cannot be read now."
 _NOT_SAVED = "History not saved."
 _HISTORY_ERROR = "History cannot be read now."
@@ -142,10 +155,29 @@ def _save(
         st.error(_NOT_SAVED)
 
 
-def _submit(answers: AnswerStore, user_id: str, question: str) -> None:
-    if not question.strip():
-        st.error(_BLANK)
+def _refuse(message: str) -> None:
+    st.error(message)
+    st.stop()
+
+
+def _check_quota(user_id: str) -> None:
+    """Count one question of the user; over the quota or on any limiter error, stop the run."""
+    try:
+        s = get_settings()
+        limiter = ActorThrottle(
+            get_redis(), s.ask_questions_max, s.ask_questions_window_seconds, _THROTTLE_PREFIX
+        )
+        allowed = limiter.hit(user_id)
+    except Exception as exc:  # RedisError, or a bad setting: never let the question through
+        _log.error("ask quota unavailable: %s", type(exc).__name__)
+        _refuse(_LIMIT_DOWN)
         return
+    if not allowed:
+        _log.warning("ask question throttled user_id=%s", user_id, extra={"user_id": user_id})
+        _refuse(_THROTTLED)
+
+
+def _submit(answers: AnswerStore, user_id: str, question: str) -> None:
     result = _call_agent(question)
     if result is None:
         return
@@ -185,7 +217,7 @@ def _show_history(answers: AnswerStore, user_id: str) -> None:
 
 def _form() -> tuple[bool, str]:
     with st.form("ask_form"):
-        question: Any = st.text_area("Question")
+        question: Any = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
         submitted = st.form_submit_button("Ask")
     return bool(submitted), str(question)
 
@@ -203,9 +235,14 @@ def _page() -> None:
     # Also before the first answer: a reader must know this before the first question.
     st.info(NOT_LEGAL_ADVICE_NOTICE)
     submitted, question = _form()
-    answers = _store_or_stop()
     user_id = str(user["id"])
-    if submitted:
+    asked = submitted and bool(question.strip())
+    if submitted and not asked:
+        st.error(_BLANK)
+    if asked:
+        _check_quota(user_id)
+    answers = _store_or_stop()
+    if asked:
         _submit(answers, user_id, question)
     _show_history(answers, user_id)
 
