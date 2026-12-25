@@ -18,6 +18,7 @@ from sqlalchemy import create_engine, text
 from agents.document_indexer import DocumentIndexer
 from config.settings import Settings, get_settings
 from core.citations import Answer, NoReliableAnswer
+from core.content_hash import text_digest
 from core.documents import DocumentFilters
 from core.embeddings import EmbeddingClient
 from core.search.cited_answers import CitedAnswerService
@@ -106,7 +107,7 @@ def save(store: PostgreSQLStore, vectors: QdrantStore, embedder: EmbeddingClient
         )
         if approve:
             with principal_context(ADMIN_USER):
-                store.approve(document_id, area)
+                store.approve(document_id, area, expected_hash=text_digest(content))
         indexer.index(document_id)
         return document_id
 
@@ -214,7 +215,7 @@ def test_an_area_from_the_approval_is_found_by_the_filter(
 ) -> None:
     document_id = save("alimony", TEXTS["alimony"], approve=False)
     with principal_context(ADMIN_USER):
-        store.approve(document_id, "family")
+        store.approve(document_id, "family", expected_hash=text_digest(TEXTS["alimony"]))
     # The vectors still hold no area until the queued run ends; the text search finds it.
     found = search.search(f"{MARK} alimenty", filters=DocumentFilters(area="family"))
     assert [(hit.document.document_id, hit.document.area) for hit in found.hits] == [

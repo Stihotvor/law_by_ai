@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from config.settings import get_settings
+from core.content_hash import text_digest
 from core.security import (
     ADMIN,
     USER,
@@ -156,8 +157,8 @@ class Store(Protocol):
         """
         ...
 
-    def approve(self, document_id: str) -> None:
-        """Approve a document (admin principal needed)."""
+    def approve(self, document_id: str, *, expected_hash: str) -> None:
+        """Approve the text with this ``text_digest`` (admin principal needed)."""
         ...
 
 
@@ -256,7 +257,7 @@ def ensure_documents(store: Store, admin_email: str) -> int:
                 continue
             saved += 1
             if doc.approved:
-                store.approve(doc_id)
+                store.approve(doc_id, expected_hash=text_digest(doc.content))
     return saved
 
 

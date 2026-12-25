@@ -19,6 +19,7 @@ from factories.scratch_db import ScratchDb, scratch_database
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from core.content_hash import text_digest
 from core.documents import DocumentFilters, FacetCount
 from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
@@ -71,7 +72,7 @@ def save(store: PostgreSQLStore, owner_sql: Callable[..., list[Any]]) -> Iterato
         store.save_document(payload, tenant_id=tenant)
         if area is not None:
             with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-                store.approve(doc_id, area)
+                store.approve(doc_id, area, expected_hash=text_digest(content))
         return doc_id
 
     yield run
@@ -167,7 +168,7 @@ def test_second_approve_keeps_the_area(
     doc_id = save(word, tenant=tenant, area="family")
 
     with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-        store.approve(doc_id, "taxes")
+        store.approve(doc_id, "taxes", expected_hash=text_digest(word))
 
     document = store.get_document(doc_id, tenant_id=tenant)
     assert document is not None
