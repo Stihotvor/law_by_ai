@@ -13,8 +13,8 @@ A wrong upload does not reach readers. An admin approves a draft before it is cu
   than the current revision marks it and does not make it current: the newest approved revision wins.
 - An approval is one transaction. The CHECK constraints of the steps run at the approval. If one fails, the
   revision stays a draft.
-- **Who may approve (assumed owner decision):** any admin, also the uploader, because a small tenant can have
-  one admin. `may_approve(approver, uploaded_by)` in `core/procedures/service.py` is the only place that
+- **Who may approve (owner decision, 2026-12-25):** any admin, also the uploader, because a small tenant can
+  have one admin. `may_approve(approver, uploaded_by)` in `core/procedures/service.py` is the only place that
   decides it. A second-admin rule is one more condition there. The refusal already has its own error and its
   own message on the page. The user docs and the tests that approve their own upload change with the rule. A
   tenant with one admin then needs a second one.
