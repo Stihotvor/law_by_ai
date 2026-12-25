@@ -17,7 +17,6 @@ The targets are a recall@5 of 0.80 in each language and a p95 below 3 seconds. E
 import argparse
 import math
 import os
-import platform
 import sys
 import time
 import uuid
@@ -34,6 +33,7 @@ from core.embeddings import EmbeddingClient, EmbeddingConfigError
 from core.search.errors import SearchSourceError, SearchUnavailableError
 from core.search.hybrid import HybridSearch, SearchResult
 from core.security import ADMIN, RequestPrincipal, principal_context
+from evals.machine import cpu_model
 from evals.search_corpus import (
     LANGUAGES,
     RECALL_K,
@@ -85,13 +85,6 @@ def p95(seconds: Sequence[float]) -> float:
     if not seconds:
         raise ValueError("no measurements")
     return sorted(seconds)[math.ceil(0.95 * len(seconds)) - 1]
-
-
-def cpu_model(path: Path = Path("/proc/cpuinfo")) -> str:
-    """Return the name of the CPU of this computer."""
-    lines = path.read_text().splitlines() if path.is_file() else []
-    names = [line.partition(":")[2].strip() for line in lines if line.startswith("model name")]
-    return names[0] if names else platform.processor() or "unknown"
 
 
 def measure(

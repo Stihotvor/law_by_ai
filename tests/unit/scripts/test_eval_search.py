@@ -81,13 +81,6 @@ def test_the_report_names_the_model_the_cpu_and_the_misses() -> None:
     assert "- uk-used-car" in report
 
 
-def test_the_cpu_name_comes_from_the_system(tmp_path: Path) -> None:
-    info = tmp_path / "cpuinfo"
-    info.write_text("processor\t: 0\nmodel name\t: Test CPU\nmodel name\t: Test CPU\n")
-    assert ev.cpu_model(info) == "Test CPU"
-    assert ev.cpu_model(tmp_path / "missing")
-
-
 def test_load_needs_a_confirmation(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
