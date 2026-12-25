@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from sqlalchemy import Select, create_engine, false, text
 
+from core.content_hash import text_digest
 from core.documents import SavedDocument, SaveOutcome
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from core.source_url import normalize_source_url
@@ -93,7 +94,7 @@ def _long(url: str, separator: str = "/") -> str:
 
 def _approve(store: PostgreSQLStore, doc_id: str) -> None:
     with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-        store.approve(doc_id)
+        store.approve(doc_id, expected_hash=text_digest(_read(store, doc_id)["content"]))
 
 
 def _read(store: PostgreSQLStore, doc_id: str, tenant: str | None = None) -> dict[str, Any]:

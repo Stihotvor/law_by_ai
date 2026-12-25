@@ -27,6 +27,7 @@ from core.users import (
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
+    UserPage,
     UserRecord,
     UserService,
     create_input_problems,
@@ -50,11 +51,12 @@ CALLS: dict[str, Callable[[UserService], object]] = {
     "set_role": lambda s: s.set_role("U2", "admin", admin_password=ADMIN_PASSWORD),
     "erase": lambda s: s.erase_user_data("U2", admin_password=ADMIN_PASSWORD),
     "list": lambda s: s.list_users(),
+    "find": lambda s: s.find_user("U2"),
 }
 
 
 # Scenario: Role user is refused
-@pytest.mark.parametrize("call", ["create", "deactivate", "activate", "set_role", "erase"])
+@pytest.mark.parametrize("call", sorted(CALLS))
 def test_role_user_is_refused(service: UserService, repo: FakeRepo, call: str) -> None:
     principal = RequestPrincipal("a@x.pl", "user")
     with (
@@ -260,9 +262,20 @@ def test_port_errors_propagate(
 
 
 @pytest.mark.usefixtures("as_admin")
-def test_list_users_returns_port_records(service: UserService, repo: FakeRepo) -> None:
+def test_list_users_passes_the_page_and_returns_the_port_page(
+    service: UserService, repo: FakeRepo
+) -> None:
     assert repo.admin is not None
-    assert service.list_users() == [repo.admin]
+    page = service.list_users(search="a_%", offset=20, limit=10)
+    assert page == UserPage((repo.admin,), 1)
+    assert repo.calls[-1] == ("list_users", {"search": "a_%", "offset": 20, "limit": 10})
+
+
+@pytest.mark.usefixtures("as_admin")
+def test_find_user_returns_the_port_record_or_none(service: UserService, repo: FakeRepo) -> None:
+    assert service.find_user("A1") == repo.admin
+    assert service.find_user("U2") is None
+    assert repo.calls[-1] == ("find_user", {"user_id": "U2"})
 
 
 # Scenario: Logs and audit

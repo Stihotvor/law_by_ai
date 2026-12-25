@@ -8,16 +8,14 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
 
-from config.settings import Settings
 from core.citations import NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security import tenant_context
 
-from .helpers import WAIT_MS, login, wait_idle
+from .helpers import WAIT_MS, login, submit_login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
-COOKIE = Settings().auth_cookie_name
 
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
@@ -65,9 +63,21 @@ RESET_DONE = "Password reset. The user must log in again with the new password."
 
 def _open_users(page: Any, creds: Creds) -> None:
     login(page, *creds)
-    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/users")
     wait_idle(page, page.get_by_role("heading", name="Users", exact=True))
+
+
+def _search(page: Any, text: str) -> None:
+    """Apply a search: a tenant with many users shows only the first page of them."""
+    page.get_by_label("Search by email", exact=True).fill(text)
+    page.get_by_role("button", name="Search", exact=True).click()
+
+
+def _find(page: Any, email: str) -> None:
+    _search(page, email)
+    # The old list can hold the row and an old search the text: only the new result has both.
+    _row(page, email).wait_for(state="visible", timeout=WAIT_MS)
+    wait_idle(page, page.get_by_text("Page 1 of 1. 1 users."))
 
 
 def _row(page: Any, email: str) -> Any:
@@ -121,17 +131,20 @@ def test_users_page_label_own_row_and_create_form(
     inactive, _ = make_user("user")
     with tenant_context(str(admin["tenant_id"])):
         store.deactivate_user(
-            next(u["id"] for u in store.list_users() if u["email"] == inactive),
+            store.list_users(search=inactive).rows[0]["id"],
             actor_id=admin["id"],
         )
     rows = (other, other_admin, inactive)
     _open_users(page, admin_credentials)
-    page.set_viewport_size(WIDE)
-    _check_labels(page, rows)
-    page.set_viewport_size(NARROW)
-    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
-    _check_labels(page, rows)
+    for email in rows:
+        page.set_viewport_size(WIDE)
+        _find(page, email)
+        _check_labels(page, (email,))
+        page.set_viewport_size(NARROW)
+        _stable_main_width(page)  # the sidebar slides away for about 0.3 s
+        _check_labels(page, (email,))
 
+    _find(page, admin_credentials[0])
     own = _row(page, admin_credentials[0])
     assert _deactivate_button(own).count() == 0
     assert own.get_by_text("you", exact=True).count() == 1
@@ -176,16 +189,18 @@ def test_users_page_activate_and_role_change(
     inactive, _ = make_user("user")
     with tenant_context(str(admin["tenant_id"])):
         store.deactivate_user(
-            next(u["id"] for u in store.list_users() if u["email"] == inactive),
+            store.list_users(search=inactive).rows[0]["id"],
             actor_id=admin["id"],
         )
     other, _ = make_user("user")
     _open_users(page, admin_credentials)
+    _find(page, inactive)
     _row(page, inactive).get_by_role("button", name="Activate", exact=True).click()
     wait_idle(page, page.get_by_text(f"Activate {inactive}?"))
     _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text("User activated."))
 
+    _find(page, other)
     _row(page, other).get_by_role("button", name="Make admin", exact=True).click()
     wait_idle(page, page.get_by_text(f"Make {other} an admin?"))
     _confirm(page, admin_credentials[1])
@@ -198,6 +213,7 @@ def test_wrong_own_password_blocks_the_action(
     """The user stays active, the panel stays open, and the right password then works."""
     other, _ = make_user("user")
     _open_users(page, admin_credentials)
+    _find(page, other)
     _deactivate_button(_row(page, other)).click()
     wait_idle(page, page.get_by_text(f"Deactivate {other}?"))
     _confirm(page, f"wrong-{uuid4().hex}")
@@ -224,9 +240,7 @@ def _try_login(
         page = context.new_page()
         track_404(page)
         page.goto("/")
-        page.get_by_label("Email", exact=True).fill(email)
-        page.get_by_label("Password", exact=True).fill(password)
-        page.get_by_role("button", name="Log in", exact=True).click()
+        submit_login(page, email, password)
         home = page.get_by_role("heading", name="Law by AI")
         failed = page.get_by_text("Invalid email or password.")
         home.or_(failed).first.wait_for(state="visible", timeout=WAIT_MS)
@@ -245,6 +259,7 @@ def test_reset_password_flow(
 ) -> None:
     other, old_password = make_user("user")
     _open_users(page, admin_credentials)
+    _find(page, other)
     button = _row(page, other).get_by_role("button", name="Reset password", exact=True)
     button.wait_for(state="visible")
     assert not _clipped(button)
@@ -278,9 +293,10 @@ def test_admin_erases_the_data_of_a_user(
     other, _ = make_user("user")
     answer = NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
     with tenant_context(str(admin["tenant_id"])):
-        other_id = next(u["id"] for u in store.list_users() if u["email"] == other)
+        other_id = store.list_users(search=other).rows[0]["id"]
         store.answer_store().save(other_id, "a question", answer)
     _open_users(page, admin_credentials)
+    _find(page, other)
     _row(page, other).get_by_role("button", name="Erase data", exact=True).click()
     question = f"Erase all questions, answers and ticked steps of {other}? You cannot undo this."
     wait_idle(page, page.get_by_text(question))
@@ -288,3 +304,30 @@ def test_admin_erases_the_data_of_a_user(
     wait_idle(page, page.get_by_text("Stored data erased."))
     with tenant_context(str(admin["tenant_id"])):
         assert store.answer_store().list_for_user(other_id) == []
+
+
+def test_pending_action_survives_a_page_and_a_search_change(
+    page: Any, admin_credentials: Creds, make_user: MakeUser
+) -> None:
+    """More than one page of users: the panel keeps its user, then acts on that user."""
+    emails = [make_user("user")[0] for _ in range(21)]
+    other = emails[0]
+    _open_users(page, admin_credentials)
+    _find(page, other)
+    _deactivate_button(_row(page, other)).click()
+    question = page.get_by_text(f"Deactivate {other}?")
+    wait_idle(page, question)
+
+    _search(page, "e2e-user-")
+    wait_idle(page, page.get_by_text(re.compile(r"^Page 1 of (?:[2-9]|[1-9]\d+)\.")))
+    page.get_by_role("button", name="Next", exact=True).click()
+    wait_idle(page, page.get_by_text(re.compile(r"^Page 2 of ")))
+    expect(question).to_be_visible()
+    _find(page, emails[1])
+    expect(question).to_be_visible()
+
+    _confirm(page, admin_credentials[1])
+    wait_idle(page, page.get_by_text("User deactivated."))
+    expect(_row(page, emails[1]).get_by_text("active", exact=True)).to_be_visible()
+    _find(page, other)
+    expect(_row(page, other).get_by_text("inactive", exact=True)).to_be_visible()

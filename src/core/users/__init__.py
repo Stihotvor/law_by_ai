@@ -13,17 +13,22 @@ from .errors import (
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
+    UserSearchError,
 )
 from .ports import (
     CreateRateLimiter,
     ResetRateLimiter,
     StepUpLimiter,
+    UserPage,
     UserRecord,
     UserRepository,
 )
 from .rules import (
     MAX_EMAIL_CHARS,
     MAX_NAME_CHARS,
+    MAX_USER_OFFSET,
+    MAX_USER_PAGE_SIZE,
+    MAX_USER_SEARCH_CHARS,
     PASSWORD_RULE,
     create_input_problems,
     password_problems,
@@ -33,6 +38,9 @@ from .service import UserService, erase_own_data
 __all__ = [
     "MAX_EMAIL_CHARS",
     "MAX_NAME_CHARS",
+    "MAX_USER_OFFSET",
+    "MAX_USER_PAGE_SIZE",
+    "MAX_USER_SEARCH_CHARS",
     "PASSWORD_RULE",
     "CreateRateLimiter",
     "LastAdminError",
@@ -46,8 +54,10 @@ __all__ = [
     "UserCreateRefusedError",
     "UserCreateThrottledError",
     "UserNotFoundError",
+    "UserPage",
     "UserRecord",
     "UserRepository",
+    "UserSearchError",
     "UserService",
     "create_input_problems",
     "erase_own_data",

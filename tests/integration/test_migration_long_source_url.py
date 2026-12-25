@@ -21,7 +21,7 @@ from plugins.relational_db.postgres import SOURCE_URL_INDEX
 
 pytestmark = pytest.mark.integration
 
-PREVIOUS_REVISION = "f28b6d0e1a42"
+PREVIOUS_REVISION = "a9c3e7d15f62"
 NEW_REVISION = "b3e9d5a17c62"
 URL_COLUMNS = ("source_url", "source_url_norm")
 REPO_ROOT = Path(__file__).resolve().parents[2]

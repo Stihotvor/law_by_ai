@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
 from auth_page_driver import login_form_shown, markdown_text, submit_login
 from factories.auth import FakeCookie, LoginEnv
 from streamlit.testing.v1 import AppTest
@@ -160,14 +161,26 @@ def test_failed_login_keeps_the_key(login_env: LoginEnv) -> None:
     assert at.session_state[KEY] == "users"
 
 
-def test_return_key_is_popped_before_the_switch(fake_st: MagicMock) -> None:
-    fake_st.session_state[KEY] = "users"
+class _RunEnded(Exception):
+    """What ``st.switch_page`` does to a run."""
+
+
+@pytest.mark.parametrize(("target", "start"), [("users", 0), ("", 1)])
+def test_lost_switch_is_repeated_until_the_page_runs(
+    fake_st: MagicMock, target: str, start: int
+) -> None:
+    fake_st.session_state[KEY] = target
     pages = [_page(""), _page("users")]
-    seen: list[bool] = []
-    fake_st.switch_page.side_effect = lambda page: seen.append(KEY in fake_st.session_state)
-    auth.follow_target(pages, pages[0])
-    fake_st.switch_page.assert_called_once_with(pages[1])
-    assert seen == [False]
+    fake_st.switch_page.side_effect = _RunEnded
+    for _ in range(2):
+        with pytest.raises(_RunEnded):
+            auth.follow_target(pages, pages[start])
+    assert [c.args for c in fake_st.switch_page.call_args_list] == [(pages[1 - start],)] * 2
+
+    auth.follow_target(pages, pages[1 - start])
+    assert KEY not in fake_st.session_state
+    auth.follow_target(pages, pages[start])
+    assert fake_st.switch_page.call_count == 2
 
 
 def test_unknown_target_is_ignored(fake_st: MagicMock) -> None:

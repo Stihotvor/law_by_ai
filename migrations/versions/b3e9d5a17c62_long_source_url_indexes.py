@@ -17,7 +17,7 @@ stored URL is too large for them.
 Lock: both tables stay locked until the end; ``lock_timeout`` of 5 s fails fast.
 
 Revision ID: b3e9d5a17c62
-Revises: f28b6d0e1a42
+Revises: a9c3e7d15f62
 Create Date: 2026-12-25 16:00:00.000000
 """
 
@@ -28,7 +28,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b3e9d5a17c62"
-down_revision: str | Sequence[str] | None = "f28b6d0e1a42"
+down_revision: str | Sequence[str] | None = "a9c3e7d15f62"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

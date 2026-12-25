@@ -109,6 +109,7 @@ __all__ = [
     "StoreDocumentDuplicateError",
     "StoreDocumentNotFoundError",
     "StoreDocumentRejectedError",
+    "StoreDocumentTextChangedError",
     "StoreQueryTimedOutError",
     "Tenant",
     "User",
@@ -159,6 +160,13 @@ class StoreDocumentDuplicateError(Exception):
     """
 
 
+class StoreDocumentTextChangedError(Exception):
+    """The stored text is not the text that the admin read; nothing was written.
+
+    The message holds the document id only.
+    """
+
+
 class StoreQueryTimedOutError(Exception):
     """A query was canceled by ``statement_timeout`` (SQLSTATE 57014).
 
@@ -168,8 +176,8 @@ class StoreQueryTimedOutError(Exception):
 
 
 # Admin review of a document of any tenant. The functions write the audit row (migration
-# ``c9d4b72e15a8``).
-_APPROVE_SQL = text("SELECT public.approve_document(:id, :area, :actor)")
+# ``c9d4b72e15a8``; ``approve_document`` is from ``a9c3e7d15f62``).
+_APPROVE_SQL = text("SELECT public.approve_document(:id, :area, :actor, :hash)")
 _REJECT_SQL = text("SELECT public.reject_document(:id, :actor)")
 
 # SQLSTATE for a server-side query cancellation (statement_timeout).
@@ -1033,14 +1041,18 @@ class PostgreSQLStore(UserStoreMixin):
             )
         self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
-    def approve(self, document_id: str, area: str | None = None) -> None:
+    def approve(self, document_id: str, area: str | None = None, *, expected_hash: str) -> None:
         """Set a ``needs_review`` document to ``approved`` and set its *area* (admin only, global).
 
+        *expected_hash* is ``core.content_hash.text_digest`` of the text that the admin read.
+        If the stored text is another one, also for an approved row, nothing is written and
+        :class:`StoreDocumentTextChangedError` is raised. The database compares under the row
+        lock, so a concurrent fetch cannot get its text approved.
         *area* is a ``LegalArea`` value; ``None`` leaves the area empty. Another value raises
         ``ValueError`` before any database access.
         Raises ``PrincipalRequiredError`` before any database access when no principal is
-        set, the principal is not an admin, or its email is blank. An already approved row
-        is a silent no-op, so it also keeps its area. An unknown id raises
+        set, the principal is not an admin, or its email is blank. A row that is already
+        approved with this text is a silent no-op, so it also keeps its area. An unknown id raises
         :class:`StoreDocumentNotFoundError`.
         ``last_updated`` is not touched. A real change writes one row in
         ``document_review_audit`` with the principal email, in the same transaction, logs the
@@ -1049,11 +1061,18 @@ class PostgreSQLStore(UserStoreMixin):
         principal = require_admin_principal()
         check_area(area)
         self._ensure_initialized()
-        params = {"id": document_id, "area": area, "actor": principal.email}
+        params = {
+            "id": document_id,
+            "area": area,
+            "actor": principal.email,
+            "hash": expected_hash,
+        }
         with Session(self._engine) as session, session.begin():
             outcome = session.execute(_APPROVE_SQL, params).scalar_one()
         if outcome == "missing":
             raise _not_found(document_id)
+        if outcome == "changed":
+            raise StoreDocumentTextChangedError(f"Document text changed: {document_id}")
         if outcome == "approved":
             _log.info("document approved: %s", document_id)
             self._notify("on_document_approved", self._on_document_approved, document_id)
