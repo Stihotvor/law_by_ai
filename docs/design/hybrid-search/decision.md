@@ -20,9 +20,11 @@ knows a failed source without an import of the adapters.
 
 The tenant is never an argument. Both stores read it from the tenant context.
 
-The `chunk` table has no row level security. Each statement of the reader therefore joins
-`legal_document` with the tenant rule, and the policy of that table applies too. A test asks
-for the quote of a document of another tenant by its id and gets nothing. An area filter and
+The `chunk` table holds the text of the documents. Migration `f2c9a7d41e60` gives it row level
+security with the rule of the parent document, forced also for the owner. The reader keeps its
+own tenant rule in each statement. A test asks for the quote of a document of another tenant
+by its id and gets nothing. No index is lost: the text search matches `legal_document` through
+`search_document_ids`, and chunks are read by document id only. So no second function is needed. An area filter and
 the area of a hit come from `legal_document`, so an area that an approval sets counts at once.
 
 ## Steps
