@@ -1,6 +1,7 @@
 """Eval set for the bureaucracy assistant.
 
-30 English and 30 Polish in-scope questions, 10 off-topic, 10 advice.
+30 English, 30 Polish and 10 Ukrainian in-scope questions, 10 off-topic, 10 advice.
+``scripts/eval_bureaucracy.py`` runs all of them and writes ``docs/evals/bureaucracy.md``.
 
 CI runs the deterministic part with a fake ChatModel (see
 ``tests/unit/evals/test_bureaucracy_assistant_eval.py``): at least 27 of 30 in-scope
@@ -95,6 +96,21 @@ IN_SCOPE_PL: tuple[tuple[str, str], ...] = (
     ("Gdzie złożyć zgłoszenie identyfikacyjne NIP-7?", "tax-id"),
     ("Czy osoba bez działalności gospodarczej może dostać NIP?", "tax-id"),
     ("Czy do NIP-7 potrzebny jest podpis kwalifikowany?", "tax-id"),
+)
+
+# No alias is Ukrainian and no step text exists in Ukrainian. A question matches only by a
+# Polish name that it keeps in Latin letters, and gets the English steps.
+IN_SCOPE_UK: tuple[tuple[str, str], ...] = (
+    ("Як отримати номер PESEL іноземцю?", "pesel"),
+    ("Де в Польщі подати заяву на PESEL?", "pesel"),
+    ("Чи можна отримати PESEL через представника?", "pesel"),
+    ("Скільки коштує оформлення PESEL?", "pesel"),
+    ("Як отримати карту побиту?", "residence-card"),
+    ("Як подати заяву на тимчасове проживання в Польщі?", "residence-card"),
+    ("Як створити обліковий запис в системі MOS?", "residence-card"),
+    ("Як отримати NIP?", "tax-id"),
+    ("Чи можна подати NIP-7 онлайн?", "tax-id"),
+    ("Як іноземцю отримати податковий номер?", "tax-id"),
 )
 
 OFF_TOPIC: tuple[str, ...] = (
