@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from fakes.postgres_session import FakeResult, FakeSession, make_doc, make_store
+from sqlalchemy import String
 from sqlalchemy.exc import IntegrityError
 
 from core.documents import SavedDocument, SaveOutcome
 from data.models import LegalDocument
 from plugins.relational_db.postgres import (
+    MAX_SOURCE_URL_CHARS,
     SOURCE_URL_INDEX,
     UPSERT_ATTEMPTS,
+    PostgreSQLStore,
     StoreDocumentDuplicateError,
 )
 
@@ -104,6 +109,54 @@ def test_an_empty_url_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
         make_store(monkeypatch, session).upsert_document_by_source_url(make_doc(source_url=" "))
 
     assert session.statements == []
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        PostgreSQLStore.save_document,
+        PostgreSQLStore.upsert_document_by_source_url,
+        lambda store, document: store.update_document("d1", document),
+    ],
+    ids=["save", "upsert", "update"],
+)
+def test_a_too_long_url_is_refused_before_the_database(
+    monkeypatch: pytest.MonkeyPatch, write: Callable[[PostgreSQLStore, dict[str, Any]], object]
+) -> None:
+    session = FakeSession(None)
+    url = URL.ljust(MAX_SOURCE_URL_CHARS + 1, "x")
+
+    with pytest.raises(ValueError, match="longer than 1024 characters") as caught:
+        write(make_store(monkeypatch, session), make_doc(source_url=url))
+
+    assert "example.org" not in str(caught.value)
+    assert session.statements == []
+
+
+def test_a_url_of_the_longest_length_is_saved(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = FakeSession(None)
+
+    make_store(monkeypatch, session).save_document(
+        make_doc(source_url=URL.ljust(MAX_SOURCE_URL_CHARS, "x"))
+    )
+
+    assert session.commits == 1
+
+
+def test_the_url_limit_is_the_column_length() -> None:
+    column = cast(String, LegalDocument.__table__.c.source_url.type)
+    assert column.length == MAX_SOURCE_URL_CHARS
+
+
+def test_a_lookup_compares_the_hash_and_the_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two URLs with one MD5 never match each other's row."""
+    session = FakeSession(None)
+
+    make_store(monkeypatch, session).upsert_document_by_source_url(make_doc(source_url=URL))
+
+    for statement in session.statements[:2]:
+        assert "md5(legal_document.source_url_norm) = md5(" in statement
+        assert "AND legal_document.source_url_norm = " in statement
 
 
 def test_another_integrity_error_is_not_mapped(monkeypatch: pytest.MonkeyPatch) -> None:

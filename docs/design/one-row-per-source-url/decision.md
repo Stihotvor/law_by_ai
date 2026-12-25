@@ -68,7 +68,7 @@ processed, and the same task indexes it again.
   row while an admin reads it, the approval is for text they did not see. The window
   is small. A fix needs a version argument on `approve`.
 - A URL in non-Latin script of more than about 2700 bytes can be too large for a
-  B-tree entry. The save then fails. The index on `rejected_document` has the same limit.
+  B-tree entry. Fixed later: see the design record `long-source-url-index`.
 
 ## Tasks
 
