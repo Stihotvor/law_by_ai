@@ -264,6 +264,8 @@ class Procedure(Base):
     """A procedure: shared reference data, no ``tenant_id`` and no RLS.
 
     ``lawbyai_app`` has SELECT, INSERT and UPDATE; no import deletes a procedure.
+    The row and its steps hold the newest approved revision. ``revision`` is NULL
+    while the procedure has drafts only.
     """
 
     __tablename__ = "procedure"
@@ -282,7 +284,7 @@ class Procedure(Base):
     title: Mapped[str] = mapped_column(Text)
     aliases: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     schema_version: Mapped[int] = mapped_column(Integer)
-    revision: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int | None] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=text("now()")
     )
@@ -322,7 +324,9 @@ class ProcedureRevision(Base):
     """Append-only revision row; ``content`` is ``Procedure.model_dump(mode="json")``.
 
     ON DELETE RESTRICT: a cascade would bypass the append-only rule.
-    ``lawbyai_app`` has SELECT and INSERT only.
+    ``lawbyai_app`` has SELECT and INSERT, and UPDATE on the three approval columns.
+    A trigger refuses to change them once ``state`` is ``approved``. An approved row
+    with no ``approved_by`` was live before approvals existed.
     """
 
     __tablename__ = "procedure_revision"
@@ -335,6 +339,13 @@ class ProcedureRevision(Base):
             "jsonb_typeof(content) = 'object'", name=conv("ck_procedure_revision_content")
         ),
         CheckConstraint("btrim(actor) <> ''", name=conv("ck_procedure_revision_actor")),
+        CheckConstraint("state IN ('draft', 'approved')", name=conv("ck_procedure_revision_state")),
+        CheckConstraint(
+            "(approved_by IS NULL) = (approved_at IS NULL) "
+            "AND (state = 'approved' OR approved_by IS NULL)",
+            name=conv("ck_procedure_revision_approval"),
+        ),
+        CheckConstraint("btrim(approved_by) <> ''", name=conv("ck_procedure_revision_approved_by")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -350,3 +361,6 @@ class ProcedureRevision(Base):
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=text("now()")
     )
+    state: Mapped[str] = mapped_column(Text, server_default="draft")
+    approved_by: Mapped[str | None] = mapped_column(Text)
+    approved_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))

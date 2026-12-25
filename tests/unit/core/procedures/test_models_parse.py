@@ -12,6 +12,7 @@ from core.procedures import (
     ProcedureStoreError,
     ProcedureSummary,
     ProcedureValidationError,
+    RevisionState,
     Step,
     parse_procedure_yaml,
 )
@@ -111,7 +112,7 @@ def test_summary_and_import_result() -> None:
         slug="pesel", title="PESEL", revision=1, updated_at=datetime(2026, 11, 27, tzinfo=UTC)
     )
     assert summary.slug == "pesel"
-    result = ImportResult(slug="pesel", revision=1, changed=True)
+    result = ImportResult(slug="pesel", revision=1, state=RevisionState.APPROVED, changed=True)
     assert result.changed is True
     assert result.skipped is False
 
@@ -119,8 +120,15 @@ def test_summary_and_import_result() -> None:
 def test_skipped_and_changed_together_is_invalid() -> None:
     """Scenario: invalid result."""
     with pytest.raises(ValidationError):
-        ImportResult(slug="pesel", revision=1, changed=True, skipped=True)
-    assert ImportResult(slug="pesel", revision=1, changed=False, skipped=True).skipped is True
+        ImportResult(
+            slug="pesel", revision=1, state=RevisionState.APPROVED, changed=True, skipped=True
+        )
+    assert (
+        ImportResult(
+            slug="pesel", revision=1, state=RevisionState.APPROVED, changed=False, skipped=True
+        ).skipped
+        is True
+    )
 
 
 # Scenario: incomplete step is rejected

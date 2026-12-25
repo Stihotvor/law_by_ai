@@ -2,6 +2,7 @@
 
 import re
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Annotated, Any, Literal, Self, cast
 from urllib.parse import urlsplit
 
@@ -172,14 +173,28 @@ class ProcedureSummary(BaseModel):
     aliases: tuple[str, ...] = ()
 
 
+class RevisionState(StrEnum):
+    """Readers see approved revisions only. Values match CHECK ck_procedure_revision_state."""
+
+    DRAFT = "draft"
+    APPROVED = "approved"
+
+
 class RevisionInfo(BaseModel):
-    """One revision of a procedure: who saved it and when. It holds no content."""
+    """One revision of a procedure: who saved it and who approved it. It holds no content.
+
+    ``approved_by`` is ``None`` for a draft, and for a revision that was live before
+    approvals existed.
+    """
 
     model_config = _FROZEN
 
     revision: int
     actor: str
     created_at: datetime
+    state: RevisionState
+    approved_by: str | None = None
+    approved_at: datetime | None = None
 
 
 class RevisionDetail(RevisionInfo):
@@ -188,13 +203,21 @@ class RevisionDetail(RevisionInfo):
     procedure: Procedure
 
 
+class PendingDraft(RevisionInfo):
+    """A draft that is newer than the approved revision of its procedure."""
+
+    slug: str
+    current_revision: int | None
+
+
 class ImportResult(BaseModel):
-    """Outcome of one import: the current revision and whether a new one was written."""
+    """Outcome of one import: the newest revision, its state, and whether it is new."""
 
     model_config = _FROZEN
 
     slug: str
     revision: int
+    state: RevisionState
     changed: bool
     skipped: bool = False
 

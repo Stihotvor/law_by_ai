@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from factories.bootstrap import FakeStore
 from fakes.procedures import RepositoryStub
 
-from core.procedures import ImportResult, Procedure, ProcedureSummary, RevisionInfo
+from core.procedures import ImportResult, Procedure, ProcedureSummary, RevisionInfo, RevisionState
 
 
 class FakeProcedureRepository(RepositoryStub):
@@ -21,7 +21,12 @@ class FakeProcedureRepository(RepositoryStub):
         self.flags: list[bool] = []
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
         """Save a new revision unless the content is the same; record the flag."""
         self.flags.append(only_if_owner)
@@ -30,14 +35,22 @@ class FakeProcedureRepository(RepositoryStub):
         history = self.revisions.setdefault(procedure.slug, [])
         if only_if_owner and history and history[0].actor != actor:
             return ImportResult(
-                slug=procedure.slug, revision=history[0].revision, changed=False, skipped=True
+                slug=procedure.slug,
+                revision=history[0].revision,
+                state=history[0].state,
+                changed=False,
+                skipped=True,
             )
         if self.procedures.get(procedure.slug) == procedure:
-            return ImportResult(slug=procedure.slug, revision=len(history), changed=False)
+            return ImportResult(
+                slug=procedure.slug, revision=len(history), state=history[0].state, changed=False
+            )
         self.procedures[procedure.slug] = procedure
         number = len(history) + 1
-        history.insert(0, RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC)))
-        return ImportResult(slug=procedure.slug, revision=number, changed=True)
+        state = RevisionState.APPROVED if approved else RevisionState.DRAFT
+        info = RevisionInfo(revision=number, actor=actor, created_at=datetime.now(UTC), state=state)
+        history.insert(0, info)
+        return ImportResult(slug=procedure.slug, revision=number, state=state, changed=True)
 
     def get(self, slug: str) -> Procedure | None:
         """Return the procedure or None."""

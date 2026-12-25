@@ -3,14 +3,21 @@
 Imports only ``core.security`` and own modules. No SQL, no ``plugins.*``.
 """
 
-from .errors import ProcedureNotFoundError, ProcedureStoreError, ProcedureValidationError
+from .errors import (
+    ApprovalRefusedError,
+    ProcedureNotFoundError,
+    ProcedureStoreError,
+    ProcedureValidationError,
+)
 from .models import (
     SCHEMA_VERSION,
     ImportResult,
+    PendingDraft,
     Procedure,
     ProcedureSummary,
     RevisionDetail,
     RevisionInfo,
+    RevisionState,
     Step,
 )
 from .parse import MAX_YAML_BYTES, parse_procedure_yaml
@@ -23,7 +30,9 @@ __all__ = [
     "MAX_YAML_BYTES",
     "SCHEMA_VERSION",
     "SEED_PRINCIPAL",
+    "ApprovalRefusedError",
     "ImportResult",
+    "PendingDraft",
     "Procedure",
     "ProcedureNotFoundError",
     "ProcedureRepository",
@@ -33,6 +42,7 @@ __all__ = [
     "ProcedureValidationError",
     "RevisionDetail",
     "RevisionInfo",
+    "RevisionState",
     "SeedError",
     "SeedReport",
     "Step",
