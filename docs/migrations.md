@@ -425,3 +425,69 @@ drafts, but the old code shows them as current.
 Rollback: the downgrade stops while a draft exists. Approve each draft, or delete it as
 `lawbyai_owner`, with its `procedure` row if that has no approved revision. Then run the
 downgrade again. It drops who approved a revision and when.
+
+## One row per source URL
+
+Revision `d3f18a7c4b20` adds `legal_document.source_url_norm` and the unique index
+`uq_legal_document_source_url_norm_tenant`. It follows revision `c9e1f4a7d230`.
+**It removes rows from `legal_document`.** Make a backup before you run it on data
+that you cannot fetch again.
+
+Which rows go: rows with the same tenant and the same normalized URL are one group.
+Shared rows (no tenant) are a group of their own. The row with the newest
+`last_updated` stays and does not change. If two are equal, the highest `id` stays.
+Every other row of the group moves to the table `legal_document_duplicate`. Rows
+with an empty URL are never merged.
+
+The data derived from a removed row goes too. Its chunks and links are deleted with it.
+The graph sync removes it from the graph within minutes of the next worker start. Its
+vectors stay in Qdrant until the task `backfill_document_vectors` runs, each night or
+when you start it by hand. The search does not show them, because it reads each document
+from PostgreSQL.
+
+An older row can be `approved` while the newest one is `needs_review`. The approval
+then moves to the archive with the older row, and an admin reviews the newest text.
+
+To see what will go, before the upgrade (this compares raw URLs, so it can miss
+pairs that differ only in form):
+
+```sql
+SELECT tenant_id, source_url, count(*) FROM public.legal_document
+GROUP BY tenant_id, source_url HAVING count(*) > 1;
+```
+
+To see what went, after it, as `lawbyai_owner` (the app role has no access):
+
+```sql
+SELECT id, kept_document_id, status, last_updated, source_url
+FROM public.legal_document_duplicate ORDER BY kept_document_id;
+```
+
+The downgrade puts every archived row back with its old id and drops the archive. The
+rows come back as not processed, and `backfill_document_vectors` indexes them again.
+Do not drop the archive by hand while you may still need the downgrade.
+
+Stop `app` and `celery-worker` before the upgrade, as for the search vector. An
+insert with plain SQL must give `source_url_norm`. The offline script (`--sql`)
+merges nothing and works on an empty table only.
+
+## Hash of the document text
+
+Revision `e10a5c7d9f31` adds `legal_document.content_hash` and fills it for existing
+rows. It follows revision `d3f18a7c4b20`. The column can be NULL. NULL means that the
+hash is not known, so the next fetch of that URL counts as a change and sets it.
+
+Plain SQL does not maintain the hash. After an `UPDATE` of `content` with plain SQL,
+set `content_hash` to NULL in the same statement.
+
+## Document versions
+
+Revision `f28b6d0e1a42` adds the table `document_version` (ADR-0007). It follows
+revision `e10a5c7d9f31`. The table starts empty. The first changed fetch of an old
+document records the text that is stored now as version 1 and the new text as version 2.
+
+Stop `celery-worker` before the upgrade, and start only the new image after it. A worker
+of the old image saves a changed text without a version, and that text can be lost.
+
+The downgrade drops the table, and the version numbers and times are lost. The texts
+stay in the Git volume. After a new upgrade, the numbers start at 1 again.

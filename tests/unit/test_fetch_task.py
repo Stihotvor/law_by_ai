@@ -19,6 +19,7 @@ from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument, P
 from agents.fetch.document_fetcher import DocumentFetcherAgent
 from agents.fetch.errors import DocumentRejectedError, FetchTransportError
 from agents.fetch.formats.base import FormatError
+from core.documents import SavedDocument, SaveOutcome
 from plugins.relational_db.postgres import StoreDocumentRejectedError
 from tasks import fetch
 from tasks.celery_app import app
@@ -69,7 +70,7 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     mock = MagicMock()
-    mock.save_document.return_value = "doc-1"
+    mock.upsert_document_by_source_url.return_value = SavedDocument("doc-1", SaveOutcome.NEW)
     monkeypatch.setattr(fetch, "_make_store", lambda: mock)
     return mock
 
@@ -100,15 +101,31 @@ def test_eager_call_saves_one_document(store: MagicMock, agent: MagicMock) -> No
     result = _run()
 
     assert result == SAVED
-    store.save_document.assert_called_once()
-    document = store.save_document.call_args.args[0]
+    store.upsert_document_by_source_url.assert_called_once()
+    document = store.upsert_document_by_source_url.call_args.args[0]
     assert document["source_url"] == URL
+
+
+@pytest.mark.parametrize(
+    ("outcome", "indexed"), [(SaveOutcome.UPDATED, ["doc-1"]), (SaveOutcome.UNCHANGED, [])]
+)
+def test_known_url_reports_what_happened(
+    store: MagicMock,
+    agent: MagicMock,
+    queued: list[str],
+    outcome: SaveOutcome,
+    indexed: list[str],
+) -> None:
+    store.upsert_document_by_source_url.return_value = SavedDocument("doc-1", outcome)
+
+    assert _run() == {**SAVED, "status": outcome.value}
+    assert queued == indexed
 
 
 def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:
     _run(tenant_id="t1")
 
-    document, tenant = store.save_document.call_args.args
+    document, tenant = store.upsert_document_by_source_url.call_args.args
     assert tenant == "t1"
     assert document == {
         "title": "Act 1",
@@ -126,7 +143,7 @@ def test_scan_is_marked_in_the_metadata(store: MagicMock, agent: MagicMock) -> N
     agent.parse_document.return_value = ParsedText(text="read by OCR", origin="scan")
     _run()
 
-    document = store.save_document.call_args.args[0]
+    document = store.upsert_document_by_source_url.call_args.args[0]
     assert document["content"] == "read by OCR"
     assert document["metadata"] == {"k": "v", "origin": "scan"}
 
@@ -147,7 +164,7 @@ def test_transport_error_schedules_a_retry_and_saves_nothing(
     with pytest.raises(Retry):
         _run()
 
-    store.save_document.assert_not_called()
+    store.upsert_document_by_source_url.assert_not_called()
     agent.close.assert_called_once()
 
 
@@ -155,7 +172,7 @@ def test_rejected_document_is_skipped(store: MagicMock, agent: MagicMock) -> Non
     agent.fetch_document.side_effect = DocumentRejectedError("rejected")
 
     assert _run() == {"status": "skipped", "source_url": URL}
-    store.save_document.assert_not_called()
+    store.upsert_document_by_source_url.assert_not_called()
     agent.parse_document.assert_not_called()
     agent.close.assert_called_once()
 
@@ -166,7 +183,7 @@ def test_parse_error_reaches_caller_and_saves_nothing(store: MagicMock, agent: M
     with pytest.raises(FormatError):
         _run()
 
-    store.save_document.assert_not_called()
+    store.upsert_document_by_source_url.assert_not_called()
     agent.close.assert_called_once()
 
 
@@ -174,7 +191,7 @@ def test_invalid_id_returns_invalid_and_fetches_nothing(store: MagicMock, agent:
     assert _run(external_id="du/2024/1") == {"status": "invalid", "external_id": "du/2024/1"}
 
     agent.fetch_document.assert_not_called()
-    store.save_document.assert_not_called()
+    store.upsert_document_by_source_url.assert_not_called()
 
 
 def test_unsupported_source_returns_unsupported_and_fetches_nothing(
@@ -184,13 +201,13 @@ def test_unsupported_source_returns_unsupported_and_fetches_nothing(
 
     assert _run() == {"status": "unsupported", "external_id": EID}
     agent.fetch_document.assert_not_called()
-    store.save_document.assert_not_called()
+    store.upsert_document_by_source_url.assert_not_called()
     agent.close.assert_called_once()
 
 
 def test_save_error_reaches_caller(store: MagicMock, agent: MagicMock) -> None:
     error = RuntimeError("db down")
-    store.save_document.side_effect = error
+    store.upsert_document_by_source_url.side_effect = error
 
     with pytest.raises(RuntimeError) as caught:
         _run()
@@ -214,7 +231,7 @@ def test_close_error_keeps_saved_result(
         result = _run()
 
     assert result == SAVED
-    store.save_document.assert_called_once()
+    store.upsert_document_by_source_url.assert_called_once()
     assert "fetch agent close failed" in caplog.text
 
 
@@ -269,7 +286,7 @@ def test_no_comment_claims_store_migrates() -> None:
 
 
 def test_store_rejection_at_save_gives_skipped(store: MagicMock, agent: MagicMock) -> None:
-    store.save_document.side_effect = StoreDocumentRejectedError("doc-1")
+    store.upsert_document_by_source_url.side_effect = StoreDocumentRejectedError("doc-1")
 
     assert _run() == {"status": "skipped", "source_url": URL}
     agent.close.assert_called_once()
