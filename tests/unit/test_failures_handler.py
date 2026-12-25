@@ -192,6 +192,7 @@ def test_beat_schedule_has_the_daily_entries_and_handler_module_is_included() ->
     tasks = {e["task"]: e["schedule"] for e in app.conf.beat_schedule.values()}
     assert set(tasks) == {
         "purge_expired_answers",
+        "purge_expired_progress",
         PURGE_EXPIRED_FAILED_TASKS,
         "backfill_document_vectors",
     }

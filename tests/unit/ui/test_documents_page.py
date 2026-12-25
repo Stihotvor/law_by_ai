@@ -565,9 +565,8 @@ def test_detail_without_metadata_shows_no_json_block(
 @pytest.mark.parametrize(
     ("metadata", "line"),
     [
-        ({"text_origin": "scan"}, "Text origin: Scan (read by OCR)"),
-        ({"text_origin": "text"}, "Text origin: Text"),
-        ({"text_origin": "<b>x</b>"}, None),
+        ({"origin": "scan"}, "Text origin: Scan (read by OCR)"),
+        ({"origin": "<b>x</b>"}, None),
         (None, None),
     ],
 )

@@ -98,8 +98,8 @@ class DocumentReader(Protocol):
 class QueryEmbedder(Protocol):
     """Turns the query into a vector (``EmbeddingClient``)."""
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """Return one vector per text; raise ``SearchSourceError`` on failure."""
+    def embed_query(self, query: str) -> list[float]:
+        """Return the vector of *query*; raise ``SearchSourceError`` on failure."""
         ...
 
 
@@ -187,7 +187,7 @@ class HybridSearch:
     ) -> dict[str, VectorMatch]:
         """Return the best chunk of each near document, best document first."""
         try:
-            (vector,) = self._embedder.embed([query])
+            vector = self._embedder.embed_query(query)
             found = self._vectors.nearest(vector, limit=VECTOR_CANDIDATES, facets=_facets(filters))
         except SearchSourceError as exc:
             _log.warning("vector search is down: %s", type(exc).__name__)

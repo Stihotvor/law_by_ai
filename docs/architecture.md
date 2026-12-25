@@ -78,7 +78,9 @@ via RLS (`tenant_id`). (ADR-0003)
 - **Base forms**: Morfeusz 2 (`core/polish_text.py`) reduces each word of a
   document and of a query to its base forms, so "dzieci" finds "dziecko".
 - **Index**: the store writes the forms to `legal_document.search_vector`
-  (title weight A, content weight D). The column has a GIN index. A title and a
+  (title weight A, content weight D). The column has a GIN index. The function
+  `search_document_ids` reads it, because PostgreSQL does not use this index
+  under row-level security. A title and a
   content share 900,000 bytes of terms. The store does not index the words after
   that, so a search for them can miss the document.
 - **Match**: the search reads the first 1,000 characters of a query and at most
@@ -314,7 +316,9 @@ classDiagram
   A read returns own and shared data.
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
-  service `memgraph` on the backend network. No agent calls it yet.
+  service `memgraph` on the backend network. `KnowledgeGraphAgent`
+  (`src/agents/knowledge_graph/`) writes and reads it. No task or page calls the
+  agent yet.
 
 ### 7. Embedding, Reranking & LLM
 
@@ -323,8 +327,8 @@ classDiagram
 - **Reranking** — local model (ADR-0014).
 - **LLM/SLM** — **OpenAI-compatible endpoints**; each agent may use its own
   model (ADR-0014).
-- **OCR** — model chosen by **evaluation on Polish documents**; runs inside
-  `DocumentFetcherAgent` under the RAM budget.
+- **OCR** — local Tesseract, chosen by **evaluation on Polish documents**; runs
+  inside `DocumentFetcherAgent` under the RAM budget. Mistral is an option (ADR-0016).
 
 ---
 
@@ -476,7 +480,7 @@ law_by_ai/
 │   ├── document_processor.py
 │   ├── legal_research.py
 │   ├── change_tracker.py
-│   ├── knowledge_graph.py
+│   ├── knowledge_graph/     # laws, articles and links (built)
 │   ├── analysis.py
 │   └── bureaucracy_assistant.py
 ├── tasks/                   # Celery task definitions
@@ -537,7 +541,12 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   access is scoped by `tenant_id`.
 - **Per-tenant state** — notes, states, chats, and annotations are isolated
   per tenant.
-- **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
+- **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`. On
+  `legal_document` a tenant reads its own and shared rows and writes only its
+  own. Code that reads this table must set the tenant (`tenant_context`), or it
+  sees shared rows only.
+- **Review**: approve and reject cross tenants. Two `SECURITY DEFINER` functions
+  do them and write `document_review_audit` (who, what, when).
 - **Qdrant**: one shared collection; every point has a `tenant` payload key.
   A read matches own and shared points, and the point id includes the tenant.
 - **Memgraph**: one database; every node and edge has a `tenant` property,
@@ -565,6 +574,19 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   at most one batch. The task makes one call with a batch of 10000 rows. The
   next daily run continues if more rows are left.
 
+## Checklist progress table
+
+- `procedure_progress` holds one row per step that a user ticked on the Ask
+  page: the procedure, the step key, the procedure revision and the time.
+- It has forced row level security, as `answer`. `lawbyai_app` can read, insert
+  and delete rows. It cannot update them.
+- There is no foreign key to `procedure_step`, because each import replaces the
+  steps. A tick from an older revision stays, and the page marks it as
+  "Procedure changed".
+- **Retention**: the ticks of a user on one procedure expire together,
+  `ANSWER_RETENTION_DAYS` after the last tick. A daily Celery beat task calls the
+  SECURITY DEFINER function `purge_expired_progress`.
+
 ---
 
 ## Data Model (Conceptual)
@@ -583,6 +605,7 @@ Tenant
   │            └── relationships: amends, refers-to, depends-on, cited-by
   ├── Answer                           [per-tenant, per-user, purged after retention]
   │     └── Citation[] (law, article, paragraph, confidence, source_url)
+  ├── ProcedureProgress                [per-tenant, per-user, purged after retention]
   ├── Note / Chat / State              [per-tenant]
   ├── FailedTask                       [re-run registry]
   └── Query / Session log
@@ -603,7 +626,7 @@ Tenant
 | **Embeddings**   | Dedicated embedding provider (eval-selected, ADR-0009)           |
 | **Reranking**    | Local model (ADR-0014)                                           |
 | **LLM/SLM**      | OpenAI-compatible endpoints; per-agent models (ADR-0014)         |
-| **OCR**          | Tesseract/EasyOCR (eval-selected, ADR-0009)                      |
+| **OCR**          | Local Tesseract (eval-selected), Mistral optional (ADR-0016)     |
 | **Observability**| structlog JSON + OTel → Grafana Alloy → Grafana Cloud (ADR-0005) |
 | **Health checks**| Docker healthchecks per service                                  |
 | **Deployment**   | Docker-Compose                                                   |

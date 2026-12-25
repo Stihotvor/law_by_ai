@@ -8,7 +8,7 @@ The downgrade drops the table. Chunks are derived data; the document processor m
 them again.
 
 Revision ID: d1c7a5e09b34
-Revises: e7b39c60d1f4
+Revises: f3b8c1d52a47
 Create Date: 2026-12-24 18:00:00.000000
 """
 
@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import TSVECTOR
 
 # revision identifiers, used by Alembic.
 revision: str = "d1c7a5e09b34"
-down_revision: str | Sequence[str] | None = "e7b39c60d1f4"
+down_revision: str | Sequence[str] | None = "f3b8c1d52a47"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -48,14 +48,14 @@ def test_promoted_user_gets_new_role_and_old_cookie_fails(
     seed_user(store, TENANT, admin_email, "admin")
     email = unique_email("user")
     user = seed_user(store, TENANT, email, "user")
-    service = UserService(store, _OpenLimiter(), FakeLimiter())
+    service = UserService(store, _OpenLimiter(), FakeLimiter(), FakeLimiter())
     principal = RequestPrincipal(email=admin_email, role="admin")
 
     with patch.object(auth, "_store", lambda: store):
         before = auth.authenticate(email, SEED_PLAIN)
         version_before = _version(store, email)
         with tenant_context(TENANT), principal_context(principal):
-            assert service.set_role(user, "admin") is True
+            assert service.set_role(user, "admin", admin_password=SEED_PLAIN) is True
         after = auth.authenticate(email, SEED_PLAIN)
         version_after = _version(store, email)
 
