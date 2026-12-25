@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,9 +35,15 @@ from agents.bureaucracy_assistant import (
 from core.answers import MAX_QUESTION_LENGTH, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.procedures import Procedure
+from core.progress import Progress, ProgressStoreError, StepTick
 from core.security import PrincipalRequiredError
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
+from ui.components.checklist import CHANGED, OUTDATED
+from ui.components.checklist import NOT_SAVED as TICK_NOT_SAVED
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE
+from ui.components.erase_data import ERASED, FAILED
+from ui.components.erase_data import QUESTION as ERASE_QUESTION
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "ask.py")
@@ -111,6 +117,39 @@ class FakeAnswerStore:
         return self.entries[:limit]
 
 
+class FakeProgressStore:
+    """In-memory ``ProgressStore``. ``revision`` is the current revision of every procedure."""
+
+    def __init__(self) -> None:
+        self.ticks: dict[str, Progress] = {}
+        self.revision = 3
+        self.writes: list[tuple[str, ...]] = []
+        self.write_error: Exception | None = None
+
+    def list_for_user(self, user_id: str) -> Progress:
+        progress = self.ticks.get(user_id, {})
+        return {slug: dict(steps) for slug, steps in progress.items() if steps}
+
+    def confirm(self, user_id: str, slug: str, step_key: str, revision: int) -> bool:
+        self.writes.append(("confirm", user_id, slug, step_key))
+        if self.write_error is not None:
+            raise self.write_error
+        if revision != self.revision:
+            return False
+        self.put(user_id, slug, step_key, revision)
+        return True
+
+    def withdraw(self, user_id: str, slug: str, step_key: str) -> None:
+        self.writes.append(("withdraw", user_id, slug, step_key))
+        if self.write_error is not None:
+            raise self.write_error
+        self.ticks.get(user_id, {}).get(slug, {}).pop(step_key, None)
+
+    def put(self, user_id: str, slug: str, step_key: str, revision: int = 3) -> None:
+        steps = self.ticks.setdefault(user_id, {}).setdefault(slug, {})
+        steps[step_key] = StepTick(revision, WHEN)
+
+
 class FakeAgent:
     """Fake agent: records questions, returns ``result`` or raises ``error``."""
 
@@ -149,6 +188,13 @@ class FakeStore:
         self.answer_store_error: Exception | None = None
         self.repo_error: Exception | None = None
         self.answer_store_calls = 0
+        self.progress = FakeProgressStore()
+        self.progress_error: Exception | None = None
+
+    def progress_store(self) -> FakeProgressStore:
+        if self.progress_error is not None:
+            raise self.progress_error
+        return self.progress
 
     def answer_store(self) -> FakeAnswerStore:
         self.answer_store_calls += 1
@@ -170,7 +216,10 @@ class Env:
     llms: list[FakeLLM] = field(default_factory=list)
     tenant: str | None = "tenant-a"
     page_links: list[Any] = field(default_factory=list)
+    procedures: dict[str, Procedure] = field(default_factory=dict)
     redis: FakeRedis = field(default_factory=FakeRedis)
+    erased: list[object] = field(default_factory=list)
+    erase_error: Exception | None = None
     settings: SimpleNamespace = field(
         default_factory=lambda: SimpleNamespace(
             min_confidence=0.5, ask_questions_max=QUOTA, ask_questions_window_seconds=WINDOW
@@ -195,13 +244,23 @@ def env() -> Iterator[Env]:
         state.llms.append(llm)
         return llm
 
+    def erase_own_data(store: object) -> bool:
+        state.erased.append(store)
+        if state.erase_error is not None:
+            raise state.erase_error
+        return True
+
     with (
+        patch("core.users.erase_own_data", erase_own_data),
         patch("ui.components.auth.get_current_user", _fake_current_user),
         patch("ui.components.auth.get_store", lambda: state.store),
         patch("ui.components.auth.get_redis", lambda: state.redis),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("config.settings.get_settings", lambda: state.settings),
-        patch("core.procedures.ProcedureService", lambda repo: object()),
+        patch(
+            "core.procedures.ProcedureService",
+            lambda repo: SimpleNamespace(get_procedure=state.procedures.get),
+        ),
         patch(
             "agents.bureaucracy_assistant.lexical_retriever.LexicalRetriever", lambda s: object()
         ),
@@ -320,7 +379,10 @@ def test_legal_notice_shows_above_the_question_box(env: Env) -> None:
 def test_legal_notice_stays_above_the_form_after_an_answer(env: Env) -> None:
     at = _ask()
     assert _legal_notices(at) == 2
-    at.run()  # a plain rerun drops the live result and keeps the page notice
+    env.agent.result = _refusal()
+    _ask_again(at)
+    assert _legal_notices(at) == 2
+    at.run()  # a plain rerun drops a live refusal and keeps the page notice
     assert _legal_notices(at) == 1
 
 
@@ -730,3 +792,237 @@ def test_qa_012_history_refusal_and_answer_together(env: Env) -> None:
     links = [m.value for m in at.markdown if "[Source]" in m.value]
     assert len(links) == 1
     assert "rq" not in _texts(at)
+
+
+# --- saved checklist progress -----------------------------------------------------
+
+NO_PROGRESS = "Saved ticks cannot be read now."
+SAVED = "Saved checklists"
+YOUR_DATA = "Your data"
+
+
+def _boxes(at: AppTest) -> list[bool]:
+    return [bool(box.value) for box in at.checkbox]
+
+
+def _tick(at: AppTest, index: int, value: bool = True) -> AppTest:
+    box = at.checkbox[index]
+    (box.check() if value else box.uncheck()).run()
+    assert not at.exception
+    return at
+
+
+def _procedure(revision: int = 3, *keys: str) -> Procedure:
+    step = {
+        "text": "Stored step",
+        "source_url": "https://example.org/a",
+        "last_checked": "2026-01-02",
+        "verify_with_office": "Call",
+    }
+    steps = [{"key": key, **step} for key in keys or ("k1", "k2")]
+    data = {"schema_version": 1, "slug": "pesel", "title": "**Title**", "steps": steps}
+    return Procedure.model_validate({**data, "revision": revision})
+
+
+def test_checklist_has_one_open_box_and_the_check_date_per_step(env: Env) -> None:
+    at = _ask()
+    assert [box.label for box in at.checkbox] == ["Step 1 done", "Step 2 done"]
+    assert _boxes(at) == [False, False]
+    assert _texts(at).count("Last checked: 2026-01-02") == 2
+    assert env.store.progress.writes == []
+    assert SAVED not in [s.value for s in at.subheader]
+
+
+def test_tick_is_saved_and_the_checklist_stays(env: Env) -> None:
+    at = _tick(_ask(), 1)
+    assert env.store.progress.writes == [("confirm", USER_ID, "pesel", "k2")]
+    assert _boxes(at) == [False, True]
+    assert "Go to the office" in _texts(at)
+    assert "Ticked on 2026-01-02" in _texts(at)
+    assert _errors(at) == []
+    assert len(env.agent.questions) == 1  # no second agent call, no second answer row
+    assert len(env.answers.saved) == 1
+    assert env.redis.values == {f"ask:question:{USER_ID}": 1}
+
+
+def test_untick_and_tick_again(env: Env) -> None:
+    at = _tick(_tick(_tick(_ask(), 0), 0, False), 0)
+    assert [w[0] for w in env.store.progress.writes] == ["confirm", "withdraw", "confirm"]
+    assert _boxes(at) == [True, False]
+    at.run()  # no late write from an old widget state
+    assert len(env.store.progress.writes) == 3
+
+
+def test_new_session_shows_the_ticks_under_saved_checklists(env: Env) -> None:
+    _tick(_ask(), 0)
+    env.procedures["pesel"] = _procedure()
+    at = _page()
+    assert [s.value for s in at.subheader] == [SAVED, YOUR_DATA]
+    assert "Checklist pesel" in [e.label for e in at.expander]
+    assert "1 of 2 steps ticked" in _texts(at)
+    assert "**Title**" in _texts(at)
+    assert _boxes(at) == [True, False]
+    _tick(at, 1)
+    assert "2 of 2 steps ticked" in _texts(at)
+
+
+def test_the_checklist_on_the_screen_is_not_repeated_as_saved(env: Env) -> None:
+    env.procedures["pesel"] = _procedure()
+    at = _tick(_ask(), 0)
+    assert len(at.checkbox) == 2
+    assert [s.value for s in at.subheader] == [YOUR_DATA]
+
+
+def test_tick_of_an_older_revision_shows_procedure_changed(env: Env) -> None:
+    env.store.progress.put(USER_ID, "pesel", "k1", revision=2)
+    env.store.progress.put(USER_ID, "pesel", "gone", revision=2)
+    env.procedures["pesel"] = _procedure()
+    at = _page()
+    assert _boxes(at) == [True, False]
+    assert _texts(at).count(CHANGED) == 1
+    assert "1 of 2 steps ticked" in _texts(at)
+    _tick(_tick(at, 0, False), 0)
+    assert CHANGED not in _texts(at)
+
+
+def test_tick_of_a_step_shown_from_an_old_revision_is_refused(env: Env) -> None:
+    at = _ask()
+    env.store.progress.revision = 4
+    _tick(at, 0)
+    assert _errors(at) == [OUTDATED]
+    assert list(at.checkbox) == []
+    at.run()
+    assert _errors(at) == []
+
+
+def test_a_change_in_another_session_is_shown_and_not_undone(env: Env) -> None:
+    at = _ask()
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    at.run()
+    assert _boxes(at) == [True, False]
+    env.store.progress.withdraw(USER_ID, "pesel", "k1")
+    env.store.progress.writes.clear()
+    at.run()
+    assert _boxes(at) == [False, False]
+    assert env.store.progress.writes == []
+
+
+@pytest.mark.parametrize("error", [ProgressStoreError("confirm", "08006"), ValueError(SECRET)])
+def test_failed_tick_shows_a_message_and_the_stored_state(
+    env: Env, error: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    at = _ask()
+    env.store.progress.write_error = error
+    with caplog.at_level(logging.INFO):
+        _tick(at, 0)
+    assert _errors(at) == [TICK_NOT_SAVED]
+    assert _boxes(at) == [False, False]
+    at.run()  # the failed click is not tried again
+    assert len(env.store.progress.writes) == 1
+    assert SECRET not in caplog.text
+
+
+def test_no_tenant_on_tick_shows_no_access_view(env: Env) -> None:
+    at = _ask()
+    env.store.progress.write_error = PrincipalRequiredError()
+    _tick(at, 0)
+    assert [w.value for w in at.warning] == [NO_ACCESS_MESSAGE]
+
+
+def test_unreadable_ticks_keep_the_checklist_without_boxes(env: Env) -> None:
+    env.store.progress_error = RuntimeError(SECRET)
+    at = _ask()
+    assert _errors(at) == [NO_PROGRESS]
+    assert "Go to the office" in _texts(at)
+    assert list(at.checkbox) == []
+    assert len(env.answers.saved) == 1
+
+
+def test_checklist_without_a_revision_has_no_boxes(env: Env) -> None:
+    assert isinstance(env.agent.result, Checklist)
+    env.agent.result = replace(env.agent.result, revision=None)
+    assert list(_ask().checkbox) == []
+
+
+def test_unreadable_procedure_keeps_the_page(env: Env) -> None:
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    env.store.repo_error = RuntimeError(SECRET)
+    at = _page()
+    assert _errors(at) == [WIRING]
+    assert NO_HISTORY in _texts(at)
+
+
+def test_removed_procedure_is_skipped(env: Env) -> None:
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    at = _page()
+    assert list(at.checkbox) == []
+    assert _errors(at) == []
+
+
+def test_next_user_of_the_browser_session_sees_no_checklist_and_no_tick(env: Env) -> None:
+    at = _tick(_ask(), 0)
+    at.session_state["user"] = {"id": "another-user", "role": "user", "email": "o@x.com"}
+    at.run()
+    assert list(at.checkbox) == []
+    assert "Go to the office" not in _texts(at)
+
+
+def test_a_refusal_removes_the_old_checklist(env: Env) -> None:
+    at = _ask()
+    env.agent.result = _refusal()
+    _ask_again(at)
+    at.run()
+    assert "Go to the office" not in _texts(at)
+
+
+# --- erase own data -------------------------------------------------------------
+
+
+def _click(at: AppTest, key: str) -> AppTest:
+    at.button(key=key).click().run()
+    assert not at.exception
+    return at
+
+
+def test_erase_needs_a_second_click(env: Env) -> None:
+    at = _click(_page(), "erase_own_data")
+    assert ERASE_QUESTION in _texts(at)
+    assert env.erased == []
+    _click(at, "cancel_erase_own_data")
+    assert ERASE_QUESTION not in _texts(at)
+    assert env.erased == []
+
+
+def test_confirmed_erase_runs_once_and_drops_the_checklist(env: Env) -> None:
+    at = _click(_ask(), "erase_own_data")
+    assert "Go to the office" in _texts(at)
+    _click(at, "confirm_erase_own_data")
+    assert env.erased == [env.store]
+    assert [s.value for s in at.success] == [ERASED]
+    assert "Go to the office" not in _texts(at)
+    assert ERASE_QUESTION not in _texts(at)
+    at.run()
+    assert env.erased == [env.store]
+    assert list(at.success) == []
+
+
+def test_failed_erase_says_so_and_keeps_the_checklist(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    env.erase_error = SQLAlchemyError(SECRET)
+    at = _click(_ask(), "erase_own_data")
+    with caplog.at_level(logging.INFO):
+        _click(at, "confirm_erase_own_data")
+    assert _errors(at) == [FAILED]
+    assert list(at.success) == []
+    assert "Go to the office" in _texts(at)
+    assert "own data erasure failed: SQLAlchemyError" in caplog.text
+    assert SECRET not in caplog.text
+
+
+def test_open_erase_question_is_not_shown_to_the_next_user(env: Env) -> None:
+    at = _click(_page(), "erase_own_data")
+    at.session_state["user"] = {"id": "another-user", "role": "user", "email": "o@x.com"}
+    at.run()
+    assert ERASE_QUESTION not in _texts(at)
+    assert "confirm_erase_own_data" not in [b.key for b in at.button]

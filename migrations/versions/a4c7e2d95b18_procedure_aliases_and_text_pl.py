@@ -18,7 +18,7 @@ cannot read a stored ``schema_version`` 2 row: see "Procedure aliases and Polish
 ``docs/migrations.md`` for the rollback order.
 
 Revision ID: a4c7e2d95b18
-Revises: c9d4b72e15a8
+Revises: f2c9a7d41e60
 Create Date: 2026-12-24 12:00:00.000000
 """
 
@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 
 # revision identifiers, used by Alembic.
 revision: str = "a4c7e2d95b18"
-down_revision: str | Sequence[str] | None = "c9d4b72e15a8"
+down_revision: str | Sequence[str] | None = "f2c9a7d41e60"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

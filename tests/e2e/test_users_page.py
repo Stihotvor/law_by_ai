@@ -9,6 +9,8 @@ import pytest
 from playwright.sync_api import expect
 
 from config.settings import Settings
+from core.citations import NoReliableAnswer
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security import tenant_context
 
 from .helpers import WAIT_MS, login, wait_idle
@@ -268,3 +270,21 @@ def test_reset_password_flow(
     assert not _try_login(
         browser, browser_context_args, other, old_password, fail_on_unexpected_404
     )
+
+
+def test_admin_erases_the_data_of_a_user(
+    page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
+) -> None:
+    other, _ = make_user("user")
+    answer = NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
+    with tenant_context(str(admin["tenant_id"])):
+        other_id = next(u["id"] for u in store.list_users() if u["email"] == other)
+        store.answer_store().save(other_id, "a question", answer)
+    _open_users(page, admin_credentials)
+    _row(page, other).get_by_role("button", name="Erase data", exact=True).click()
+    question = f"Erase all questions, answers and ticked steps of {other}? You cannot undo this."
+    wait_idle(page, page.get_by_text(question))
+    _confirm(page, admin_credentials[1])
+    wait_idle(page, page.get_by_text("Stored data erased."))
+    with tenant_context(str(admin["tenant_id"])):
+        assert store.answer_store().list_for_user(other_id) == []
