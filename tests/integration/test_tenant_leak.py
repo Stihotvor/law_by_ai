@@ -108,7 +108,11 @@ INSERT_DOCUMENT = (
     "'https://example.invalid/leak/' || CAST(:id AS varchar), "
     "now(), false, :tid)"
 )
-APPROVE_DOCUMENT = "SELECT public.approve_document(:id, NULL, 'admin@x.pl')"
+# The hash of the text 'body' that INSERT_DOCUMENT writes.
+APPROVE_DOCUMENT = (
+    "SELECT public.approve_document(:id, NULL, 'admin@x.pl', "
+    "encode(sha256(convert_to('body', 'UTF8')), 'hex'))"
+)
 UPDATE_DOCUMENT = "UPDATE legal_document SET title = 'x' WHERE id = :v RETURNING id"
 DELETE_DOCUMENT = "DELETE FROM legal_document WHERE id = :v RETURNING id"
 MOVE_DOCUMENT = "UPDATE legal_document SET tenant_id = :to WHERE id = :v"

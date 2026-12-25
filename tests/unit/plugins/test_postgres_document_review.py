@@ -247,7 +247,7 @@ def test_approve_requires_admin_principal_before_initialize(
     calls: list[int] = []
     monkeypatch.setattr(store, "initialize", lambda: calls.append(1))
     with principal_context(principal), pytest.raises(PrincipalRequiredError, match="principal"):
-        store.approve("doc-1")
+        store.approve("doc-1", expected_hash="h")
     assert calls == []
 
 
@@ -280,7 +280,7 @@ def _approve(
     fake = _ApproveSession(outcome)
     monkeypatch.setattr(pg, "Session", lambda _engine: fake)
     with principal_context(RequestPrincipal(email=f" {_ADMIN_EMAIL} ", role="admin")):
-        store.approve("doc-1", area)
+        store.approve("doc-1", area, expected_hash="h")
     return fake
 
 
@@ -315,6 +315,20 @@ def test_approve_missing_document_raises_not_found_without_log(
     assert [r for r in caplog.records if r.name == _LOGGER] == []
 
 
+def test_approve_changed_text_raises_and_calls_no_listener(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    notified: list[str] = []
+    monkeypatch.setattr(PostgreSQLStore, "_notify", lambda *args: notified.append(args[-1]))
+    with (
+        caplog.at_level("INFO", logger=_LOGGER),
+        pytest.raises(pg.StoreDocumentTextChangedError, match="Document text changed: doc-1"),
+    ):
+        _approve(monkeypatch, "changed")
+    assert notified == []
+    assert [r for r in caplog.records if r.name == _LOGGER] == []
+
+
 def test_approve_bad_area_does_not_initialize(monkeypatch: pytest.MonkeyPatch) -> None:
     store = PostgreSQLStore()
     calls: list[int] = []
@@ -323,7 +337,7 @@ def test_approve_bad_area_does_not_initialize(monkeypatch: pytest.MonkeyPatch) -
         principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")),
         pytest.raises(ValueError, match="area is invalid"),
     ):
-        store.approve("doc-1", "tax")
+        store.approve("doc-1", "tax", expected_hash="h")
     assert calls == []
 
 
@@ -333,4 +347,4 @@ def test_approve_sends_the_area_and_the_principal_email(
 ) -> None:
     [(sql, params)] = _approve(monkeypatch, "approved", area).calls
     assert "public.approve_document(" in sql
-    assert params == {"id": "doc-1", "area": area, "actor": _ADMIN_EMAIL}
+    assert params == {"id": "doc-1", "area": area, "actor": _ADMIN_EMAIL, "hash": "h"}

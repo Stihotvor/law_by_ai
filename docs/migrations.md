@@ -491,3 +491,15 @@ of the old image saves a changed text without a version, and that text can be lo
 
 The downgrade drops the table, and the version numbers and times are lost. The texts
 stay in the Git volume. After a new upgrade, the numbers start at 1 again.
+
+## Approval of the text that was read
+
+Revision `a9c3e7d15f62` replaces the function `approve_document`. It follows revision
+`f28b6d0e1a42`. The new function also takes the SHA-256 of the text that the admin read,
+and approves only when the stored text is the same. No row and no table grant changes.
+
+An `app` of the old image cannot approve after the upgrade, because its function is gone. It
+shows an error and writes nothing. Start the new image after the upgrade.
+
+The downgrade brings back the function that approves by id only. An `app` of the new image cannot
+approve after it: stop that `app` first, and start the old image after the downgrade.

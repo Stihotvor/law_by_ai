@@ -13,6 +13,7 @@ Exporters run in threads, and threads do not survive a fork. Each process theref
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
@@ -60,6 +61,7 @@ _lock = threading.Lock()
 _tracer: Tracer = NoOpTracer()
 _tracer_provider: TracerProvider | None = None
 _meter_provider: MeterProvider | None = None
+_health_pid: int | None = None  # the process that started the health export
 
 
 def _resource() -> Resource:
@@ -90,9 +92,14 @@ def configure_telemetry() -> bool:
 
 
 def _use_health(source: HealthSource, reader: MetricReader) -> None:
-    global _meter_provider
+    global _meter_provider, _health_pid
+    _health_pid = owner = os.getpid()
 
     def observe(_options: CallbackOptions) -> Iterable[Observation]:
+        # The SDK restarts the export thread in each forked child. A Celery child that
+        # replaces a dead one is forked after the start, and only the parent may report.
+        if os.getpid() != owner:
+            return
         for name, healthy in source().items():
             yield Observation(int(healthy), {"service": name})
 
@@ -159,10 +166,14 @@ def span(name: str, attributes: Mapping[str, Scalar | None] | None = None) -> Ge
 
 
 def shutdown_telemetry() -> None:
-    """Send what is queued and stop the export of this process."""
+    """Send what is queued and stop the export of this process.
+
+    A forked child only forgets the health export: it belongs to the parent process.
+    """
     global _tracer, _tracer_provider, _meter_provider
     with _lock:
-        providers = (_tracer_provider, _meter_provider)
+        health = _meter_provider if _health_pid == os.getpid() else None
+        providers = (_tracer_provider, health)
         _tracer, _tracer_provider, _meter_provider = NoOpTracer(), None, None
     for provider in providers:
         if provider is None:

@@ -17,6 +17,7 @@ from sqlalchemy.exc import ProgrammingError
 
 from agents.knowledge_graph import extract_links
 from config.settings import get_settings
+from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.document_links import PostgresDocumentLinkStore
 from plugins.relational_db.postgres import PostgreSQLStore, apply_tenant_rls
@@ -65,7 +66,7 @@ def _save(
     )
     if approve:
         with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-            store.approve(document_id)
+            store.approve(document_id, expected_hash=text_digest(TEXT))
     return document_id
 
 

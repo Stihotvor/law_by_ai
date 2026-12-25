@@ -15,6 +15,7 @@ from qdrant_client.models import FieldCondition, Filter, MatchAny
 from sqlalchemy import create_engine, text
 
 from config.settings import Settings, get_settings
+from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.advisory_lock import AdvisoryLockTimeout
@@ -110,7 +111,7 @@ def test_index_then_approve(store: PostgreSQLStore, doc_id: str, server: FakeEmb
 
     calls = len(server.batches)
     with principal_context(ADMIN_USER):
-        store.approve(doc_id)
+        store.approve(doc_id, expected_hash=text_digest(LONG))
 
     assert _count("approved") == len(chunks)
     assert _count("needs_review") == 0
@@ -178,7 +179,7 @@ def test_an_approval_with_an_area_reaches_the_chunks_and_the_points(
     index.index_document(doc_id)
     calls = len(server.batches)
     with principal_context(ADMIN_USER):
-        store.approve(doc_id, "family")
+        store.approve(doc_id, "family", expected_hash=text_digest(LONG))
 
     chunks = store.chunk_store().list_for_document(doc_id)
     assert {chunk.area for chunk in chunks} == {"family"}

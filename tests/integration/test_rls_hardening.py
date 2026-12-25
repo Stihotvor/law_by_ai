@@ -238,7 +238,7 @@ def test_auth_role_owns_exactly_these_functions(postgres_url: str) -> None:
     """Login, three purges, two reviews, the search, two index and four law lookups."""
     owned = sorted(row[0] for row in _app_tuples(postgres_url, AUTH_OWNED_SQL))
     assert owned == [
-        "public.approve_document(p_id text, p_area text, p_actor text)",
+        "public.approve_document(p_id text, p_area text, p_actor text, p_hash text)",
         "public.auth_lookup_user(p_email text)",
         "public.current_law_ids()",
         "public.document_ids_after(p_after text, p_limit integer)",

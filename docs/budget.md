@@ -19,13 +19,13 @@ The services of `docker/docker-compose.yml` peaked at **1.22 GB**. That is 4.78 
 | **Total** | **728** | **1167** | **952** | **3536** |
 
 - **CPU:** Intel Xeon at 2.10 GHz, 4 threads, a cloud machine. This is not the reference CPU (Intel Core i7-7700HQ).
-- **Load:** the 35 browser tests, seven test files at once. The test data is small.
+- **Load:** the 35 browser tests, seven test files at once. The test data is small. The worker of these tests runs without the scheduler (`--beat`), which is one process more in the real stack.
 - **How:** `docker stats` once a second. The total is the sum of the peaks, so it is an upper bound.
 
 ## What this means
 
 - The limits of the services add up to 3.71 GB, so the services cannot go above that. At least **2.29 GB** is left for the models.
-- The worker is the closest to its own limit. An earlier run peaked at 601 MiB of 640 MiB. No container ran out of memory.
+- The worker is the closest to its own limit: an earlier run of the same tests peaked at 601 MiB. Two documents of 5,000,000 characters at once need up to 891 MiB, and at 640 MiB the kernel then kills a worker process. See [Check health and resources](operations.md#check-health-and-resources). A higher limit for the worker leaves less memory for the models.
 - Telemetry costs about 0.2 GB: the `alloy` service and more memory in the app and the worker.
 
 ## Not measured
