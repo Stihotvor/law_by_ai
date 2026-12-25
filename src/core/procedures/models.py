@@ -2,7 +2,8 @@
 
 import re
 from datetime import date, datetime
-from typing import Annotated, Literal, Self, cast
+from enum import StrEnum
+from typing import Annotated, Any, Literal, Self, cast
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -17,7 +18,8 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-SCHEMA_VERSION = 1
+# The newest accepted version. Version 1 files stay valid; they cannot carry the v2 fields.
+SCHEMA_VERSION = 2
 
 KEBAB_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -41,6 +43,8 @@ MAX_STEP_TEXT_CHARS = 4000  # must match MAX_QUOTE_LENGTH (core.answers)
 MAX_STEP_KEY_CHARS = 64  # must match MAX_DOCUMENT_ID_LENGTH (core.answers)
 MAX_SLUG_CHARS = 128  # must match MAX_PROCEDURE_SLUG_LENGTH (core.answers)
 
+MAX_ALIASES = 50  # must match CHECK ck_procedure_aliases_max
+
 # Printable ASCII without space and backslash: no whitespace, control or non-ASCII.
 _URL_CHARS = re.compile(r"[\x21-\x5b\x5d-\x7e]+")
 
@@ -61,13 +65,26 @@ def _check_source_url(value: str) -> str:
     return value
 
 
+def _check_alias(value: str) -> str:
+    """No control character: the database CHECK joins aliases with one to find blank items."""
+    if not value.isprintable():
+        raise PydanticCustomError("alias_chars", "alias holds a forbidden character")
+    return value
+
+
+Alias = Annotated[NonEmptyStr, AfterValidator(_check_alias)]
+
 HttpsUrl = Annotated[str, AfterValidator(_check_source_url)]
 
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
 
 
 class Step(BaseModel):
-    """One curated step. ``last_checked`` must not lie after ``context['today']``."""
+    """One curated step. ``last_checked`` must not lie after ``context['today']``.
+
+    ``text_pl`` is the reviewed Polish text (schema version 2). ``None`` means that no
+    reviewed text exists, so a reader shows ``text``.
+    """
 
     model_config = _FROZEN
 
@@ -76,6 +93,7 @@ class Step(BaseModel):
     source_url: HttpsUrl
     last_checked: date
     verify_with_office: NonEmptyStr
+    text_pl: NonEmptyStr | None = None
 
     @field_validator("last_checked")
     @classmethod
@@ -88,15 +106,20 @@ class Step(BaseModel):
 
 
 class Procedure(BaseModel):
-    """A procedure with ordered steps. ``revision`` is set by the repository on read."""
+    """A procedure with ordered steps. ``revision`` is set by the repository on read.
+
+    ``aliases`` (schema version 2) are the phrases a question is matched against. A
+    procedure with no alias is never matched by the assistant.
+    """
 
     model_config = _FROZEN
 
-    # Must equal SCHEMA_VERSION (a Literal needs a literal value); a unit test pins both.
-    schema_version: Literal[1]
+    # The last value must equal SCHEMA_VERSION; a unit test pins both.
+    schema_version: Literal[1, 2]
     slug: KebabStr
     title: NonEmptyStr
     steps: Annotated[tuple[Step, ...], Field(min_length=1)]
+    aliases: Annotated[tuple[Alias, ...], Field(max_length=MAX_ALIASES)] = ()
     revision: Annotated[int, Field(ge=1)] | None = None
 
     @field_validator("steps")
@@ -111,9 +134,35 @@ class Procedure(BaseModel):
             seen.add(step.key)
         return steps
 
+    @model_validator(mode="after")
+    def _version_1_has_no_version_2_fields(self) -> Self:
+        if self.schema_version >= 2:
+            return self
+        if self.aliases:
+            raise PydanticCustomError("aliases_need_version_2", "aliases need schema_version 2")
+        for step in self.steps:
+            if step.text_pl is not None:
+                raise PydanticCustomError(
+                    "text_pl_needs_version_2",
+                    "text_pl needs schema_version 2",
+                    {"step_key": step.key},
+                )
+        return self
+
+    def content(self) -> dict[str, Any]:
+        """Return the JSON content of a revision row, without ``revision``.
+
+        A version 1 procedure leaves the version 2 fields out, so it still equals the
+        rows that were stored before those fields existed and a re-import changes nothing.
+        """
+        exclude: dict[str, Any] = {"revision": True}
+        if self.schema_version == 1:
+            exclude |= {"aliases": True, "steps": {"__all__": {"text_pl"}}}
+        return self.model_dump(mode="json", exclude=exclude)
+
 
 class ProcedureSummary(BaseModel):
-    """Slug, title, current revision and its time for listings."""
+    """Slug, title, aliases, current revision and its time for listings."""
 
     model_config = _FROZEN
 
@@ -121,25 +170,54 @@ class ProcedureSummary(BaseModel):
     title: str
     revision: int
     updated_at: datetime
+    aliases: tuple[str, ...] = ()
+
+
+class RevisionState(StrEnum):
+    """Readers see approved revisions only. Values match CHECK ck_procedure_revision_state."""
+
+    DRAFT = "draft"
+    APPROVED = "approved"
 
 
 class RevisionInfo(BaseModel):
-    """One revision of a procedure: who saved it and when. It holds no content."""
+    """One revision of a procedure: who saved it and who approved it. It holds no content.
+
+    ``approved_by`` is ``None`` for a draft, and for a revision that was live before
+    approvals existed.
+    """
 
     model_config = _FROZEN
 
     revision: int
     actor: str
     created_at: datetime
+    state: RevisionState
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+
+
+class RevisionDetail(RevisionInfo):
+    """One revision with its content. ``procedure.revision`` equals ``revision``."""
+
+    procedure: Procedure
+
+
+class PendingDraft(RevisionInfo):
+    """A draft that is newer than the approved revision of its procedure."""
+
+    slug: str
+    current_revision: int | None
 
 
 class ImportResult(BaseModel):
-    """Outcome of one import: the current revision and whether a new one was written."""
+    """Outcome of one import: the newest revision, its state, and whether it is new."""
 
     model_config = _FROZEN
 
     slug: str
     revision: int
+    state: RevisionState
     changed: bool
     skipped: bool = False
 

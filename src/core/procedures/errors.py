@@ -24,5 +24,19 @@ class ProcedureValidationError(Exception):
         super().__init__(f"invalid procedure in {safe_text(source)}, {where}: {reason}")
 
 
+class ProcedureNotFoundError(Exception):
+    """Raised for an unknown slug or revision. The message names neither."""
+
+    def __init__(self) -> None:
+        super().__init__("procedure revision not found")
+
+
+class ApprovalRefusedError(Exception):
+    """Raised when ``may_approve`` refuses the signed-in admin. The message names nobody."""
+
+    def __init__(self) -> None:
+        super().__init__("this admin may not approve this draft")
+
+
 class ProcedureStoreError(Exception):
     """Raised when the procedure store fails. The cause is chained."""

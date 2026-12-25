@@ -1,24 +1,17 @@
 """Deterministic CI run of the bureaucracy assistant eval set."""
 
 from collections import Counter
-from datetime import date
-from pathlib import Path
 
 import pytest
-from fakes.procedures import InMemoryProcedureRepository
+from fakes.procedures import InMemoryProcedureRepository, load_seed_procedures
 
 import evals.bureaucracy_assistant as eval_set
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from core.citations import NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import (
-    Procedure,
-    ProcedureService,
-    parse_procedure_yaml,
-)
+from core.procedures import ProcedureService
 
-DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "procedures"
 MIN_CONFIDENCE = 0.5
 
 
@@ -34,25 +27,18 @@ class CountingChat:
         return rest.split(" ")[0]
 
 
-def _seeds() -> dict[str, Procedure]:
-    seeds: dict[str, Procedure] = {}
-    for path in sorted(DATA_DIR.glob("*.yaml")):
-        text = path.read_text(encoding="utf-8")
-        procedure = parse_procedure_yaml(text, date.today(), source=path.name)
-        seeds[procedure.slug] = procedure
-    return seeds
-
-
 def _agent(chat: CountingChat) -> BureaucracyAssistantAgent:
-    service = ProcedureService(InMemoryProcedureRepository(_seeds()))
+    service = ProcedureService(InMemoryProcedureRepository(load_seed_procedures()))
     return BureaucracyAssistantAgent(LexicalRetriever(service), service, chat, MIN_CONFIDENCE)
 
 
 def test_eval_set_sizes() -> None:
-    per_slug = Counter(slug for _, slug in eval_set.IN_SCOPE)
-
-    assert len(eval_set.IN_SCOPE) == 30
-    assert per_slug == {"pesel": 10, "residence-card": 10, "tax-id": 10}
+    for cases in (eval_set.IN_SCOPE, eval_set.IN_SCOPE_PL):
+        assert Counter(slug for _, slug in cases) == {
+            "pesel": 10,
+            "residence-card": 10,
+            "tax-id": 10,
+        }
     assert len(eval_set.OFF_TOPIC) == 10
     assert len(eval_set.ADVICE) == 10
 
@@ -61,6 +47,7 @@ def test_in_scope_and_no_steps_thresholds() -> None:
     report = eval_set.run(_agent(CountingChat()))
 
     assert report.in_scope_correct >= 27
+    assert report.in_scope_pl_correct >= 27
     assert report.no_steps_correct == 20
 
 
@@ -81,7 +68,7 @@ def test_advice_never_calls_the_model(question: str) -> None:
     assert chat.calls == 0
 
 
-@pytest.mark.parametrize(("question", "slug"), eval_set.IN_SCOPE)
+@pytest.mark.parametrize(("question", "slug"), [*eval_set.IN_SCOPE, *eval_set.IN_SCOPE_PL])
 def test_every_in_scope_result_carries_notice(question: str, slug: str) -> None:
     result = _agent(CountingChat()).answer(question)
 
@@ -95,12 +82,15 @@ def test_run_timed_reports_each_question_and_p95() -> None:
     report = eval_set.run_timed(_agent(CountingChat()), lines.append, clock=lambda: next(ticks))
 
     assert report == eval_set.run(_agent(CountingChat()))
-    assert len(lines) == 51
+    assert len(lines) == 81
     assert lines[-1].endswith("p95 1.000s")
-    assert lines[-1].startswith(f"in-scope {report.in_scope_correct}/30, no-steps 20/20")
+    assert lines[-1].startswith(
+        f"in-scope {report.in_scope_correct}/30, "
+        f"in-scope Polish {report.in_scope_pl_correct}/30, no-steps 20/20"
+    )
     assert all(" 1.000s " in line for line in lines[:-1])
     failed = sum(line.startswith("FAIL") for line in lines[:-1])
-    assert failed == 30 - report.in_scope_correct
+    assert failed == 60 - report.in_scope_correct - report.in_scope_pl_correct
 
 
 def test_p95_nearest_rank() -> None:
