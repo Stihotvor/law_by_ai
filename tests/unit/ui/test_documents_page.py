@@ -189,6 +189,21 @@ def test_filter_apply_passes_stripped_values_and_resets_page(env: Env) -> None:
     assert at.session_state["documents_pending"] is None
 
 
+def test_filter_fields_keep_their_identity_after_apply(env: Env) -> None:
+    """A new widget id makes the browser drop the next value that the user enters."""
+    at = _page()
+
+    def ids() -> list[str]:
+        return [at.text_input[0].id, at.selectbox[0].id, at.selectbox[1].id]
+
+    before = ids()
+    at.text_input[0].input("pesel")
+    at.selectbox[0].set_value("src-a")
+    at.selectbox[1].select("Approved")
+    _apply(at)
+    assert ids() == before
+
+
 def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
     at = _page()
     at.text_input[0].input("   ")

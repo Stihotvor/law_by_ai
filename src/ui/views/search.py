@@ -52,6 +52,9 @@ _NO_COUNTS = "Filters cannot be read now."
 _FILTER_HINT = "The numbers count all approved documents with this value."
 
 _QUERY = "search_query"
+# A fixed key: without one, a new default value makes a new widget, and the browser drops the
+# text that the user types next.
+_BOX = "search_box"
 _USER = "search_user"
 _FACET_LABELS = {"area": "Area of law", "jurisdiction": "Jurisdiction", "doc_type": "Document type"}
 
@@ -63,7 +66,7 @@ def _facet_key(field: str) -> str:
 def _init_state(user_id: str) -> None:
     """Drop the search of another user who used this browser session."""
     if st.session_state.get(_USER) != user_id:
-        for key in (_QUERY, *map(_facet_key, _FACET_LABELS)):
+        for key in (_QUERY, _BOX, *map(_facet_key, _FACET_LABELS)):
             st.session_state.pop(key, None)
         st.session_state[_USER] = user_id
 
@@ -200,7 +203,10 @@ def _form() -> bool:
     """Show the search box; a submit stores the query for later reruns and returns True."""
     with st.form("search_form"):
         text: Any = st.text_input(
-            "Search", value=st.session_state.get(_QUERY, ""), max_chars=_MAX_QUERY_CHARS
+            "Search",
+            value=st.session_state.get(_QUERY, ""),
+            max_chars=_MAX_QUERY_CHARS,
+            key=_BOX,
         )
         submitted = st.form_submit_button("Search")
     if submitted:

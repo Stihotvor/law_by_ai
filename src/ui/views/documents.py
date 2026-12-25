@@ -57,7 +57,13 @@ _FLASH = "documents_flash"
 _PICK = "documents_pick"
 _AREA = "documents_area"
 _USER = "documents_user"
-_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK, _AREA)
+# Fixed keys: without one, a new default value makes a new widget, and the browser drops the
+# value that the user enters next.
+_QUERY_BOX = "documents_query_box"
+_SOURCE_BOX = "documents_source_box"
+_STATUS_BOX = "documents_status_box"
+_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX)
+_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK, _AREA, *_BOXES)
 _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
@@ -162,15 +168,21 @@ def _filter_form(sources: list[str]) -> None:
     source_index = source_options.index(current) if current in sources else 0
     status_options = list(_STATUS_LABELS)
     with st.form("documents_form"):
-        query: Any = st.text_input("Search", value=st.session_state[_QUERY], max_chars=200)
+        query: Any = st.text_input(
+            "Search", value=st.session_state[_QUERY], max_chars=200, key=_QUERY_BOX
+        )
         source: Any = st.selectbox(
             "Source",
             source_options,
             index=source_index,
             format_func=_source_label,
+            key=_SOURCE_BOX,
         )
         status: Any = st.selectbox(
-            "Status", status_options, index=status_options.index(_status_label())
+            "Status",
+            status_options,
+            index=status_options.index(_status_label()),
+            key=_STATUS_BOX,
         )
         applied = st.form_submit_button("Apply")
     if applied:

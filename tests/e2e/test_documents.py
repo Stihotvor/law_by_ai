@@ -64,6 +64,21 @@ def test_user_sees_rows_no_review_buttons_and_new_tab_link(
     expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
 
 
+def test_each_of_several_filters_counts(
+    page: Any, make_user: Callable[[str], tuple[str, str]], seeded_documents: tuple[str, ...]
+) -> None:
+    """Every second filter was lost: the box went back to the text before it."""
+    _open_documents(page, *make_user("user"))
+    box = page.get_by_role("textbox", name="Search", exact=True)
+    apply = page.get_by_role("button", name="Apply", exact=True)
+
+    for text, total in (("E2E link", 1), ("E2E", 3), ("E2E reject", 1)):
+        box.fill(text)
+        apply.click()
+        expect(page.get_by_text(f"{total} documents.")).to_be_visible(timeout=WAIT_MS)
+        expect(box).to_have_value(text)
+
+
 def test_admin_approves_one_row_and_rejects_another(
     page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
 ) -> None:
