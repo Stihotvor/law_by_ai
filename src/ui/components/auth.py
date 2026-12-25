@@ -23,6 +23,7 @@ from core.security.principal import RequestPrincipal, reset_principal, set_princ
 from core.security.rbac import check_privilege_escalation, is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
+from tasks.celery_app import queue_document_index
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -59,7 +60,8 @@ _LOGOUT_WARNING = (
 
 @st.cache_resource
 def _store() -> PostgreSQLStore:
-    return PostgreSQLStore()
+    # After an approval the vectors must get the new status.
+    return PostgreSQLStore(on_document_approved=queue_document_index)
 
 
 def get_store() -> PostgreSQLStore:

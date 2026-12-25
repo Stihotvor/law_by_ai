@@ -359,6 +359,12 @@ incomplete index and builds a new one.
 
 Revision `a2c5e81f7d36` builds an index on `(tenant_id, source)` in the same way.
 
+## Document lookups for the indexer
+
+Revision `b61e0d7f4a25` adds the functions `document_ids_after` and `document_tenants` and
+lets the app role update the three facet columns of `chunk`. It needs the role
+`lawbyai_auth`. It changes no rows, and the downgrade has no guard.
+
 ## Review audit and row level security on documents
 
 Revision `c9d4b72e15a8` adds `document_review_audit`, the functions

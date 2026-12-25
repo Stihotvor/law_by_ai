@@ -106,11 +106,12 @@ __all__ = [
     "apply_tenant_rls",
 ]
 
+# Called with the id of a document after its change is committed.
+DocumentListener = Callable[[str], None]
+
 # Session setting used by the RLS policies. Empty string == no rows (fail closed).
 TENANT_SETTING = "app.current_tenant"
 _LEGAL_DOCUMENT_PKEY = "legal_document_pkey"
-# Receives the id of a document that is gone.
-type DeletionHook = Callable[[str], None]
 # Seconds a caller waits for a free pool connection before the pool raises.
 POOL_TIMEOUT_SECONDS = 30
 # First key of the two-int advisory lock on a source URL. It must differ from
@@ -241,6 +242,12 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
         doc_type=_facet_text(document.get("doc_type")),
         jurisdiction=_facet_text(document.get("jurisdiction")),
     )
+
+
+def _keep_processed(row: LegalDocument, document: dict[str, Any], old_content: str) -> None:
+    """Mark *row* as pending when its text changed, unless the payload sets the flag itself."""
+    if row.content != old_content and "is_processed" not in document:
+        row.is_processed = False
 
 
 def _changes_text(document: dict[str, Any]) -> bool:
@@ -405,6 +412,14 @@ def _set_statement_timeout(session: Session, timeout_ms: int) -> None:
     )
 
 
+def _listeners(
+    value: DocumentListener | Sequence[DocumentListener] | None,
+) -> tuple[DocumentListener, ...]:
+    if value is None:
+        return ()
+    return (value,) if callable(value) else tuple(value)
+
+
 class PostgreSQLStore(UserStoreMixin):
     """Direct PostgreSQL data store (ADR-0014, replaces the old plugin).
 
@@ -416,19 +431,18 @@ class PostgreSQLStore(UserStoreMixin):
 
     def __init__(
         self,
-        on_document_deleted: DeletionHook | Sequence[DeletionHook] | None = None,
+        on_document_deleted: DocumentListener | Sequence[DocumentListener] | None = None,
         *,
+        on_document_approved: DocumentListener | Sequence[DocumentListener] | None = None,
         pool: PoolConfig | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
-        # Each hook is called once with the document id, after a reject or a delete
-        # commits. An error of one hook is logged and does not stop the next one.
-        if on_document_deleted is None:
-            on_document_deleted = ()
-        self._on_document_deleted: tuple[DeletionHook, ...] = (
-            (on_document_deleted,) if callable(on_document_deleted) else tuple(on_document_deleted)
-        )
+        # Each is called once with the document id: the first ones after a reject or a delete
+        # commits, the others after an approval. An error of one listener is logged, not
+        # re-raised, and the next one still runs.
+        self._on_document_deleted = _listeners(on_document_deleted)
+        self._on_document_approved = _listeners(on_document_approved)
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
 
@@ -565,7 +579,9 @@ class PostgreSQLStore(UserStoreMixin):
             else:
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
+                old_content = writable.content
                 dropped = _apply_update(writable, document)
+                _keep_processed(writable, document, old_content)
                 if _changes_text(document):
                     _set_search_vector(writable, terms)
             _commit(session, doc_id)
@@ -730,7 +746,8 @@ class PostgreSQLStore(UserStoreMixin):
         """Delete a row the caller tenant owns (write rule) in one ``DELETE`` statement.
 
         A missing, foreign or (for a tenant) shared id deletes nothing, with no
-        error. The deletion hooks run after the commit, only when a row was deleted.
+        error. The ``on_document_deleted`` listeners run after the commit, only when a
+        row was deleted.
         Guard limit: a caller with no tenant can delete every shared row; caller RBAC
         (``admin``) is the only guard. Row level security allows this too.
         """
@@ -746,7 +763,7 @@ class PostgreSQLStore(UserStoreMixin):
             deleted = session.execute(stmt).scalar_one_or_none()
             session.commit()
         if deleted is not None:
-            self._notify_document_deleted(document_id)
+            self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def update_document(
         self, document_id: str, document: dict[str, Any], tenant_id: str | None = None
@@ -773,7 +790,9 @@ class PostgreSQLStore(UserStoreMixin):
             if row is None:
                 raise _not_found(document_id)
             _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
+            old_content = row.content
             dropped = _apply_update(row, document)
+            _keep_processed(row, document, old_content)
             if _changes_text(document):
                 _set_search_vector(row, terms)
             _commit(session, document_id)
@@ -811,7 +830,7 @@ class PostgreSQLStore(UserStoreMixin):
                     rejected_at=datetime.now(UTC),
                 )
             )
-        self._notify_document_deleted(document_id)
+        self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def approve(self, document_id: str, area: str | None = None) -> None:
         """Set a ``needs_review`` document to ``approved`` and set its *area* (admin only, global).
@@ -823,8 +842,8 @@ class PostgreSQLStore(UserStoreMixin):
         is a silent no-op, so it also keeps its area. An unknown id raises
         :class:`StoreDocumentNotFoundError`.
         ``last_updated`` is not touched. A real change writes one row in
-        ``document_review_audit`` with the principal email, in the same transaction, and
-        logs the document id only.
+        ``document_review_audit`` with the principal email, in the same transaction, logs the
+        document id only and then calls the ``on_document_approved`` listeners.
         """
         principal = require_admin_principal()
         check_area(area)
@@ -836,14 +855,16 @@ class PostgreSQLStore(UserStoreMixin):
             raise _not_found(document_id)
         if outcome == "approved":
             _log.info("document approved: %s", document_id)
+            self._notify("on_document_approved", self._on_document_approved, document_id)
 
-    def _notify_document_deleted(self, document_id: str) -> None:
-        """Call each deletion hook; log and swallow its errors (the delete is done)."""
-        for hook in self._on_document_deleted:
+    @staticmethod
+    def _notify(hook: str, listeners: tuple[DocumentListener, ...], document_id: str) -> None:
+        """Call each listener; log and swallow its errors (the write is committed)."""
+        for listener in listeners:
             try:
-                hook(document_id)
+                listener(document_id)
             except Exception:
-                _log.exception("on_document_deleted hook failed for document %s", document_id)
+                _log.exception("%s hook failed for document %s", hook, document_id)
 
     def is_rejected(self, source_url: str) -> bool:
         """True when a rejected document has the same normalized URL as *source_url*.

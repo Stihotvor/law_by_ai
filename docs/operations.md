@@ -124,8 +124,8 @@ English and Ukrainian texts has not been measured. The project tests use a fake 
 | `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | LM Studio on the same computer. Not inside Docker, see below. |
 | `EMBEDDING_MODEL` | `text-embedding-embeddinggemma-2` | The id in LM Studio. On Hugging Face the model is `google/embeddinggemma-2`. |
 | `QDRANT_VECTOR_SIZE` | `768` | Numbers in one vector. |
-| `EMBEDDING_QUERY_PREFIX` | `"task: search result | query: "` | The model needs it before a search query. |
-| `EMBEDDING_DOCUMENT_PREFIX` | `"title: none | text: "` | The model needs it before a document text. |
+| `EMBEDDING_QUERY_PREFIX` | `"task: search result \| query: "` | The model needs it before a search query. |
+| `EMBEDDING_DOCUMENT_PREFIX` | `"title: none \| text: "` | The model needs it before a document text. |
 
 The last four values belong together. For another model change all of them. Set a prefix to an
 empty value when the model needs none.
@@ -165,6 +165,24 @@ size. If you change the model or a prefix, or if your collection comes from an o
 The app cannot see that a collection comes from another model. It only sees another vector
 size: the first use of the collection for indexing then fails with an error that names
 `QDRANT_VECTOR_SIZE`, and nothing is changed. The start of the stack and the health checks do not test this.
+
+## Index documents for search
+
+The worker indexes a document after a fetch saves it and after an admin approves it. It
+splits the text into chunks, gets their vectors from the embedding server and writes them
+to Qdrant. Connect the embedding server first.
+
+Every night at 03:30 (UTC) the worker checks all documents again. It indexes each document
+that is still pending, for example after the embedding server was down.
+
+Documents that existed before this feature, and documents from the demo seed, are pending
+too. To index them now, queue the check once:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call backfill_document_vectors
+```
+
+You can run it again at any time. A document that is complete is not embedded again.
 
 ## Check health and resources
 

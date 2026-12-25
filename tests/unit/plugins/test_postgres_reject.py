@@ -239,3 +239,11 @@ def test_delete_of_a_missing_row_calls_no_hook(monkeypatch: pytest.MonkeyPatch) 
     store, _ = _store(monkeypatch, None, hook=calls.append)
     store.delete_document("doc-1")
     assert calls == []
+
+
+def test_listeners_accept_none_one_or_many() -> None:
+    assert postgres._listeners(None) == ()
+    ids: list[str] = []
+    first, second = ids.append, ids.remove
+    assert postgres._listeners(first) == (first,)
+    assert postgres._listeners([first, second]) == (first, second)
