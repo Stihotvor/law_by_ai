@@ -33,6 +33,7 @@ app = Celery(
         "tasks.graph",
         "tasks.index",
         "tasks.rebuild",
+        "tasks.telemetry",
     ],
 )
 

@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from core.content_hash import text_digest
 from core.security import ADMIN, USER, get_current_tenant, get_principal
 from plugins.relational_db.postgres import StoreDocumentRejectedError
 
@@ -69,7 +70,8 @@ class FakeStore:
         self.status.setdefault(document["id"], "needs_review")
         return document["id"]
 
-    def approve(self, document_id: str) -> None:
+    def approve(self, document_id: str, *, expected_hash: str) -> None:
+        assert expected_hash == text_digest(self.documents[document_id]["content"])
         self.status[document_id] = "approved"
 
 

@@ -27,12 +27,14 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Select,
+    and_,
     create_engine,
     delete,
     event,
@@ -50,6 +52,7 @@ from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
 from core.content_hash import content_hash
+from core.document_versions import VersionRepository
 from core.documents import (
     DocumentFilters,
     DocumentPage,
@@ -88,6 +91,7 @@ from plugins.relational_db.user_store import UserStoreMixin
 
 if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
+    from plugins.relational_db.document_versions import PostgresVersionStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
     from plugins.relational_db.progress import PostgresProgressStore
     from plugins.relational_db.search_reader import PostgresSearchReader
@@ -105,6 +109,7 @@ __all__ = [
     "StoreDocumentDuplicateError",
     "StoreDocumentNotFoundError",
     "StoreDocumentRejectedError",
+    "StoreDocumentTextChangedError",
     "StoreQueryTimedOutError",
     "Tenant",
     "User",
@@ -122,11 +127,13 @@ POOL_TIMEOUT_SECONDS = 30
 # First key of the two-int advisory lock on a source URL. It must differ from
 # MIGRATION_LOCK_KEY (migrations/env.py) so a URL lock never meets the migration lock.
 URL_LOCK_NAMESPACE = 0x75726C6B
-# Unique index of data.models.LegalDocument: one row per tenant and normalized URL.
+# Unique index of data.models.LegalDocument: one row per tenant and normalized URL (by its MD5).
 SOURCE_URL_INDEX = "uq_legal_document_source_url_norm_tenant"
 # Tries of a save by source URL. A second try finds the row that won the first one;
 # a third covers a delete in between.
 UPSERT_ATTEMPTS = 3
+# Longest source URL in characters. It must match the column legal_document.source_url.
+MAX_SOURCE_URL_CHARS = 1024
 
 
 class StoreDocumentNotFoundError(KeyError):
@@ -153,6 +160,13 @@ class StoreDocumentDuplicateError(Exception):
     """
 
 
+class StoreDocumentTextChangedError(Exception):
+    """The stored text is not the text that the admin read; nothing was written.
+
+    The message holds the document id only.
+    """
+
+
 class StoreQueryTimedOutError(Exception):
     """A query was canceled by ``statement_timeout`` (SQLSTATE 57014).
 
@@ -162,8 +176,8 @@ class StoreQueryTimedOutError(Exception):
 
 
 # Admin review of a document of any tenant. The functions write the audit row (migration
-# ``c9d4b72e15a8``).
-_APPROVE_SQL = text("SELECT public.approve_document(:id, :area, :actor)")
+# ``c9d4b72e15a8``; ``approve_document`` is from ``a9c3e7d15f62``).
+_APPROVE_SQL = text("SELECT public.approve_document(:id, :area, :actor, :hash)")
 _REJECT_SQL = text("SELECT public.reject_document(:id, :actor)")
 
 # SQLSTATE for a server-side query cancellation (statement_timeout).
@@ -225,8 +239,9 @@ def _constraint(error: IntegrityError) -> str | None:
     return getattr(getattr(error.orig, "diag", None), "constraint_name", None)
 
 
-def _commit(session: Session, document_id: str) -> None:
-    """Commit (which flushes); roll back and map the known failures to store errors.
+@contextmanager
+def _write_errors(session: Session, document_id: str) -> Iterator[None]:
+    """Map two failures of a flush or commit to store errors, after a rollback.
 
     A ``StaleDataError`` means that the row is gone. A second row for one source URL gives
     :class:`StoreDocumentDuplicateError`; its cause is dropped, because it holds the URL. A
@@ -235,7 +250,7 @@ def _commit(session: Session, document_id: str) -> None:
     ``IntegrityError`` goes on.
     """
     try:
-        session.commit()
+        yield
     except StaleDataError as exc:
         session.rollback()
         raise _not_found(document_id) from exc
@@ -254,10 +269,34 @@ def _commit(session: Session, document_id: str) -> None:
         raise _not_found(document_id) from None
 
 
+def _commit(session: Session, document_id: str) -> None:
+    """Commit (which flushes), with the errors of :func:`_write_errors`."""
+    with _write_errors(session, document_id):
+        session.commit()
+
+
+def _check_url_length(document: dict[str, Any]) -> None:
+    """Raise ``ValueError`` for a payload URL that the column cannot hold; never names the URL."""
+    url = document.get("source_url")
+    if isinstance(url, str) and len(url) > MAX_SOURCE_URL_CHARS:
+        raise ValueError(f"source_url is longer than {MAX_SOURCE_URL_CHARS} characters")
+
+
+def _has_url(norm: str) -> ColumnElement[bool]:
+    """Match a normalized URL: the hash finds the row in ``SOURCE_URL_INDEX``.
+
+    The URL itself is compared too, because two URLs can have one MD5.
+    """
+    return and_(
+        func.md5(LegalDocument.source_url_norm) == func.md5(norm),
+        LegalDocument.source_url_norm == norm,
+    )
+
+
 def _unchanged_id_stmt(norm: str, tenant: str | None, digest: str) -> Select[str]:
     """Id of the row *tenant* owns for a normalized URL, only when its text has this hash."""
     return select(LegalDocument.id).where(
-        LegalDocument.source_url_norm == norm,
+        _has_url(norm),
         _owned_by(tenant),
         LegalDocument.content_hash == digest,
     )
@@ -265,11 +304,7 @@ def _unchanged_id_stmt(norm: str, tenant: str | None, digest: str) -> Select[str
 
 def _owned_row_by_url(norm: str, tenant: str | None) -> Select[LegalDocument]:
     """``SELECT ... FOR UPDATE`` of the row *tenant* owns for a normalized URL (NULL-safe)."""
-    return (
-        select(LegalDocument)
-        .where(LegalDocument.source_url_norm == norm, _owned_by(tenant))
-        .with_for_update()
-    )
+    return select(LegalDocument).where(_has_url(norm), _owned_by(tenant)).with_for_update()
 
 
 def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> LegalDocument:
@@ -481,6 +516,7 @@ class PostgreSQLStore(UserStoreMixin):
         *,
         on_document_approved: DocumentListener | Sequence[DocumentListener] | None = None,
         pool: PoolConfig | None = None,
+        version_repository: VersionRepository | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
@@ -491,6 +527,8 @@ class PostgreSQLStore(UserStoreMixin):
         self._on_document_approved = _listeners(on_document_approved)
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
+        # Where a save by source URL stores each text. None records no version.
+        self._version_repository = version_repository
 
     # --- lifecycle ----------------------------------------------------------
 
@@ -558,6 +596,22 @@ class PostgreSQLStore(UserStoreMixin):
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresAnswerStore(self._engine)
 
+    def version_store(self) -> PostgresVersionStore:
+        """Return the version reader on this store's engine (not cached, like ``answer_store``).
+
+        Raises ``RuntimeError`` when the store was built without a version repository.
+        """
+        from plugins.relational_db.document_versions import (
+            PostgresVersionStore,
+        )  # local import: document_versions.py imports this module
+
+        if self._version_repository is None:
+            raise RuntimeError("PostgreSQLStore has no version repository")
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresVersionStore(self._engine, self._version_repository)
+
     def progress_store(self) -> PostgresProgressStore:
         """Return a progress store on this store's engine (not cached, like ``answer_store``)."""
         from plugins.relational_db.progress import (
@@ -618,10 +672,12 @@ class PostgreSQLStore(UserStoreMixin):
         :class:`StoreDocumentRejectedError`; nothing is written and ``id`` is not
         written back. A URL that another row of the same tenant has raises
         :class:`StoreDocumentDuplicateError`; use :meth:`upsert_document_by_source_url`
-        to write by URL. Dropped key names (never values) are logged as one warning.
+        to write by URL. A URL of more than ``MAX_SOURCE_URL_CHARS`` raises ``ValueError``
+        before any database access. Dropped key names (never values) are logged as one warning.
         Guard limit: a caller with no tenant can write every shared row; caller RBAC
         (``admin``) is the only guard. Row level security allows this too.
         """
+        _check_url_length(document)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         doc_id = document.get("id") or str(uuid.uuid4())
@@ -661,9 +717,14 @@ class PostgreSQLStore(UserStoreMixin):
         tenant, or a shared row when the caller has a tenant, is not touched.
         A payload ``id``, ``status`` or ``tenant_id`` is not used.
 
+        With a version repository, each new text becomes a version in the same transaction.
+        If the stored text has no version yet, it is recorded first.
+
         Lock order as in :meth:`save_document`. Raises :class:`StoreDocumentRejectedError`
-        for a rejected URL and ``ValueError`` for an empty one; nothing is written then.
+        for a rejected URL, ``ValueError`` for an empty or too long one and
+        ``VersionStoreError`` when the repository fails; nothing is written to the database then.
         """
+        _check_url_length(document)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         norm = normalize_source_url(document["source_url"])
@@ -695,6 +756,7 @@ class PostgreSQLStore(UserStoreMixin):
             row = session.execute(_owned_row_by_url(norm, tenant)).scalar_one_or_none()
             doc_id = str(uuid.uuid4()) if row is None else row.id
             _lock_url_and_check(session, doc_id, document["source_url"])
+            texts: list[tuple[str, datetime]] = []
             if row is None:
                 outcome = SaveOutcome.NEW
                 row = _new_document(doc_id, document, tenant)
@@ -704,13 +766,33 @@ class PostgreSQLStore(UserStoreMixin):
                 return SavedDocument(doc_id, SaveOutcome.UNCHANGED)
             else:
                 outcome = SaveOutcome.UPDATED
+                texts.append((row.content, row.last_updated))
                 row.status = DocumentStatus.NEEDS_REVIEW.value
                 old_content = row.content
                 _apply_update(row, document)
                 _keep_processed(row, document, old_content)
             _set_search_vector(row, terms)
+            if self._version_repository is not None:
+                texts.append((row.content, row.last_updated))
+                self._record_versions(session, self._version_repository, doc_id, texts)
             _commit(session, doc_id)
         return SavedDocument(doc_id, outcome)
+
+    @staticmethod
+    def _record_versions(
+        session: Session,
+        repository: VersionRepository,
+        document_id: str,
+        texts: list[tuple[str, datetime]],
+    ) -> None:
+        from plugins.relational_db.document_versions import (
+            record_versions,
+        )  # local import: document_versions.py imports this module
+
+        # The document row first: a lost race then ends here, before any Git work.
+        with _write_errors(session, document_id):
+            session.flush()
+        record_versions(session, repository, document_id, texts)
 
     def get_document(self, document_id: str, tenant_id: str | None = None) -> dict[str, Any] | None:
         """Return a row the caller tenant can read as a dict; ``None`` if missing or foreign.
@@ -905,8 +987,10 @@ class PostgreSQLStore(UserStoreMixin):
         is checked after the row lock and the advisory lock on its normalised form. A rejected URL
         raises :class:`StoreDocumentRejectedError` and nothing is written. A same-URL row
         that was saved before the reject therefore cannot be updated. A new URL that another
-        row of the tenant has raises :class:`StoreDocumentDuplicateError`.
+        row of the tenant has raises :class:`StoreDocumentDuplicateError`. A too long URL
+        raises ``ValueError``, as in :meth:`save_document`.
         """
+        _check_url_length(document)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         terms = payload_terms(document)
@@ -957,14 +1041,18 @@ class PostgreSQLStore(UserStoreMixin):
             )
         self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
-    def approve(self, document_id: str, area: str | None = None) -> None:
+    def approve(self, document_id: str, area: str | None = None, *, expected_hash: str) -> None:
         """Set a ``needs_review`` document to ``approved`` and set its *area* (admin only, global).
 
+        *expected_hash* is ``core.content_hash.text_digest`` of the text that the admin read.
+        If the stored text is another one, also for an approved row, nothing is written and
+        :class:`StoreDocumentTextChangedError` is raised. The database compares under the row
+        lock, so a concurrent fetch cannot get its text approved.
         *area* is a ``LegalArea`` value; ``None`` leaves the area empty. Another value raises
         ``ValueError`` before any database access.
         Raises ``PrincipalRequiredError`` before any database access when no principal is
-        set, the principal is not an admin, or its email is blank. An already approved row
-        is a silent no-op, so it also keeps its area. An unknown id raises
+        set, the principal is not an admin, or its email is blank. A row that is already
+        approved with this text is a silent no-op, so it also keeps its area. An unknown id raises
         :class:`StoreDocumentNotFoundError`.
         ``last_updated`` is not touched. A real change writes one row in
         ``document_review_audit`` with the principal email, in the same transaction, logs the
@@ -973,11 +1061,18 @@ class PostgreSQLStore(UserStoreMixin):
         principal = require_admin_principal()
         check_area(area)
         self._ensure_initialized()
-        params = {"id": document_id, "area": area, "actor": principal.email}
+        params = {
+            "id": document_id,
+            "area": area,
+            "actor": principal.email,
+            "hash": expected_hash,
+        }
         with Session(self._engine) as session, session.begin():
             outcome = session.execute(_APPROVE_SQL, params).scalar_one()
         if outcome == "missing":
             raise _not_found(document_id)
+        if outcome == "changed":
+            raise StoreDocumentTextChangedError(f"Document text changed: {document_id}")
         if outcome == "approved":
             _log.info("document approved: %s", document_id)
             self._notify("on_document_approved", self._on_document_approved, document_id)

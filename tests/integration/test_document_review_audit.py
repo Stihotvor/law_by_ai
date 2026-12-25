@@ -17,6 +17,7 @@ from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
 from sqlalchemy.exc import DBAPIError
 
 from core.chunks import DocumentChunk
+from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db import postgres
 from plugins.relational_db.chunks import ChunkDocumentMissingError
@@ -26,7 +27,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.security]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BEFORE, REVISION = "a2c5e81f7d36", "c9d4b72e15a8"
+BEFORE_READ_TEXT, READ_TEXT_REVISION = "f28b6d0e1a42", "a9c3e7d15f62"
 ACTOR = "admin@example.com"
+CONTENT = "podatek"
+MARKER = text_digest(CONTENT)
 AUDIT = "SELECT action, actor, tenant_id FROM document_review_audit WHERE document_id = :i"
 FUNCTIONS_SQL = """
     SELECT p.proname, pg_get_userbyid(p.proowner), p.prosecdef,
@@ -63,7 +67,7 @@ def save(store: PostgreSQLStore, owner_sql: Callable[..., list[Any]]) -> Iterato
         payload = {
             "id": doc_id,
             "title": "Dokument",
-            "content": "podatek",
+            "content": CONTENT,
             "source": "test",
             "source_url": f"https://example.invalid/{doc_id}",
             **extra,
@@ -87,8 +91,8 @@ def test_approve_writes_one_row_and_a_second_approve_none(
     doc_id = save(owner)
 
     with principal_context(RequestPrincipal(ACTOR, ADMIN)), tenant_context("another-tenant"):
-        store.approve(doc_id)
-        store.approve(doc_id)
+        store.approve(doc_id, expected_hash=MARKER)
+        store.approve(doc_id, expected_hash=MARKER)
 
     assert _audit(postgres_url, owner, doc_id) == [("approve", ACTOR, owner)]
 
@@ -106,16 +110,18 @@ def test_reject_of_another_tenants_document_writes_both_audit_rows(
     assert store.is_rejected(f"https://example.invalid/{doc_id}")
 
 
-@pytest.mark.parametrize("action", ["approve", "reject"])
+@pytest.mark.parametrize(
+    ("action", "args"), [("approve", {"expected_hash": MARKER}), ("reject", {})]
+)
 def test_unknown_document_writes_no_audit_row(
-    store: PostgreSQLStore, postgres_url: str, action: str
+    store: PostgreSQLStore, postgres_url: str, action: str, args: dict[str, str]
 ) -> None:
     doc_id = f"missing-{uuid.uuid4().hex}"
     with (
         principal_context(RequestPrincipal(ACTOR, ADMIN)),
         pytest.raises(StoreDocumentNotFoundError),
     ):
-        getattr(store, action)(doc_id)
+        getattr(store, action)(doc_id, **args)
     assert _audit(postgres_url, None, doc_id) == []
 
 
@@ -211,6 +217,31 @@ def test_migration_up_down_and_up(scratch: ScratchDb) -> None:
             "UNION ALL SELECT count(*) FROM pg_class WHERE relname = 'document_review_audit'"
         )
         assert [row[0] for row in tenant_sql(scratch.owner_url, "", leftovers)] == [0, 0]
+
+
+def test_approve_text_migration_up_down_and_up(scratch: ScratchDb) -> None:
+    """One function each time: an old one that stays would approve without a marker."""
+    cfg = _config(scratch.owner_url)
+    signature = (
+        "SELECT pg_get_function_identity_arguments(oid) FROM pg_proc "
+        "WHERE proname = 'approve_document'"
+    )
+    old = "p_id text, p_area text, p_actor text"
+    names = ("approve_document", "reject_document", "search_document_ids")
+    for _ in range(2):
+        for move, revision, args in (
+            (command.upgrade, READ_TEXT_REVISION, f"{old}, p_hash text"),
+            (command.downgrade, BEFORE_READ_TEXT, old),
+        ):
+            move(cfg, revision)
+            assert [row[0] for row in tenant_sql(scratch.owner_url, "", signature)] == [args]
+            rows = [tuple(row) for row in tenant_sql(scratch.owner_url, "", FUNCTIONS_SQL)]
+            assert rows == [(name, "lawbyai_auth", True, True, False) for name in names]
+            path = "SELECT proconfig FROM pg_proc WHERE proname = 'approve_document'"
+            [(config,)] = tenant_sql(scratch.owner_url, "", path)
+            assert config == ["search_path=pg_catalog, pg_temp"]
+    command.downgrade(cfg, BEFORE)
+    assert tenant_sql(scratch.owner_url, "", FUNCTIONS_SQL) == []
 
 
 def test_downgrade_stops_while_audit_rows_exist(scratch: ScratchDb) -> None:

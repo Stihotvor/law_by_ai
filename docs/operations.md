@@ -49,10 +49,10 @@ The S3 service has no published port. Only the services on the backend network c
 $COMPOSE down
 ```
 
-`down` removes the containers. It keeps the `pgdata` and `s3data` volumes, but it discards the queued tasks and results in `redis`, which keeps no data on disk.
+`down` removes the containers. It keeps the `pgdata`, `s3data` and `document_versions` volumes, but it discards the queued tasks and results in `redis`, which keeps no data on disk.
 
 !!! warning
-    `down -v` deletes the `pgdata` and `s3data` volumes. All database rows and all stored files are lost. Make a dump first if you need the data.
+    `down -v` deletes the `pgdata`, `s3data` and `document_versions` volumes. All database rows, all stored files and all document versions are lost. Make a dump first if you need the data.
 
 ```bash
 $COMPOSE down -v
@@ -79,6 +79,17 @@ $COMPOSE up -d
 - Rebuild the test image: `$COMPOSE --profile test build test`. A stale test image runs old code.
 - Before you apply a change to the `redis` image, pause producers, drain pending and active tasks, and save any results you still need. The broker keeps no data on disk, so the restart discards them.
 - After a change to an image pin, pull the images, then start: `$COMPOSE pull`, then `$COMPOSE up -d`.
+
+## Telemetry
+
+The app and the worker send traces and health metrics to the `alloy` service. Alloy writes
+them to its own log. With the address below, nothing leaves the host.
+
+- Turn it on: set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` in `docker/.env`, then `$COMPOSE up -d`.
+- Turn it off: leave the value empty, then `$COMPOSE up -d --no-deps app celery-worker`, then `$COMPOSE stop alloy`. The app and the worker read the value only when they start.
+- Read the health of each service (1 is healthy): `$COMPOSE logs --since 1m alloy`, metric `service.health`.
+- The app and the worker send to whatever address you set. With an address outside the host, the traces and the health data leave the host. Before an upgrade, check that an old value still points to `alloy`.
+- Alloy accepts data from each service in the Compose network without a password, so its log is no proof of who wrote a line.
 
 ## Develop
 
@@ -238,13 +249,30 @@ Measured limits:
 | Service | Peak memory | Memory limit | CPUs | PIDs | Basis |
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
-| `celery-worker` | 487 MiB | 640m | 1.0 | 200 | Two saves of a 5,000,000-character document at the same time. |
+| `celery-worker` | 798 MiB | 896m | 1.0 | 200 | Two 5,000,000-character documents at the same time, with small ones waiting: saved, indexed, changed and indexed again. |
 | `app` | 476 MiB | 512m | 1.0 | 200 | Worst case: eight browsers that each open a 5,000,000-character document about 19 times. Eight sessions that only search need about 250 MiB. The use levels off and is no leak, but the app gives little memory back. |
 | `postgres` | 183 MiB | 256m | 1.0 | 200 | Eight threads that search and read documents of 4.8 million characters, while the worker saves two more. With 128m the kernel killed a server process. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
 | `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-The `app` and `postgres` rows were measured on 2026-12-25, the `celery-worker` and `init` rows on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1936 MiB, and with `qdrant` (384m) to 2320 MiB. With `memgraph` (1g) the sum is 3344 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `app`, `postgres` and `celery-worker` rows were measured on 2026-12-25, the `init` row on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 2192 MiB, and with `qdrant` (384m) to 2576 MiB. With `memgraph` (1g) the sum is 3600 MiB, and with `alloy` (192m) 3792 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+
+**Large documents in the worker.** A worker process keeps the memory that a large document
+needed. So `--max-memory-per-child=350000` (KiB) ends a process that grew above this size after
+its task, and Celery starts a new one. Waiting tasks are not lost. Measured with two documents
+of 5,000,000 characters at the same time:
+
+| Step | No restart, without telemetry | No restart, with telemetry | Restart above 350000 KiB, with telemetry |
+|---|---|---|---|
+| Save both | 591 MiB | 667 MiB | 628 MiB |
+| Index both | 730 MiB | 793 MiB | 736 MiB |
+| Save both again, changed | 809 MiB | 853 MiB | 798 MiB |
+| Index both again | 826 MiB | 891 MiB | 773 MiB |
+
+The first two columns had a limit of 1536m, the last one the real limit of 896m and 20 small
+documents behind each save. With the old limit of 640m the kernel killed a process and its task
+was lost. Do not set the restart size below 300000: a process that saved only small documents
+has about 267000, so with 200000 each task got a new process.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 
@@ -291,6 +319,25 @@ A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing dat
 The S3 key pair comes from `docker/.env` on each start of the `s3` service. To change it, update `docker/.env` and run `$COMPOSE up -d`.
 
 Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. Change that password in the app.
+
+## Back up the document versions
+
+The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
+
+```bash
+B="backup-$(date +%Y%m%d-%H%M%S)"
+mkdir "$B"
+$COMPOSE stop celery-worker
+$COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B/dump.sql" \
+  && $COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > "$B/versions.tar" \
+  && tar -tf "$B/versions.tar" > /dev/null \
+  && echo "backup complete: $B"
+$COMPOSE start celery-worker
+```
+
+Delete an older backup only after you see `backup complete`. Restore the two files of one directory together.
+
+If the volume is lost, new fetches still work. A diff that needs a lost version fails. If a worker was killed during a save, a file `refs/heads/documents/*.lock` can stay in the volume. Fetches of that document then fail. Stop the worker and delete the file.
 
 ## Upgrade to Postgres 18
 

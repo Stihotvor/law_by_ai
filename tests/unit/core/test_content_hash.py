@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from core.content_hash import content_hash
+from core.content_hash import content_hash, text_digest
 from data.models import LegalDocument
 
 REVISION = "e10a5c7d9f31"
@@ -49,3 +49,10 @@ def test_setting_the_text_sets_the_hash() -> None:
 
     row.content = "b"
     assert row.content_hash == content_hash("b")
+
+
+def test_text_digest_is_sha256_of_the_exact_text() -> None:
+    assert text_digest("Treść \n") == hashlib.sha256("Treść \n".encode()).hexdigest()
+    assert (
+        len({text_digest(t) for t in ["a b", "a  b", "a b\n", "z\u0301", "\u017a", "\ud800"]}) == 6
+    )

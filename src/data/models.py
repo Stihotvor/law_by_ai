@@ -82,10 +82,11 @@ class LegalDocument(Base):
         ),
         CheckConstraint(f"area IN ({_AREA_SQL_VALUES})", name=conv("ck_legal_document_area")),
         Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
-        # Two shared rows (NULL tenant) with one URL are duplicates too.
+        # Two shared rows (NULL tenant) with one URL are duplicates too. The key is a hash,
+        # because a long non-Latin URL does not fit in a B-tree entry (about 2,700 bytes).
         Index(
             "uq_legal_document_source_url_norm_tenant",
-            "source_url_norm",
+            text("md5(source_url_norm)"),
             "tenant_id",
             unique=True,
             postgresql_nulls_not_distinct=True,
@@ -209,21 +210,57 @@ class Chunk(Base):
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
 
 
+class LegalDocumentVersion(Base):
+    """One version of a document (ADR-0007). The text is the commit ``commit_id`` in Git.
+
+    Append-only: ``lawbyai_app`` has SELECT and INSERT. The rows go when the document goes.
+    There is no ``tenant_id``: row level security gives a version the rule of its document.
+    """
+
+    __tablename__ = "document_version"
+    __table_args__ = (
+        UniqueConstraint("document_id", "number", name=conv("uq_document_version_number")),
+        CheckConstraint("number >= 1", name=conv("ck_document_version_number_min")),
+        CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name=conv("ck_document_version_hash")),
+        CheckConstraint(
+            "commit_id ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'", name=conv("ck_document_version_commit")
+        ),
+        Index("ix_document_version_created_at", "created_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    document_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(
+            "legal_document.id", ondelete="CASCADE", name=conv("fk_document_version_document")
+        ),
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    commit_id: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+
+
 class RejectedDocument(Base):
     """Audit row for a rejected (deleted) document (issue #92).
 
     No foreign key to ``legal_document``: the document row is deleted on reject.
     No ``tenant_id``: review state is global. ``source_url`` keeps the raw URL.
     ``source_url_norm`` is the normalized URL (``core.source_url``); it is indexed
-    for :meth:`PostgreSQLStore.is_rejected`.
+    for :meth:`PostgreSQLStore.is_rejected`. The URL indexes are hash indexes: a long
+    non-Latin URL does not fit in a B-tree entry.
     """
 
     __tablename__ = "rejected_document"
+    __table_args__ = (
+        Index("ix_rejected_document_source_url", "source_url", postgresql_using="hash"),
+        Index("ix_rejected_document_source_url_norm", "source_url_norm", postgresql_using="hash"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     document_id: Mapped[str] = mapped_column(String(64))
-    source_url: Mapped[str] = mapped_column(String(1024), index=True)
-    source_url_norm: Mapped[str] = mapped_column(String(1024), index=True)
+    source_url: Mapped[str] = mapped_column(String(1024))
+    source_url_norm: Mapped[str] = mapped_column(String(1024))
     admin: Mapped[str] = mapped_column(String(256))
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
 

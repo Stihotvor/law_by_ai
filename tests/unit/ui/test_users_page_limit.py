@@ -14,7 +14,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
-from core.users import UserCreateThrottledError
+from core.users import UserCreateThrottledError, UserPage
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "users.py")
 STORE = object()
@@ -28,7 +28,7 @@ RAW = "redis://:secret-pw@cache:6379"
 def factory() -> Iterator[MagicMock]:
     """Patched ``UserService`` class; its instance lists no users."""
     fake = MagicMock()
-    fake.return_value.list_users.return_value = []
+    fake.return_value.list_users.return_value = UserPage((), 0)
     with (
         patch("core.users.UserService", fake),
         patch("ui.components.auth._store", lambda: STORE),

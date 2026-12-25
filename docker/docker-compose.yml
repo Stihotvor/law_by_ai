@@ -323,6 +323,10 @@ services:
       ASK_QUESTIONS_MAX:
       ASK_QUESTIONS_WINDOW_SECONDS:
       STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
+    volumes:
+      # The Changes page reads the document versions. Only the worker writes them.
+      - document_versions:/var/lib/law-by-ai/versions:ro
     ports:
       - "127.0.0.1:${APP_PORT:-8501}:${APP_PORT:-8501}"
     tmpfs:
@@ -370,6 +374,9 @@ services:
       - --concurrency=2
       - --beat
       - --schedule=/tmp/celerybeat-schedule
+      # KiB. A child that grew above this ends after its task, and a new one starts. A child
+      # that only had small documents stays below 270000, so it is kept.
+      - --max-memory-per-child=350000
     environment:
       <<: [*app-env, *s3-env]
       QDRANT_URL: http://qdrant:6333
@@ -385,17 +392,24 @@ services:
       FETCH_HTTP_TIMEOUT:
       FETCH_TOTAL_TIMEOUT:
       FETCH_MAX_BYTES:
+      # The worker exports the health of the app too.
+      APP_HEALTH_URL: http://app:${APP_PORT:-8501}/_stcore/health
       TAVILY_API_KEY:
       TAVILY_TIMEOUT:
       TAVILY_MAX_PAGES:
       SEJM_MIN_INTERVAL:
       WORKER_POSTGRES_POOL_SIZE:
       WORKER_POSTGRES_MAX_OVERFLOW:
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
+    volumes:
+      # Git repository of the document versions (ADR-0007). Back it up with pgdata.
+      - document_versions:/var/lib/law-by-ai/versions
     tmpfs:
       - /tmp
-    # Two 5,000,000-character saves at once peaked at 487 MiB. At 304m both children died.
-    mem_limit: 640m
-    memswap_limit: 640m
+    # Two 5,000,000-character documents, saved and indexed at once, peaked at 798 MiB.
+    # At 640m children died. See "Check health and resources" in docs/operations.md.
+    mem_limit: 896m
+    memswap_limit: 896m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -420,6 +434,35 @@ services:
     # edge: outbound calls to legal sources, Tavily and Mistral.
     networks: [backend, edge]
 
+  # Local telemetry collector (ADR-0005). Nothing depends on it: without it, the app and
+  # the worker run and drop their telemetry.
+  alloy:
+    <<: *hardening
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    user: "473:473"
+    # The debug exporter is an experimental component. Usage reports to Grafana are off.
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/tmp/alloy
+      - --stability.level=experimental
+      - --disable-reporting
+    environment:
+      GOMEMLIMIT: 128MiB
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    # The debug exporter writes each metric and trace to the container log, so it rotates.
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    tmpfs:
+      - /tmp
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    pids_limit: 100
+    networks: [backend]
+
   # Test runner. Only `--profile test` builds or starts it.
   test:
     image: law-by-ai:test
@@ -441,6 +484,7 @@ services:
       POSTGRES_URL: ""
       POSTGRES_OWNER_URL: ""
       REDIS_URL: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
       LAWBYAI_OWNER_PASSWORD: ${LAWBYAI_OWNER_PASSWORD:?set LAWBYAI_OWNER_PASSWORD in docker/.env}
       # Test-only scratch database fixture: CREATE and DROP DATABASE.
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}
@@ -470,6 +514,7 @@ volumes:
   s3data:
   qdrant_storage:
   memgraph_data:
+  document_versions:
 
 networks:
   backend:

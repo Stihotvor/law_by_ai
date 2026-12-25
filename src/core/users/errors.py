@@ -12,6 +12,10 @@ class UserCreateThrottledError(Exception):
     """Raised when the acting admin has created too many users in the current window."""
 
 
+class UserSearchError(ValueError):
+    """Raised when the search text of the user list is not valid; never holds the text."""
+
+
 class StepUpFailedError(Exception):
     """Raised when the acting admin's own password is wrong; nothing is changed."""
 

@@ -479,3 +479,49 @@ hash is not known, so the next fetch of that URL counts as a change and sets it.
 
 Plain SQL does not maintain the hash. After an `UPDATE` of `content` with plain SQL,
 set `content_hash` to NULL in the same statement.
+
+## Document versions
+
+Revision `f28b6d0e1a42` adds the table `document_version` (ADR-0007). It follows
+revision `e10a5c7d9f31`. The table starts empty. The first changed fetch of an old
+document records the text that is stored now as version 1 and the new text as version 2.
+
+Stop `celery-worker` before the upgrade, and start only the new image after it. A worker
+of the old image saves a changed text without a version, and that text can be lost.
+
+The downgrade drops the table, and the version numbers and times are lost. The texts
+stay in the Git volume. After a new upgrade, the numbers start at 1 again.
+
+## Approval of the text that was read
+
+Revision `a9c3e7d15f62` replaces the function `approve_document`. It follows revision
+`f28b6d0e1a42`. The new function also takes the SHA-256 of the text that the admin read,
+and approves only when the stored text is the same. No row and no table grant changes.
+
+An `app` of the old image cannot approve after the upgrade, because its function is gone. It
+shows an error and writes nothing. Start the new image after the upgrade.
+
+The downgrade brings back the function that approves by id only. An `app` of the new image cannot
+approve after it: stop that `app` first, and start the old image after the downgrade.
+
+## Source URL indexes with no size limit
+
+Revision `b3e9d5a17c62` follows revision `a9c3e7d15f62`. It changes indexes only, no rows.
+A long URL in a non-Latin script did not fit in the old ones, so the document could not be
+saved or rejected.
+
+The unique index `uq_legal_document_source_url_norm_tenant` keeps its name and its rule.
+Its key is now `md5(source_url_norm)`. Plain SQL that looks for a URL must compare the hash
+too, or it does not use the index:
+
+```sql
+SELECT id FROM public.legal_document
+WHERE md5(source_url_norm) = md5('https://example.org/a')
+  AND source_url_norm = 'https://example.org/a';
+```
+
+The downgrade fails and changes nothing while a stored URL is too large for the old
+indexes. The error names the index. Delete or shorten that URL first.
+
+An upgrade from a revision before `d3f18a7c4b20` builds the old index first. It fails there
+if such a URL is already stored. Delete or shorten that URL, then run the upgrade again.
