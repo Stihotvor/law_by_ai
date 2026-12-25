@@ -86,7 +86,7 @@ class OnnxScorer:
         tokenizer.truncation = tokenizers.Truncation(MAX_TOKENS, strategy="only_second")
         if tokenizer.padding is None:
             # The padding of XLM-RoBERTa, the base of both candidate models.
-            tokenizer.padding = tokenizers.Padding(pad_id=1, pad_token="<pad>")  # noqa: S106
+            tokenizer.padding = tokenizers.Padding(pad_id=1, pad_token="<pad>")  # noqa: S106  # nosec B106
         else:  # a fixed length in the file would make every pair as slow as the longest
             pad = tokenizer.padding
             tokenizer.padding = tokenizers.Padding(
