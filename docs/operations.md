@@ -247,25 +247,30 @@ Measured limits:
 | Service | Peak memory | Memory limit | CPUs | PIDs | Basis |
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
-| `celery-worker` | 891 MiB | 640m | 1.0 | 200 | **Above the limit.** Two 5,000,000-character documents at the same time: saved, indexed, changed and indexed again. See below. |
+| `celery-worker` | 798 MiB | 896m | 1.0 | 200 | Two 5,000,000-character documents at the same time, with small ones waiting: saved, indexed, changed and indexed again. |
 | `app` | 476 MiB | 512m | 1.0 | 200 | Worst case: eight browsers that each open a 5,000,000-character document about 19 times. Eight sessions that only search need about 250 MiB. The use levels off and is no leak, but the app gives little memory back. |
 | `postgres` | 183 MiB | 256m | 1.0 | 200 | Eight threads that search and read documents of 4.8 million characters, while the worker saves two more. With 128m the kernel killed a server process. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
 | `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-The `app`, `postgres` and `celery-worker` rows were measured on 2026-12-25, the `init` row on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1936 MiB, and with `qdrant` (384m) to 2320 MiB. With `memgraph` (1g) the sum is 3344 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `app`, `postgres` and `celery-worker` rows were measured on 2026-12-25, the `init` row on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 2192 MiB, and with `qdrant` (384m) to 2576 MiB. With `memgraph` (1g) the sum is 3600 MiB, and with `alloy` (192m) 3792 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
 
-**Known problem: the worker limit is too small for the largest documents.** With 640m the kernel
-kills a worker process, and its task is lost. The browser tests, with small documents, peak at
-552 to 601 MiB. Measured with a limit of 1536m:
+**Large documents in the worker.** A worker process keeps the memory that a large document
+needed. So `--max-memory-per-child=350000` (KiB) ends a process that grew above this size after
+its task, and Celery starts a new one. Waiting tasks are not lost. Measured with two documents
+of 5,000,000 characters at the same time:
 
-| Two documents of 5,000,000 characters | Without telemetry | With telemetry | With telemetry and `--max-memory-per-child=200000` |
+| Step | No restart, without telemetry | No restart, with telemetry | Restart above 350000 KiB, with telemetry |
 |---|---|---|---|
-| Idle | 354 MiB | 385 to 448 MiB | 385 MiB |
-| Save both | 591 MiB | 667 MiB | 612 MiB |
-| Index both | 730 MiB | 793 MiB | 749 MiB |
-| Save both again, changed | 809 MiB | 853 MiB | 675 MiB |
-| Index both again | 826 MiB | 891 MiB | 757 MiB |
+| Save both | 591 MiB | 667 MiB | 628 MiB |
+| Index both | 730 MiB | 793 MiB | 736 MiB |
+| Save both again, changed | 809 MiB | 853 MiB | 798 MiB |
+| Index both again | 826 MiB | 891 MiB | 773 MiB |
+
+The first two columns had a limit of 1536m, the last one the real limit of 896m and 20 small
+documents behind each save. With the old limit of 640m the kernel killed a process and its task
+was lost. Do not set the restart size below 300000: a process that saved only small documents
+has about 267000, so with 200000 each task got a new process.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 

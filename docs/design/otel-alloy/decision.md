@@ -32,7 +32,7 @@ It always runs and there is one of it. The app has no code running before the fi
 The OpenTelemetry SDK starts the export thread again in each forked child. Celery forks a new child when one dies, so the callback of the gauge returns nothing outside the process that started it, and a child never shuts that export down.
 
 ## Limits
-- Telemetry adds 45 to 75 MiB to the worker. The worst case of the worker was above its limit before this change (826 MiB of 640 MiB) and is at 891 MiB now. `docs/operations.md` has the numbers. The limit is not changed here, because it counts in the memory budget.
+- Telemetry adds 45 to 75 MiB to the worker. Two documents of 5,000,000 characters at once needed 826 MiB before this change and 891 MiB with it, above the limit of 640 MiB. The owner chose on 2026-12-25 to restart a child that grew large and to raise the limit to 896 MiB. The restart size is 350000 KiB, because the first idea of 200000 restarted a child after each small task. The peak is 798 MiB now. `docs/operations.md` has the numbers.
 - The container log of `alloy` rotates at 3 files of 10 MB.
 - The debug exporter of Alloy is an experimental component, so `--stability.level=experimental` is set.
 - A trace does not go from the app to the worker yet.

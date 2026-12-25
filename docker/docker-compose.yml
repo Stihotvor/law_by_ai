@@ -374,6 +374,9 @@ services:
       - --concurrency=2
       - --beat
       - --schedule=/tmp/celerybeat-schedule
+      # KiB. A child that grew above this ends after its task, and a new one starts. A child
+      # that only had small documents stays below 270000, so it is kept.
+      - --max-memory-per-child=350000
     environment:
       <<: [*app-env, *s3-env]
       QDRANT_URL: http://qdrant:6333
@@ -403,10 +406,10 @@ services:
       - document_versions:/var/lib/law-by-ai/versions
     tmpfs:
       - /tmp
-    # Too small for the worst case: two 5,000,000-character documents, saved and indexed at
-    # once, need up to 891 MiB. See "Check health and resources" in docs/operations.md.
-    mem_limit: 640m
-    memswap_limit: 640m
+    # Two 5,000,000-character documents, saved and indexed at once, peaked at 798 MiB.
+    # At 640m children died. See "Check health and resources" in docs/operations.md.
+    mem_limit: 896m
+    memswap_limit: 896m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
