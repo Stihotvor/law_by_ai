@@ -11,15 +11,17 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from neo4j.exceptions import ClientError, ServiceUnavailable
+from neo4j.exceptions import ClientError, ServiceUnavailable, TransientError
 
 from core.security import PrincipalRequiredError, tenant_context
 from storage import memgraph
 from storage.memgraph import (
+    SHARED,
     SHARED_VALUE,
     Dependency,
     Edge,
     GraphStoreError,
+    LawGraph,
     MemgraphStore,
     Node,
     NodeNotFoundError,
@@ -221,6 +223,45 @@ def test_batch_reports_edges_that_were_not_written(
     ]
     assert store.write_batch([], edges, document_id="d", tenant_id="A") == [edges[1]]
     assert store.write_batch([], [], document_id="d", tenant_id="A") == []
+
+
+def test_replace_law_moves_only_the_links_of_its_tenant(
+    driver: FakeDriver, store: MemgraphStore
+) -> None:
+    edge = Edge("DU/1/1", Relationship.CITES, "DU/1/2")
+    law = LawGraph("d", (Node("DU/1/2", "law"),), (Edge("DU/1/2", Relationship.CITES, "DU/1/3"),))
+    store.replace_law("DU/1/2", law, [("A", "x", edge)], tenant_id="A")
+    # Two deletes of the law, two of links to the shared copy, nodes, own edges, incoming.
+    assert len(driver.queries) == 7
+    assert driver.queries[-1][1]["rows"][0]["tenant"] == "A"
+    driver.queries.clear()
+    store.replace_law("DU/1/2", None, [(SHARED, "x", edge)], tenant_id=SHARED)
+    assert len(driver.queries) == 3
+    assert driver.queries[-1][1]["rows"][0]["tenant"] == SHARED_VALUE
+
+
+def test_replace_law_sends_many_incoming_links_in_parts(
+    driver: FakeDriver, store: MemgraphStore
+) -> None:
+    links = [("A", "x", Edge(f"DU/1/{n}", Relationship.CITES, "DU/2/1")) for n in range(5001)]
+    store.replace_law("DU/2/1", None, links, tenant_id=SHARED)
+    sizes = [len(params["rows"]) for _, params in driver.queries if "rows" in params]
+    assert sizes == [5000, 1]
+
+
+def test_schema_waits_for_other_queries(driver: FakeDriver, store: MemgraphStore) -> None:
+    driver.errors = [TransientError("Cannot get read-only access to the storage")]
+    store.ensure_schema()
+    statements = [query for query, _ in driver.queries]
+    assert statements == [memgraph._SCHEMA[0], *memgraph._SCHEMA]
+
+
+def test_document_calls(driver: FakeDriver, store: MemgraphStore) -> None:
+    store.remove_document("d")
+    assert [params for _, params in driver.queries] == [{"document_id": "d"}] * 2
+    driver.rows = [{"tenant": "A", "key": "k", "id": "d"}]
+    assert store.keys_of_document("d") == [("A", "k")]
+    assert store.document_ids() == {"d"}
 
 
 def test_missing_endpoint_raises(driver: FakeDriver, store: MemgraphStore) -> None:

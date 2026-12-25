@@ -32,6 +32,12 @@ def test_live_findings(page: Any, make_user: Callable[[str], tuple[str, str]]) -
     wait_idle(page, page.get_by_role("heading", name="Ask"))
 
     # The order makes each wait prove a new answer: the title or the result changes.
+    _ask(page, "How do I get a PESEL number?")
+    expect(page.get_by_text(PESEL_TITLE, exact=True)).to_be_visible(timeout=WAIT_MS)
+
+    _ask(page, "How do I get a temporary residence permit?")
+    expect(page.get_by_text(CARD_TITLE, exact=True)).to_be_visible(timeout=WAIT_MS)
+
     _ask(page, "How do I get a PESEL number at the municipal office?")
     expect(page.get_by_text(PESEL_TITLE, exact=True)).to_be_visible(timeout=WAIT_MS)
 

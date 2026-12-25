@@ -15,8 +15,12 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import Page, Response
 
-from core.security import tenant_context
+from agents.document_indexer import DocumentIndexer
+from core.embeddings import EmbeddingClient
+from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
+from storage.qdrant import QdrantStore
+from tasks.celery_app import app as celery_app
 
 READY_TIMEOUT_S = 120
 
@@ -162,3 +166,79 @@ def seeded_documents(store: PostgreSQLStore) -> Iterator[tuple[str, ...]]:
     yield DOC_IDS
     for doc_id in DOC_IDS:
         store.delete_document(doc_id)
+
+
+# id, title, text, area. The third one stays in review, so the search must not show it.
+SEARCH_DOCS = (
+    ("e2e-search-family", "E2E alimony act", "Alimenty na dziecko ustala sąd rodzinny.", "family"),
+    ("e2e-search-taxes", "E2E tax act", "Ulga na dziecko w podatku dochodowym.", "taxes"),
+    ("e2e-search-review", "E2E draft act", "Zasiłek na dziecko, projekt ustawy.", None),
+)
+
+
+@pytest.fixture
+def searchable_documents(store: PostgreSQLStore) -> Iterator[None]:
+    """Three indexed shared documents, two of them approved.
+
+    The fixture indexes them itself, so a test does not wait for the worker.
+    """
+
+    def clean(vectors: QdrantStore) -> None:
+        for doc_id, *_ in SEARCH_DOCS:
+            store.delete_document(doc_id)
+            vectors.delete_document(doc_id)
+
+    with QdrantStore() as vectors, EmbeddingClient() as embedder:
+        vectors.ensure_collection()
+        clean(vectors)
+        indexer = DocumentIndexer(store.chunk_store(), embedder, vectors)
+        for doc_id, title, content, area in SEARCH_DOCS:
+            store.save_document(
+                {
+                    "id": doc_id,
+                    "title": title,
+                    "content": content,
+                    "source": "e2e-source",
+                    "source_url": f"https://example.org/{doc_id}",
+                    "last_updated": datetime.now(UTC),
+                }
+            )
+            if area is not None:
+                with principal_context(RequestPrincipal(email="e2e@example.com", role=ADMIN)):
+                    store.approve(doc_id, area)
+            indexer.index(doc_id)
+        yield
+        clean(vectors)
+
+
+WORKER_REPLY_S = 20.0
+
+
+def _wait_consuming(expected: bool) -> None:
+    """Wait until the worker reports that it reads the default queue, or that it does not."""
+    deadline = time.monotonic() + WORKER_REPLY_S
+    while time.monotonic() < deadline:
+        # None: no worker answered in time. {name: []}: a worker that reads no queue.
+        queues = celery_app.control.inspect(timeout=1.0).active_queues()
+        if queues and all(bool(found) is expected for found in queues.values()):
+            return
+    pytest.fail(f"the Celery worker did not report consuming={expected} in {WORKER_REPLY_S} s")
+
+
+@pytest.fixture
+def paused_worker() -> Iterator[Callable[[], None]]:
+    """The worker runs but takes no task until the test calls the yielded function."""
+    queue = celery_app.conf.task_default_queue
+
+    def _resume() -> None:
+        celery_app.control.add_consumer(queue)
+        _wait_consuming(True)
+
+    celery_app.control.cancel_consumer(queue)
+    try:
+        _wait_consuming(False)
+        yield _resume
+    finally:
+        # A task that the test left in the queue must not run in a later test.
+        celery_app.control.purge()
+        _resume()
