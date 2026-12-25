@@ -19,9 +19,6 @@ from redis.exceptions import RedisError
 from config.settings import get_settings
 from core.documents import (
     MAX_OFFSET,
-    ORIGIN_SCAN,
-    ORIGIN_TEXT,
-    TEXT_ORIGIN,
     DocumentPage,
     DocumentSummary,
 )
@@ -29,6 +26,7 @@ from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
+from data.models import LegalArea
 from plugins.relational_db.postgres import StoreDocumentNotFoundError, StoreQueryTimedOutError
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_source
@@ -57,8 +55,9 @@ _SELECTED = "documents_selected"
 _PENDING = "documents_pending"
 _FLASH = "documents_flash"
 _PICK = "documents_pick"
+_AREA = "documents_area"
 _USER = "documents_user"
-_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK)
+_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK, _AREA)
 _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
@@ -270,8 +269,13 @@ _QUESTIONS = {
     _APPROVE: "Approve this document?",
     _REJECT: "Reject this document? The document is deleted.",
 }
-# A scan is read by OCR, so its text needs a closer look. Older documents have no origin.
-_ORIGIN_LABELS = {ORIGIN_SCAN: "Scan (read by OCR)", ORIGIN_TEXT: "Text"}
+_AREA_LABELS = {
+    LegalArea.FAMILY.value: "Family",
+    LegalArea.CHILD_CARE.value: "Child care",
+    LegalArea.TAXES.value: "Taxes",
+    LegalArea.ANTI_DISCRIMINATION.value: "Anti-discrimination",
+}
+_NO_AREA = "Not set"
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
 
@@ -317,13 +321,20 @@ def _updated_text(value: Any) -> str:
         return "Updated " + str(value)
 
 
+def _area_label(area: str | None) -> str:
+    return _NO_AREA if area is None else _AREA_LABELS.get(area, area)
+
+
 def _show_detail(doc: dict[str, Any]) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
     st.text(f"Status: {doc['status']}")
-    origin = str((doc["metadata"] or {}).get(TEXT_ORIGIN))
-    if origin in _ORIGIN_LABELS:
-        st.text(f"Text origin: {_ORIGIN_LABELS[origin]}")
+    if (doc["metadata"] or {}).get("origin") == "scan":
+        st.text("Text origin: Scan (read by OCR)")  # needs a closer look
+    if doc.get("doc_type"):
+        st.text(f"Document type: {doc['doc_type']}")
+    if doc.get("area"):
+        st.text(f"Area of law: {_area_label(doc['area'])}")
     st.text(_updated_text(doc["last_updated"]))
     show_source(str(doc["source_url"]))
     if doc["metadata"]:
@@ -339,6 +350,7 @@ def _show_detail(doc: dict[str, Any]) -> None:
 
 
 def _start(action: str, doc_id: str) -> None:
+    st.session_state.pop(_AREA, None)
     st.session_state[_PENDING] = {"action": action, "id": doc_id}
     st.rerun()
 
@@ -352,10 +364,10 @@ def _review_buttons(doc: dict[str, Any]) -> None:
 
 
 @admin_only
-def _write(store: Any, action: str, doc_id: str) -> bool:
+def _write(store: Any, action: str, doc_id: str, area: str | None) -> bool:
     try:
         if action == _APPROVE:
-            store.approve(doc_id)
+            store.approve(doc_id, area)
         else:
             store.reject(doc_id)
     except PrincipalRequiredError as exc:
@@ -373,14 +385,14 @@ def _write(store: Any, action: str, doc_id: str) -> bool:
     return True
 
 
-def _confirm(store: Any, user: dict[str, Any], action: str, doc_id: str) -> None:
+def _confirm(store: Any, user: dict[str, Any], action: str, doc_id: str, area: str | None) -> None:
     if not is_admin(user["role"]):
         return
     if _read_document(store, doc_id) is None:
         st.error(_NOT_FOUND)
         _reset_selection()
         return
-    if not _write(store, action, doc_id):
+    if not _write(store, action, doc_id, area):
         return
     st.session_state[_FLASH] = _DONE[action]
     st.session_state[_PENDING] = None
@@ -392,8 +404,13 @@ def _confirm(store: Any, user: dict[str, Any], action: str, doc_id: str) -> None
 def _confirmation(store: Any, user: dict[str, Any], pending: dict[str, Any]) -> None:
     action = str(pending["action"])
     st.text(_QUESTIONS[action])
+    area = None
+    if action == _APPROVE:
+        area = st.selectbox(
+            "Area of law", [None, *_AREA_LABELS], format_func=_area_label, key=_AREA
+        )
     if st.button("Confirm", key="documents_confirm"):
-        _confirm(store, user, action, str(pending["id"]))
+        _confirm(store, user, action, str(pending["id"]), area)
     elif st.button("Cancel", key="documents_cancel"):
         st.session_state[_PENDING] = None
         st.rerun()

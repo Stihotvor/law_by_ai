@@ -4,6 +4,7 @@ from config.settings import Settings
 
 VARS = (
     "OCR_ENABLED",
+    "OCR_PROVIDER",
     "MISTRAL_API_KEY",
     "MISTRAL_BASE_URL",
     "MISTRAL_OCR_MODEL",
@@ -23,6 +24,7 @@ def clean(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
 def test_defaults(clean: pytest.MonkeyPatch) -> None:
     s = Settings()
     assert s.ocr_enabled is False
+    assert s.ocr_provider == "tesseract"
     assert s.mistral_api_key == ""
     assert s.mistral_base_url == "https://api.mistral.ai/v1"
     assert s.mistral_ocr_model == "mistral-ocr-latest"
@@ -58,6 +60,21 @@ def test_enabled_truthy(clean: pytest.MonkeyPatch, value: str) -> None:
 def test_enabled_falsy(clean: pytest.MonkeyPatch, value: str) -> None:
     clean.setenv("OCR_ENABLED", value)
     assert Settings().ocr_enabled is False
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("", "tesseract"), ("tesseract", "tesseract"), (" Mistral ", "mistral")],
+)
+def test_provider(clean: pytest.MonkeyPatch, value: str, expected: str) -> None:
+    clean.setenv("OCR_PROVIDER", value)
+    assert Settings().ocr_provider == expected
+
+
+def test_unknown_provider_is_refused(clean: pytest.MonkeyPatch) -> None:
+    clean.setenv("OCR_PROVIDER", "gemini")
+    with pytest.raises(ValueError, match="OCR_PROVIDER must be 'tesseract' or 'mistral'"):
+        _ = Settings().ocr_provider
 
 
 @pytest.mark.parametrize("name", ["OCR_TIMEOUT", "OCR_MAX_BYTES"])

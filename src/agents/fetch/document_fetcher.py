@@ -161,22 +161,23 @@ class DocumentFetcherAgent:
         return result.model_copy(update={"tenant_id": tenant_id})
 
     def parse(self, doc_bytes: bytes, name: str, mime: str | None = None) -> str:
-        """Return the plain text of :meth:`parse_document`."""
+        """Return the text of :meth:`parse_document`."""
         return self.parse_document(doc_bytes, name, mime).text
 
     def parse_document(self, doc_bytes: bytes, name: str, mime: str | None = None) -> ParsedText:
-        """Turn raw bytes into plain text and tell if OCR read it.
+        """Turn raw bytes into plain text and say if OCR read it.
 
         Raises FormatError subclasses or OcrError (PARSE_ERRORS).
+
         UnsupportedFormatError: no parser matches the name or MIME type.
         TextLimitError: extracted text is over the character cap.
         """
         parser = find_parser(name, mime)
         try:
             text = parser.parse(doc_bytes, charset=charset_of(mime))
-            return ParsedText(text, scanned=isinstance(parser, ImageParser))
         except NoTextLayerError:
             if not isinstance(parser, PdfParser):
                 raise
             text = finish_ocr_text(get_ocr_manager().read_pdf(doc_bytes))
-            return ParsedText(text, scanned=True)
+            return ParsedText(text=text, origin="scan")
+        return ParsedText(text=text, origin="scan" if isinstance(parser, ImageParser) else "text")
