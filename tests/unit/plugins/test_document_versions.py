@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,7 +12,13 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.dialects import postgresql
 
 from core.content_hash import content_hash
-from core.document_versions import DocumentVersion, VersionNotFoundError, VersionStoreError
+from core.document_versions import (
+    ChangePage,
+    DocumentChange,
+    DocumentVersion,
+    VersionNotFoundError,
+    VersionStoreError,
+)
 from core.security import tenant_context
 from data.models import LegalDocument, LegalDocumentVersion
 from plugins.relational_db import document_versions
@@ -66,6 +73,9 @@ class RowsSession:
         compiled = stmt.compile(dialect=postgresql.dialect())
         self.sql, self.params = str(compiled), dict(compiled.params)
         return self
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self.rows)
 
     def scalars(self) -> list[Any]:
         return self.rows
@@ -145,6 +155,26 @@ def test_diff_of_a_missing_version(
 
     with pytest.raises(VersionNotFoundError):
         reader.diff("d1", *numbers)
+
+
+def test_list_changes_cuts_the_extra_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = [("d1", "T", "src", shared, number, WHEN) for shared, number in ((True, 2), (False, 1))]
+    reader, session = _reader(monkeypatch, rows)
+
+    page = reader.list_changes(offset=5, limit=1, tenant_id="t-1")
+
+    assert page == ChangePage((DocumentChange("d1", "T", "src", True, 2, WHEN),), True)
+    assert not page.rows[0].is_new
+    assert "legal_document.tenant_id IS NULL" in session.sql
+    assert {"t-1", 5, 2} <= set(session.params.values())
+    assert not reader.list_changes(limit=2).has_more
+
+
+def test_list_changes_refuses_a_bad_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    reader, session = _reader(monkeypatch, [])
+    with pytest.raises(ValueError, match="limit out of range"):
+        reader.list_changes(limit=51)
+    assert session.sql == ""
 
 
 class _SavingSession(FakeSession):
