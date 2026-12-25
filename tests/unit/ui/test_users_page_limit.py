@@ -14,7 +14,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
-from core.users import UserCreateThrottledError
+from core.users import UserCreateThrottledError, UserPage
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "users.py")
 STORE = object()
@@ -28,7 +28,7 @@ RAW = "redis://:secret-pw@cache:6379"
 def factory() -> Iterator[MagicMock]:
     """Patched ``UserService`` class; its instance lists no users."""
     fake = MagicMock()
-    fake.return_value.list_users.return_value = []
+    fake.return_value.list_users.return_value = UserPage((), 0)
     with (
         patch("core.users.UserService", fake),
         patch("ui.components.auth._store", lambda: STORE),
@@ -43,6 +43,7 @@ def _create() -> AppTest:
     at = at.run()
     at.text_input(key="new_user_email").input("new@x.com")
     at.text_input(key="new_user_initial_cred").input("very-secret-password-1")
+    at.text_input(key="users_create_own_cred").input("own-admin-pass-1")
     next(b for b in at.button if b.label == "Create user").click()
     return at.run()
 
@@ -61,8 +62,8 @@ def test_service_gets_store_and_actor_throttle_from_settings(
         at.session_state["user"] = {"role": "admin"}
         at.run()
     throttle.assert_any_call(REDIS, 7, 120, "user:create:")
-    assert throttle.call_count == 2
-    factory.assert_called_with(STORE, throttle.return_value, throttle.return_value)
+    assert throttle.call_count == 3
+    factory.assert_called_with(STORE, *[throttle.return_value] * 3)
 
 
 def test_throttled_create_shows_fixed_message(factory: MagicMock) -> None:

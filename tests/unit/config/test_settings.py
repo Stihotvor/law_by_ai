@@ -1,14 +1,15 @@
 """Tests for src/config/settings.py (issue #7)."""
 
 import os
+from pathlib import Path
 
 import pytest
+from dotenv import dotenv_values
 
 from config.settings import ROOT_DIR, Settings, get_settings, load_env, positive_float
 
 # Environment variables the settings module may read.
 _ENV_KEYS = (
-    "APP_NAME",
     "APP_PORT",
     "CELERY_BROKER_URL",
     "CELERY_RESULT_BACKEND_URL",
@@ -41,10 +42,18 @@ _ENV_KEYS = (
     "LLM_TIMEOUT",
     "QDRANT_URL",
     "QDRANT_API_KEY",
+    "QDRANT_ALLOW_HTTP_KEY",
     "QDRANT_COLLECTION",
+    "QDRANT_VECTOR_SIZE",
+    "EMBEDDING_BASE_URL",
+    "EMBEDDING_MODEL",
+    "EMBEDDING_QUERY_PREFIX",
+    "EMBEDDING_DOCUMENT_PREFIX",
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_SERVICE_NAME",
     "MIN_CONFIDENCE",
+    "SEARCH_MIN_SIMILARITY",
+    "SEARCH_EMBEDDING_TIMEOUT",
     "RERANK_MODEL_NAME",
     "RERANK_MODEL_PATH",
     "WEB_MIN_INTERVAL",
@@ -80,8 +89,6 @@ def test_defaults_when_no_environment(monkeypatch):
     assert settings.redis_url == "redis://localhost:6379/0"
     assert settings.celery_broker_url == settings.redis_url
     assert settings.celery_result_backend_url == settings.redis_url
-    assert settings.app_port == 8501
-    assert settings.app_name == "law-by-ai"
 
 
 def test_environment_overrides(monkeypatch):
@@ -90,8 +97,6 @@ def test_environment_overrides(monkeypatch):
     monkeypatch.setenv("REDIS_URL", "redis://r:6379/1")
     monkeypatch.setenv("CELERY_BROKER_URL", "redis://b:6379/0")
     monkeypatch.setenv("CELERY_RESULT_BACKEND_URL", "redis://res:6379/0")
-    monkeypatch.setenv("APP_PORT", "9000")
-    monkeypatch.setenv("APP_NAME", "legal-assistant")
 
     settings = Settings()
 
@@ -99,8 +104,6 @@ def test_environment_overrides(monkeypatch):
     assert settings.redis_url == "redis://r:6379/1"
     assert settings.celery_broker_url == "redis://b:6379/0"
     assert settings.celery_result_backend_url == "redis://res:6379/0"
-    assert settings.app_port == 9000
-    assert settings.app_name == "legal-assistant"
 
 
 def test_database_url_assembled_from_postgres_parts(monkeypatch):
@@ -300,6 +303,8 @@ _NEW_DEFAULTS: tuple[tuple[str, str, object], ...] = (
     ("OTEL_EXPORTER_OTLP_ENDPOINT", "otel_exporter_otlp_endpoint", ""),
     ("OTEL_SERVICE_NAME", "otel_service_name", "law-by-ai"),
     ("MIN_CONFIDENCE", "min_confidence", 0.5),
+    ("SEARCH_MIN_SIMILARITY", "search_min_similarity", 0.3),
+    ("SEARCH_EMBEDDING_TIMEOUT", "search_embedding_timeout", 5.0),
     ("RERANK_MODEL_NAME", "rerank_model_name", ""),
     ("RERANK_MODEL_PATH", "rerank_model_path", ""),
 )
@@ -316,6 +321,8 @@ _NEW_OVERRIDES: tuple[tuple[str, str, str, object], ...] = (
     ),
     ("OTEL_SERVICE_NAME", "otel_service_name", "svc", "svc"),
     ("MIN_CONFIDENCE", "min_confidence", "0.8", 0.8),
+    ("SEARCH_MIN_SIMILARITY", "search_min_similarity", "0.6", 0.6),
+    ("SEARCH_EMBEDDING_TIMEOUT", "search_embedding_timeout", "2.5", 2.5),
     ("RERANK_MODEL_NAME", "rerank_model_name", "bge-reranker", "bge-reranker"),
     ("RERANK_MODEL_PATH", "rerank_model_path", "/models/rerank", "/models/rerank"),
 )
@@ -328,6 +335,28 @@ def _isolate_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Clear the known keys and stop Settings() from loading a developer .env."""
     _clear_env(monkeypatch)
     monkeypatch.setattr("config.settings.load_env", lambda: None)
+
+
+def test_the_embedding_defaults_belong_to_one_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """EmbeddingGemma 2: its LM Studio id, 768 numbers and its two prefixes."""
+    _isolate_env(monkeypatch)
+    settings = Settings()
+    assert settings.embedding_base_url == "http://localhost:1234/v1"  # the port of LM Studio
+    assert settings.embedding_model == "text-embedding-embeddinggemma-2"
+    assert settings.qdrant_vector_size == 768
+    assert settings.embedding_query_prefix == "task: search result | query: "
+    assert settings.embedding_document_prefix == "title: none | text: "
+
+
+def test_env_example_has_the_embedding_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_env(monkeypatch)
+    example = dotenv_values(Path(__file__).resolve().parents[3] / "docker" / ".env.example")
+    settings = Settings()
+    assert example["EMBEDDING_BASE_URL"] == settings.embedding_base_url
+    assert example["EMBEDDING_MODEL"] == settings.embedding_model
+    assert example["QDRANT_VECTOR_SIZE"] == str(settings.qdrant_vector_size)
+    assert example["EMBEDDING_QUERY_PREFIX"] == settings.embedding_query_prefix
+    assert example["EMBEDDING_DOCUMENT_PREFIX"] == settings.embedding_document_prefix
 
 
 def test_env_keys_cover_new_keys() -> None:
@@ -658,3 +687,26 @@ def test_web_min_interval_rejects_zero(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValueError, match="WEB_MIN_INTERVAL"):
         _ = Settings().web_min_interval
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, False), ("", False), ("false", False), ("0", False), ("true", True), (" On ", True)],
+)
+def test_qdrant_allow_http_key_is_off_unless_set(
+    monkeypatch: pytest.MonkeyPatch, value: str | None, expected: bool
+) -> None:
+    _isolate_env(monkeypatch)
+    if value is not None:
+        monkeypatch.setenv("QDRANT_ALLOW_HTTP_KEY", value)
+
+    assert Settings().qdrant_allow_http_key is expected
+
+
+def test_document_versions_path_default_and_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_env(monkeypatch)
+    monkeypatch.delenv("DOCUMENT_VERSIONS_PATH", raising=False)
+    assert Settings().document_versions_path == ROOT_DIR / "var" / "document-versions"
+
+    monkeypatch.setenv("DOCUMENT_VERSIONS_PATH", "/srv/versions")
+    assert str(Settings().document_versions_path) == "/srv/versions"

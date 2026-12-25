@@ -8,11 +8,15 @@ from typing import Any
 
 import pytest
 
+from agents.document_indexer import DocumentChangedError
 from agents.fetch.errors import FetchTransportError, RedirectNotAllowedError
+from core.embeddings import EmbeddingError
 from core.failed_tasks import ERROR_CLASS_PATTERN
 from core.security import get_current_tenant
+from storage.advisory_lock import AdvisoryLockTimeout
+from storage.qdrant import VectorStoreError
 from tasks import failures
-from tasks.celery_app import FETCH_DOCUMENT, PURGE_EXPIRED_FAILED_TASKS, app
+from tasks.celery_app import FETCH_DOCUMENT, INDEX_DOCUMENT, PURGE_EXPIRED_FAILED_TASKS, app
 
 SECRET = "secret-message-text"  # noqa: S105  (test text, not a password)
 
@@ -95,6 +99,21 @@ def test_tenant_falls_back_to_headers(store: Store) -> None:
     assert store.tenants == ["t-9"]
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        VectorStoreError("upsert"),
+        EmbeddingError("down", 503),
+        DocumentChangedError("d"),
+        AdvisoryLockTimeout(1, 5.0, None),
+    ],
+)
+def test_failed_index_is_recorded_with_its_document(store: Store, error: Exception) -> None:
+    _fire(Sender(name=INDEX_DOCUMENT), error, args=("doc-1",))
+    _, name, args, _, reason = store.calls[0]
+    assert (name, args, reason) == (INDEX_DOCUMENT, {"document_id": "doc-1"}, "retries_exhausted")
+
+
 def test_other_task_is_skipped(store: Store, caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING):
         _fire(Sender(name="purge_expired_answers"))
@@ -169,9 +188,15 @@ def test_error_class_is_truncated() -> None:
     assert ERROR_CLASS_PATTERN.fullmatch(name)
 
 
-def test_beat_schedule_has_both_entries_and_handler_module_is_included() -> None:
+def test_beat_schedule_has_the_daily_entries_and_handler_module_is_included() -> None:
     tasks = {e["task"]: e["schedule"] for e in app.conf.beat_schedule.values()}
-    assert set(tasks) == {"purge_expired_answers", PURGE_EXPIRED_FAILED_TASKS}
+    assert set(tasks) == {
+        "purge_expired_answers",
+        "purge_expired_progress",
+        PURGE_EXPIRED_FAILED_TASKS,
+        "backfill_document_vectors",
+        "sync_graph",
+    }
     assert (tasks[PURGE_EXPIRED_FAILED_TASKS].hour, tasks[PURGE_EXPIRED_FAILED_TASKS].minute) == (
         {3},
         {10},

@@ -10,7 +10,7 @@ Usage pattern:
     from core.security import set_current_tenant
     set_current_tenant("tenant-7")
 
-    # In a plugin method or agent:
+    # In a store method or agent:
     from core.security import get_current_tenant
     tid = get_current_tenant()  # or use ``contextvars`` directly
     # ... construct query with ``tenant_id=tid``
@@ -28,9 +28,22 @@ Notes:
 import contextlib
 import contextvars
 import re
-import typing
+from typing import Final
 
 TENANT_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+# Tenant value of shared data in the vector and graph stores. ``*`` is outside
+# TENANT_ID_RE, so no real tenant can collide with it.
+SHARED_VALUE: Final = "*shared*"
+
+
+class Shared:
+    """Marker type for writing shared data (final, one instance)."""
+
+    __slots__ = ()
+
+
+SHARED: Final = Shared()
 
 # ---------------------------------------------------------------------------
 # Context variable storing the current ``tenant_id``.
@@ -86,45 +99,6 @@ def tenant_context(tenant_id: str | None):
         yield
     finally:
         set_current_tenant(previous)
-
-
-# ---------------------------------------------------------------------------
-# Bulk-iteration safety: temporarily clear tenant when iterating over
-# cross-tenant data (e.g., admin reports).
-# ---------------------------------------------------------------------------
-
-
-@contextlib.contextmanager
-def without_tenant():
-    """Context manager that temporarily clears ``tenant_id``.
-
-    Useful when iterating over shared-document collections where per-row
-    tenant scoping is not desired (or must be explicitly re-applied per item).
-    """
-    previous = get_current_tenant()
-    set_current_tenant(None)
-    try:
-        yield
-    finally:
-        set_current_tenant(previous)
-
-
-# ---------------------------------------------------------------------------
-# Protocol for external storage of ``tenant_id`` (e.g., Redis, DB).
-# The core module only manages the *context variable*; storage-layer
-# implementations live in the PostgreSQL plugin.  This function is a hook
-# for middleware that wants to persist the current tenant alongside other
-# session data.
-# ---------------------------------------------------------------------------
-
-
-def export_current_tenant() -> dict[str, typing.Any]:
-    """Return a serialisable dict of the current tenant state.
-
-    Intended for: saving to Redis session, embedding in JWT claims,
-    or writing to request logs.
-    """
-    return {"tenant_id": get_current_tenant()}
 
 
 def validate_tenant_id(value: object) -> str:

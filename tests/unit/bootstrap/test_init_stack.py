@@ -94,6 +94,8 @@ def test_valid_config_has_no_problems() -> None:
         ("postgres_password", "change-me-postgres"),
         ("minio_secret_key", "Change-Me-s3-secret"),
         ("redis_password", "change-me-redis"),
+        ("qdrant_api_key", "change-me-qdrant-api-key"),
+        ("memgraph_password", "change-me-memgraph-password"),
         ("minio_access_key", ""),
         ("minio_secret_key", ""),
         ("minio_endpoint", ""),

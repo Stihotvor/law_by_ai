@@ -22,7 +22,7 @@ def test_max_upload_size_is_one_mb() -> None:
 
 def test_runtime_stage_copies_streamlit_config() -> None:
     stage = _runtime_stage()
-    assert re.search(r"^COPY\b.*\s/app/\.streamlit\s+/app/\.streamlit\s*$", stage, re.MULTILINE)
+    assert re.search(r"^COPY\b.*\s\.streamlit\s+/app/\.streamlit\s*$", stage, re.MULTILINE)
 
 
 def test_start_directory_unchanged() -> None:

@@ -36,7 +36,7 @@ does not justify a plugin interface.
 3. **Fixed production stack** (single provider per concern):
    - PostgreSQL — relational store, schema via Alembic migrations
    - Redis — Celery broker / result backend
-   - Neo4j **AuraDB Free** — graph database (ADR-0002, cloud-managed)
+   - Memgraph Community — graph database, self-hosted (ADR-0019, see Amendment)
    - Qdrant — vector store
    - Grafana Cloud (free tier) + **Grafana Alloy** locally — observability
      (ADR-0005)
@@ -60,6 +60,20 @@ and removes one paid external service.
 - If the model is missing or fails to load, search returns an explicit error.
   There is no silent fallback.
 
+## Amendment: remove the scaffolding in one step
+
+The plugin scaffolding (protocols, `PluginManager`, registry and their tests) is
+removed in one step. This replaces the incremental removal in Decision 2 and in
+Consequences. The code no longer stays in the tree, and the rule about
+`config/plugins.yaml` no longer applies. The ban on new plugin types stays. No
+production code used the scaffolding. Git history keeps the protocols.
+
+## Amendment: graph database is Memgraph
+
+Changed on 2026-12-24 (ADR-0019). The fixed stack listed "Neo4j AuraDB Free —
+graph database (ADR-0002, cloud-managed)". ADR-0019 gives the reasons for the
+change. ADR-0002 stays in the index as superseded.
+
 ## Consequences
 
 - Simpler code: no Protocol validation, no YAML routing for the relational
@@ -82,6 +96,6 @@ and removes one paid external service.
 ## Related
 
 - [ADR-0001](0001-plugin-architecture.md) — plugin system (now superseded)
-- [ADR-0002](0002-graph-database.md) — Neo4j AuraDB
+- [ADR-0019](0019-memgraph-graph-database.md) — Memgraph
 - [ADR-0003](0003-multi-tenancy.md) — RLS isolation
 - [Migrations guide](../migrations.md)

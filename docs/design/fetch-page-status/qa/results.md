@@ -27,9 +27,9 @@ Run: `.venv/bin/pytest tests/unit/test_fetch_page.py tests/unit/ui -q` gives 330
 | QA-021 | pass | test_wait_text_boundaries[119.9]; page level: test_pending_wait_texts_and_stop_flag |
 | QA-022 | pass | test_wait_text_boundaries[120]; page level: test_pending_wait_texts_and_stop_flag |
 | QA-023 | pass | test_wait_text_boundaries[500]; page level: test_pending_wait_texts_and_stop_flag |
-| QA-024 | not run | manual case: needs a real worker (final state FAILURE stops the timer); not run here, goes to the follow-up |
-| QA-025 | not run | manual case: needs a real worker (final state FAILURE stops the timer); not run here, goes to the follow-up |
-| QA-026 | not run | manual case: needs a real worker (final state FAILURE stops the timer); not run here, goes to the follow-up |
+| QA-024 | pass | tests/e2e/test_fetch_page.py: test_saved_document_shows_its_title_and_polling_stops, with the worker of the e2e stack (docs/design/fetch-title-e2e-worker/) |
+| QA-025 | pass | tests/e2e/test_fetch_page.py: test_saved_document_shows_its_title_and_polling_stops, with the worker of the e2e stack (docs/design/fetch-title-e2e-worker/) |
+| QA-026 | pass | tests/e2e/test_fetch_page.py: test_failed_fetch_shows_reason_and_retry_and_polling_stops, with the worker of the e2e stack (docs/design/fetch-title-e2e-worker/) |
 | QA-027 | pass | tests/e2e/test_fetch_page.py: PENDING with no worker shows Queued, the waiting text and the expired text with no click, then no websocket frame for 10 s (the timer stopped). 14 of 14 e2e passed. |
 | QA-028 | pass | test_stopped_after_success_and_failure; test_refresh_status_shows_new_state |
 | QA-029 | pass | test_backend_down_on_status_shows_error_and_keeps_refresh; test_refresh_status_shows_new_state |

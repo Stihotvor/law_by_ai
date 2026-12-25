@@ -6,7 +6,9 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
+from factories.vectors import drop_vectors
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import UnexpectedResponse
 
 from config.settings import Settings
 from core.security import PrincipalRequiredError, tenant_context
@@ -48,7 +50,7 @@ def collection(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     cfg = Settings()
     client = QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key or None)
     try:
-        client.delete_collection(name)
+        drop_vectors(client, name)
     finally:
         client.close()
 
@@ -162,3 +164,18 @@ def test_write_with_no_tenant(store: QdrantStore) -> None:
 def test_list_facet(seeded: QdrantStore) -> None:
     hits = seeded.search(_vector(0), limit=20, facets={"area": ["tax", "family"]}, tenant_id="A")
     assert {h.payload["area"] for h in hits} == {"tax", "family"}
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("key", [None, "wrong-key"])
+def test_server_refuses_a_request_without_the_right_key(key: str | None) -> None:
+    cfg = Settings()
+    if not cfg.qdrant_api_key:
+        pytest.skip("the server under test runs without a key")
+    client = QdrantClient(url=cfg.qdrant_url, api_key=key)
+    try:
+        with pytest.raises(UnexpectedResponse) as info:
+            client.get_collections()
+    finally:
+        client.close()
+    assert info.value.status_code == 401

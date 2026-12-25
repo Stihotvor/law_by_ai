@@ -47,10 +47,20 @@ The following are **MUST be in the MVP**:
   and container health checks (ADR-0010).
 - **Human in the loop**: agents produce drafts. A person reviews and approves
   them, and new documents wait for admin approval before users see them.
-- **Annotation**: users can annotate documents.
 - **Information-only answers**: every answer follows ADR-0015.
 
 Document diffs (ADR-0007) are not in the MVP critical path.
+
+Annotation on documents is not in the MVP (see Amendment).
+
+## Amendment: annotation leaves the MVP
+
+Date: 2026-12-24.
+
+The first version of this decision required that users can annotate documents.
+The owner removed that requirement to protect the MVP planning date. Annotation
+is work for a later version. Tenant isolation rules (ADR-0003) still apply to
+annotations when they are built.
 
 ## Consequences
 

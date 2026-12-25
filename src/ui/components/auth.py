@@ -14,7 +14,6 @@ import redis
 import streamlit as st
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
-from streamlit_authenticator.models import CookieModel
 
 from config.settings import get_settings
 from core.security.login_throttle import LoginThrottle, normalise_email
@@ -23,6 +22,9 @@ from core.security.principal import RequestPrincipal, reset_principal, set_princ
 from core.security.rbac import check_privilege_escalation, is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
+from storage.git_versions import GitVersionRepository
+from tasks.celery_app import queue_document_index
+from ui.components.auth_cookie import CookieModel
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -59,7 +61,13 @@ _LOGOUT_WARNING = (
 
 @st.cache_resource
 def _store() -> PostgreSQLStore:
-    return PostgreSQLStore()
+    # Vectors follow the document: a new status after an approval, no vectors after a delete.
+    # Versions are read only here: the fetch worker writes them.
+    return PostgreSQLStore(
+        on_document_deleted=queue_document_index,
+        on_document_approved=queue_document_index,
+        version_repository=GitVersionRepository(get_settings().document_versions_path),
+    )
 
 
 def get_store() -> PostgreSQLStore:
@@ -323,15 +331,22 @@ def remember_target(page: Any) -> None:
 
 
 def follow_target(pages: list[Any], current: Any) -> None:
-    """Pop the stored target and switch to it when it names another page of the list."""
-    target = st.session_state.pop(RETURN_PAGE_KEY, None)
+    """Switch to the stored target when it names another page of the list; forget it on arrival.
+
+    The target stays until its page runs: a rerun from the browser can replace the switch,
+    and the next run then switches again.
+
+    Call it before ``enter_session``: the switch ends the run, and a cookie component
+    of that run would never reach the browser.
+    """
+    target = st.session_state.get(RETURN_PAGE_KEY)
     if target is None:
         return
-    for page in pages:
-        if page.url_path == target:
-            if current.url_path != target:
+    if current.url_path != target:
+        for page in pages:
+            if page.url_path == target:
                 st.switch_page(page)
-            return
+    st.session_state.pop(RETURN_PAGE_KEY, None)
 
 
 def get_current_user() -> dict[str, Any] | None:

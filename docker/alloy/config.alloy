@@ -1,0 +1,26 @@
+// Local telemetry collector (ADR-0005). It receives OTLP from the app and the worker and
+// writes it to its own log. No data leaves this host: there is no remote exporter here.
+
+otelcol.receiver.otlp "local" {
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		metrics = [otelcol.processor.batch.local.input]
+		traces  = [otelcol.processor.batch.local.input]
+	}
+}
+
+otelcol.processor.batch "local" {
+	timeout = "2s"
+
+	output {
+		metrics = [otelcol.exporter.debug.local.input]
+		traces  = [otelcol.exporter.debug.local.input]
+	}
+}
+
+otelcol.exporter.debug "local" {
+	verbosity = "detailed"
+}

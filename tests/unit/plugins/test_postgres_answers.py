@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from core.answers import AnswerStoreError
+from core.answers import AnswerStoreError, ProcedureRef
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.security import PrincipalRequiredError, tenant_context
 from plugins.relational_db import answers
@@ -170,6 +170,34 @@ def test_save_no_answer_stores_closest_sources(monkeypatch: pytest.MonkeyPatch) 
     assert len(FakeSession.instances[0].of("INSERT INTO CITATION")[0][2]) == 1
 
 
+def test_save_with_a_procedure_writes_both_columns(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(monkeypatch)
+    aid = uuid4()
+    FakeSession.script["INSERT"] = FakeResult(SimpleNamespace(id=aid, created_at=NOW))
+    result = Answer(citations=(_citation(),), confidence=0.8, notice="n")
+    procedure = ProcedureRef("pesel", 3)
+    with tenant_context("T"):
+        stored = store.save("u1", "why?", result, procedure=procedure)
+    s = FakeSession.instances[0]
+    values = _params(s.of("INSERT")[0][1])
+    assert values["procedure_slug"] == "pesel"
+    assert values["procedure_revision"] == 3
+    assert stored.procedure == procedure
+
+
+def test_save_without_a_procedure_writes_both_columns_null(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _store(monkeypatch)
+    FakeSession.script["INSERT"] = FakeResult(SimpleNamespace(id=uuid4(), created_at=NOW))
+    with tenant_context("T"):
+        stored = store.save("u1", "q", NoReliableAnswer(closest_sources=(), notice="n"))
+    values = _params(FakeSession.instances[0].of("INSERT")[0][1])
+    assert values["procedure_slug"] is None
+    assert values["procedure_revision"] is None
+    assert stored.procedure is None
+
+
 def test_save_without_tenant_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     store = _store(monkeypatch)
     with pytest.raises(PrincipalRequiredError):
@@ -184,10 +212,17 @@ def test_reads_without_tenant_return_empty(monkeypatch: pytest.MonkeyPatch) -> N
     assert FakeSession.instances == []
 
 
-def _answer_row(aid: UUID, kind: str = "answer", confidence: float | None = 0.7) -> Any:
+def _answer_row(
+    aid: UUID,
+    kind: str = "answer",
+    confidence: float | None = 0.7,
+    procedure_slug: str | None = None,
+    procedure_revision: int | None = None,
+) -> Any:
     return SimpleNamespace(
         id=aid, user_id="u", question="q", kind=kind, confidence=confidence,
         notice="n", created_at=NOW,
+        procedure_slug=procedure_slug, procedure_revision=procedure_revision,
     )  # fmt: skip
 
 
@@ -217,12 +252,26 @@ def test_get_returns_answer_with_citations(monkeypatch: pytest.MonkeyPatch) -> N
     assert got.result.citations[1] == Citation(
         "https://x/1", "q1", 0.5, law="L", article="A", paragraph="P", document_id="D"
     )
+    assert got.procedure is None
     assert s.connection_options == {"execution_options": answers.READ_ISOLATION}
     assert answers.READ_ISOLATION == {"isolation_level": "REPEATABLE READ"}
     assert s.of("SET LOCAL") == []
     assert not s.committed
     params = _params(s.of("SELECT:answer")[0][1])
     assert sorted(params.values(), key=str) == sorted([aid, "u", "T"], key=str)
+
+
+def test_get_returns_the_stored_procedure(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(monkeypatch)
+    aid = uuid4()
+    FakeSession.script["SELECT:answer"] = FakeResult(
+        _answer_row(aid, procedure_slug="pesel", procedure_revision=3)
+    )
+    FakeSession.script["SELECT:citation"] = FakeResult(rows=[_citation_row(aid, 0)])
+    with tenant_context("T"):
+        got = store.get(aid, "u")
+    assert got is not None
+    assert got.procedure == ProcedureRef("pesel", 3)
 
 
 def test_get_missing_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:

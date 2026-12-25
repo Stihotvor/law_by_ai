@@ -1,5 +1,6 @@
 """Port between the user service and the user store."""
 
+from dataclasses import dataclass
 from typing import Protocol, TypedDict
 
 
@@ -14,6 +15,14 @@ class UserRecord(TypedDict):
     is_active: bool
 
 
+@dataclass(frozen=True)
+class UserPage:
+    """One page of users ordered by email, and the number of all matching users."""
+
+    rows: tuple[UserRecord, ...]
+    total: int
+
+
 class UserRepository(Protocol):
     """Tenant-scoped user store. Every method reads the tenant from the context."""
 
@@ -21,6 +30,14 @@ class UserRepository(Protocol):
         """Return the active admin with this exact email, else ``None``.
 
         Returns ``None`` with no tenant set. Raises no domain error.
+        """
+        ...
+
+    def admin_password_hash(self, user_id: str) -> str | None:
+        """Return the password hash of an active admin of the current tenant, else ``None``.
+
+        Only for the step-up check; the hash never leaves the service. Returns ``None``
+        with no tenant set. Raises no domain error.
         """
         ...
 
@@ -40,10 +57,23 @@ class UserRepository(Protocol):
         """
         ...
 
-    def list_users(self) -> list[UserRecord]:
-        """Return the users of the current tenant ordered by email.
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        """Return one page of the users of the current tenant ordered by email.
 
-        Returns ``[]`` with no tenant set. DB errors propagate unmapped.
+        *search* is a literal part of the email, without regard to case; empty text
+        matches every user. Returns an empty page with no tenant set.
+
+        Raises, before any SQL:
+            UserSearchError: *search* is too long or holds a NUL character.
+            ValueError: *offset* or *limit* is out of range (see ``core.users.rules``).
+        DB errors propagate unmapped.
+        """
+        ...
+
+    def find_user(self, user_id: str) -> UserRecord | None:
+        """Return the user with this id, else ``None`` (missing or in another tenant).
+
+        Returns ``None`` with no tenant set. DB errors propagate unmapped.
         """
         ...
 
@@ -97,6 +127,25 @@ class UserRepository(Protocol):
         """
         ...
 
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        """Erase the stored answers, citations and ticks of a user; ``True`` if any existed.
+
+        Raises, in check order:
+            PrincipalRequiredError: no tenant is set (before any SQL).
+            UserNotFoundError: the id is missing or in another tenant.
+            PrincipalRequiredError: the actor is not an active admin of the tenant.
+        The target may be inactive, an admin or the actor. The user row stays.
+        """
+        ...
+
+    def erase_own_data(self, *, email: str) -> bool:
+        """Erase the stored data of the active user with exactly *email*; ``True`` if any existed.
+
+        Raises ``PrincipalRequiredError`` when no tenant is set (before any SQL) or when
+        the tenant has no active user with this email.
+        """
+        ...
+
 
 class CreateRateLimiter(Protocol):
     """Counts user-create attempts per acting admin."""
@@ -117,4 +166,19 @@ class ResetRateLimiter(Protocol):
 
         May raise ``RedisError`` (the limiter store is unreachable).
         """
+        ...
+
+
+class StepUpLimiter(Protocol):
+    """Counts own-password attempts per acting admin; a right password clears the count."""
+
+    def hit(self, actor_id: str) -> bool:
+        """Count one attempt of *actor_id*; return ``False`` when the count is above the limit.
+
+        May raise ``RedisError`` (the limiter store is unreachable).
+        """
+        ...
+
+    def reset(self, actor_id: str) -> None:
+        """Clear the count of *actor_id*. May raise ``RedisError``."""
         ...

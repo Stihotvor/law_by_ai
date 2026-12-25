@@ -78,12 +78,21 @@ class _Engine:
         self.disposed = True
 
 
+def _no_graph(*args: object, **kwargs: object) -> None:
+    raise RuntimeError(SECRET)
+
+
 @pytest.fixture
 def settings(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = SimpleNamespace(
         postgres_url=f"postgresql+psycopg://admin:{SECRET}@db.internal:5432/law",
         redis_url=f"redis://admin:{SECRET}@cache.internal:6379/0",
         qdrant_url="http://vec.internal:6333",
+        memgraph_url="bolt://graph.internal:7687",
+        memgraph_user="admin",
+        memgraph_password=SECRET,
+        memgraph_timeout=2.0,
+        memgraph_allow_plaintext=True,
     )
     monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
 
@@ -155,6 +164,7 @@ def test_engine_is_disposed(settings: None, monkeypatch: pytest.MonkeyPatch, fai
 
     monkeypatch.setattr(health_mod, "create_engine", create_engine)
     monkeypatch.setattr(health_mod.redis.Redis, "from_url", lambda url, **kw: _Redis())
+    monkeypatch.setattr(health_mod, "MemgraphStore", _no_graph)
     result = health()
     assert result["postgres"] == ("down" if fail else "up")
     assert engine.disposed
@@ -176,10 +186,24 @@ def test_no_secret_leaks(
         raise RuntimeError(SECRET)
 
     monkeypatch.setattr(health_mod.httpx, "get", refuse)
+    monkeypatch.setattr(health_mod, "MemgraphStore", _no_graph)
     with caplog.at_level(logging.DEBUG):
         result = health()
-    assert result == {"postgres": "down", "redis": "down", "qdrant": "down", "status": "degraded"}
-    for leaked in (SECRET, "admin", "db.internal", "cache.internal", "vec.internal"):
+    assert result == {
+        "postgres": "down",
+        "redis": "down",
+        "qdrant": "down",
+        "memgraph": "down",
+        "status": "degraded",
+    }
+    for leaked in (
+        SECRET,
+        "admin",
+        "db.internal",
+        "cache.internal",
+        "vec.internal",
+        "graph.internal",
+    ):
         assert leaked not in str(result)
         assert leaked not in repr(result)
         assert leaked not in caplog.text
@@ -189,16 +213,27 @@ def test_no_secret_leaks(
             "health probe failed: postgres RuntimeError",
             "health probe failed: redis RuntimeError",
             "health probe failed: qdrant RuntimeError",
+            "health probe failed: memgraph RuntimeError",
         }
 
 
 def test_malformed_urls_are_down(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = SimpleNamespace(postgres_url="not-a-url", redis_url="", qdrant_url="not-a-url")
+    fake = SimpleNamespace(
+        postgres_url="not-a-url",
+        redis_url="",
+        qdrant_url="not-a-url",
+        memgraph_url="not-a-url",
+        memgraph_user="",
+        memgraph_password="",
+        memgraph_timeout=2.0,
+        memgraph_allow_plaintext=False,
+    )
     monkeypatch.setattr(health_mod, "get_settings", lambda: fake)
     assert health() == {
         "postgres": "down",
         "redis": "down",
         "qdrant": "down",
+        "memgraph": "down",
         "status": "degraded",
     }
 

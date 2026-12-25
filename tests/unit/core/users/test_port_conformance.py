@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fakes.users import FakeRepo
 
-from core.users import UserRecord, UserRepository
+from core.users import UserPage, UserRecord, UserRepository
 from plugins.relational_db.postgres import PostgreSQLStore
 
 
@@ -60,8 +60,12 @@ def conformance_report(impl: type) -> dict[str, list[str]]:
 def test_port_declares_expected_methods() -> None:
     assert port_methods() == [
         "activate_user",
+        "admin_password_hash",
         "deactivate_user",
+        "erase_own_data",
+        "erase_user_data",
         "find_active_admin",
+        "find_user",
         "insert_user",
         "list_users",
         "reset_password",
@@ -78,13 +82,17 @@ def test_signatures_match(impl: type) -> None:
 class _RenamedParamStore:
     def find_active_admin(self, email: str) -> UserRecord | None: ...
 
+    def admin_password_hash(self, user_id: str) -> str | None: ...
+
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str
     ) -> UserRecord:
         raise NotImplementedError
 
-    def list_users(self) -> list[UserRecord]:
-        return []
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        return UserPage((), 0)
+
+    def find_user(self, user_id: str) -> UserRecord | None: ...
 
     def deactivate_user(self, user_id: str, *, actor: str) -> bool:
         return False
@@ -98,6 +106,12 @@ class _RenamedParamStore:
     def reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -> bool:
         return False
 
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        return False
+
+    def erase_own_data(self, *, email: str) -> bool:
+        return False
+
 
 class _DriftedStore:
     def find_active_admin(self, email: str, strict: bool = False) -> UserRecord | None: ...
@@ -105,7 +119,9 @@ class _DriftedStore:
     def insert_user(self, email: str, password_hash: str, role: str, name: str) -> UserRecord:
         raise NotImplementedError
 
-    def list_users(self) -> list[dict[str, Any]]:
+    def list_users(
+        self, *, search: str = "", offset: int = 0, limit: int = 20
+    ) -> list[dict[str, Any]]:
         return []
 
 

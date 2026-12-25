@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ADR-0011: Efficiency budget (4–6 GB + SLM) and basic SLAs
@@ -15,6 +15,9 @@ The original plan had no hardware budget and no measurable service targets.
   using a **small local model (SLM)**. This is a constraint on model choice
   (embeddings, OCR, LLM), vector store mode, Celery concurrency, and service
   footprint. Where options differ, the more RAM-efficient choice wins.
+  The small local model runs on the same host and counts inside the budget, and so does
+  Memgraph (ADR-0019). A measurement uses 6 GB as the limit. The reference CPU is an
+  Intel Core i7-7700HQ.
 - **Basic SLA targets** (MVP, tracked via OTel/Grafana):
   - Hybrid search latency: **< 3 s** p95 on the reference corpus/hardware.
   - Document processing (fetch → OCR → chunk → embed → graph): bounded budget
