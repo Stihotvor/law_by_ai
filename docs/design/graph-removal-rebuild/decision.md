@@ -108,7 +108,12 @@ and are for the job only.
 - A rejected law can be read from the graph until the next run ends.
 - Memgraph Community cannot separate tenants itself. The filter of `MemgraphStore` is the only
   guard of the graph reads. A program with the Memgraph password reads all tenants.
-- A law that very many laws cite writes all these edges again when it changes.
+- A law that very many laws cite writes all these edges again when it changes. In a graph of
+  500,000 nodes and 2,000,000 edges, a law with 108,000 links into it took Memgraph to about
+  1,020 MiB. The server limit is 900 MiB and the planned graph has about this size, so such a
+  law can fail there. It then stays in the queue with its error, and the others go on. Real
+  laws and the limit of 900 MiB were not tested. If it happens, raise the limit or write the
+  links in several transactions.
 
 ## QA
 
