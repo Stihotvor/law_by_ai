@@ -9,6 +9,7 @@ from typing import Literal
 import streamlit as st
 
 from config.settings import get_settings
+from core.observability.logging_setup import bind_request_id, configure_logging
 from core.security.rbac import is_admin, is_user
 from ui.components.auth import (
     CookieModel,
@@ -20,6 +21,9 @@ from ui.components.auth import (
 )
 from ui.components.health_status import render_health_status
 from ui.components.no_access import HOME_PAGE_KEY, render_no_access
+
+configure_logging()
+bind_request_id()
 
 # No layout here: ``_layout`` sets it once per run, when the page is known.
 st.set_page_config(page_title="Law by AI")

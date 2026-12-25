@@ -32,6 +32,7 @@ dependencies = [
     "sqlalchemy==2.1.6",
     "streamlit==1.66.1",
     "streamlit-authenticator==0.4.2",
+    "structlog==26.1.0",
     "tavily-python==0.8.5",
 ]
 

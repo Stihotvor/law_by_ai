@@ -1,7 +1,11 @@
+import logging
+
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import setup_logging, task_postrun, task_prerun
 
 from config.settings import get_settings
+from core.observability.logging_setup import bind_task_id, configure_logging, unbind_task_id
 
 settings = get_settings()
 
@@ -27,3 +31,19 @@ app.conf.beat_schedule = {
         "schedule": crontab(hour=3, minute=10),
     },
 }
+
+
+@setup_logging.connect
+def _setup_logging(loglevel: int = logging.INFO, **_: object) -> None:
+    """Configure the logs of a worker; Celery then installs no handler of its own."""
+    configure_logging(loglevel)
+
+
+@task_prerun.connect
+def _bind_task_id(task_id: str, **_: object) -> None:
+    bind_task_id(task_id)
+
+
+@task_postrun.connect
+def _unbind_task_id(**_: object) -> None:
+    unbind_task_id()
