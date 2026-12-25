@@ -103,7 +103,14 @@ Known limits:
 - Stop words are not removed, so a word such as "na" must be in the document.
 - Ranking is coarse for very long documents.
 - The filter on the Documents page is a substring match.
-- Nothing in `src/` calls `search_documents` yet.
+
+### Hybrid search
+
+`HybridSearch` (`core/search/hybrid.py`) joins the full-text ranking and the vector ranking
+of Qdrant by rank. It returns approved documents only, one hit per document, with a quote and
+a provisional score. PostgreSQL checks each candidate again, so an old vector cannot show a
+document that the user may not read. When one source is down, the other one answers and the
+result names the missing one. There is no rerank step yet.
 
 ## Direct integrations (ADR-0014)
 
@@ -111,8 +118,9 @@ Known limits:
 - **Vector** (built): Qdrant.
 - **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
   and filesystem ETL modules are planned.
-- **Embedding** (planned): a dedicated embedding provider (may differ from the
-  LLM provider).
+- **Embedding** (built): a client for OpenAI-compatible endpoints
+  (`src/core/embeddings.py`). It may differ from the LLM provider. The model waits
+  for an evaluation.
 - **LLM/SLM** (built): a client for OpenAI-compatible endpoints
   (`src/core/llm/`); **each agent may use its own model**.
 - **Reranking** (planned): local model (ADR-0014).

@@ -17,6 +17,7 @@ from qdrant_client.models import (
 )
 
 import storage.qdrant as q
+from core.search.hybrid import VectorMatch
 from core.security.principal import PrincipalRequiredError
 from core.security.tenant import reset_current_tenant, tenant_context
 from storage.qdrant import (
@@ -494,3 +495,10 @@ def test_document_id_pages_wraps_client_errors(store: QdrantStore) -> None:
     fake(store).fail = _resp(500)
     with pytest.raises(VectorStoreError, match="document_id_pages"):
         list(store.document_id_pages(2))
+
+
+def test_nearest_gives_document_and_position(store: QdrantStore) -> None:
+    payload = {"chunk_id": "d:2", "document_id": "d", "position": 2, "tenant": SHARED_VALUE}
+    fake(store).points = [SimpleNamespace(payload=payload, score=0.5)]
+    assert store.nearest(V, limit=7, facets={"status": "approved"}) == [VectorMatch("d", 2, 0.5)]
+    assert fake(store).calls[0][2]["limit"] == 7

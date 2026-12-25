@@ -365,6 +365,12 @@ Revision `b61e0d7f4a25` adds the functions `document_ids_after` and `document_te
 lets the app role update the three facet columns of `chunk`. It needs the role
 `lawbyai_auth`. It changes no rows, and the downgrade has no guard.
 
+## Row level security on chunks
+
+Revision `f2c9a7d41e60` adds row level security to `chunk`, with the rule of the parent
+document. It is forced, so it binds `lawbyai_owner` too: a later migration that must reach the
+chunks of every tenant has to lift it first. Stop `app` and `celery-worker` before the upgrade.
+
 ## Review audit and row level security on documents
 
 Revision `c9d4b72e15a8` adds `document_review_audit`, the functions

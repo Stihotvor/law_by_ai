@@ -27,6 +27,8 @@ from qdrant_client.models import (
 
 from config.settings import Settings, get_settings
 from core.net import require_https_for_key
+from core.search.errors import SearchSourceError
+from core.search.hybrid import VectorMatch
 from core.security.principal import PrincipalRequiredError
 from core.security.tenant import (
     SHARED,
@@ -62,7 +64,7 @@ _ERRORS: Final = (UnexpectedResponse, ResponseHandlingException, httpx.HTTPError
 FacetValue = str | Sequence[str]
 
 
-class VectorStoreError(RuntimeError):
+class VectorStoreError(SearchSourceError):
     """A safe vector store failure (no URL, no key, no payload)."""
 
     def __init__(self, operation: str, message: str | None = None) -> None:
@@ -342,6 +344,18 @@ class QdrantStore:
         except _ERRORS as exc:
             raise _wrap("search", exc) from None
         return [self._hit(p) for p in response.points]
+
+    def nearest(
+        self, vector: Sequence[float], *, limit: int, facets: Mapping[str, str]
+    ) -> list[VectorMatch]:
+        """Return the nearest chunks of documents, best first (port of the hybrid search).
+
+        The rules of :meth:`search` hold; the tenant comes from the tenant context.
+        """
+        return [
+            VectorMatch(str(hit.payload[_DOCUMENT_KEY]), int(hit.payload[_POSITION_KEY]), hit.score)
+            for hit in self.search(vector, limit=limit, facets=facets)
+        ]
 
     @staticmethod
     def _hit(point: Any) -> VectorHit:
