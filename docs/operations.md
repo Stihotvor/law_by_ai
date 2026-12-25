@@ -156,11 +156,15 @@ on your computer, for example LM Studio on port 1234:
 
 A server on another computer that needs a key must use `https`.
 
-### A collection with another vector size
+### A collection of another model
 
-A Qdrant collection keeps its vector size. An older default was 1024. If a collection with
-another size exists, the app reports it and changes nothing. Set `QDRANT_COLLECTION` to a new
-name. The old collection stays until you delete it.
+Vectors of two models, or of two prefixes, cannot be compared, also when they have the same
+size. If you change the model or a prefix, or if your collection comes from an older default
+(size 1024), set `QDRANT_COLLECTION` to a new name. The old collection stays until you delete it.
+
+The app cannot see that a collection comes from another model. It only sees another vector
+size: the first use of the collection for indexing then fails with an error that names
+`QDRANT_VECTOR_SIZE`, and nothing is changed. The start of the stack and the health checks do not test this.
 
 ## Check health and resources
 
