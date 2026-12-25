@@ -64,6 +64,7 @@ classDiagram
         +create_user()
         +get_user_by_email()
         +list_users()
+        +find_user()
         +list_tenants()
     }
 ```

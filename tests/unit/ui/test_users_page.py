@@ -38,6 +38,7 @@ from core.users import (
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
+    UserPage,
     UserRecord,
 )
 
@@ -83,6 +84,8 @@ class FakeService:
 
     users: list[Any] = field(default_factory=list)
     list_error: Exception | None = None
+    list_calls: list[tuple[str, int, int]] = field(default_factory=list)
+    find_calls: list[str] = field(default_factory=list)
     create_error: Exception | None = None
     refuse_create: bool = False
     deactivate_error: Exception | None = None
@@ -111,10 +114,16 @@ class FakeService:
         self.step_up_limiters.append(step_up_limiter)
         return self
 
-    def list_users(self) -> list[Any]:
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        self.list_calls.append((search, offset, limit))
         if self.list_error is not None:
             raise self.list_error
-        return self.users
+        found = [u for u in self.users if search in u["email"]]
+        return UserPage(tuple(found[offset : offset + limit]), len(found))
+
+    def find_user(self, user_id: str) -> UserRecord | None:
+        self.find_calls.append(user_id)
+        return next((u for u in self.users if u["id"] == user_id), None)
 
     def create_user(
         self, email: str, password: str, role: str, name: str, *, admin_password: str

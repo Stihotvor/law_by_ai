@@ -15,6 +15,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from core.security import PrincipalRequiredError, tenant_context
+from core.users import UserPage, UserSearchError
 from core.users.errors import UserCreateRefusedError
 from plugins.relational_db import user_store
 from plugins.relational_db.mappers import user_to_record
@@ -48,7 +49,7 @@ def _integrity(sqlstate: str, constraint: str | None) -> IntegrityError:
 class FakeSession:
     """Records statements, added rows and rollbacks; raises *error* on execute or flush."""
 
-    def __init__(self, rows: list[User], error: Exception | None, at: str = "execute") -> None:
+    def __init__(self, rows: list[Any], error: Exception | None, at: str = "execute") -> None:
         self.rows, self.error, self.at = rows, error, at
         self.statements: list[Any] = []
         self.added: list[User] = []
@@ -80,11 +81,14 @@ class FakeSession:
     def scalars(self) -> FakeSession:
         return self
 
-    def all(self) -> list[User]:
+    def all(self) -> list[Any]:
         return self.rows
 
     def scalar_one_or_none(self) -> User | None:
         return self.rows[0] if self.rows else None
+
+    def scalar_one(self) -> int:
+        return 45  # the count query
 
 
 class _Tx:
@@ -109,7 +113,7 @@ MakeStore = Callable[..., tuple[PostgreSQLStore, list[FakeSession]]]
 @pytest.fixture
 def store_with(monkeypatch: pytest.MonkeyPatch) -> MakeStore:
     def make(
-        rows: list[User] | None = None, error: Exception | None = None, at: str = "execute"
+        rows: list[Any] | None = None, error: Exception | None = None, at: str = "execute"
     ) -> tuple[PostgreSQLStore, list[FakeSession]]:
         sessions: list[FakeSession] = []
 
@@ -302,16 +306,20 @@ def test_list_users_filters_tenant_orders_by_email_and_hides_hash(
     store_with: MakeStore,
 ) -> None:
     """Scenario: List shows no foreign rows (query shape)."""
-    store, sessions = store_with(rows=[_user(id="u-1"), _user(id="u-2", email="b@x.pl")])
+    users = [_user(id="u-1"), _user(id="u-2", email="b@x.pl")]
+    store, sessions = store_with(rows=[SimpleNamespace(User=u, total=7) for u in users])
 
     with tenant_context(TENANT):
-        records = store.list_users()
+        page = store.list_users(offset=5, limit=2)
+    records = page.rows
+    assert page.total == 7
 
     (stmt,) = sessions[0].statements
     sql = _sql(stmt)
     assert "users.tenant_id = %(tenant_id_1)s" in sql
     assert "ORDER BY users.email" in sql
-    assert _params(stmt)["tenant_id_1"] == TENANT
+    assert "ILIKE" not in sql
+    assert _params(stmt) == {"tenant_id_1": TENANT, "param_1": 2, "param_2": 5}
     assert [r["email"] for r in records] == ["a@x.pl", "b@x.pl"]
     assert all(set(r) == RECORD_KEYS for r in records)
 
@@ -319,10 +327,76 @@ def test_list_users_filters_tenant_orders_by_email_and_hides_hash(
 @pytest.mark.parametrize("tenant", [None, ""])
 def test_list_users_without_tenant_returns_empty(store_with: MakeStore, tenant: str | None) -> None:
     """Scenario: No tenant set (list)."""
-    store, _ = store_with(rows=[_user()])
+    store, sessions = store_with(rows=[_user()])
 
     with tenant_context(tenant):
-        assert store.list_users() == []
+        assert store.list_users() == UserPage((), 0)
+        assert store.find_user("u-1") is None
+    assert sessions == []
+
+
+def test_list_users_search_escapes_the_wildcards(store_with: MakeStore) -> None:
+    store, sessions = store_with()
+
+    with tenant_context(TENANT):
+        store.list_users(search=" 5%_/a ")
+
+    (stmt,) = sessions[0].statements
+    sql = _sql(stmt)
+    assert "users.tenant_id = %(tenant_id_1)s" in sql
+    assert "users.email ILIKE" in sql
+    assert "ESCAPE '/'" in sql
+    assert _params(stmt)["email_1"] == "5/%/_//a"
+
+
+@pytest.mark.parametrize(("offset", "total"), [(0, 0), (60, 45)])
+def test_list_users_counts_again_only_past_the_end(
+    store_with: MakeStore, offset: int, total: int
+) -> None:
+    store, sessions = store_with()
+
+    with tenant_context(TENANT):
+        assert store.list_users(search="x", offset=offset) == UserPage((), total)
+
+    statements = sessions[0].statements
+    assert len(statements) == (2 if offset else 1)
+    if offset:
+        sql = _sql(statements[1])
+        assert "users.tenant_id = %(tenant_id_1)s" in sql
+        assert "users.email ILIKE" in sql
+
+
+@pytest.mark.parametrize("tenant", [None, TENANT])
+def test_list_users_checks_the_arguments_before_sql(
+    store_with: MakeStore, tenant: str | None
+) -> None:
+    store, sessions = store_with()
+
+    with tenant_context(tenant):
+        with pytest.raises(UserSearchError):
+            store.list_users(search="\x00")
+        with pytest.raises(ValueError, match="limit"):
+            store.list_users(limit=51)
+    assert sessions == []
+
+
+def test_find_user_filters_tenant_and_id(store_with: MakeStore) -> None:
+    store, sessions = store_with(rows=[_user()])
+
+    with tenant_context(TENANT):
+        record = store.find_user("u-1")
+
+    (stmt,) = sessions[0].statements
+    assert _params(stmt) == {"id_1": "u-1", "tenant_id_1": TENANT}
+    assert record is not None
+    assert set(record) == RECORD_KEYS
+
+
+def test_find_user_missing_or_foreign_is_none(store_with: MakeStore) -> None:
+    store, _ = store_with()
+
+    with tenant_context(TENANT):
+        assert store.find_user("u-x") is None
 
 
 def test_list_users_db_error_propagates(store_with: MakeStore) -> None:

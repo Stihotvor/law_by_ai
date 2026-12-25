@@ -22,6 +22,7 @@ from users_helpers import (
 )
 
 from core.security import PrincipalRequiredError, tenant_context
+from core.users import UserPage
 from core.users.errors import UserCreateRefusedError
 from plugins.relational_db.postgres import PostgreSQLStore
 
@@ -98,14 +99,86 @@ def test_list_shows_no_foreign_rows(store: PostgreSQLStore) -> None:
     foreign = insert_record(store, TENANT_B, unique_email("bb"))["email"]
 
     with tenant_context(TENANT_A):
-        records = store.list_users()
+        page = store.list_users()
+        foreign_page = store.list_users(search=foreign)
 
+    records = page.rows
+    assert page.total == len(records)
+    assert foreign_page == UserPage((), 0)
     emails = [r["email"] for r in records]
     assert all(r["tenant_id"] == TENANT_A for r in records)
     assert emails == sorted(emails)
     assert set(own) <= set(emails)
     assert foreign not in emails
     assert all(set(r) == RECORD_KEYS for r in records)
+
+
+MANY = 300
+
+
+def _add_many(owner_sql: OwnerSql, tenant: str, prefix: str) -> list[str]:
+    """Insert ``MANY`` users as the owner in one statement; return their emails in order."""
+    owner_sql(
+        tenant,
+        "INSERT INTO users (id, tenant_id, email, password_hash, role, name, is_active)"
+        " SELECT gen_random_uuid()::text, :t, :p || lpad(n::text, 3, '0') || '@x.pl', :h,"
+        " 'user', 'N', true FROM generate_series(0, :last) AS n",
+        t=tenant,
+        p=prefix,
+        h=HASH,
+        last=MANY - 1,
+    )
+    return [f"{prefix}{n:03d}@x.pl" for n in range(MANY)]
+
+
+def test_many_users_come_in_pages(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
+    """Scenario: Many users. Every user is on one page only, in the order of the email."""
+    prefix = f"many-{uuid.uuid4().hex[:8]}-"
+    emails = _add_many(owner_sql, TENANT_A, prefix)
+    _add_many(owner_sql, TENANT_B, f"b{prefix}")
+
+    with tenant_context(TENANT_A):
+        pages = [store.list_users(offset=o, limit=50) for o in range(0, MANY + 1, 50)]
+        default = store.list_users()
+
+    assert [r["email"] for p in pages for r in p.rows] == emails
+    assert [len(p.rows) for p in pages] == [50] * 6 + [0]
+    assert {p.total for p in pages} == {MANY}  # also for the offset past the end
+    assert len(default.rows) == 20
+
+
+def test_search_is_a_literal_part_of_the_email(store: PostgreSQLStore) -> None:
+    """Scenario: Find a user. ``%``, ``_`` and the escape character match only themselves."""
+    tag = uuid.uuid4().hex[:8]
+    names = ("50%off", "50xoff", "a_b", "axb", "c/d", "c%d")
+    for name in names:
+        insert_record(store, TENANT_A, f"{name}-{tag}@x.pl")
+
+    def found(search: str) -> list[str]:
+        with tenant_context(TENANT_A):
+            page = store.list_users(search=search)
+        assert page.total == len(page.rows)
+        return [r["email"].removesuffix(f"-{tag}@x.pl") for r in page.rows]
+
+    assert found(f"50%off-{tag}") == ["50%off"]
+    assert found(f"a_b-{tag}") == ["a_b"]
+    assert found(f"c/d-{tag}") == ["c/d"]
+    assert found(f"  XB-{tag.upper()} ") == ["axb"]
+    assert sorted(found(tag)) == sorted(names)
+    assert found("no-such-user") == []
+
+
+def test_search_and_lookup_never_reach_another_tenant(store: PostgreSQLStore) -> None:
+    """Scenario: Other tenant."""
+    own = insert_record(store, TENANT_A, unique_email("own"))
+    foreign = insert_record(store, TENANT_B, unique_email("foreign"))
+
+    with tenant_context(TENANT_A):
+        assert store.list_users(search=foreign["email"]) == UserPage((), 0)
+        assert store.list_users(search="foreign-", offset=20) == UserPage((), 0)
+        assert store.find_user(foreign["id"]) is None
+        assert store.find_user("missing") is None
+        assert store.find_user(own["id"]) == own
 
 
 # --- find_active_admin ----------------------------------------------------------
@@ -140,7 +213,8 @@ def test_no_tenant_list_is_empty(store: PostgreSQLStore, tenant: str | None) -> 
     insert_record(store, TENANT_A, unique_email("admin"), role="admin")
 
     with tenant_context(tenant):
-        assert store.list_users() == []
+        assert store.list_users() == UserPage((), 0)
+        assert store.find_user("any") is None
 
 
 @pytest.mark.parametrize("tenant", [None, ""])
