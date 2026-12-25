@@ -62,6 +62,9 @@ class _FakeSession:
     def add(self, obj: Any) -> None:
         self.added.append(obj)
 
+    def commit(self) -> None:
+        return None
+
 
 def _store(
     monkeypatch: pytest.MonkeyPatch,
@@ -216,21 +219,26 @@ def test_is_rejected(monkeypatch: pytest.MonkeyPatch, value: Any, expected: bool
 
 
 @pytest.mark.usefixtures("admin_principal")
-def test_every_listener_runs_when_one_fails(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+@pytest.mark.parametrize("call", ["reject", "delete_document"])
+def test_every_hook_runs_also_after_one_fails(monkeypatch: pytest.MonkeyPatch, call: str) -> None:
     calls: list[str] = []
 
-    def broken(document_id: str) -> None:
-        raise RuntimeError("down")
+    def boom(document_id: str) -> None:
+        calls.append(f"boom {document_id}")
+        raise RuntimeError("vector store down")
 
-    store, _ = _store(monkeypatch, URL)
-    store._on_document_deleted = postgres._listeners([broken, calls.append])
+    store = PostgreSQLStore(on_document_deleted=[boom, calls.append])
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    monkeypatch.setattr(postgres, "Session", lambda engine: _FakeSession(URL))
+    getattr(store, call)("doc-1")
+    assert calls == ["boom doc-1", "doc-1"]
 
-    store.reject("doc-1")
 
-    assert calls == ["doc-1"]
-    assert "on_document_deleted hook failed for document doc-1" in caplog.text
+def test_delete_of_a_missing_row_calls_no_hook(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    store, _ = _store(monkeypatch, None, hook=calls.append)
+    store.delete_document("doc-1")
+    assert calls == []
 
 
 def test_listeners_accept_none_one_or_many() -> None:
