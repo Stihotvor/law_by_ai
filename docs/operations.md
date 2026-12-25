@@ -239,12 +239,22 @@ Measured limits:
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
 | `celery-worker` | 487 MiB | 640m | 1.0 | 200 | Two saves of a 5,000,000-character document at the same time. |
-| `app` | 54 MiB | 256m | 1.0 | 200 | Provisional. One browser session only. |
+| `app` | 476 MiB | 512m | 1.0 | 200 | 8 users at once: each opened a 5,000,000-character document about 19 times on the Documents page. |
 | `postgres` | 58 MiB | 128m | 1.0 | 200 | Provisional. Light load only. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
 | `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-The `celery-worker` and `init` rows were measured on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1552 MiB, and with `qdrant` (384m) to 1936 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `app`, `celery-worker` and `init` rows were measured in December 2026, the other rows on
+2026-11-05. Re-measure the provisional rows with several sessions and a large database before
+you rely on them.
+
+The `app` needs 50 MiB at the start, about 180 MiB after the first login and about 240 MiB after
+the first search, because the pages load their libraries on first use. More users add little.
+
+The limits of `s3` (496m), `celery-worker` (640m), `app` (512m), `postgres` (128m), `redis` (32m),
+`qdrant` (384m) and `memgraph` (1g) add up to 3216 MiB. On a computer with 6 GiB, 2928 MiB are
+left for the models and the operating system. With 4 GiB only 880 MiB are left, which is not
+enough for a local model on the same computer.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 
