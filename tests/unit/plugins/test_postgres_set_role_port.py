@@ -12,7 +12,14 @@ from sqlalchemy.exc import OperationalError
 from core.security import PrincipalRequiredError, tenant_context
 from core.users.errors import SelfRoleChangeError, UserNotFoundError
 from plugins.relational_db.postgres import PostgreSQLStore
-from unit.plugins.test_postgres_deactivate_port import ACTOR, TENANT, MakeStore, _params, _sql
+from unit.plugins.test_postgres_deactivate_port import (
+    ACTOR,
+    LOCKED,
+    TENANT,
+    MakeStore,
+    _params,
+    _sql,
+)
 from unit.plugins.test_postgres_deactivate_port import store_with as _store_with
 
 store_with = _store_with
@@ -80,15 +87,15 @@ def test_inactive_actor_is_refused_on_the_admin_path(store_with: MakeStore) -> N
     assert sessions[0].rolled_back
 
 
-def test_user_target_locks_actor_then_target_then_updates(store_with: MakeStore) -> None:
-    store, sessions = store_with(results=[["user"], [ACTOR], ["u-3"], ["u-3"]])
+def test_user_target_locks_both_rows_in_id_order_then_updates(store_with: MakeStore) -> None:
+    store, sessions = store_with(results=[["user"], LOCKED, ["u-3"]])
 
     assert _set_role(store, "u-3", "admin") is True
 
-    _read, actor_lock, lock, upd, audit = sessions[0].statements
-    assert _sql(actor_lock).rstrip().endswith("FOR SHARE")
-    assert _params(actor_lock) == {"id_1": ACTOR, "tenant_id_1": TENANT, "role_1": "admin"}
-    assert _params(lock) == {"id_1": "u-3", "tenant_id_1": TENANT}
+    _read, lock, upd, audit = sessions[0].statements
+    assert "ORDER BY users.id" in _sql(lock)
+    assert _sql(lock).rstrip().endswith("FOR UPDATE")
+    assert sorted(_params(lock)["id_1"]) == sorted([ACTOR, "u-3"])
     assert "users.is_active" in _sql(upd)
     assert "users.role !=" in _sql(upd)
     assert _params(audit) == {
@@ -99,7 +106,7 @@ def test_user_target_locks_actor_then_target_then_updates(store_with: MakeStore)
     }
 
 
-def test_inactive_actor_is_refused_before_the_target_lock(store_with: MakeStore) -> None:
+def test_inactive_actor_is_refused_before_the_update(store_with: MakeStore) -> None:
     store, sessions = store_with(results=[["user"], []])
 
     with pytest.raises(PrincipalRequiredError):
@@ -110,11 +117,11 @@ def test_inactive_actor_is_refused_before_the_target_lock(store_with: MakeStore)
 
 
 def test_no_row_changed_is_a_noop_without_audit(store_with: MakeStore) -> None:
-    store, sessions = store_with(results=[["user"], [ACTOR], ["u-3"], []])
+    store, sessions = store_with(results=[["user"], LOCKED, []])
 
     assert _set_role(store, "u-3", "user") is False
 
-    assert len(sessions[0].statements) == 4
+    assert len(sessions[0].statements) == 3
     assert sessions[0].committed
 
 

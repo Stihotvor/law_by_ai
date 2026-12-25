@@ -1,7 +1,7 @@
 """Shared ORM models (issue #16).
 
 Holds the SQLAlchemy declarative ``Base``, the ``LegalDocument`` model, the
-``RejectedDocument`` audit model (issue #92) and the procedure knowledge base
+``RejectedDocument`` audit model (issue #92), the ``Chunk`` table and the procedure knowledge base
 tables ``Procedure``, ``ProcedureStep`` and ``ProcedureRevision``.
 ``Base`` is shared with the user/tenant models in
 ``plugins.relational_db.postgres``, so all tables live on one
@@ -45,7 +45,17 @@ class DocumentStatus(StrEnum):
     APPROVED = "approved"
 
 
+class LegalArea(StrEnum):
+    """Area of law of a document (charter areas). An admin sets it at approve."""
+
+    FAMILY = "family"
+    CHILD_CARE = "child_care"
+    TAXES = "taxes"
+    ANTI_DISCRIMINATION = "anti_discrimination"
+
+
 _STATUS_SQL_VALUES = ", ".join(f"'{s.value}'" for s in DocumentStatus)
+_AREA_SQL_VALUES = ", ".join(f"'{a.value}'" for a in LegalArea)
 
 
 class Base(DeclarativeBase):
@@ -61,7 +71,16 @@ class LegalDocument(Base):
             f"status IN ({_STATUS_SQL_VALUES})",
             name=conv("ck_legal_document_status"),
         ),
+        CheckConstraint(f"area IN ({_AREA_SQL_VALUES})", name=conv("ck_legal_document_area")),
         Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
+        Index(
+            "ix_legal_document_tenant_status_updated",
+            "tenant_id",
+            "status",
+            text("last_updated DESC"),
+            text("id DESC"),
+        ),
+        Index("ix_legal_document_tenant_source", "tenant_id", "source"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -78,8 +97,48 @@ class LegalDocument(Base):
         default=DocumentStatus.NEEDS_REVIEW.value,
         server_default=DocumentStatus.NEEDS_REVIEW.value,
     )
+    # Facets. All are optional; the source gives doc_type in its own words ("Ustawa").
+    doc_type: Mapped[str | None] = mapped_column(String(128))
+    jurisdiction: Mapped[str | None] = mapped_column(String(16))
+    area: Mapped[str | None] = mapped_column(String(32))
     # Base forms of title and content, written by the store; reads do not load it.
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
+
+
+class Chunk(Base):
+    """One slice of a document text, made by the document processor.
+
+    A chunk belongs to its document: the foreign key removes the chunks when the
+    document row is deleted. There is no ``tenant_id``, so a reader must join
+    ``legal_document`` and apply its tenant rule. ``search_vector`` holds the base
+    forms of ``text``; search uses it to pick the best quote of a document.
+    """
+
+    __tablename__ = "chunk"
+    __table_args__ = (
+        PrimaryKeyConstraint("document_id", "position", name=conv("pk_chunk")),
+        CheckConstraint("position >= 0", name=conv("ck_chunk_position")),
+        CheckConstraint(
+            "start_offset >= 0 AND end_offset - start_offset = char_length(text) "
+            "AND end_offset > start_offset",
+            name=conv("ck_chunk_offsets"),
+        ),
+    )
+
+    document_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("legal_document.id", name=conv("fk_chunk_document_id"), ondelete="CASCADE"),
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    start_offset: Mapped[int] = mapped_column(Integer)
+    end_offset: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str] = mapped_column(String(1024))
+    area: Mapped[str | None] = mapped_column(Text)
+    jurisdiction: Mapped[str | None] = mapped_column(Text)
+    doc_type: Mapped[str | None] = mapped_column(Text)
+    doc_date: Mapped[date | None] = mapped_column(Date)
+    search_vector: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
 
 
 class RejectedDocument(Base):
@@ -99,6 +158,31 @@ class RejectedDocument(Base):
     source_url_norm: Mapped[str] = mapped_column(String(1024), index=True)
     admin: Mapped[str] = mapped_column(String(256))
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+
+
+class DocumentReviewAudit(Base):
+    """Append-only row for each approve and reject (who, what, when).
+
+    No foreign key: a rejected document is deleted. ``tenant_id`` is the tenant of the
+    document (NULL for a shared one) and drives row level security. The database
+    functions ``approve_document`` and ``reject_document`` write the rows;
+    ``lawbyai_app`` has SELECT only.
+    """
+
+    __tablename__ = "document_review_audit"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('approve', 'reject')", name=conv("ck_document_review_audit_action")
+        ),
+        CheckConstraint("btrim(actor) <> ''", name=conv("ck_document_review_audit_actor")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str | None] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(16))
+    actor: Mapped[str] = mapped_column(String(256))
+    at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
 
 
 _KEBAB = "'^[a-z0-9]+(-[a-z0-9]+)*$'"

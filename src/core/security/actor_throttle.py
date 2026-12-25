@@ -30,3 +30,7 @@ class ActorThrottle:
         pipe.expire(key, self._window, nx=True)
         count = int(pipe.execute()[0])
         return count <= self._max
+
+    def reset(self, actor_id: str) -> None:
+        """Clear the attempt count of *actor_id*."""
+        self._client.delete(f"{self._prefix}{actor_id}")

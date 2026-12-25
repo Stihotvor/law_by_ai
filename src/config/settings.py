@@ -45,6 +45,9 @@ Variable                          Purpose                             Default
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
 ``EMBEDDING_MODEL``               embedding model name                ``nomic-embed-text``
+``EMBEDDING_BATCH_SIZE``          texts per embedding request         ``32``
+                                  (1 to 512)
+``EMBEDDING_TIMEOUT``             seconds per embedding request       ``60``
 ``RERANK_MODEL_NAME``             local rerank model name             *(empty)*
 ``RERANK_MODEL_PATH``             local rerank model path             *(empty)*
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
@@ -104,6 +107,10 @@ Variable                          Purpose                             Default
                                   the window
 ``USER_CREATE_WINDOW_SECONDS``    seconds in which user-create        ``3600``
                                   attempts are counted
+``ASK_QUESTIONS_MAX``             questions per user on the Ask page  ``20``
+                                  in the window
+``ASK_QUESTIONS_WINDOW_SECONDS``  seconds in which the questions of   ``3600``
+                                  a user are counted
 ``POSTGRES_POOL_SIZE``            app DB pool size (min 1)            ``3``
 ``POSTGRES_MAX_OVERFLOW``         app DB pool overflow (min 0)        ``2``
 ``WORKER_POSTGRES_POOL_SIZE``     worker DB pool size (min 1)         ``1``
@@ -501,6 +508,19 @@ class Settings:
         """Embedding model name (eval-selected, ADR-0009)."""
         return os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 
+    @property
+    def embedding_batch_size(self) -> int:
+        """Texts in one embedding request (``EMBEDDING_BATCH_SIZE``, 1 to 512)."""
+        value = _int_at_least("EMBEDDING_BATCH_SIZE", 32, 1)
+        if value > 512:
+            raise ValueError(f"EMBEDDING_BATCH_SIZE must be at most 512, got {value}")
+        return value
+
+    @property
+    def embedding_timeout(self) -> float:
+        """Total seconds for one embedding request (``EMBEDDING_TIMEOUT``, above 0)."""
+        return positive_float("EMBEDDING_TIMEOUT", os.getenv("EMBEDDING_TIMEOUT", ""), 60.0)
+
     # --- Local rerank model ----------------------------------------------------
     @property
     def rerank_model_name(self) -> str:
@@ -590,8 +610,16 @@ class Settings:
     # --- OCR ---------------------------------------------------------------
     @property
     def ocr_enabled(self) -> bool:
-        """Whether document content may be sent to the OCR provider."""
+        """Whether scans are read with OCR (``OCR_PROVIDER`` picks the engine)."""
         return os.getenv("OCR_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+    @property
+    def ocr_provider(self) -> str:
+        """OCR engine: ``tesseract`` (local, default) or ``mistral`` (cloud API)."""
+        value = (os.getenv("OCR_PROVIDER") or "tesseract").strip().lower()
+        if value not in {"tesseract", "mistral"}:
+            raise ValueError("OCR_PROVIDER must be 'tesseract' or 'mistral'")
+        return value
 
     @property
     def mistral_api_key(self) -> str:
@@ -610,12 +638,12 @@ class Settings:
 
     @property
     def ocr_timeout(self) -> float:
-        """Total timeout in seconds for one OCR request."""
+        """Total timeout in seconds for the OCR of one document."""
         return _positive("OCR_TIMEOUT", "120.0", float)
 
     @property
     def ocr_max_bytes(self) -> int:
-        """Maximum size in bytes of one OCR input before base64."""
+        """Maximum size in bytes of one OCR input (before base64)."""
         return _positive("OCR_MAX_BYTES", "20971520", int)
 
     # --- Document fetch ------------------------------------------------------
@@ -734,7 +762,7 @@ class Settings:
     # --- Answer retention --------------------------------------------------------
     @property
     def answer_retention_days(self) -> int:
-        """Days a stored answer is kept (30 to 3650); the purge deletes older ones."""
+        """Days an answer or an idle checklist is kept (30 to 3650); then the purge deletes it."""
         raw = os.getenv("ANSWER_RETENTION_DAYS", "")
         if raw == "":
             return 90
@@ -766,12 +794,13 @@ class Settings:
     # --- Login throttle ----------------------------------------------------------
     @property
     def login_max_failures(self) -> int:
-        """Failed logins (per email and per session) that lock further attempts."""
+        """Failed logins (per email and per session), or own-password attempts of an admin,
+        that lock further attempts."""
         return _positive("LOGIN_MAX_FAILURES", "5", int)
 
     @property
     def login_window_seconds(self) -> int:
-        """Seconds in which failed logins are counted."""
+        """Seconds in which failed logins and own-password attempts are counted."""
         return _positive("LOGIN_WINDOW_SECONDS", "900", int)
 
     @property
@@ -789,6 +818,17 @@ class Settings:
     def user_create_window_seconds(self) -> int:
         """Seconds in which the user-create attempts of an admin are counted."""
         return _positive("USER_CREATE_WINDOW_SECONDS", "3600", int)
+
+    # --- Ask page question limit --------------------------------------------------
+    @property
+    def ask_questions_max(self) -> int:
+        """Questions per user allowed on the Ask page in the window."""
+        return _positive("ASK_QUESTIONS_MAX", "20", int)
+
+    @property
+    def ask_questions_window_seconds(self) -> int:
+        """Seconds in which the questions of a user are counted."""
+        return _positive("ASK_QUESTIONS_WINDOW_SECONDS", "3600", int)
 
     # --- Documents search throttle and statement timeout (issue #333) -----------
     @property

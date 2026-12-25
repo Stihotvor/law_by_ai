@@ -143,5 +143,6 @@ it. `init` refuses a `change-me` password.
 ## Open items
 
 - Delete by `document_id` and rebuild from PostgreSQL, with the graph agent.
-- The final memory limit needs a load test.
+- The final memory limit needs a load test. Done later: see
+  `docs/design/memgraph-limit/report.md`.
 - License: BSL 1.1 (see ADR-0019).
