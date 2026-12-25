@@ -15,6 +15,7 @@ from factories.auth import LoginEnv
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
+from core.users import UserPage
 from ui.components import auth
 
 APP = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "app.py")
@@ -61,7 +62,7 @@ def spy(login_env: LoginEnv) -> Iterator[Spy]:
         real_admin()
 
     users_stub = MagicMock()
-    users_stub.return_value.list_users.return_value = []
+    users_stub.return_value.list_users.return_value = UserPage((), 0)
     with (
         patch("streamlit.navigation", navigation),
         patch("streamlit.set_page_config", set_page_config),

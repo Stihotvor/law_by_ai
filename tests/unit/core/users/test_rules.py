@@ -1,4 +1,4 @@
-"""Pure input rules for creating a user."""
+"""Pure input rules for creating and listing users."""
 
 from __future__ import annotations
 
@@ -8,10 +8,20 @@ from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
     MAX_EMAIL_CHARS,
     MAX_NAME_CHARS,
+    MAX_USER_OFFSET,
+    MAX_USER_PAGE_SIZE,
+    MAX_USER_SEARCH_CHARS,
     PASSWORD_RULE,
+    UserSearchError,
     create_input_problems,
 )
-from core.users.rules import EMAIL_RULE, NAME_RULE, ROLE_RULE, password_problems
+from core.users.rules import (
+    EMAIL_RULE,
+    NAME_RULE,
+    ROLE_RULE,
+    check_user_list_args,
+    password_problems,
+)
 
 GOOD_PW = "correct-horse-1"
 GOOD_EMAIL = "new@x.pl"
@@ -117,3 +127,33 @@ def test_create_input_problems_unchanged() -> None:
         ROLE_RULE,
         PASSWORD_RULE,
     ]
+
+
+def test_list_args_strip_the_search_text() -> None:
+    assert check_user_list_args("  50%_a ", 0, 1) == "50%_a"
+
+
+def test_list_args_accept_the_limits() -> None:
+    longest = "a" * MAX_USER_SEARCH_CHARS
+    assert check_user_list_args(f" {longest} ", MAX_USER_OFFSET, MAX_USER_PAGE_SIZE) == longest
+
+
+@pytest.mark.parametrize("search", ["b" * (MAX_USER_SEARCH_CHARS + 1), "bad\x00text"])
+def test_list_args_refuse_a_bad_search_without_the_text(search: str) -> None:
+    with pytest.raises(UserSearchError) as caught:
+        check_user_list_args(search, 0, 20)
+    assert str(caught.value) == "search is not valid"
+
+
+@pytest.mark.parametrize(
+    ("offset", "limit", "name"),
+    [
+        (-1, 20, "offset"),
+        (MAX_USER_OFFSET + 1, 20, "offset"),
+        (0, 0, "limit"),
+        (0, MAX_USER_PAGE_SIZE + 1, "limit"),
+    ],
+)
+def test_list_args_refuse_a_page_out_of_range(offset: int, limit: int, name: str) -> None:
+    with pytest.raises(ValueError, match=f"{name} out of range"):
+        check_user_list_args("", offset, limit)
