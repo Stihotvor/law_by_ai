@@ -28,6 +28,8 @@ Fixed before this change: the narrow layout of the Users page, the "Search" labe
 
 The report behind this issue was an admin who ended on the login form after that last flow. The flow alone never repeated it. The lost cookie gives the same picture when the admin had logged out and in again in the same tab before. This is the likely cause, not a proven one. A logout of the same user in any other browser also ends the session, by design.
 
+**Ten runs in a row (2026-12-25):** all 35 tests passed in each run, with no retry. Each run started with an empty database, as `scripts/e2e.sh` does. The test files ran next to each other in seven containers, which is a heavier load than the script makes. Ten runs on one database are no valid check: the test users stay, and with some 300 rows the Users page becomes too slow for the 15 s wait.
+
 ## Contract (checked against the code)
 
 | Call | Change |
