@@ -8,7 +8,7 @@ The services of `docker/docker-compose.yml` peaked at **1.22 GB**. That is 4.78 
 
 | Service | Idle, MiB | Peak, MiB | Peak without telemetry, MiB | Limit, MiB |
 |---|---|---|---|---|
-| celery-worker | 432 | 552 | 477 | 640 |
+| celery-worker | 432 | 552 | 477 | 896 |
 | app | 56 | 326 | 291 | 512 |
 | postgres | 46 | 70 | 59 | 256 |
 | memgraph | 62 | 62 | 54 | 1024 |
@@ -16,16 +16,17 @@ The services of `docker/docker-compose.yml` peaked at **1.22 GB**. That is 4.78 
 | s3 | 56 | 60 | 45 | 496 |
 | qdrant | 24 | 29 | 20 | 384 |
 | redis | 9 | 10 | 5 | 32 |
-| **Total** | **728** | **1167** | **952** | **3536** |
+| **Total** | **728** | **1167** | **952** | **3792** |
 
 - **CPU:** Intel Xeon at 2.10 GHz, 4 threads, a cloud machine. This is not the reference CPU (Intel Core i7-7700HQ).
 - **Load:** the 35 browser tests, seven test files at once. The test data is small. The worker of these tests runs without the scheduler (`--beat`), which is one process more in the real stack.
+- **Worker:** these numbers are from before its limit rose from 640 to 896 MiB and before it restarted large processes.
 - **How:** `docker stats` once a second. The total is the sum of the peaks, so it is an upper bound.
 
 ## What this means
 
-- The limits of the services add up to 3.71 GB, so the services cannot go above that. At least **2.29 GB** is left for the models.
-- The worker is the closest to its own limit: an earlier run of the same tests peaked at 601 MiB. Two documents of 5,000,000 characters at once need up to 891 MiB, and at 640 MiB the kernel then kills a worker process. See [Check health and resources](operations.md#check-health-and-resources). A higher limit for the worker leaves less memory for the models.
+- The limits of the services add up to 3.98 GB, so the services cannot go above that. At least **2.02 GB** is left for the models.
+- The worker can use much more than in these tests: two documents of 5,000,000 characters at once peaked at 798 MiB. See [Check health and resources](operations.md#check-health-and-resources).
 - Telemetry costs about 0.2 GB: the `alloy` service and more memory in the app and the worker.
 
 ## Not measured
