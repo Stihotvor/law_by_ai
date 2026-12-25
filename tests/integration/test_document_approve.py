@@ -14,6 +14,7 @@ from factories.db_probe import can_connect
 from sqlalchemy import create_engine, text
 
 from config.settings import get_settings
+from core.content_hash import text_digest
 from core.security import (
     ADMIN,
     USER,
@@ -21,16 +22,23 @@ from core.security import (
     RequestPrincipal,
     principal_context,
 )
-from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentNotFoundError
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentNotFoundError,
+    StoreDocumentTextChangedError,
+)
 
 pytestmark = pytest.mark.integration
 
 ADMIN_EMAIL = "admin@example.com"
+CONTENT = "Treść"
 
 
-def _approve_as_admin(store: PostgreSQLStore, document_id: str) -> None:
+def _approve_as_admin(
+    store: PostgreSQLStore, document_id: str, read: str = CONTENT, area: str | None = None
+) -> None:
     with principal_context(RequestPrincipal(ADMIN_EMAIL, ADMIN)):
-        store.approve(document_id)
+        store.approve(document_id, area, expected_hash=text_digest(read))
 
 
 def _reject_as_admin(store: PostgreSQLStore, document_id: str) -> None:
@@ -82,7 +90,7 @@ def store(source_url: str) -> Iterator[PostgreSQLStore]:
 def _doc(source_url: str) -> dict[str, str]:
     return {
         "title": "Do zatwierdzenia",
-        "content": "Treść",
+        "content": CONTENT,
         "source": "test",
         "source_url": source_url,
     }
@@ -163,6 +171,76 @@ def test_approve_refused_principal_leaves_needs_review(
         principal_context(principal),
         pytest.raises(PrincipalRequiredError, match=r"principal|admin"),
     ):
-        store.approve(doc_id)
+        store.approve(doc_id, expected_hash=text_digest(CONTENT))
 
     assert _status(doc_id) == "needs_review"
+
+
+# --- only the text that the admin read ----------------------------------------------
+
+
+def _facts(document_id: str) -> tuple[str, str | None, int]:
+    """Status, area and number of audit rows, read as the owner."""
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
+    with engine.connect() as conn:
+        # The audit table forces row level security on the owner too; the rows are shared.
+        row = conn.execute(
+            text(
+                "SELECT status, area, (SELECT count(*) FROM document_review_audit a "
+                "WHERE a.document_id = d.id) FROM legal_document d WHERE id = :id"
+            ),
+            {"id": document_id},
+        ).one()
+    engine.dispose()
+    return row[0], row[1], row[2]
+
+
+@pytest.mark.parametrize(
+    "body", ["Zażółć gęślą jaźń", "a\r\n\n b\t\u00a0c ", "z\u0301", "§ 1 😀", ""]
+)
+def test_python_and_database_agree_on_the_marker(
+    store: PostgreSQLStore, source_url: str, body: str
+) -> None:
+    doc_id = store.save_document({**_doc(source_url), "content": body})
+
+    _approve_as_admin(store, doc_id, read=body, area="taxes")
+
+    assert _facts(doc_id) == ("approved", "taxes", 1)
+
+
+@pytest.mark.parametrize("new", ["Nowa treść", "Treść\n", ""], ids=["words", "layout", "empty"])
+def test_a_text_that_was_not_read_is_not_approved(
+    store: PostgreSQLStore, source_url: str, new: str
+) -> None:
+    doc_id = _save(store, source_url)
+    store.update_document(doc_id, {"content": new})
+
+    with pytest.raises(StoreDocumentTextChangedError, match=doc_id):
+        _approve_as_admin(store, doc_id, area="taxes")
+
+    assert _facts(doc_id) == ("needs_review", None, 0)
+    _approve_as_admin(store, doc_id, read=new)
+    assert _facts(doc_id) == ("approved", None, 1)
+
+
+def test_an_approved_row_with_another_text_is_reported(
+    store: PostgreSQLStore, source_url: str
+) -> None:
+    doc_id = _save(store, source_url)
+    _approve_as_admin(store, doc_id)
+
+    with pytest.raises(StoreDocumentTextChangedError):
+        _approve_as_admin(store, doc_id, read="Stara treść", area="taxes")
+
+    assert _facts(doc_id) == ("approved", None, 1)
+
+
+def test_the_function_refuses_a_missing_marker(store: PostgreSQLStore, source_url: str) -> None:
+    doc_id = _save(store, source_url)
+    engine = create_engine(get_settings().postgres_url, future=True)
+    with engine.begin() as conn:
+        sql = text("SELECT public.approve_document(:id, NULL, 'a@x.pl', NULL)")
+        assert conn.execute(sql, {"id": doc_id}).scalar_one() == "changed"
+    engine.dispose()
+
+    assert _facts(doc_id) == ("needs_review", None, 0)

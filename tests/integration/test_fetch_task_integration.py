@@ -23,6 +23,7 @@ from agents.fetch.registry import Registry
 from agents.fetch.sources.base import LegalSource, _validate_source
 from agents.fetch.strategies.base import FetchStrategy
 from config.settings import get_settings
+from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from tasks import fetch
@@ -115,7 +116,7 @@ def test_second_fetch_updates_the_same_row(
 ) -> None:
     first = _run(source_url)
     with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-        store.approve(first["document_id"])
+        store.approve(first["document_id"], expected_hash=text_digest(_BODY))
     before = store.get_document(first["document_id"])
     monkeypatch.setattr(FakeStrategy, "read", lambda _self, _ref: b"Nowa wersja")
     monkeypatch.setattr("fakes.fetch.FAKE_FETCHED_AT", datetime(2026, 2, 1, tzinfo=UTC))

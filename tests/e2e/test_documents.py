@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
 from config.settings import Settings
+from plugins.relational_db.postgres import PostgreSQLStore
 
 from .helpers import WAIT_MS, login, wait_idle
 
@@ -93,3 +95,36 @@ def test_admin_approves_one_row_and_rejects_another(
     expect(page.get_by_text("2 documents.")).to_be_visible(timeout=WAIT_MS)
     page.get_by_label("Document", exact=True).click()
     expect(page.get_by_role("option", name=re.compile("E2E reject me"))).to_have_count(0)
+
+
+def test_admin_must_read_a_text_that_changed_before_confirm(
+    page: Any,
+    admin_credentials: tuple[str, str],
+    seeded_documents: tuple[str, ...],
+    store: PostgreSQLStore,
+) -> None:
+    _open_documents(page, *admin_credentials)
+    _pick(page, "E2E approve me")
+    page.get_by_role("button", name="Approve", exact=True).click()
+    confirm = page.get_by_role("button", name="Confirm", exact=True)
+    expect(confirm).to_be_visible(timeout=WAIT_MS)
+
+    store.upsert_document_by_source_url(
+        {
+            "title": "E2E approve me",
+            "content": "E2E new text.",
+            "source": "e2e-source",
+            "source_url": "https://example.invalid/e2e/approve",
+            "last_updated": datetime.now(UTC),
+        }
+    )
+    confirm.click()
+
+    message = page.get_by_text("The text of this document changed.")
+    expect(message).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text("E2E new text.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text("Status: needs_review", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(confirm).to_have_count(0)
+
+    _review(page, "Approve", "Document approved.")
+    expect(message).to_have_count(0)

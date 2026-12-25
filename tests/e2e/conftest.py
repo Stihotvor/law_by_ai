@@ -17,6 +17,7 @@ from playwright.sync_api import Page, Response
 
 from agents.document_indexer import DocumentIndexer
 from config.settings import Settings
+from core.content_hash import text_digest
 from core.embeddings import EmbeddingClient
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
@@ -231,7 +232,7 @@ def searchable_documents(store: PostgreSQLStore) -> Iterator[None]:
             )
             if area is not None:
                 with principal_context(RequestPrincipal(email="e2e@example.com", role=ADMIN)):
-                    store.approve(doc_id, area)
+                    store.approve(doc_id, area, expected_hash=text_digest(content))
             indexer.index(doc_id)
         yield
         clean(vectors)

@@ -8,7 +8,7 @@ yet, so it runs by ``AppTest.from_file``.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,7 +19,9 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
+from core.content_hash import text_digest
 from core.documents import DocumentPage, DocumentSummary
+from plugins.relational_db.postgres import StoreDocumentTextChangedError
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "documents.py")
@@ -540,6 +542,8 @@ class ReviewStore(FakeStore):
         self.order: list[str] = []
         self.write_error: Exception | None = None
         self.recheck_none = False
+        self.before_write: Callable[[], None] | None = None
+        self.approved_hash: str | None = None
         self.reads = 0
 
     def get_document(self, document_id: str, **kwargs: Any) -> dict[str, Any] | None:
@@ -550,9 +554,14 @@ class ReviewStore(FakeStore):
             return None
         return self.doc
 
-    def approve(self, document_id: str, area: str | None = None) -> None:
+    def approve(self, document_id: str, area: str | None = None, *, expected_hash: str) -> None:
         self.order.append("approve")
         self.area = area
+        if self.before_write is not None:
+            self.before_write()
+        if expected_hash != text_digest((self.doc or {})["content"]):
+            raise StoreDocumentTextChangedError(document_id)
+        self.approved_hash = expected_hash
         if self.write_error is not None:
             raise self.write_error
 
@@ -840,13 +849,165 @@ def test_confirm_error_map_shows_fixed_text(
         "other": RuntimeError(SECRET),
     }
     _rs(renv).write_error = errors[error]
-    at = _open("admin", {"action": action, "id": "id1"})
+    at = _open("admin")
+    _click(at, f"documents_{action}")
     with caplog.at_level(logging.DEBUG):
         _click(at, "documents_confirm")
     assert [e.value for e in at.error] == [text]
     assert "secret-sql" not in caplog.text
     assert "secret-sql" not in str([e.value for e in at.error])
     assert len(at.success) == 0
+
+
+# --- the text changes while the admin reads ----------------------------------------------
+
+TEXT_CHANGED = "The text of this document changed. Read the new text before you approve it."
+MOVED = "This document is no longer on this page of the list. Your approval was not saved."
+
+
+def _fetch_new_text(env: Env, body: str = "new body") -> None:
+    _rs(env).doc = {**(_rs(env).doc or {}), "content": body}
+
+
+def _warnings(at: AppTest) -> list[str]:
+    return [w.value for w in at.warning]
+
+
+def _assert_stopped(at: AppTest) -> None:
+    assert _warnings(at) == [TEXT_CHANGED]
+    assert "new body" in _texts(at)
+    assert "body" not in _texts(at)
+    assert "documents_confirm" not in [b.key for b in at.button]
+    assert len(at.success) == 0
+
+
+def _approve_and_check(at: AppTest, env: Env) -> None:
+    """The message stays at the question, and the approval names the new text."""
+    _click(at, "documents_approve")
+    assert _warnings(at) == [TEXT_CHANGED]
+    _click(at, "documents_confirm")
+    assert _rs(env).approved_hash == text_digest("new body")
+    assert [s.value for s in at.success] == ["Document approved."]
+    assert _warnings(at) == []
+
+
+def test_text_changed_before_approve_ignores_the_click(renv: Env) -> None:
+    at = _open("admin")
+    assert _warnings(at) == []
+    _fetch_new_text(renv)
+    _click(at, "documents_approve")
+    _assert_stopped(at)
+    assert _store_calls(renv) == []
+    _approve_and_check(at, renv)
+
+
+@pytest.mark.parametrize("body", ["new body", "new body "])
+def test_text_changed_before_confirm_drops_the_approval(renv: Env, body: str) -> None:
+    _fetch_new_text(renv, "new body\n")
+    at = _open("admin")
+    _click(at, "documents_approve")
+    _fetch_new_text(renv, body)
+    _click(at, "documents_confirm")
+    assert _warnings(at) == [TEXT_CHANGED]
+    assert body.strip() in [t.strip() for t in _texts(at)]
+    assert _store_calls(renv) == []
+    assert at.session_state["documents_pending"] is None
+
+
+def test_text_changed_during_the_write_shows_the_new_text(
+    renv: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    _rs(renv).before_write = lambda: _fetch_new_text(renv)
+    _click(at, "documents_confirm")
+    _rs(renv).before_write = None
+    _assert_stopped(at)
+    assert _rs(renv).approved_hash is None
+    assert "StoreDocumentTextChangedError" in caplog.text
+    _approve_and_check(at, renv)
+
+
+def test_recheck_read_does_not_replace_the_marker(renv: Env) -> None:
+    """The read inside Confirm sees a text that the page never showed."""
+    at = _open("admin")
+    _click(at, "documents_approve")
+    store = _rs(renv)
+    read = store.get_document
+    reads: list[str] = []
+
+    def get_document(document_id: str, **kwargs: Any) -> dict[str, Any] | None:
+        reads.append(document_id)
+        if len(reads) == 2:
+            _fetch_new_text(renv)
+        return read(document_id, **kwargs)
+
+    store.get_document = get_document  # type: ignore[method-assign]
+    _click(at, "documents_confirm")
+    _assert_stopped(at)
+    assert store.approved_hash is None
+
+
+def test_text_changed_during_a_visit_to_another_document(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    first = _rs(renv).doc or {}
+    _rs(renv).doc = {**first, "id": "id2", "content": "other"}
+    at.selectbox(key="documents_pick").select("id2").run()
+    assert _warnings(at) == []
+    _rs(renv).doc = {**first, "content": "new body"}
+    at.selectbox(key="documents_pick").select("id1").run()
+    _assert_stopped(at)
+    _rs(renv).doc = {**first, "id": "id2", "content": "other"}
+    at.selectbox(key="documents_pick").select("id2").run()
+    assert _warnings(at) == []
+
+
+def test_text_changed_and_document_left_the_page(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    _rs(renv).rows = (_doc(2),)
+    _click(at, "documents_confirm")
+    assert _warnings(at) == [MOVED]
+    assert _store_calls(renv) == []
+    at.run()
+    assert _warnings(at) == []
+
+
+def test_document_that_left_the_page_during_the_write(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+
+    def fetch() -> None:
+        _fetch_new_text(renv)
+        _rs(renv).rows = (_doc(2),)
+
+    _rs(renv).before_write = fetch
+    _click(at, "documents_confirm")
+    assert _warnings(at) == [MOVED]
+    assert _rs(renv).approved_hash is None
+
+
+def test_document_that_left_the_page_without_an_approval_gives_no_message(renv: Env) -> None:
+    at = _open("admin")
+    _rs(renv).rows = (_doc(2),)
+    at.run()
+    assert _warnings(at) == []
+
+
+def test_text_changed_keeps_an_open_reject(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_reject")
+    _fetch_new_text(renv)
+    _click(at, "documents_confirm")
+    assert _store_calls(renv) == ["reject"]
+
+
+def test_text_changed_gives_a_user_no_message(renv: Env) -> None:
+    at = _open("user")
+    _fetch_new_text(renv)
+    at.run()
+    assert _warnings(at) == []
 
 
 def test_other_user_does_not_see_previous_search_or_pending(renv: Env) -> None:
@@ -885,5 +1046,7 @@ def test_confirm_itself_refuses_a_non_admin() -> None:
     namespace: dict[str, Any] = {"__name__": "documents_under_test"}
     exec(compile(source, PAGE, "exec"), namespace)  # noqa: S102
     store = ReviewStore()
-    namespace["_confirm"](store, {"id": "u1", "role": "user"}, "reject", "id1", None)
+    namespace["_confirm"](
+        store, {"id": "u1", "role": "user"}, {"action": "reject", "id": "id1"}, None
+    )
     assert store.order == []
