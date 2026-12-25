@@ -93,4 +93,5 @@ def test_main_installs_the_mock_then_starts_the_worker(monkeypatch: pytest.Monke
     monkeypatch.setattr(wb.app, "worker_main", calls.append)
     with pytest.raises(SystemExit):
         wb.main()
-    assert calls == [wb.FIXTURES_DIR, wb.WORKER_ARGV]
+    argv = ["worker", "--loglevel=info", "--concurrency=2", "--max-memory-per-child=350000"]
+    assert calls == [wb.FIXTURES_DIR, argv]
