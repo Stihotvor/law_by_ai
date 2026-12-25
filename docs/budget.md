@@ -30,7 +30,7 @@ The services of `docker/docker-compose.yml` peaked at **1.22 GB**. That is 4.78 
 
 ## Not measured
 
-- **The small local model and the embedding server.** They run outside this Compose file and count inside the budget. The tests used a stand-in for the embeddings (34 MiB, not in the table).
+- **The small local model and the embedding model are not measured yet.** They run outside this Compose file and count inside the budget. The tests used a stand-in for the embeddings (34 MiB, not in the table).
 - **Search latency (p95).** It needs a real embedding model and a reference corpus.
 - **The reference CPU, and a graph and an index of real size.** Memgraph and Qdrant keep their data in memory, so they grow with the corpus.
 
@@ -43,3 +43,19 @@ python scripts/measure_budget.py --project law-by-ai -- COMMAND
 ```
 
 Without a command it samples for `--seconds`.
+
+### With the models, on the reference computer
+
+The models run on the host, for example in LM Studio or Ollama, so `docker stats` does not see them.
+
+1. Connect the models: `LLM_BASE_URL` and `LLM_MODEL` for the small local model, and [the embedding server](operations.md#connect-the-embedding-server). Start the stack.
+2. Start the script with `--seconds 300`. In that time import a document, search, and ask questions in the app.
+3. At the same time watch the memory of the model processes and note the highest value. On Linux:
+
+    ```bash
+    watch -n 1 'ps -eo rss,comm --sort=-rss | head'
+    ```
+
+    `rss` is in KiB. On Windows and macOS read it in the Task Manager or the Activity Monitor. A model on a graphics card also uses the memory of the card: note it separately.
+4. Add the highest value of the models to the total of the script. The sum must be at most 6 GB.
+5. Write the result, the names of the models and the CPU into this page.
