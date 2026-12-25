@@ -26,7 +26,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from factories.scratch_db import ScratchDb, scratch_database
-from sqlalchemy import create_engine, text
+from sqlalchemy import Connection, create_engine, text
 
 pytestmark = pytest.mark.integration
 
@@ -39,7 +39,10 @@ BLOCK_HOLD_SECONDS = 3
 TIMEOUT_ENV = "MIGRATION_LOCK_TIMEOUT_S"
 SHORT_TIMEOUT = "2"
 MIN_TIMEOUT_ELAPSED = 2.0
+# From the first connection to the exit. The start of Python and Alembic is not part of it:
+# on a busy machine that alone takes several seconds.
 MAX_TIMEOUT_ELAPSED = 5.0
+CONNECT_POLL_SECONDS = 0.05
 # Nothing listens here, so a connection attempt fails at once.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nopass@127.0.0.1:1/nodb"
 BAD_REVISION = "0000deadbeef"
@@ -217,10 +220,25 @@ def test_offline_sql_ignores_held_lock(scratch: ScratchDb) -> None:
     assert "CREATE TABLE" in output, output
 
 
-def _timed_upgrade_while_held(url: str) -> tuple[int, str, float, int]:
+def _wait_connected(conn: Connection, proc: subprocess.Popen[str]) -> None:
+    """Return once *proc* has a session in the database of *conn*, or has ended."""
+    others = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND backend_type = 'client backend'"
+        " AND pid <> pg_backend_pid()"
+    )
+    stop = time.monotonic() + WAIT_SECONDS
+    while proc.poll() is None and time.monotonic() < stop:
+        if conn.execute(others).scalar_one():
+            return
+        time.sleep(CONNECT_POLL_SECONDS)
+
+
+def _timed_upgrade_while_held(url: str) -> tuple[int, str, float, float, int]:
     """Run an upgrade to head with a 2 s deadline while a second session holds the key.
 
-    Return (exit code, output, elapsed seconds, holder backend pid).
+    Return (exit code, output, seconds since the start, seconds since the first
+    connection, holder backend pid).
     """
     engine = create_engine(url, isolation_level="AUTOCOMMIT")
     try:
@@ -229,13 +247,19 @@ def _timed_upgrade_while_held(url: str) -> tuple[int, str, float, int]:
             holder.execute(text("SELECT pg_advisory_lock(:key)"), {"key": LOCK_KEY})
             try:
                 started = time.monotonic()
-                code, output = _run_upgrade(url, extra_env={TIMEOUT_ENV: SHORT_TIMEOUT})
-                elapsed = time.monotonic() - started
+                proc = _start_upgrade(url, extra_env={TIMEOUT_ENV: SHORT_TIMEOUT})
+                try:
+                    _wait_connected(holder, proc)
+                    connected = time.monotonic()
+                    code, output = _finish(proc)
+                    ended = time.monotonic()
+                finally:
+                    _kill([proc])
             finally:
                 holder.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
     finally:
         engine.dispose()
-    return code, output, elapsed, holder_pid
+    return code, output, ended - started, ended - connected, holder_pid
 
 
 def test_upgrade_times_out_while_lock_held(scratch: ScratchDb) -> None:
@@ -246,10 +270,11 @@ def test_upgrade_times_out_while_lock_held(scratch: ScratchDb) -> None:
     before = _rows(scratch.owner_url, version_sql)
     assert before == [(_base(),)]
 
-    code, output, elapsed, holder_pid = _timed_upgrade_while_held(scratch.owner_url)
+    code, output, total, waited, holder_pid = _timed_upgrade_while_held(scratch.owner_url)
 
     assert code != 0, output
-    assert MIN_TIMEOUT_ELAPSED <= elapsed <= MAX_TIMEOUT_ELAPSED, (elapsed, output)
+    assert total >= MIN_TIMEOUT_ELAPSED, (total, output)
+    assert waited <= MAX_TIMEOUT_ELAPSED, (waited, output)
     assert f"0x{LOCK_KEY:X}" in output, output
     assert f"held by backend pid {holder_pid}" in output, output
     assert _rows(scratch.owner_url, version_sql) == before
