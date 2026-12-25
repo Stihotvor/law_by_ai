@@ -1,0 +1,104 @@
+"""Browser check of the Procedures page: upload, approve, view and compare revisions."""
+
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import expect
+
+from config.settings import Settings
+
+from .helpers import WAIT_MS, login, wait_idle
+
+pytestmark = pytest.mark.e2e
+
+COOKIE = Settings().auth_cookie_name
+YAML = """\
+schema_version: 2
+slug: {slug}
+title: "{title}"
+aliases:
+  - "{slug}"
+steps:
+  - key: only-step
+    text: "{text}"
+    source_url: https://example.gov.pl/e2e
+    last_checked: 2026-11-01
+    verify_with_office: "Ask the office."
+"""
+
+
+def _open(page: Any, credentials: tuple[str, str]) -> None:
+    login(page, *credentials)
+    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
+    page.goto("/procedures")
+    wait_idle(page, page.get_by_role("heading", name="Procedures", exact=True))
+
+
+def _upload(page: Any, slug: str, text: str, revision: int) -> None:
+    body = YAML.format(slug=slug, title=f"E2E {slug}", text=text)
+    # A file that is set while a rerun still draws the form is lost.
+    wait_idle(page, page.get_by_role("button", name="Import", exact=True))
+    page.locator('input[type="file"]').set_input_files(
+        {"name": f"{slug}.yaml", "mimeType": "application/x-yaml", "buffer": body.encode()}
+    )
+    expect(page.get_by_text(f"{slug}.yaml", exact=True)).to_be_visible(timeout=WAIT_MS)
+    page.get_by_role("button", name="Import", exact=True).click()
+    expect(page.get_by_text(f"{slug}: revision {revision}, new draft")).to_be_visible(
+        timeout=WAIT_MS
+    )
+
+
+def _choose(page: Any, label: str, option: str) -> None:
+    box = page.get_by_test_id("stSelectbox").filter(has_text=label)
+    item = page.get_by_role("option", name=option, exact=True)
+    wait_idle(page, box)
+    # A rerun right before the click can close the list, so open it again if it closed.
+    for _ in range(4):
+        box.get_by_role("combobox").click()
+        try:
+            item.wait_for(state="visible", timeout=5000)
+            break
+        except PlaywrightTimeoutError:
+            continue
+    item.click()
+
+
+def _step_text(page: Any, text: str) -> Any:
+    """The step as a reader sees it. The YAML view holds the same words."""
+    return page.get_by_test_id("stText").get_by_text(text, exact=True)
+
+
+def _approve(page: Any, slug: str, revision: int, text: str) -> None:
+    _choose(page, "Review draft", f"{slug}, revision {revision}")
+    draft = page.get_by_test_id("stCode").filter(has_text=f"slug: {slug}")
+    expect(draft).to_contain_text(f"text: {text}", timeout=WAIT_MS)
+    page.get_by_role("button", name="Approve draft", exact=True).click()
+    expect(page.get_by_text(f"{slug}: revision {revision} approved")).to_be_visible(timeout=WAIT_MS)
+
+
+def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[str, str]) -> None:
+    slug = f"e2e-{uuid4().hex[:8]}"
+    _open(page, admin_credentials)
+    _upload(page, slug, "First text.", 1)
+    _approve(page, slug, 1, "First text.")
+    _choose(page, "Procedure", f"E2E {slug} ({slug})")
+    expect(_step_text(page, "First text.")).to_be_visible(timeout=WAIT_MS)
+
+    _upload(page, slug, "Second text.", 2)
+    expect(_step_text(page, "First text.")).to_be_visible(timeout=WAIT_MS)
+    expect(_step_text(page, "Second text.")).to_have_count(0)
+    _approve(page, slug, 2, "Second text.")
+    expect(_step_text(page, "Second text.")).to_be_visible(timeout=WAIT_MS)
+
+    code = page.get_by_test_id("stCode")
+    _choose(page, "Show revision", "1")
+    expect(code.filter(has_text="text: First text.")).to_have_count(1, timeout=WAIT_MS)
+
+    _choose(page, "Compare revision", "1")
+    _choose(page, "With revision", "2")
+    diff = code.filter(has_text="+++ revision 2")
+    expect(diff).to_have_count(1, timeout=WAIT_MS)
+    expect(diff).to_contain_text("-  text: First text.")
+    expect(diff).to_contain_text("+  text: Second text.")
