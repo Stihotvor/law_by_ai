@@ -82,10 +82,11 @@ class LegalDocument(Base):
         ),
         CheckConstraint(f"area IN ({_AREA_SQL_VALUES})", name=conv("ck_legal_document_area")),
         Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
-        # Two shared rows (NULL tenant) with one URL are duplicates too.
+        # Two shared rows (NULL tenant) with one URL are duplicates too. The key is a hash,
+        # because a long non-Latin URL does not fit in a B-tree entry (about 2,700 bytes).
         Index(
             "uq_legal_document_source_url_norm_tenant",
-            "source_url_norm",
+            text("md5(source_url_norm)"),
             "tenant_id",
             unique=True,
             postgresql_nulls_not_distinct=True,
@@ -246,15 +247,20 @@ class RejectedDocument(Base):
     No foreign key to ``legal_document``: the document row is deleted on reject.
     No ``tenant_id``: review state is global. ``source_url`` keeps the raw URL.
     ``source_url_norm`` is the normalized URL (``core.source_url``); it is indexed
-    for :meth:`PostgreSQLStore.is_rejected`.
+    for :meth:`PostgreSQLStore.is_rejected`. The URL indexes are hash indexes: a long
+    non-Latin URL does not fit in a B-tree entry.
     """
 
     __tablename__ = "rejected_document"
+    __table_args__ = (
+        Index("ix_rejected_document_source_url", "source_url", postgresql_using="hash"),
+        Index("ix_rejected_document_source_url_norm", "source_url_norm", postgresql_using="hash"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     document_id: Mapped[str] = mapped_column(String(64))
-    source_url: Mapped[str] = mapped_column(String(1024), index=True)
-    source_url_norm: Mapped[str] = mapped_column(String(1024), index=True)
+    source_url: Mapped[str] = mapped_column(String(1024))
+    source_url_norm: Mapped[str] = mapped_column(String(1024))
     admin: Mapped[str] = mapped_column(String(256))
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
 
