@@ -121,12 +121,13 @@ English and Ukrainian texts has not been measured. The project tests use a fake 
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | LM Studio on the same computer. Not inside Docker, see below. |
 | `EMBEDDING_MODEL` | `text-embedding-embeddinggemma-2` | The id in LM Studio. On Hugging Face the model is `google/embeddinggemma-2`. |
 | `QDRANT_VECTOR_SIZE` | `768` | Numbers in one vector. |
 | `EMBEDDING_QUERY_PREFIX` | `"task: search result | query: "` | The model needs it before a search query. |
 | `EMBEDDING_DOCUMENT_PREFIX` | `"title: none | text: "` | The model needs it before a document text. |
 
-These four values belong together. For another model change all of them. Set a prefix to an
+The last four values belong together. For another model change all of them. Set a prefix to an
 empty value when the model needs none.
 
 **Do not run the model with float16.** Its model card warns that float16 can give vectors that
