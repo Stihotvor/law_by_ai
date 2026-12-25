@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from collections.abc import Iterator
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -118,6 +122,7 @@ def test_failing_shutdown_is_only_logged(
         raise RuntimeError("private")
 
     monkeypatch.setattr(telemetry, "_meter_provider", SimpleNamespace(shutdown=fail))
+    monkeypatch.setattr(telemetry, "_health_pid", os.getpid())
     telemetry.shutdown_telemetry()
     assert "telemetry shutdown failed: RuntimeError" in caplog.text
 
@@ -240,6 +245,44 @@ def test_service_health_names_every_running_service(monkeypatch: pytest.MonkeyPa
     assert asked == ["http://s3:8333/healthz", "http://app:8501/_stcore/health"]
     monkeypatch.delenv("APP_HEALTH_URL")
     assert "app" not in worker.service_health()
+
+
+# Runs in its own process, because it forks. Each export writes one line with its process.
+FORK_CODE = """
+import os, sys, time
+from opentelemetry.sdk.metrics.export import MetricExportResult
+from core.observability import telemetry
+
+class Exporter(telemetry.OTLPMetricExporter):
+    def export(self, metrics_data, *args, **kwargs):
+        print("parent" if os.getpid() == parent else "child", flush=True)
+        return MetricExportResult.SUCCESS
+
+parent = os.getpid()
+telemetry.OTLPMetricExporter = Exporter
+telemetry.HEALTH_INTERVAL_MS = 50
+telemetry.start_health_metrics(lambda: {"postgres": True})
+child = os.fork()
+time.sleep(0.5)
+telemetry.shutdown_telemetry()
+if child:
+    os.waitpid(child, 0)
+os._exit(0)
+"""
+
+
+def test_a_forked_child_exports_no_health() -> None:
+    """Celery forks a new child when one dies, after the export has started."""
+    src = str(Path(telemetry.__file__).resolve().parents[2])
+    result = subprocess.run(  # noqa: S603 - fixed argv: this interpreter and a constant script
+        [sys.executable, "-c", FORK_CODE],
+        env=os.environ | {ENDPOINT: "http://127.0.0.1:1", "PYTHONPATH": src},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    assert set(result.stdout.split()) == {"parent"}, result.stderr
 
 
 def test_worker_signals_do_nothing_when_off() -> None:

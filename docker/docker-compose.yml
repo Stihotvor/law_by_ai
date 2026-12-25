@@ -403,7 +403,8 @@ services:
       - document_versions:/var/lib/law-by-ai/versions
     tmpfs:
       - /tmp
-    # Two 5,000,000-character saves at once peaked at 487 MiB. At 304m both children died.
+    # Too small for the worst case: two 5,000,000-character documents, saved and indexed at
+    # once, need up to 891 MiB. See "Check health and resources" in docs/operations.md.
     mem_limit: 640m
     memswap_limit: 640m
     cpus: 1.0
@@ -447,6 +448,10 @@ services:
       GOMEMLIMIT: 128MiB
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    # The debug exporter writes each metric and trace to the container log, so it rotates.
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
     tmpfs:
       - /tmp
     mem_limit: 192m
