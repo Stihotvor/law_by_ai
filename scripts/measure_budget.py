@@ -1,6 +1,7 @@
 """Measure the peak memory of each service of a running stack, and the total.
 
-Usage: python scripts/measure_budget.py [--project NAME] [--seconds N] [-- COMMAND ...]
+Usage: python scripts/measure_budget.py [--project NAME] [--seconds N] [--check]
+                                         [-- COMMAND ...]
 
 Start the stack first. Give a COMMAND that puts load on it: the script samples until the
 command ends. Without one it samples for ``--seconds``. It only reads from Docker.
@@ -8,6 +9,8 @@ command ends. Without one it samples for ``--seconds``. It only reads from Docke
 A sample is what ``docker stats`` shows: the memory of the container without the inactive
 file cache, which the kernel gives back when it needs it. The total is the sum of the peaks,
 so it is an upper bound: the services do not peak at the same moment.
+
+With ``--check`` the exit code is 1 when the total is above the limit.
 
 Search latency is not measured yet. It needs an embedding model and a reference corpus.
 """
@@ -109,10 +112,15 @@ def report(highest: Mapping[str, int], cpu: str) -> str:
     rows = sorted(highest.items(), key=lambda item: -item[1])
     lines = [f"{service:<16}{size / 2**20:>9.1f} MiB" for service, size in rows]
     lines.append(f"{'total':<16}{total / 2**20:>9.1f} MiB ({total / 1000**3:.2f} GB)")
-    word = "below" if total <= limit else "ABOVE"
+    word = "below" if within_limit(highest) else "ABOVE"
     lines.append(f"{abs(limit - total) / 1000**3:.2f} GB {word} the limit of {LIMIT_GB} GB")
     lines.append(f"CPU: {cpu}")
     return "\n".join(lines)
+
+
+def within_limit(highest: Mapping[str, int]) -> bool:
+    """Return whether the sum of the peaks is at most the limit."""
+    return sum(highest.values()) <= LIMIT_GB * 1000**3
 
 
 def _load(command: Sequence[str], seconds: float) -> tuple[Callable[[], bool], Callable[[], int]]:
@@ -129,12 +137,13 @@ def _arguments(argv: Iterable[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Peak memory of each service of a stack.")
     parser.add_argument("--project", default="law-by-ai", help="Compose project name")
     parser.add_argument("--seconds", type=float, default=30, help="time without a COMMAND")
+    parser.add_argument("--check", action="store_true", help="fail when above the limit")
     parser.add_argument("command", nargs="*", help="load to run, after --")
     return parser.parse_args(list(argv))
 
 
 def main(argv: Sequence[str]) -> int:
-    """Measure and print the table; return 1 when nothing runs or the load fails."""
+    """Measure and print the table; return 1 when nothing runs, the load fails or a check fails."""
     args = _arguments(argv)
     containers = find_services(args.project)
     if not containers:
@@ -146,7 +155,7 @@ def main(argv: Sequence[str]) -> int:
     if code := exit_code():
         print(f"the load command failed with exit code {code}", file=sys.stderr)
         return 1
-    return 0
+    return 1 if args.check and not within_limit(highest) else 0
 
 
 if __name__ == "__main__":

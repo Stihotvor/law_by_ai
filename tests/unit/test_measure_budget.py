@@ -119,6 +119,30 @@ def test_main_runs_the_load(code: int, result: int, capfd: pytest.CaptureFixture
     assert ("exit code 3" in err) == (code == 3)
 
 
+@pytest.mark.usefixtures("stack")
+@pytest.mark.parametrize(
+    ("used", "flags", "result"),
+    [
+        (6_200_000_000, ["--check"], 1),
+        (6_000_000_000, ["--check"], 0),
+        (5_400_000_000, ["--check"], 0),
+        (6_200_000_000, [], 0),
+    ],
+)
+def test_check_fails_above_the_limit(
+    used: int,
+    flags: list[str],
+    result: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(budget, "docker_sampler", lambda _found: lambda: {"app": used})
+    assert budget.main(["--seconds", "0", *flags]) == result
+    out = capsys.readouterr().out
+    assert f"{used / 1e9:.2f} GB" in out
+    assert "limit of 6 GB" in out
+
+
 def test_main_fails_when_nothing_runs(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
