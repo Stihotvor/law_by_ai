@@ -15,6 +15,7 @@ from evals.search_corpus import (
     load_queries,
     load_sources,
     load_texts,
+    make_chunks,
     recall_at_k,
     recall_by_language,
 )
@@ -124,3 +125,11 @@ def test_recall_is_the_mean_of_each_language() -> None:
     queries = [Query("1", "pl", "x", a), Query("2", "pl", "y", a), Query("3", "uk", "z", a)]
     rankings = {"1": ["a"], "2": ["b"], "3": ["a"]}
     assert recall_by_language(queries, rankings) == {"pl": 0.5, "uk": 1.0}
+
+
+def test_chunks_carry_their_act_and_place() -> None:
+    chunks = make_chunks({"DU/2024/1": "Art. 1. " * 1000, "DU/2024/2": "Art. 1."})
+    assert [c.position for c in chunks if c.document_id == "DU/2024/2"] == [0]
+    long = [c.position for c in chunks if c.document_id == "DU/2024/1"]
+    assert len(long) > 1
+    assert long == list(range(len(long)))
