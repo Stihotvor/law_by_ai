@@ -72,7 +72,7 @@ class FakeEmbedder:
         self.batches: list[int] = []
         self.fail_at: int | None = None
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         if self.fail_at == len(self.batches):
             raise ConnectionError("down")
         self.batches.append(len(texts))

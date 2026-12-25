@@ -68,7 +68,7 @@ class EmbedderPort(Protocol):
         """Largest number of texts in one request."""
         ...
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         """Return one vector per text."""
         ...
 
@@ -128,7 +128,7 @@ class DocumentIndexer:
         New points have no ``status``, so no status filter finds them before ``_sync``.
         """
         for batch in batched(chunks, self._embedder.batch_size, strict=False):
-            vectors = self._embedder.embed([chunk.text for chunk in batch])
+            vectors = self._embedder.embed_documents([chunk.text for chunk in batch])
             points = [_point(c, v) for c, v in zip(batch, vectors, strict=True)]
             self._vectors.upsert(points, tenant_id=SHARED if tenant_id is None else tenant_id)
 
