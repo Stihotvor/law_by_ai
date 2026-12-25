@@ -49,6 +49,7 @@ nothing.
 ## knowledge_graph
 
 - `agent.py` — `KnowledgeGraphAgent`, the public entry point, on one `MemgraphStore`
+- `extraction.py` — `extract_links`, rule-based links from Polish law text (pure, no I/O)
 
 Public calls: `add_law` (law, articles and `PART_OF`), `add_links` (`CITES`,
 `AMENDS`, `REPEALS`), `dependencies` (outgoing) and `dependents` (incoming). The

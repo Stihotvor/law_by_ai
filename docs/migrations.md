@@ -320,6 +320,15 @@ rows.
 A later change of the reduction rules in `core.polish_text` needs a new
 migration that fills the column again.
 
+## Links between laws
+
+Revision `c1d7a4e93b60` adds `document_link`: the links that the extraction finds in the
+text of approved laws. The rows are derived data and go with their document. The downgrade
+drops the table. `lawbyai_app` can read, insert and delete rows, not update them. Forced row
+level security gives a link the rule of its document. The functions `current_law_ids` and
+`law_document_tenant` belong to `lawbyai_auth` and return ids only. The revision follows
+`c7e2b95a4d18`.
+
 ## Facet columns and the tenant index
 
 Revision `d4f1a7c2e8b5` adds `legal_document.doc_type`, `jurisdiction` and `area`.

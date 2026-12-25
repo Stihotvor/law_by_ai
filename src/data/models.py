@@ -160,6 +160,46 @@ class RejectedDocument(Base):
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
 
 
+class DocumentLinkRow(Base):
+    """One link, or one unresolved reference, found in the text of a document.
+
+    Derived data: the extraction writes it again from ``legal_document.content``. The
+    rows go with their document (cascade). There is no ``tenant_id``: row level security
+    gives a link the rule of its document. ``lawbyai_app`` cannot update a row.
+    """
+
+    __tablename__ = "document_link"
+    __table_args__ = (
+        PrimaryKeyConstraint("document_id", "position", name=conv("pk_document_link")),
+        CheckConstraint(
+            "relationship IN ('CITES', 'AMENDS', 'REPEALS')",
+            name=conv("ck_document_link_relationship"),
+        ),
+        CheckConstraint(
+            "(target_key IS NULL) = (reason IS NOT NULL)", name=conv("ck_document_link_target")
+        ),
+        CheckConstraint(
+            "(target_key IS NULL) = (target_law IS NULL)", name=conv("ck_document_link_law")
+        ),
+        Index("ix_document_link_target_law", "target_law"),
+    )
+
+    document_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(
+            "legal_document.id", name=conv("fk_document_link_document_id"), ondelete="CASCADE"
+        ),
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    source_key: Mapped[str] = mapped_column(String(64))
+    relationship: Mapped[str] = mapped_column(String(16))
+    target_key: Mapped[str | None] = mapped_column(String(64))
+    # Law part of target_key: finds every link into a law and its articles.
+    target_law: Mapped[str | None] = mapped_column(String(32))
+    reason: Mapped[str | None] = mapped_column(String(32))
+    quote: Mapped[str] = mapped_column(String(300))
+
+
 class DocumentReviewAudit(Base):
     """Append-only row for each approve and reject (who, what, when).
 
