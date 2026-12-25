@@ -43,7 +43,7 @@ def test_bad_embedding_settings_only_turn_the_vector_search_off(
     monkeypatch.setenv(key, value)
     client = search_service._embedder()
     with pytest.raises(SearchSourceError):
-        client.embed(["wniosek"])
+        client.embed_query("wniosek")
     assert "embedding client not configured" in caplog.text
 
 

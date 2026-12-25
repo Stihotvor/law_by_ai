@@ -8,11 +8,19 @@ from .errors import (
     SelfDeactivationError,
     SelfPasswordResetError,
     SelfRoleChangeError,
+    StepUpFailedError,
+    StepUpThrottledError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
 )
-from .ports import CreateRateLimiter, ResetRateLimiter, UserRecord, UserRepository
+from .ports import (
+    CreateRateLimiter,
+    ResetRateLimiter,
+    StepUpLimiter,
+    UserRecord,
+    UserRepository,
+)
 from .rules import (
     MAX_EMAIL_CHARS,
     MAX_NAME_CHARS,
@@ -20,7 +28,7 @@ from .rules import (
     create_input_problems,
     password_problems,
 )
-from .service import UserService
+from .service import UserService, erase_own_data
 
 __all__ = [
     "MAX_EMAIL_CHARS",
@@ -32,6 +40,9 @@ __all__ = [
     "SelfDeactivationError",
     "SelfPasswordResetError",
     "SelfRoleChangeError",
+    "StepUpFailedError",
+    "StepUpLimiter",
+    "StepUpThrottledError",
     "UserCreateRefusedError",
     "UserCreateThrottledError",
     "UserNotFoundError",
@@ -39,5 +50,6 @@ __all__ = [
     "UserRepository",
     "UserService",
     "create_input_problems",
+    "erase_own_data",
     "password_problems",
 ]

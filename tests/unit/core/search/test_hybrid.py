@@ -65,11 +65,11 @@ class Vectors:
         self.facets: Mapping[str, str] = {}
         self.queries: list[str] = []
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        self.queries.extend(texts)
+    def embed_query(self, query: str) -> list[float]:
+        self.queries.append(query)
         if self.fail:
             raise SearchSourceError("down")
-        return [[1.0] for _ in texts]
+        return [1.0]
 
     def nearest(
         self, vector: Sequence[float], *, limit: int, facets: Mapping[str, str]

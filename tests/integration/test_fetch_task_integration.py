@@ -37,7 +37,7 @@ _BODY = FAKE_BODY
 
 def _rows(source_url: str) -> list[dict[str, Any]]:
     """Return the ``legal_document`` rows with *source_url*, read with plain SQL."""
-    engine = create_engine(get_settings().postgres_url, future=True)
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -159,8 +159,8 @@ def _spy_payloads(monkeypatch: pytest.MonkeyPatch, extra: dict[str, Any]) -> lis
     payloads: list[dict[str, Any]] = []
     real = fetch._to_document
 
-    def spy(ref: DocumentRef, fetched: FetchedDocument, body: ParsedText) -> dict[str, Any]:
-        payload = {**real(ref, fetched, body), **extra}
+    def spy(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
+        payload = {**real(ref, fetched, parsed), **extra}
         payloads.append(payload)
         return payload
 

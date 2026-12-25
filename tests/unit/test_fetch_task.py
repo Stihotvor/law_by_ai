@@ -29,6 +29,9 @@ URL = "https://api.sejm.gov.pl/eli/acts/DU/2024/1/text.html"
 FETCHED_AT = datetime(2026, 1, 2, tzinfo=UTC)
 
 
+SAVED = {"status": "saved", "document_id": "doc-1", "source_url": URL, "title": "Act 1"}
+
+
 def _fetched(tenant_id: str | None = None) -> FetchedDocument:
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
     meta = DocumentMeta(ref=ref, title="Act 1", doc_type="Ustawa", extra={"k": "v"})
@@ -77,7 +80,7 @@ def agent(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     mock = MagicMock()
     mock.make_ref.side_effect = real.make_ref
     mock.fetch_document.return_value = _fetched()
-    mock.parse_document.return_value = ParsedText("parsed text", scanned=False)
+    mock.parse_document.return_value = ParsedText(text="parsed text")
     monkeypatch.setattr(fetch, "_make_agent", lambda rejection: mock)
     yield mock
     real.close()
@@ -96,7 +99,7 @@ def test_task_is_registered() -> None:
 def test_eager_call_saves_one_document(store: MagicMock, agent: MagicMock) -> None:
     result = _run()
 
-    assert result == {"status": "saved", "document_id": "doc-1", "source_url": URL}
+    assert result == SAVED
     store.save_document.assert_called_once()
     document = store.save_document.call_args.args[0]
     assert document["source_url"] == URL
@@ -113,10 +116,19 @@ def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:
         "source": SOURCE,
         "source_url": URL,
         "last_updated": FETCHED_AT,
-        "metadata": {"k": "v", "text_origin": "text"},
+        "metadata": {"k": "v"},
         "is_processed": False,
         "doc_type": "Ustawa",
     }
+
+
+def test_scan_is_marked_in_the_metadata(store: MagicMock, agent: MagicMock) -> None:
+    agent.parse_document.return_value = ParsedText(text="read by OCR", origin="scan")
+    _run()
+
+    document = store.save_document.call_args.args[0]
+    assert document["content"] == "read by OCR"
+    assert document["metadata"] == {"k": "v", "origin": "scan"}
 
 
 def test_agent_gets_canonical_ref_tenant_and_parse_args(store: MagicMock, agent: MagicMock) -> None:
@@ -201,7 +213,7 @@ def test_close_error_keeps_saved_result(
     with caplog.at_level(logging.WARNING, logger="tasks.fetch"):
         result = _run()
 
-    assert result == {"status": "saved", "document_id": "doc-1", "source_url": URL}
+    assert result == SAVED
     store.save_document.assert_called_once()
     assert "fetch agent close failed" in caplog.text
 
@@ -268,13 +280,6 @@ def test_saved_document_is_queued_for_the_index(
 ) -> None:
     _run()
     assert queued == ["doc-1"]
-
-
-def test_scanned_document_keeps_its_origin(store: MagicMock, agent: MagicMock) -> None:
-    agent.parse_document.return_value = ParsedText("ocr text", scanned=True)
-    _run()
-    document = store.save_document.call_args.args[0]
-    assert (document["content"], document["metadata"]["text_origin"]) == ("ocr text", "scan")
 
 
 @pytest.mark.parametrize(("header", "expected"), [("t-1", "t-1"), (None, None), (7, None)])

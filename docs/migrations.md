@@ -275,6 +275,26 @@ downgrade again. Row level security is forced, so the owner sees no rows
 without `app.current_tenant`. Use the same single-transaction method as for
 the admin audit table above.
 
+## Checklist progress table
+
+Revision `d4c8a1e97f36` adds the table `procedure_progress`, with forced row
+level security, and the function `purge_expired_progress`. The upgrade needs the
+roles `lawbyai_app` and `lawbyai_auth`, as the answer tables do. The foreign keys
+take a short lock on `users`, `tenants` and `procedure`. `lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while the table holds
+rows. Use the same method as for the answer tables.
+
+## Audit action for erased user data
+
+Revision `c7e2b95a4d18` lets `admin_action_audit.action` also hold `erase_user_data`.
+It replaces the CHECK, which takes a short ACCESS EXCLUSIVE lock on the table.
+`lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while an audit row uses the
+new name. These rows are the proof of an erasure, so export them first, with the method
+for the admin audit table above.
+
 ## Search vector of documents
 
 Revision `f3b8c1d52a47` adds `legal_document.search_vector` and its GIN index,
@@ -310,3 +330,28 @@ id DESC)` with `CONCURRENTLY`, so writes continue. The build cannot run in a
 transaction. The run therefore commits the revisions before it first. If the build
 fails, the database stays at `d4f1a7c2e8b5`. Run the upgrade again: it drops the
 incomplete index and builds a new one.
+
+Revision `a2c5e81f7d36` builds an index on `(tenant_id, source)` in the same way.
+
+## Document lookups for the indexer
+
+Revision `b61e0d7f4a25` adds the functions `document_ids_after` and `document_tenants` and
+lets the app role update the three facet columns of `chunk`. It needs the role
+`lawbyai_auth`. It changes no rows, and the downgrade has no guard.
+
+## Review audit and row level security on documents
+
+Revision `c9d4b72e15a8` adds `document_review_audit`, the functions
+`approve_document`, `reject_document` and `search_document_ids`, and row level
+security on `legal_document`. Stop `app` and `celery-worker` before the upgrade:
+an old process does not set the tenant that it passes as an argument, and its
+writes then fail.
+
+Row level security does not bind `lawbyai_owner` on `legal_document`, so a later
+migration can fill a column for every tenant.
+
+Documents that were approved before the upgrade have no audit row.
+
+The downgrade stops while the audit table holds rows. Row level security is forced
+on that table, so purge it with the same single-transaction method as the admin audit
+table above.

@@ -21,6 +21,7 @@ from plugins.relational_db.postgres import (
     StoreDocumentNotFoundError,
     StoreQueryTimedOutError,
 )
+from plugins.relational_db.sources import list_sources_stmt
 
 
 def _sql(stmt: Any) -> str:
@@ -69,12 +70,19 @@ def test_list_blank_query_adds_no_search_predicate(query: str) -> None:
     assert "ESCAPE" not in _sql(pg._list_count_stmt(preds))
 
 
-def test_list_sources_stmt_is_distinct_sorted_and_capped() -> None:
-    stmt = pg._list_sources_stmt(None)
-    sql = _sql(stmt)
-    assert "DISTINCT" in sql
-    assert "ORDER BY legal_document.source" in sql
-    assert 100 in _params(stmt).values()
+def test_list_sources_stmt_jumps_by_index_and_is_capped() -> None:
+    sql = _sql(list_sources_stmt(None))
+    assert sql.startswith("WITH RECURSIVE")
+    assert "ORDER BY legal_document.tenant_id, legal_document.source" in sql
+    assert "least(" not in sql
+    assert 100 in _params(list_sources_stmt(None)).values()
+
+
+def test_list_sources_stmt_reads_shared_and_own_rows() -> None:
+    stmt = list_sources_stmt("t1")
+    assert "least(" in _sql(stmt)
+    assert _sql(stmt).count("legal_document.tenant_id IS NULL") == 2
+    assert list(_params(stmt).values()).count("t1") == 2
 
 
 class _FakeSession:
@@ -244,12 +252,11 @@ def test_approve_requires_admin_principal_before_initialize(
 
 
 class _ApproveSession:
-    """Fake session: UPDATE returns ``updated``; the exists check returns ``found``."""
+    """Fake session: ``approve_document`` returns *outcome*; records the bound values."""
 
-    def __init__(self, *, updated: bool, found: bool) -> None:
-        self._updated = updated
-        self._found = found
-        self.statements: list[str] = []
+    def __init__(self, outcome: str) -> None:
+        self._outcome = outcome
+        self.calls: list[tuple[str, dict[str, Any]]] = []
 
     def __enter__(self) -> _ApproveSession:
         return self
@@ -260,21 +267,20 @@ class _ApproveSession:
     def begin(self) -> _ApproveSession:
         return self
 
-    def execute(self, stmt: Any) -> Any:
-        sql = _sql(stmt)
-        self.statements.append(sql)
-        if sql.startswith("UPDATE"):
-            return SimpleNamespace(scalar_one_or_none=lambda: "doc-1" if self._updated else None)
-        return SimpleNamespace(scalar_one=lambda: self._found)
+    def execute(self, stmt: Any, params: dict[str, Any]) -> Any:
+        self.calls.append((str(stmt), params))
+        return SimpleNamespace(scalar_one=lambda: self._outcome)
 
 
-def _approve(monkeypatch: pytest.MonkeyPatch, *, updated: bool, found: bool) -> _ApproveSession:
+def _approve(
+    monkeypatch: pytest.MonkeyPatch, outcome: str, area: str | None = None
+) -> _ApproveSession:
     store = PostgreSQLStore()
     monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
-    fake = _ApproveSession(updated=updated, found=found)
+    fake = _ApproveSession(outcome)
     monkeypatch.setattr(pg, "Session", lambda _engine: fake)
-    with principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")):
-        store.approve("doc-1")
+    with principal_context(RequestPrincipal(email=f" {_ADMIN_EMAIL} ", role="admin")):
+        store.approve("doc-1", area)
     return fake
 
 
@@ -282,7 +288,7 @@ def test_approve_logs_document_id_without_admin_email(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level("INFO", logger=_LOGGER):
-        _approve(monkeypatch, updated=True, found=True)
+        _approve(monkeypatch, "approved")
     records = [r for r in caplog.records if r.name == _LOGGER]
     assert len(records) == 1
     assert "doc-1" in records[0].getMessage()
@@ -293,8 +299,8 @@ def test_approve_already_approved_is_silent_noop(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level("INFO", logger=_LOGGER):
-        fake = _approve(monkeypatch, updated=False, found=True)
-    assert len(fake.statements) == 2
+        fake = _approve(monkeypatch, "unchanged")
+    assert len(fake.calls) == 1
     assert [r for r in caplog.records if r.name == _LOGGER] == []
 
 
@@ -305,7 +311,7 @@ def test_approve_missing_document_raises_not_found_without_log(
         caplog.at_level("INFO", logger=_LOGGER),
         pytest.raises(StoreDocumentNotFoundError, match="Document not found: doc-1"),
     ):
-        _approve(monkeypatch, updated=False, found=False)
+        _approve(monkeypatch, "missing")
     assert [r for r in caplog.records if r.name == _LOGGER] == []
 
 
@@ -321,20 +327,10 @@ def test_approve_bad_area_does_not_initialize(monkeypatch: pytest.MonkeyPatch) -
     assert calls == []
 
 
-def test_approve_stmt_sets_a_given_area() -> None:
-    stmt = pg._approve_stmt("doc-1", "taxes")
-    assert "area=" in _sql(stmt)
-    assert _params(stmt)["area"] == "taxes"
-    assert "area=" not in _sql(pg._approve_stmt("doc-1"))
-
-
-def test_approve_stmt_sets_status_only_and_guards_on_needs_review() -> None:
-    stmt = pg._approve_stmt("doc-1")
-    sql = _sql(stmt)
-    assert "last_updated" not in sql
-    assert sql.startswith("UPDATE legal_document SET status=")
-    assert "legal_document.status = " in sql
-    assert "RETURNING legal_document.id" in sql
-    values = list(_params(stmt).values())
-    assert "approved" in values
-    assert "needs_review" in values
+@pytest.mark.parametrize("area", [None, "taxes"])
+def test_approve_sends_the_area_and_the_principal_email(
+    monkeypatch: pytest.MonkeyPatch, area: str | None
+) -> None:
+    [(sql, params)] = _approve(monkeypatch, "approved", area).calls
+    assert "public.approve_document(" in sql
+    assert params == {"id": "doc-1", "area": area, "actor": _ADMIN_EMAIL}

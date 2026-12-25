@@ -80,6 +80,7 @@ class LegalDocument(Base):
             text("last_updated DESC"),
             text("id DESC"),
         ),
+        Index("ix_legal_document_tenant_source", "tenant_id", "source"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -157,6 +158,31 @@ class RejectedDocument(Base):
     source_url_norm: Mapped[str] = mapped_column(String(1024), index=True)
     admin: Mapped[str] = mapped_column(String(256))
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+
+
+class DocumentReviewAudit(Base):
+    """Append-only row for each approve and reject (who, what, when).
+
+    No foreign key: a rejected document is deleted. ``tenant_id`` is the tenant of the
+    document (NULL for a shared one) and drives row level security. The database
+    functions ``approve_document`` and ``reject_document`` write the rows;
+    ``lawbyai_app`` has SELECT only.
+    """
+
+    __tablename__ = "document_review_audit"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('approve', 'reject')", name=conv("ck_document_review_audit_action")
+        ),
+        CheckConstraint("btrim(actor) <> ''", name=conv("ck_document_review_audit_actor")),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(64))
+    tenant_id: Mapped[str | None] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(16))
+    actor: Mapped[str] = mapped_column(String(256))
+    at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
 
 
 _KEBAB = "'^[a-z0-9]+(-[a-z0-9]+)*$'"

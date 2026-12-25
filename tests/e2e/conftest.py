@@ -20,6 +20,7 @@ from core.embeddings import EmbeddingClient
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.qdrant import QdrantStore
+from tasks.celery_app import app as celery_app
 
 READY_TIMEOUT_S = 120
 
@@ -177,7 +178,10 @@ SEARCH_DOCS = (
 
 @pytest.fixture
 def searchable_documents(store: PostgreSQLStore) -> Iterator[None]:
-    """Three indexed shared documents, two of them approved. The stack has no worker."""
+    """Three indexed shared documents, two of them approved.
+
+    The fixture indexes them itself, so a test does not wait for the worker.
+    """
 
     def clean(vectors: QdrantStore) -> None:
         for doc_id, *_ in SEARCH_DOCS:
@@ -205,3 +209,36 @@ def searchable_documents(store: PostgreSQLStore) -> Iterator[None]:
             indexer.index(doc_id)
         yield
         clean(vectors)
+
+
+WORKER_REPLY_S = 20.0
+
+
+def _wait_consuming(expected: bool) -> None:
+    """Wait until the worker reports that it reads the default queue, or that it does not."""
+    deadline = time.monotonic() + WORKER_REPLY_S
+    while time.monotonic() < deadline:
+        # None: no worker answered in time. {name: []}: a worker that reads no queue.
+        queues = celery_app.control.inspect(timeout=1.0).active_queues()
+        if queues and all(bool(found) is expected for found in queues.values()):
+            return
+    pytest.fail(f"the Celery worker did not report consuming={expected} in {WORKER_REPLY_S} s")
+
+
+@pytest.fixture
+def paused_worker() -> Iterator[Callable[[], None]]:
+    """The worker runs but takes no task until the test calls the yielded function."""
+    queue = celery_app.conf.task_default_queue
+
+    def _resume() -> None:
+        celery_app.control.add_consumer(queue)
+        _wait_consuming(True)
+
+    celery_app.control.cancel_consumer(queue)
+    try:
+        _wait_consuming(False)
+        yield _resume
+    finally:
+        # A task that the test left in the queue must not run in a later test.
+        celery_app.control.purge()
+        _resume()
