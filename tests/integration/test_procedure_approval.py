@@ -19,6 +19,9 @@ from factories.scratch_db import ScratchDb, scratch_database
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
+from agents.bureaucracy_assistant import BureaucracyAssistantAgent
+from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
+from agents.bureaucracy_assistant.types import Checklist
 from core.procedures import (
     Procedure,
     ProcedureNotFoundError,
@@ -33,6 +36,8 @@ from plugins.relational_db.procedures import PostgresProcedureRepository
 pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+SEED_DIR = REPO_ROOT / "data" / "procedures"
+MIN_CONFIDENCE = 0.5
 PREVIOUS = "a4c7e2d95b18"
 REVISION = "c9e1f4a7d230"
 UPLOADER = RequestPrincipal("up@example.com", ADMIN)
@@ -272,6 +277,45 @@ def test_existing_revisions_stay_live(old: ScratchDb) -> None:
     assert _run(old.app_url, "SELECT revision FROM procedure") == [(2,)]
     _run(old.app_url, NEW_DRAFT)
     assert _run(old.app_url, STATES)[2] == (3, "draft", None, None)
+
+
+class _NoChat:
+    def chat(self, agent_name: str, messages: list[dict[str, str]]) -> str:
+        pytest.fail("the model must not be called")
+
+
+def _reader_view(service: ProcedureService) -> tuple[object, ...]:
+    """What the Procedures page (list, detail) and the Ask page (checklist) give a reader."""
+    agent = BureaucracyAssistantAgent(LexicalRetriever(service), service, _NoChat(), MIN_CONFIDENCE)
+    listed = service.list_procedures()
+    answers = [agent.answer(q) for q in ("How do I get a PESEL number?", "Where is my form Zq9?")]
+    assert all(isinstance(answer, Checklist) for answer in answers)
+    return listed, [service.get_procedure(p.slug) for p in listed], answers
+
+
+def test_published_procedures_stay_visible_after_the_upgrade(
+    service: ProcedureService, scratch: ScratchDb
+) -> None:
+    """A database from before the approvals: the seed files, and one admin file with 2 revisions."""
+    seed(SEED_DIR, service, date.today())
+    for number, title in enumerate(("form Zq8", "form Zq9"), start=1):
+        _upload(service, title, slug="admin-form")
+        _approve(service, number, slug="admin-form")
+    slugs = {p.slug for p in service.list_procedures()}
+    assert slugs == {"admin-form", "pesel", "residence-card", "tax-id"}
+    before = _reader_view(service)
+
+    command.downgrade(_config(), PREVIOUS)
+    with pytest.raises(DBAPIError, match="does not exist"):
+        _run(scratch.app_url, STATES)
+    command.upgrade(_config(), REVISION)
+    command.upgrade(_config(), "head")
+
+    assert _reader_view(service) == before
+    assert _drafts(service) == []
+    # The next start runs the seed again. It changes nothing.
+    assert not any(r.changed for r in seed(SEED_DIR, service, date.today()).results)
+    assert _reader_view(service) == before
 
 
 @pytest.mark.parametrize(

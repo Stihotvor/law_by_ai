@@ -6,6 +6,7 @@ import pytest
 from fakes.procedures import RepositoryStub
 
 from core.procedures import (
+    ApprovalRefusedError,
     PendingDraft,
     Procedure,
     ProcedureNotFoundError,
@@ -115,7 +116,7 @@ def test_the_rule_is_the_only_gate_for_an_admin(
         return may_approve(approver, uploaded_by) and approver.email != uploaded_by
 
     monkeypatch.setattr(service_module, "may_approve", second_admin)
-    with principal_context(UPLOADER), pytest.raises(PrincipalRequiredError):
+    with principal_context(UPLOADER), pytest.raises(ApprovalRefusedError):
         ProcedureService(repo).approve_revision("pesel", 2)
     assert repo.approvals == []
     with principal_context(SECOND_ADMIN):

@@ -3,7 +3,12 @@
 Imports only ``core.security`` and own modules. No SQL, no ``plugins.*``.
 """
 
-from .errors import ProcedureNotFoundError, ProcedureStoreError, ProcedureValidationError
+from .errors import (
+    ApprovalRefusedError,
+    ProcedureNotFoundError,
+    ProcedureStoreError,
+    ProcedureValidationError,
+)
 from .models import (
     SCHEMA_VERSION,
     ImportResult,
@@ -25,6 +30,7 @@ __all__ = [
     "MAX_YAML_BYTES",
     "SCHEMA_VERSION",
     "SEED_PRINCIPAL",
+    "ApprovalRefusedError",
     "ImportResult",
     "PendingDraft",
     "Procedure",

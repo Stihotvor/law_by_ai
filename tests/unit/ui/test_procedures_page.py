@@ -19,6 +19,7 @@ from streamlit.testing.v1 import AppTest
 
 from core.procedures import (
     MAX_YAML_BYTES,
+    ApprovalRefusedError,
     ImportResult,
     PendingDraft,
     Procedure,
@@ -787,6 +788,7 @@ def test_approve_calls_the_store_once_and_refreshes(drafts: SavingRepository) ->
     [
         (ProcedureStoreError("secret_sql"), STORE_ERROR),
         (ProcedureNotFoundError(), "This draft no longer exists."),
+        (ApprovalRefusedError(), "You may not approve this draft. Ask another admin."),
         (PrincipalRequiredError("secret_sql"), SIGN_IN),
     ],
 )

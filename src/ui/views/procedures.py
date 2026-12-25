@@ -21,6 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from core.procedures import (
     MAX_YAML_BYTES,
+    ApprovalRefusedError,
     ImportResult,
     PendingDraft,
     Procedure,
@@ -50,6 +51,7 @@ _HISTORY_ERROR = "Could not load the revision history."
 _DRAFTS_ERROR = "Could not load the drafts."
 _NO_DRAFTS = "No drafts wait for approval."
 _DRAFT_GONE = "This draft no longer exists."
+_REFUSED = "You may not approve this draft. Ask another admin."
 _REVISION_ERROR = "Could not load the revision."
 _SAME_REVISION = "Choose two different revisions."
 _NO_DIFFERENCE = "The two revisions have the same content."
@@ -230,6 +232,9 @@ def _approve(service: ProcedureService, slug: str, revision: int) -> None:
         approved = service.approve_revision(slug, revision)
     except ProcedureNotFoundError:
         st.error(_DRAFT_GONE)
+        return
+    except ApprovalRefusedError:
+        st.error(_REFUSED)
         return
     except (PrincipalRequiredError, *_STORE_ERRORS) as exc:
         _show_error(exc)

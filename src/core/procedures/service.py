@@ -8,9 +8,9 @@ import re
 from collections.abc import Callable
 from datetime import date
 
-from core.security import ADMIN, PrincipalRequiredError, RequestPrincipal, require_admin_principal
+from core.security import ADMIN, RequestPrincipal, require_admin_principal
 
-from .errors import ProcedureNotFoundError, ProcedureValidationError
+from .errors import ApprovalRefusedError, ProcedureNotFoundError, ProcedureValidationError
 from .models import (
     KEBAB_PATTERN,
     MAX_SLUG_CHARS,
@@ -126,15 +126,15 @@ class ProcedureService:
         Readers see the newest approved revision. An approved revision stays unchanged.
 
         Raises:
-            PrincipalRequiredError: no admin principal, or ``may_approve`` refuses
-                (nothing changes).
+            PrincipalRequiredError: no admin principal (nothing is read).
+            ApprovalRefusedError: ``may_approve`` refuses this admin (nothing changes).
             ProcedureNotFoundError: unknown or malformed *slug*, or unknown *revision*.
             ProcedureStoreError: the store failed (nothing changes).
         """
         principal = require_admin_principal()
         draft = self.get_revision(slug, revision)
         if not may_approve(principal, draft.actor):
-            raise PrincipalRequiredError("request principal may not approve this draft")
+            raise ApprovalRefusedError
         approved = self._repository.approve(slug, revision, principal.email)
         if approved is None:
             raise ProcedureNotFoundError

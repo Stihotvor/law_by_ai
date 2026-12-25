@@ -15,8 +15,9 @@ A wrong upload does not reach readers. An admin approves a draft before it is cu
   revision stays a draft.
 - **Who may approve (assumed owner decision):** any admin, also the uploader, because a small tenant can have
   one admin. `may_approve(approver, uploaded_by)` in `core/procedures/service.py` is the only place that
-  decides it. A second-admin rule is one more condition there. Then the page also needs its own message for
-  the refusal, because it now reads every principal error as a lost session.
+  decides it. A second-admin rule is one more condition there. The refusal already has its own error and its
+  own message on the page. The user docs and the tests that approve their own upload change with the rule. A
+  tenant with one admin then needs a second one.
 - The seed approves its own files at import (`approved_by` is `system:seed`). A new stack must have procedures.
   This is not the owner review of the text.
 
@@ -30,7 +31,7 @@ one more join.
 | Call | Output | Errors |
 |---|---|---|
 | `ProcedureService.import_procedure_bytes(data, source)` | `ImportResult` with `state` | `PrincipalRequiredError`, `ProcedureValidationError`, `ProcedureStoreError` |
-| `ProcedureService.approve_revision(slug, revision)` | the approved `RevisionInfo`. Already approved: the same row, unchanged | `PrincipalRequiredError`, `ProcedureNotFoundError`, `ProcedureStoreError` |
+| `ProcedureService.approve_revision(slug, revision)` | the approved `RevisionInfo`. Already approved: the same row, unchanged | `PrincipalRequiredError`, `ApprovalRefusedError`, `ProcedureNotFoundError`, `ProcedureStoreError` |
 | `ProcedureService.list_drafts()` | up to 100 `PendingDraft`, newest first, only drafts newer than the current revision | `PrincipalRequiredError`, `ProcedureStoreError` |
 | `ProcedureService.get_procedure(slug)` | the newest approved revision or `None` | `ProcedureStoreError` |
 | `ProcedureRepository.save(..., approved=False)` | `ImportResult` | `ProcedureStoreError` |
