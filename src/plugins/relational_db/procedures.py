@@ -12,7 +12,7 @@ return frozen pydantic objects, so nothing lazy-loads after the session closes.
 2. Read the newest revision row: its actor and the content compare. With
    ``only_if_owner``, if it exists and its actor differs from the caller, roll
    back and return ``skipped=True`` (no write, ``changed=False``).
-3. Compare the content (``model_dump(mode="json")`` without ``revision``) with
+3. Compare the content (``Procedure.content()``) with
    the latest revision row (jsonb equality). If equal, roll back: no write, and
    ``updated_at`` stays.
 4. Delete the steps and insert the new steps.
@@ -56,7 +56,7 @@ ISOLATION = {"isolation_level": "READ COMMITTED"}
 LOCK_TIMEOUT = "5s"
 MAX_REVISION_LIMIT = 100
 _SET_LOCK_TIMEOUT = text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
-_STEP_FIELDS = ("key", "text", "source_url", "last_checked", "verify_with_office")
+_STEP_FIELDS = ("key", "text", "source_url", "last_checked", "verify_with_office", "text_pl")
 
 
 @contextmanager
@@ -80,6 +80,7 @@ def _lock_row(session: Session, procedure: Procedure) -> tuple[int, int]:
     stmt = pg_insert(ProcedureRow).values(
         slug=procedure.slug,
         title=procedure.title,
+        aliases=list(procedure.aliases),
         schema_version=procedure.schema_version,
         revision=1,
     )
@@ -129,7 +130,7 @@ def _replace_steps(session: Session, procedure_id: int, procedure: Procedure) ->
 
 
 def _bump_revision(session: Session, procedure_id: int, procedure: Procedure, first: bool) -> int:
-    """Step 5: set title, schema version, ``updated_at`` and the next revision.
+    """Step 5: set title, aliases, schema version, ``updated_at`` and the next revision.
 
     On the *first* import the row from step 1 is already at revision 1, so the
     revision stays 1 instead of being bumped.
@@ -139,6 +140,7 @@ def _bump_revision(session: Session, procedure_id: int, procedure: Procedure, fi
         .where(ProcedureRow.id == procedure_id)
         .values(
             title=procedure.title,
+            aliases=list(procedure.aliases),
             schema_version=procedure.schema_version,
             revision=1 if first else ProcedureRow.revision + 1,
             updated_at=func.now(),
@@ -155,7 +157,7 @@ def _write(
 
     With *only_if_owner*, a newest revision by another actor is a skip (under the row lock).
     """
-    content = procedure.model_dump(mode="json", exclude={"revision"})
+    content = procedure.content()
     procedure_id, current = _lock_row(session, procedure)
     latest, newest_actor = _latest_state(session, procedure_id, content)
     if only_if_owner and newest_actor is not None and newest_actor != actor:
@@ -181,6 +183,7 @@ def _to_procedure(rows: Sequence[RowMapping]) -> Procedure:
             "schema_version": head["schema_version"],
             "slug": head["slug"],
             "title": head["title"],
+            "aliases": head["aliases"],
             "steps": steps,
             "revision": head["revision"],
         }
@@ -223,6 +226,7 @@ class PostgresProcedureRepository:
             select(
                 ProcedureRow.slug,
                 ProcedureRow.title,
+                ProcedureRow.aliases,
                 ProcedureRow.schema_version,
                 ProcedureRow.revision,
                 *(getattr(ProcedureStep, field) for field in _STEP_FIELDS),
@@ -240,6 +244,7 @@ class PostgresProcedureRepository:
         stmt = select(
             ProcedureRow.slug,
             ProcedureRow.title,
+            ProcedureRow.aliases,
             ProcedureRow.revision,
             ProcedureRow.updated_at,
         ).order_by(ProcedureRow.slug)
@@ -247,7 +252,11 @@ class PostgresProcedureRepository:
             rows = session.execute(stmt).all()
         return [
             ProcedureSummary(
-                slug=row.slug, title=row.title, revision=row.revision, updated_at=row.updated_at
+                slug=row.slug,
+                title=row.title,
+                aliases=row.aliases,
+                revision=row.revision,
+                updated_at=row.updated_at,
             )
             for row in rows
         ]

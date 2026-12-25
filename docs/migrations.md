@@ -387,3 +387,23 @@ Documents that were approved before the upgrade have no audit row.
 The downgrade stops while the audit table holds rows. Row level security is forced
 on that table, so purge it with the same single-transaction method as the admin audit
 table above.
+
+## Procedure aliases and Polish text
+
+Revision `a4c7e2d95b18` adds `procedure.aliases` and `procedure_step.text_pl`. It follows
+revision `f2c9a7d41e60`. No grant changes and no row changes.
+
+After the upgrade the aliases are empty, and the assistant matches no procedure. The
+`init` service loads the seed files after the migration, which fills the aliases of the
+starter procedures. A procedure that an admin uploaded needs a new upload with
+`schema_version: 2` and `aliases`.
+
+Before the upgrade, take a `pg_dump` of `procedure`, `procedure_step` and
+`procedure_revision`, and test the restore in a scratch database.
+
+Rollback order. Code from before this revision cannot read a stored version 2 row:
+
+1. With the new code still running, import the version 1 YAML of each procedure again.
+2. Run the downgrade. It drops both columns and keeps all rows. The history keeps the
+   version 2 content.
+3. Start the old code.

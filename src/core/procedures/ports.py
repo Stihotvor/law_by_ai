@@ -13,7 +13,7 @@ class ProcedureRepository(Protocol):
     ) -> ImportResult:
         """Store *procedure* as a new revision by *actor*, or write nothing if identical.
 
-        Identical means ``procedure.model_dump(mode="json", exclude={"revision"})``
+        Identical means ``procedure.content()``
         equals the latest revision content; without *only_if_owner* the actor does not
         count. Then ``changed=False``.
         With *only_if_owner*, if the newest revision exists and was written by

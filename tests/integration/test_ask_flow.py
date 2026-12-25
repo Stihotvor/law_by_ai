@@ -198,3 +198,35 @@ def test_save_for_a_user_of_another_tenant_is_refused(flow: Flow) -> None:
     with tenant_context(other), pytest.raises(AnswerStoreError):
         flow.answers.save(flow.user, PESEL_QUESTION, result.answer)
     assert flow.count("answer") == 0
+
+
+@pytest.mark.parametrize(
+    ("question", "slug", "language"),
+    [
+        ("How do I get a PESEL number?", "pesel", "en"),
+        ("How do I get a PESEL number at the municipal office?", "pesel", "en"),
+        ("How to apply for a PESEL number?", "pesel", "en"),
+        ("Jak złożyć wniosek o zezwolenie na pobyt czasowy?", "residence-card", "pl"),
+    ],
+)
+def test_live_findings_get_the_right_procedure_without_the_model(
+    flow: Flow, question: str, slug: str, language: str
+) -> None:
+    """Regression: questions that failed in the browser."""
+    result = _ask(flow, question)
+    assert isinstance(result, Checklist)
+    assert (result.slug, result.language) == (slug, language)
+    assert flow.calls == []
+
+
+def test_tie_with_no_model_configured_is_a_refusal(
+    flow: Flow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("LLM_MODEL", "LLM_MODEL_BUREAUCRACY_ASSISTANT"):
+        monkeypatch.setenv(name, "")
+    with LLMClient(Settings()) as llm:
+        agent = BureaucracyAssistantAgent(
+            LexicalRetriever(flow.service), flow.service, llm, MIN_CONFIDENCE
+        )
+        result = agent.answer("How do I get a PESEL if I have a residence card?")
+    assert isinstance(result, NoReliableAnswer)

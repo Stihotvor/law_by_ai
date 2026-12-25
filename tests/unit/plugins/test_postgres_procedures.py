@@ -25,6 +25,7 @@ def _row(**overrides: Any) -> dict[str, Any]:
     values: dict[str, Any] = {
         "slug": "pesel",
         "title": "Get a PESEL",
+        "aliases": [],
         "schema_version": 1,
         "revision": 1,
         "key": "step-0",
@@ -32,6 +33,7 @@ def _row(**overrides: Any) -> dict[str, Any]:
         "source_url": "https://example.gov.pl/pesel",
         "last_checked": date(2026, 11, 1),
         "verify_with_office": "Ask the office.",
+        "text_pl": None,
     }
     return values | overrides
 
@@ -234,6 +236,7 @@ def test_save_inserts_steps_by_position(monkeypatch: pytest.MonkeyPatch) -> None
             "source_url": "https://example.gov.pl/pesel",
             "last_checked": date(2026, 11, 1),
             "verify_with_office": "Ask the office.",
+            "text_pl": None,
         }
     ]
 
@@ -248,7 +251,7 @@ def test_save_writes_the_revision_row_with_actor_and_content(
     assert params["procedure_id"] == 7
     assert params["revision"] == 1
     assert params["actor"] == "a@x.org"
-    assert params["content"] == _procedure().model_dump(mode="json", exclude={"revision"})
+    assert params["content"] == _procedure().content()
 
 
 def test_save_identical_content_rolls_back_without_writing(
@@ -325,14 +328,14 @@ def test_list_returns_summaries_sorted_by_slug(monkeypatch: pytest.MonkeyPatch) 
     first = datetime(2026, 11, 1, tzinfo=UTC)
     later = datetime(2026, 11, 2, tzinfo=UTC)
     rows = [
-        SimpleNamespace(slug="a", title="A", revision=1, updated_at=first),
-        SimpleNamespace(slug="b", title="B", revision=2, updated_at=later),
+        SimpleNamespace(slug="a", title="A", aliases=["x"], revision=1, updated_at=first),
+        SimpleNamespace(slug="b", title="B", aliases=[], revision=2, updated_at=later),
     ]
     session = ScriptedSession([Result(rows)])
     summaries = _scripted_repo(monkeypatch, session).list()
 
     assert summaries == [
-        ProcedureSummary(slug="a", title="A", revision=1, updated_at=first),
+        ProcedureSummary(slug="a", title="A", aliases=("x",), revision=1, updated_at=first),
         ProcedureSummary(slug="b", title="B", revision=2, updated_at=later),
     ]
     sql = session.sql()[0]
@@ -343,7 +346,7 @@ def test_list_returns_summaries_sorted_by_slug(monkeypatch: pytest.MonkeyPatch) 
 
 def test_list_returns_revision_and_time(monkeypatch: pytest.MonkeyPatch) -> None:
     stamp = datetime(2026, 11, 1, 12, tzinfo=UTC)
-    rows = [SimpleNamespace(slug="a", title="A", revision=1, updated_at=stamp)]
+    rows = [SimpleNamespace(slug="a", title="A", aliases=["x"], revision=1, updated_at=stamp)]
     summary = _scripted_repo(monkeypatch, ScriptedSession([Result(rows)])).list()[0]
     assert (summary.revision, summary.updated_at) == (1, stamp)
 
@@ -352,8 +355,8 @@ def test_list_revision_grows(monkeypatch: pytest.MonkeyPatch) -> None:
     first = datetime(2026, 11, 1, tzinfo=UTC)
     second = datetime(2026, 11, 2, tzinfo=UTC)
     repo_rows = [
-        [SimpleNamespace(slug="a", title="A", revision=1, updated_at=first)],
-        [SimpleNamespace(slug="a", title="A", revision=2, updated_at=second)],
+        [SimpleNamespace(slug="a", title="A", aliases=["x"], revision=1, updated_at=first)],
+        [SimpleNamespace(slug="a", title="A", aliases=["x"], revision=2, updated_at=second)],
     ]
     session = ScriptedSession([Result(rows) for rows in repo_rows])
     repo = _scripted_repo(monkeypatch, session)

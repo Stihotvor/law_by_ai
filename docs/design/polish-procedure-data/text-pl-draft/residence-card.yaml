@@ -1,0 +1,48 @@
+# UNREVIEWED DRAFT. An AI wrote every text_pl below. No person has checked it.
+# Not a seed file: nothing imports it. After your review, remove these three lines and
+# copy the file over data/procedures/residence-card.yaml.
+schema_version: 2
+slug: residence-card
+title: "Temporary residence permit and residence card"
+aliases:
+  - "residence card"
+  - "residence permit"
+  - "temporary residence"
+  - "temporary residence permit"
+  - "MOS"
+  - "karta pobytu"
+  - "kartę pobytu"
+  - "pobyt czasowy"
+  - "zezwolenie na pobyt"
+  - "zezwolenie na pobyt czasowy"
+steps:
+  - key: create-mos-account
+    text: "Create an account in the MOS online system and log in with a trusted profile (profil zaufany). A parent or guardian does this for a minor. The old portal closed on 17 April 2026, so an old account does not work."
+    text_pl: "Załóż konto w systemie MOS i zaloguj się profilem zaufanym. Za osobę małoletnią robi to rodzic lub opiekun. Stary portal zamknięto 17 kwietnia 2026 r., więc stare konto nie działa."
+    source_url: https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/
+    last_checked: 2026-11-27
+    verify_with_office: "Verify with the office before you act."
+  - key: fill-in-and-attach
+    text: "Fill in the temporary residence permit application online, in Polish. Attach scans, including all passport pages. The limits are 2.5 MB per photo, 10 MB per other file and 50 MB in total."
+    text_pl: "Wypełnij przez internet, po polsku, wniosek o udzielenie zezwolenia na pobyt czasowy. Dołącz skany, w tym wszystkie strony paszportu. Limity to 2,5 MB na zdjęcie, 10 MB na każdy inny plik i 50 MB łącznie."
+    source_url: https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/
+    last_checked: 2026-11-27
+    verify_with_office: "Verify with the office before you act."
+  - key: sign-and-submit
+    text: "Sign the application electronically and submit it in MOS. Submitting in MOS counts as filing. Electronic filing is mandatory since 27 April 2026."
+    text_pl: "Podpisz wniosek elektronicznie i wyślij go w systemie MOS. Wysłanie w MOS oznacza złożenie wniosku. Od 27 kwietnia 2026 r. składanie wniosków elektronicznie jest obowiązkowe."
+    source_url: https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/
+    last_checked: 2026-11-27
+    verify_with_office: "Verify with the office before you act."
+  - key: card-is-issued-after-the-permit
+    text: "The first residence card is usually issued automatically by the voivode who granted the permit, so you generally do not file a separate application. The Poznan voivode office lists a fee of 100 PLN. Exceptions apply, for example a permit applied for from abroad, or a lost or damaged card. This comes from one voivode office, so check the office for your place of residence."
+    text_pl: "Pierwszą kartę pobytu zwykle wydaje z urzędu wojewoda, który udzielił zezwolenia, więc zasadniczo nie składasz osobnego wniosku. Wielkopolski Urząd Wojewódzki w Poznaniu podaje opłatę 100 zł. Są wyjątki, na przykład zezwolenie, o które wnioskowano z zagranicy, albo karta zgubiona lub uszkodzona. Informacja pochodzi z jednego urzędu wojewódzkiego, więc sprawdź urząd właściwy dla swojego miejsca pobytu."
+    source_url: https://migrant.poznan.uw.gov.pl/pl/procedury/wydanie-karty-pobytu
+    last_checked: 2026-11-27
+    verify_with_office: "Verify with the office before you act."
+  - key: official-mos-card-page
+    text: "The MOS information site also says a separate application for the card is generally not needed and that the card is issued automatically after the permit."
+    text_pl: "Strona informacyjna MOS także podaje, że osobny wniosek o kartę zasadniczo nie jest potrzebny i że karta jest wydawana z urzędu po udzieleniu zezwolenia."
+    source_url: https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-op3/karta-pobytu/
+    last_checked: 2026-11-27
+    verify_with_office: "Verify with the office before you act."

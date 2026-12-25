@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from config.settings import Settings
-from core.llm.errors import LLMConfigError
+from core.llm.errors import LLMConfigError, LLMNotConfiguredError
 from core.net import is_http_base_url, is_loopback
 
 LLM_AGENTS: tuple[str, ...] = (
@@ -36,7 +36,9 @@ def resolve(settings: Settings, agent_name: str) -> AgentLLMConfig:
     if not model:
         var = settings.llm_var_name("model", agent_name)
         fallback = settings.llm_var_name("model", None)
-        raise LLMConfigError(f"no LLM model for agent {agent_name!r}: set {var} or {fallback}")
+        raise LLMNotConfiguredError(
+            f"no LLM model for agent {agent_name!r}: set {var} or {fallback}"
+        )
     base_url = settings.llm_setting("base_url", agent_name)
     _check_base_url(base_url, agent_name)
     api_key = settings.llm_setting("api_key", agent_name)

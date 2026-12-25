@@ -388,6 +388,8 @@ def test_downgrade_and_upgrade_pass(migrating: ScratchDb) -> None:
 
 
 def test_downgrade_with_rows_raises_and_keeps_the_table(migrating: ScratchDb) -> None:
+    # The import needs the schema at head. The step back down keeps its rows.
+    command.upgrade(_alembic_config(), "head")
     engine = create_engine(migrating.app_url, future=True)
     try:
         world = World(migrating, engine)
@@ -395,6 +397,7 @@ def test_downgrade_with_rows_raises_and_keeps_the_table(migrating: ScratchDb) ->
         world.tick(tenant, user, world.procedure("one"), "one", 1)
     finally:
         engine.dispose()
+    command.downgrade(_alembic_config(), REVISION)
     with pytest.raises(RuntimeError, match="procedure_progress holds 1 rows"):
         command.downgrade(_alembic_config(), f"{REVISION}-1")
     assert world.count(tenant) == 1

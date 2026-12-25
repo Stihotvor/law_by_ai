@@ -78,7 +78,7 @@ def _procedure(
 
 
 def _snapshot(procedure: Procedure) -> dict[str, Any]:
-    return procedure.model_dump(mode="json", exclude={"revision"})
+    return procedure.content()
 
 
 def _at(procedure: Procedure, revision: int) -> Procedure:
@@ -147,6 +147,49 @@ def test_first_save_is_revision_one(
     assert rows == [(1, ACTOR, _snapshot(procedure))]
     assert "revision" not in rows[0][2]
     assert repo.get(procedure.slug) == _at(procedure, 1)
+
+
+# --- schema version 2 --------------------------------------------------------------
+
+
+def _version_2(slug: str, aliases: tuple[str, ...] = ("PESEL", "numer PESEL")) -> Procedure:
+    base = _procedure(slug, texts=("One.", "Two."))
+    steps = (base.steps[0].model_copy(update={"text_pl": "Jeden."}), base.steps[1])
+    return Procedure(schema_version=2, slug=slug, title=base.title, aliases=aliases, steps=steps)
+
+
+def test_version_2_fields_round_trip(
+    repo: PostgresProcedureRepository, slugs: Slugs, owner_url: str
+) -> None:
+    procedure = _version_2(slugs.new())
+    repo.save(procedure, ACTOR)
+    assert repo.get(procedure.slug) == _at(procedure, 1)
+    summary = next(s for s in repo.list() if s.slug == procedure.slug)
+    assert summary.aliases == ("PESEL", "numer PESEL")
+    content = _run(owner_url, REVISIONS_SQL, slug=procedure.slug)[0][2]
+    assert content["aliases"] == ["PESEL", "numer PESEL"]
+    assert [s["text_pl"] for s in content["steps"]] == ["Jeden.", None]
+
+
+def test_changed_alias_is_a_new_revision(repo: PostgresProcedureRepository, slugs: Slugs) -> None:
+    slug = slugs.new()
+    repo.save(_version_2(slug), ACTOR)
+    assert repo.save(_version_2(slug), ACTOR).changed is False
+    changed = _version_2(slug, aliases=("PESEL",))
+    assert repo.save(changed, ACTOR) == ImportResult(slug=slug, revision=2, changed=True)
+    assert repo.get(slug) == _at(changed, 2)
+
+
+def test_version_1_file_equals_its_row_from_before_version_2(
+    repo: PostgresProcedureRepository, slugs: Slugs, owner_url: str
+) -> None:
+    """The stored content of an old import has no version 2 key; a re-import stays a no-op."""
+    procedure = _procedure(slugs.new())
+    repo.save(procedure, ACTOR)
+    content = _run(owner_url, REVISIONS_SQL, slug=procedure.slug)[0][2]
+    assert "aliases" not in content
+    assert "text_pl" not in content["steps"][0]
+    assert repo.save(procedure, ACTOR).changed is False
 
 
 # --- identical content -------------------------------------------------------------

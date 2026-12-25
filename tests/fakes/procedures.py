@@ -1,6 +1,7 @@
 """Shared in-memory ProcedureRepository fake."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
 
 from core.procedures import (
     ImportResult,
@@ -8,9 +9,21 @@ from core.procedures import (
     ProcedureStoreError,
     ProcedureSummary,
     RevisionInfo,
+    parse_procedure_yaml,
 )
 
 _NOW = datetime(2026, 11, 27, tzinfo=UTC)
+SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "procedures"
+
+
+def load_seed_procedures() -> dict[str, Procedure]:
+    """Return the real seed procedures by slug, at revision 1 as after a first import."""
+    seeds: dict[str, Procedure] = {}
+    for path in sorted(SEED_DIR.glob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        procedure = parse_procedure_yaml(text, date.today(), source=path.name)
+        seeds[procedure.slug] = procedure.model_copy(update={"revision": 1})
+    return seeds
 
 
 class InMemoryProcedureRepository:
@@ -55,6 +68,12 @@ class InMemoryProcedureRepository:
         if self.fail_list:
             raise ProcedureStoreError("down")
         return [
-            ProcedureSummary(slug=p.slug, title=p.title, revision=1, updated_at=_NOW)
+            ProcedureSummary(
+                slug=p.slug,
+                title=p.title,
+                revision=p.revision or 1,
+                updated_at=_NOW,
+                aliases=p.aliases,
+            )
             for _, p in sorted(self.items.items())
         ]

@@ -28,7 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TIMESTAMP, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.sql.elements import conv
 
@@ -252,6 +252,12 @@ class DocumentReviewAudit(Base):
 
 
 _KEBAB = "'^[a-z0-9]+(-[a-z0-9]+)*$'"
+# A CHECK cannot use a subquery, so the items are joined with the control character 0x1f
+# (pydantic refuses it in an alias) and the text is searched for a blank or NULL item.
+_ALIASES_NOT_BLANK = (
+    "cardinality(aliases) = 0 OR "
+    r"array_to_string(aliases, E'\x1f', '') !~ E'(^|\x1f)\\s*(\x1f|$)'"
+)
 
 
 class Procedure(Base):
@@ -267,11 +273,14 @@ class Procedure(Base):
         CheckConstraint("btrim(title) <> ''", name=conv("ck_procedure_title")),
         CheckConstraint("revision >= 1", name=conv("ck_procedure_revision_min")),
         CheckConstraint("schema_version >= 1", name=conv("ck_procedure_schema_version_min")),
+        CheckConstraint("cardinality(aliases) <= 50", name=conv("ck_procedure_aliases_max")),
+        CheckConstraint(_ALIASES_NOT_BLANK, name=conv("ck_procedure_aliases_not_blank")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     slug: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
+    aliases: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     schema_version: Mapped[int] = mapped_column(Integer)
     revision: Mapped[int] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(
@@ -293,6 +302,7 @@ class ProcedureStep(Base):
             "btrim(verify_with_office) <> ''", name=conv("ck_procedure_step_verify_with_office")
         ),
         CheckConstraint("source_url LIKE 'https://%'", name=conv("ck_procedure_step_source_url")),
+        CheckConstraint("btrim(text_pl) <> ''", name=conv("ck_procedure_step_text_pl")),
     )
 
     procedure_id: Mapped[int] = mapped_column(
@@ -305,6 +315,7 @@ class ProcedureStep(Base):
     source_url: Mapped[str] = mapped_column(Text)
     last_checked: Mapped[date] = mapped_column(Date)
     verify_with_office: Mapped[str] = mapped_column(Text)
+    text_pl: Mapped[str | None] = mapped_column(Text)
 
 
 class ProcedureRevision(Base):
