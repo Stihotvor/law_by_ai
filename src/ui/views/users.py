@@ -1,4 +1,4 @@
-"""Users page: an admin lists, creates, activates, deactivates, resets passwords, sets roles.
+"""Users page: an admin manages the users of the tenant and erases their stored data.
 
 The page is a thin layer over ``UserService``. The tenant comes from the login
 context, never from a form field. Every known error maps to a fixed message. Field
@@ -97,6 +97,7 @@ _SUCCESS = {
     "activate": "User activated.",
     "set_role": "Role changed.",
     "reset_password": _RESET_DONE,
+    "erase_data": "Stored data erased.",
 }
 _COLUMNS = ("Email", "Name", "Role", "Status", "", "", "")
 _WIDTHS = (4, 3, 2, 2, 3, 3, 3)
@@ -239,6 +240,8 @@ def _panel_text(action: str, email: str, new_role: str) -> str:
         return f"Set a new password for {email}."
     if action == "set_role":
         return f"Make {email} {'an admin' if new_role == 'admin' else 'a user'}?"
+    if action == "erase_data":
+        return f"Erase all questions, answers and ticked steps of {email}? You cannot undo this."
     return f"{'Activate' if action == 'activate' else 'Deactivate'} {email}?"
 
 
@@ -250,6 +253,8 @@ def _call(pending: tuple[str, str, str], password: str, own: str) -> object:
         return service.deactivate_user(user_id, admin_password=own)
     if action == "activate":
         return service.activate_user(user_id, admin_password=own)
+    if action == "erase_data":
+        return service.erase_user_data(user_id, admin_password=own)
     if action == "reset_password":
         return service.reset_password(user_id, password, admin_password=own)
     return service.set_role(user_id, new_role, admin_password=own)
@@ -322,6 +327,8 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
         _ask("activate", user_id, "")
     if cells[6].button("Reset password", key=f"reset_password_{user_id}", width="stretch"):
         _ask("reset_password", user_id, "")
+    if cells[6].button("Erase data", key=f"erase_data_{user_id}", width="stretch"):
+        _ask("erase_data", user_id, "")
     pending = _pending()
     if pending is not None and pending[1] == user_id:
         _confirm_panel(user, pending)
@@ -348,7 +355,7 @@ def _pending() -> tuple[str, str, str] | None:
 def _still_valid(action: str, new_role: str, target: Mapping[str, Any] | None, other: bool) -> bool:
     if target is None or not other:
         return False
-    if action == "reset_password":
+    if action in ("reset_password", "erase_data"):
         return True
     if action == "activate":
         return not target["is_active"]
@@ -358,8 +365,8 @@ def _still_valid(action: str, new_role: str, target: Mapping[str, Any] | None, o
 def _drop_stale_pending(users: list[Any], own_id: str) -> None:
     """Drop a pending action whose user is gone, own, or already in the asked state.
 
-    A pending reset_password is kept for an inactive target and dropped only when the
-    target is gone or is the admin's own account.
+    A pending reset_password or erase_data is kept for an inactive target and dropped
+    only when the target is gone or is the admin's own account.
     """
     if PENDING_KEY not in st.session_state:
         return

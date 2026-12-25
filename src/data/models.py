@@ -29,7 +29,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TIMESTAMP, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, validates
 from sqlalchemy.sql.elements import conv
 
@@ -88,6 +88,12 @@ class LegalDocument(Base):
             unique=True,
             postgresql_nulls_not_distinct=True,
             postgresql_where=text("source_url_norm <> ''"),
+        ),
+        # Finds the approved copies of one law by its ELI id.
+        Index(
+            "ix_legal_document_eli",
+            text("(metadata ->> 'eli')"),
+            postgresql_where=text("status = 'approved'"),
         ),
         Index(
             "ix_legal_document_tenant_status_updated",
@@ -211,6 +217,66 @@ class RejectedDocument(Base):
     rejected_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
 
 
+class DocumentLinkRow(Base):
+    """One link, or one unresolved reference, found in the text of a document.
+
+    Derived data: the extraction writes it again from ``legal_document.content``. The
+    rows go with their document (cascade). There is no ``tenant_id``: row level security
+    gives a link the rule of its document. ``lawbyai_app`` cannot update a row.
+    """
+
+    __tablename__ = "document_link"
+    __table_args__ = (
+        PrimaryKeyConstraint("document_id", "position", name=conv("pk_document_link")),
+        CheckConstraint(
+            "relationship IN ('CITES', 'AMENDS', 'REPEALS')",
+            name=conv("ck_document_link_relationship"),
+        ),
+        CheckConstraint(
+            "(target_key IS NULL) = (reason IS NOT NULL)", name=conv("ck_document_link_target")
+        ),
+        CheckConstraint(
+            "(target_key IS NULL) = (target_law IS NULL)", name=conv("ck_document_link_law")
+        ),
+        Index("ix_document_link_target_law", "target_law"),
+    )
+
+    document_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(
+            "legal_document.id", name=conv("fk_document_link_document_id"), ondelete="CASCADE"
+        ),
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    source_key: Mapped[str] = mapped_column(String(64))
+    relationship: Mapped[str] = mapped_column(String(16))
+    target_key: Mapped[str | None] = mapped_column(String(64))
+    # Law part of target_key: finds every link into a law and its articles.
+    target_law: Mapped[str | None] = mapped_column(String(32))
+    reason: Mapped[str | None] = mapped_column(String(32))
+    quote: Mapped[str] = mapped_column(String(300))
+
+
+class GraphSyncRow(Base):
+    """A document whose graph data is out of date (queue of the graph sync).
+
+    A trigger on ``legal_document`` writes it. There is no foreign key: the row must
+    outlive a deleted document. ``version`` grows with each change of the document.
+    """
+
+    __tablename__ = "graph_sync"
+    __table_args__ = (PrimaryKeyConstraint("document_id", name=conv("pk_graph_sync")),)
+
+    document_id: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(BigInteger, server_default=text("1"))
+    queued_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("now()")
+    )
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(128))
+
+
 class DocumentReviewAudit(Base):
     """Append-only row for each approve and reject (who, what, when).
 
@@ -237,12 +303,20 @@ class DocumentReviewAudit(Base):
 
 
 _KEBAB = "'^[a-z0-9]+(-[a-z0-9]+)*$'"
+# A CHECK cannot use a subquery, so the items are joined with the control character 0x1f
+# (pydantic refuses it in an alias) and the text is searched for a blank or NULL item.
+_ALIASES_NOT_BLANK = (
+    "cardinality(aliases) = 0 OR "
+    r"array_to_string(aliases, E'\x1f', '') !~ E'(^|\x1f)\\s*(\x1f|$)'"
+)
 
 
 class Procedure(Base):
     """A procedure: shared reference data, no ``tenant_id`` and no RLS.
 
     ``lawbyai_app`` has SELECT, INSERT and UPDATE; no import deletes a procedure.
+    The row and its steps hold the newest approved revision. ``revision`` is NULL
+    while the procedure has drafts only.
     """
 
     __tablename__ = "procedure"
@@ -252,13 +326,16 @@ class Procedure(Base):
         CheckConstraint("btrim(title) <> ''", name=conv("ck_procedure_title")),
         CheckConstraint("revision >= 1", name=conv("ck_procedure_revision_min")),
         CheckConstraint("schema_version >= 1", name=conv("ck_procedure_schema_version_min")),
+        CheckConstraint("cardinality(aliases) <= 50", name=conv("ck_procedure_aliases_max")),
+        CheckConstraint(_ALIASES_NOT_BLANK, name=conv("ck_procedure_aliases_not_blank")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     slug: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
+    aliases: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     schema_version: Mapped[int] = mapped_column(Integer)
-    revision: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int | None] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=text("now()")
     )
@@ -278,6 +355,7 @@ class ProcedureStep(Base):
             "btrim(verify_with_office) <> ''", name=conv("ck_procedure_step_verify_with_office")
         ),
         CheckConstraint("source_url LIKE 'https://%'", name=conv("ck_procedure_step_source_url")),
+        CheckConstraint("btrim(text_pl) <> ''", name=conv("ck_procedure_step_text_pl")),
     )
 
     procedure_id: Mapped[int] = mapped_column(
@@ -290,13 +368,16 @@ class ProcedureStep(Base):
     source_url: Mapped[str] = mapped_column(Text)
     last_checked: Mapped[date] = mapped_column(Date)
     verify_with_office: Mapped[str] = mapped_column(Text)
+    text_pl: Mapped[str | None] = mapped_column(Text)
 
 
 class ProcedureRevision(Base):
     """Append-only revision row; ``content`` is ``Procedure.model_dump(mode="json")``.
 
     ON DELETE RESTRICT: a cascade would bypass the append-only rule.
-    ``lawbyai_app`` has SELECT and INSERT only.
+    ``lawbyai_app`` has SELECT and INSERT, and UPDATE on the three approval columns.
+    A trigger refuses to change them once ``state`` is ``approved``. An approved row
+    with no ``approved_by`` was live before approvals existed.
     """
 
     __tablename__ = "procedure_revision"
@@ -309,6 +390,13 @@ class ProcedureRevision(Base):
             "jsonb_typeof(content) = 'object'", name=conv("ck_procedure_revision_content")
         ),
         CheckConstraint("btrim(actor) <> ''", name=conv("ck_procedure_revision_actor")),
+        CheckConstraint("state IN ('draft', 'approved')", name=conv("ck_procedure_revision_state")),
+        CheckConstraint(
+            "(approved_by IS NULL) = (approved_at IS NULL) "
+            "AND (state = 'approved' OR approved_by IS NULL)",
+            name=conv("ck_procedure_revision_approval"),
+        ),
+        CheckConstraint("btrim(approved_by) <> ''", name=conv("ck_procedure_revision_approved_by")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -324,3 +412,6 @@ class ProcedureRevision(Base):
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=text("now()")
     )
+    state: Mapped[str] = mapped_column(Text, server_default="draft")
+    approved_by: Mapped[str | None] = mapped_column(Text)
+    approved_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))

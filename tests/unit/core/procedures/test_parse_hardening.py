@@ -174,8 +174,8 @@ def test_url_at_2048_chars_is_accepted() -> None:
 
 def test_schema_version_literal_matches_constant() -> None:
     annotation = Procedure.model_fields["schema_version"].annotation
-    assert get_args(annotation) == (SCHEMA_VERSION,)
-    assert SCHEMA_VERSION == 1
+    assert get_args(annotation) == (1, SCHEMA_VERSION)
+    assert SCHEMA_VERSION == 2
 
 
 def test_kebab_pattern_matches_the_database_check() -> None:

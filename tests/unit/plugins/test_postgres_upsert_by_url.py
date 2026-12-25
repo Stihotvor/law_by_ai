@@ -65,6 +65,7 @@ def test_a_known_url_updates_the_row(
     monkeypatch: pytest.MonkeyPatch, content: str, status: str
 ) -> None:
     row = LegalDocument(id="d1", title="t", content="old", source_url=URL, status="approved")
+    row.is_processed = True
     session = FakeSession(row)
 
     saved = make_store(monkeypatch, session).upsert_document_by_source_url(
@@ -73,6 +74,7 @@ def test_a_known_url_updates_the_row(
 
     assert saved == SavedDocument("d1", SaveOutcome.UPDATED)
     assert (row.title, row.content, row.status) == ("t2", content, status)
+    assert row.is_processed is (content == "old")  # new text must be indexed again
     assert session.added == []
     assert "FOR UPDATE" in session.statements[0]
 

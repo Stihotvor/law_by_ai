@@ -48,15 +48,54 @@ def test_percent_of_empty_total_is_zero() -> None:
     assert _load().percent(1, 4) == 25.0
 
 
+def _pyproject(tmp_path: Path, *entries: str) -> str:
+    path = tmp_path / "pyproject.toml"
+    path.write_text(f"[tool.mutmut]\nsource_paths = {json.dumps(entries)}\n")
+    return str(path)
+
+
+def _codes(killed: int) -> dict[str, int | None]:
+    return {str(i): (1 if i < killed else 0) for i in range(100)}
+
+
 def test_passes_at_the_threshold_and_fails_below(tmp_path: Path) -> None:
     module = _load()
     minimum = module.MIN_KILLED_PERCENT
-    _write(tmp_path, {str(i): (1 if i < minimum else 0) for i in range(100)})
-    assert module.main(["x", str(tmp_path)]) == 0
-    _write(tmp_path, {str(i): (1 if i < minimum - 1 else 0) for i in range(100)})
-    assert module.main(["x", str(tmp_path)]) == 1
+    argv = ["x", str(tmp_path), _pyproject(tmp_path, "pkg/")]
+    _write(tmp_path, _codes(minimum))
+    assert module.main(argv) == 0
+    _write(tmp_path, _codes(minimum - 1))
+    assert module.main(argv) == 1
 
 
-def test_fails_when_no_mutants_exist(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert _load().main(["x", str(tmp_path)]) == 1
-    assert "no mutants found" in capsys.readouterr().out
+def test_a_weak_module_fails_next_to_a_strong_package(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both entries together reach the threshold; the small one alone does not."""
+    strong: dict[str, int | None] = {str(i): 1 for i in range(10_000)}
+    _write(tmp_path, strong)
+    (tmp_path / "core").mkdir()
+    (tmp_path / "core" / "weak.py.meta").write_text(json.dumps({"exit_code_by_key": _codes(50)}))
+    argv = ["x", str(tmp_path), _pyproject(tmp_path, "pkg/", "core/weak.py")]
+    assert _load().main(argv) == 1
+    out = capsys.readouterr().out
+    assert "PASS pkg/: 10000/10000" in out
+    assert "FAIL core/weak.py: 50/100" in out
+
+
+@pytest.mark.parametrize("entry", ["gone/", "core/gone.py"])
+def test_fails_when_an_entry_has_no_mutants(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], entry: str
+) -> None:
+    _write(tmp_path, {"a": 1})
+    assert _load().main(["x", str(tmp_path), _pyproject(tmp_path, "pkg/", entry)]) == 1
+    assert f"FAIL {entry}: no mutants found" in capsys.readouterr().out
+
+
+def test_fails_on_an_empty_scope(tmp_path: Path) -> None:
+    assert _load().main(["x", str(tmp_path), _pyproject(tmp_path)]) == 1
+
+
+def test_scope_is_read_from_the_project_file() -> None:
+    entries = _load().scope(SCRIPT.parents[1] / "pyproject.toml")
+    assert "src/core/answers.py" in entries

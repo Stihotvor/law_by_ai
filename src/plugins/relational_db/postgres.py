@@ -27,7 +27,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -88,6 +88,8 @@ from plugins.relational_db.user_store import UserStoreMixin
 if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+    from plugins.relational_db.progress import PostgresProgressStore
+    from plugins.relational_db.search_reader import PostgresSearchReader
 
 _log = logging.getLogger(__name__)
 
@@ -107,6 +109,9 @@ __all__ = [
     "User",
     "apply_tenant_rls",
 ]
+
+# Called with the id of a document after its change is committed.
+DocumentListener = Callable[[str], None]
 
 # Session setting used by the RLS policies. Empty string == no rows (fail closed).
 TENANT_SETTING = "app.current_tenant"
@@ -275,6 +280,12 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
     )
 
 
+def _keep_processed(row: LegalDocument, document: dict[str, Any], old_content: str) -> None:
+    """Mark *row* as pending when its text changed, unless the payload sets the flag itself."""
+    if row.content != old_content and "is_processed" not in document:
+        row.is_processed = False
+
+
 def _changes_text(document: dict[str, Any]) -> bool:
     """Whether a payload can change the text that ``search_vector`` indexes."""
     return "title" in document or "content" in document
@@ -437,6 +448,14 @@ def _set_statement_timeout(session: Session, timeout_ms: int) -> None:
     )
 
 
+def _listeners(
+    value: DocumentListener | Sequence[DocumentListener] | None,
+) -> tuple[DocumentListener, ...]:
+    if value is None:
+        return ()
+    return (value,) if callable(value) else tuple(value)
+
+
 class PostgreSQLStore(UserStoreMixin):
     """Direct PostgreSQL data store (ADR-0014, replaces the old plugin).
 
@@ -448,15 +467,18 @@ class PostgreSQLStore(UserStoreMixin):
 
     def __init__(
         self,
-        on_document_deleted: Callable[[str], None] | None = None,
+        on_document_deleted: DocumentListener | Sequence[DocumentListener] | None = None,
         *,
+        on_document_approved: DocumentListener | Sequence[DocumentListener] | None = None,
         pool: PoolConfig | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
-        # Called once with the document id after a reject commits (issue #92).
-        # Errors it raises are logged, not re-raised.
-        self._on_document_deleted = on_document_deleted
+        # Each is called once with the document id: the first ones after a reject or a delete
+        # commits, the others after an approval. An error of one listener is logged, not
+        # re-raised, and the next one still runs.
+        self._on_document_deleted = _listeners(on_document_deleted)
+        self._on_document_approved = _listeners(on_document_approved)
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
 
@@ -526,6 +548,17 @@ class PostgreSQLStore(UserStoreMixin):
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresAnswerStore(self._engine)
 
+    def progress_store(self) -> PostgresProgressStore:
+        """Return a progress store on this store's engine (not cached, like ``answer_store``)."""
+        from plugins.relational_db.progress import (
+            PostgresProgressStore,
+        )  # local import: progress.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresProgressStore(self._engine)
+
     def failed_task_store(self) -> PostgresFailedTaskStore:
         """Return a failed-task store on this store's engine (not cached, like ``answer_store``)."""
         from plugins.relational_db.failed_tasks import (
@@ -543,6 +576,18 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresChunkStore(self._engine)
+
+    def search_reader(self) -> PostgresSearchReader:
+        """Return the PostgreSQL side of the hybrid search on this store's engine."""
+        from plugins.relational_db.search_reader import (
+            PostgresSearchReader,
+        )  # local import: search_reader.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        timeout_ms = get_settings().documents_search_statement_timeout_ms
+        return PostgresSearchReader(self._engine, timeout_ms)
 
     # --- documents (issue #9) -----------------------------------------------
 
@@ -583,7 +628,9 @@ class PostgreSQLStore(UserStoreMixin):
             else:
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
+                old_content = writable.content
                 dropped = _apply_update(writable, document)
+                _keep_processed(writable, document, old_content)
                 if _changes_text(document):
                     _set_search_vector(writable, terms)
             _commit(session, doc_id)
@@ -633,9 +680,11 @@ class PostgreSQLStore(UserStoreMixin):
                 session.add(row)
             else:
                 outcome = SaveOutcome.UPDATED
-                if row.content != document["content"]:
+                old_content = row.content
+                if old_content != document["content"]:
                     row.status = DocumentStatus.NEEDS_REVIEW.value
                 _apply_update(row, document)
+                _keep_processed(row, document, old_content)
             _set_search_vector(row, terms)
             _commit(session, doc_id)
         return SavedDocument(doc_id, outcome)
@@ -798,19 +847,24 @@ class PostgreSQLStore(UserStoreMixin):
         """Delete a row the caller tenant owns (write rule) in one ``DELETE`` statement.
 
         A missing, foreign or (for a tenant) shared id deletes nothing, with no
-        error. Guard limit: a caller with no tenant can delete every shared row;
-        caller RBAC (``admin``) is the only guard. Row level security allows this too.
+        error. The ``on_document_deleted`` listeners run after the commit, only when a
+        row was deleted.
+        Guard limit: a caller with no tenant can delete every shared row; caller RBAC
+        (``admin``) is the only guard. Row level security allows this too.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         stmt = (
             delete(LegalDocument)
             .where(LegalDocument.id == document_id, _owned_by(tenant))
+            .returning(LegalDocument.id)
             .execution_options(synchronize_session=False)
         )
         with tenant_context(tenant), Session(self._engine) as session:
-            session.execute(stmt)
+            deleted = session.execute(stmt).scalar_one_or_none()
             session.commit()
+        if deleted is not None:
+            self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def update_document(
         self, document_id: str, document: dict[str, Any], tenant_id: str | None = None
@@ -838,7 +892,9 @@ class PostgreSQLStore(UserStoreMixin):
             if row is None:
                 raise _not_found(document_id)
             _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
+            old_content = row.content
             dropped = _apply_update(row, document)
+            _keep_processed(row, document, old_content)
             if _changes_text(document):
                 _set_search_vector(row, terms)
             _commit(session, document_id)
@@ -876,7 +932,7 @@ class PostgreSQLStore(UserStoreMixin):
                     rejected_at=datetime.now(UTC),
                 )
             )
-        self._notify_document_deleted(document_id)
+        self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def approve(self, document_id: str, area: str | None = None) -> None:
         """Set a ``needs_review`` document to ``approved`` and set its *area* (admin only, global).
@@ -888,8 +944,8 @@ class PostgreSQLStore(UserStoreMixin):
         is a silent no-op, so it also keeps its area. An unknown id raises
         :class:`StoreDocumentNotFoundError`.
         ``last_updated`` is not touched. A real change writes one row in
-        ``document_review_audit`` with the principal email, in the same transaction, and
-        logs the document id only.
+        ``document_review_audit`` with the principal email, in the same transaction, logs the
+        document id only and then calls the ``on_document_approved`` listeners.
         """
         principal = require_admin_principal()
         check_area(area)
@@ -901,15 +957,16 @@ class PostgreSQLStore(UserStoreMixin):
             raise _not_found(document_id)
         if outcome == "approved":
             _log.info("document approved: %s", document_id)
+            self._notify("on_document_approved", self._on_document_approved, document_id)
 
-    def _notify_document_deleted(self, document_id: str) -> None:
-        """Call the deletion hook; log and swallow its errors (the reject is done)."""
-        if self._on_document_deleted is None:
-            return
-        try:
-            self._on_document_deleted(document_id)
-        except Exception:
-            _log.exception("on_document_deleted hook failed for document %s", document_id)
+    @staticmethod
+    def _notify(hook: str, listeners: tuple[DocumentListener, ...], document_id: str) -> None:
+        """Call each listener; log and swallow its errors (the write is committed)."""
+        for listener in listeners:
+            try:
+                listener(document_id)
+            except Exception:
+                _log.exception("%s hook failed for document %s", hook, document_id)
 
     def is_rejected(self, source_url: str) -> bool:
         """True when a rejected document has the same normalized URL as *source_url*.

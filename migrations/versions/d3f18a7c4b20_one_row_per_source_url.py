@@ -12,8 +12,13 @@ changed. Every other row of the group is copied in full to
 Rows with an empty URL are never grouped. ``lawbyai_app`` gets no grant on the
 archive.
 
+The chunks and links of a removed row go with it (cascade), and the trigger on
+``legal_document`` queues it for the graph sync. A migration cannot reach Qdrant: the task
+``backfill_document_vectors`` removes the vectors, at night or when started by hand.
+
 The downgrade puts the archived rows back with their old ids, then drops the
-archive, the index and the column.
+archive, the index and the column. The rows come back as not processed, because
+their chunks are gone, so the same task indexes them again.
 
 The URL form comes from the frozen copy in revision ``a8d3f6b21c09``. A change of
 the rules in ``core.source_url`` needs a new revision that fills both columns again.
@@ -23,7 +28,7 @@ Offline mode (``--sql``) cannot fill the column or find duplicates, so its scrip
 works on an empty table only and stops at ``SET NOT NULL`` on any other.
 
 Revision ID: d3f18a7c4b20
-Revises: c9d4b72e15a8
+Revises: c9e1f4a7d230
 Create Date: 2026-12-24 18:00:00.000000
 """
 
@@ -36,7 +41,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, TSVECTOR
 
 # revision identifiers, used by Alembic.
 revision: str = "d3f18a7c4b20"
-down_revision: str | Sequence[str] | None = "c9d4b72e15a8"
+down_revision: str | Sequence[str] | None = "c9e1f4a7d230"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -74,7 +79,11 @@ ARCHIVE_SQL = f"""
     FROM public.{TABLE} d JOIN extra e ON e.id = d.id
 """  # noqa: S608
 DELETE_SQL = f"DELETE FROM public.{TABLE} d USING public.{ARCHIVE} a WHERE a.id = d.id"  # noqa: S608
-RESTORE_SQL = f"INSERT INTO public.{TABLE} ({COPIED}) SELECT {COPIED} FROM public.{ARCHIVE}"  # noqa: S608
+# The chunks of these rows are gone, so they must be indexed again.
+RESTORE_SQL = f"""
+    INSERT INTO public.{TABLE} ({COPIED})
+    SELECT {COPIED.replace("is_processed", "false")} FROM public.{ARCHIVE}
+"""  # noqa: S608
 
 
 def _normalizer() -> Callable[[str], str]:

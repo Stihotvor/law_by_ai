@@ -103,7 +103,17 @@ Known limits:
 - Stop words are not removed, so a word such as "na" must be in the document.
 - Ranking is coarse for very long documents.
 - The filter on the Documents page is a substring match.
-- Nothing in `src/` calls `search_documents` yet.
+
+### Hybrid search
+
+`HybridSearch` (`core/search/hybrid.py`) joins the full-text ranking and the vector ranking
+of Qdrant by rank. It returns approved documents only, one hit per document, with a quote and
+a provisional score. PostgreSQL checks each candidate again, so an old vector cannot show a
+document that the user may not read. When one source is down, the other one answers and the
+result names the missing one. There is no rerank step yet.
+
+`CitedAnswerService` (`core/search/cited_answers.py`) turns the hits into an answer with
+quotes, or into a refusal, and saves it for the user. No language model writes text here.
 
 ## Direct integrations (ADR-0014)
 
@@ -111,8 +121,9 @@ Known limits:
 - **Vector** (built): Qdrant.
 - **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
   and filesystem ETL modules are planned.
-- **Embedding** (planned): a dedicated embedding provider (may differ from the
-  LLM provider).
+- **Embedding** (built): a client for OpenAI-compatible endpoints
+  (`src/core/embeddings.py`). It may differ from the LLM provider. The model waits
+  for an evaluation.
 - **LLM/SLM** (built): a client for OpenAI-compatible endpoints
   (`src/core/llm/`); **each agent may use its own model**.
 - **Reranking** (planned): local model (ADR-0014).
@@ -290,14 +301,19 @@ classDiagram
   A read returns own and shared points (`*shared*`). A write needs a tenant or
   the explicit shared marker.
 - **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014).
+- **Alias**: `QDRANT_COLLECTION` is an alias. `rebuild_document_vectors` fills the collection of
+  another embedding model and then moves the alias (see "Change the embedding model" in
+  `docs/operations.md`).
   Compose service `qdrant` on the backend network.
 
 ### 6. Memgraph
 
 - **Role**: Graph store for cross-reference tracking.
 - **Data**: Law articles and their relationships (amends, refers-to, depends-on,
-  cited-by). It is derived data: PostgreSQL stays the source of truth. A job that
-  rebuilds the graph from it is not built.
+  cited-by). It is derived data: PostgreSQL stays the source of truth. A trigger
+  on `legal_document` queues each change, and a job each minute brings the graph
+  up to date. `rebuild_graph` builds it again from PostgreSQL
+  (`docs/design/graph-removal-rebuild/`).
 - **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
   a set memory limit. (ADR-0019) Until 2026-12-24 the plan was Neo4j AuraDB
   Free, cloud-managed (ADR-0002, superseded).
@@ -306,8 +322,8 @@ classDiagram
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
   service `memgraph` on the backend network. `KnowledgeGraphAgent`
-  (`src/agents/knowledge_graph/`) writes and reads it. No task or page calls the
-  agent yet.
+  (`src/agents/knowledge_graph/`) reads it. `GraphSync` in the same package
+  writes it for the tasks in `src/tasks/graph.py`. No page calls the agent yet.
 
 ### 7. Embedding, Reranking & LLM
 
@@ -563,6 +579,26 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   at most one batch. The task makes one call with a batch of 10000 rows. The
   next daily run continues if more rows are left.
 
+## Checklist progress table
+
+- `procedure_progress` holds one row per step that a user ticked on the Ask
+  page: the procedure, the step key, the procedure revision and the time.
+- It has forced row level security, as `answer`. `lawbyai_app` can read, insert
+  and delete rows. It cannot update them.
+- There is no foreign key to `procedure_step`, because each import replaces the
+  steps. A tick from an older revision stays, and the page marks it as
+  "Procedure changed".
+- **Retention**: the ticks of a user on one procedure expire together,
+  `ANSWER_RETENTION_DAYS` after the last tick. A daily Celery beat task calls the
+  SECURITY DEFINER function `purge_expired_progress`.
+
+## Erasure of stored user data
+
+- A user erases their own answers and ticks on the Ask page. A tenant admin erases
+  them for any user of the tenant on the Users page. The account stays.
+- One transaction deletes the rows and appends an `erase_user_data` row without
+  content to `admin_action_audit`.
+
 ---
 
 ## Data Model (Conceptual)
@@ -581,6 +617,7 @@ Tenant
   │            └── relationships: amends, refers-to, depends-on, cited-by
   ├── Answer                           [per-tenant, per-user, purged after retention]
   │     └── Citation[] (law, article, paragraph, confidence, source_url)
+  ├── ProcedureProgress                [per-tenant, per-user, purged after retention]
   ├── Note / Chat / State              [per-tenant]
   ├── FailedTask                       [re-run registry]
   └── Query / Session log

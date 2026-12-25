@@ -234,13 +234,20 @@ def test_app_cannot_set_role_auth(postgres_url: str) -> None:
         _app_tuples(postgres_url, "SET ROLE lawbyai_auth")
 
 
-def test_auth_role_owns_exactly_six_functions(postgres_url: str) -> None:
-    """The login lookup, two purges, two reviews and the document search, nothing else."""
+def test_auth_role_owns_exactly_these_functions(postgres_url: str) -> None:
+    """Login, three purges, two reviews, the search, two index and four law lookups."""
     owned = sorted(row[0] for row in _app_tuples(postgres_url, AUTH_OWNED_SQL))
     assert owned == [
         "public.approve_document(p_id text, p_area text, p_actor text)",
         "public.auth_lookup_user(p_email text)",
+        "public.current_law_ids()",
+        "public.document_ids_after(p_after text, p_limit integer)",
+        "public.document_tenants(p_ids text[])",
+        "public.law_copy_ids(p_tenant text, p_law text)",
+        "public.law_document_tenant(p_id text)",
+        "public.links_into_law(p_law text, p_tenant text)",
         "public.purge_expired_answers(p_retention_days integer, p_batch integer)",
+        "public.purge_expired_progress(p_retention_days integer, p_batch integer)",
         "public.purge_failed_tasks(p_retention_days integer, p_batch integer)",
         "public.reject_document(p_id text, p_actor text)",
         "public.search_document_ids(tsquery)",

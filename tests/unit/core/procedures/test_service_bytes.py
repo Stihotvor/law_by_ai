@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from fakes.procedures import RepositoryStub
 
 from core.procedures import (
     MAX_YAML_BYTES,
@@ -12,6 +13,7 @@ from core.procedures import (
     ProcedureSummary,
     ProcedureValidationError,
     RevisionInfo,
+    RevisionState,
 )
 from core.procedures.service import MAX_REVISIONS
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
@@ -31,29 +33,42 @@ steps:
 """
 
 
-class FakeRepository:
+class FakeRepository(RepositoryStub):
     """Port double that records every call."""
 
     def __init__(self) -> None:
         self.saved: list[tuple[Procedure, str]] = []
         self.flags: list[bool] = []
+        self.approvals: list[bool] = []
         self.revision_calls: list[tuple[str, int]] = []
-        self.result = ImportResult(slug="pesel", revision=3, changed=True)
+        self.result = ImportResult(
+            slug="pesel", revision=3, state=RevisionState.DRAFT, changed=True
+        )
 
     @property
     def calls(self) -> int:
         return len(self.saved) + len(self.revision_calls)
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
         self.flags.append(only_if_owner)
+        self.approvals.append(approved)
         self.saved.append((procedure, actor))
         return self.result
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         self.revision_calls.append((slug, limit))
-        return [RevisionInfo(revision=1, actor="a@x.org", created_at=datetime.now(UTC))]
+        return [
+            RevisionInfo(
+                revision=1, actor="a@x.org", created_at=datetime.now(UTC), state=RevisionState.DRAFT
+            )
+        ]
 
     def get(self, slug: str) -> Procedure | None:
         return None

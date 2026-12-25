@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from alembic import command
 from alembic.config import Config
-from factories.scratch_db import ScratchDb, scratch_database
+from factories.scratch_db import TENANT_SQL, ScratchDb, scratch_database
 from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
@@ -20,7 +20,7 @@ from plugins.relational_db.postgres import SOURCE_URL_INDEX
 
 pytestmark = pytest.mark.integration
 
-PREVIOUS_REVISION = "c9d4b72e15a8"
+PREVIOUS_REVISION = "c9e1f4a7d230"
 NEW_REVISION = "d3f18a7c4b20"
 ARCHIVE = "legal_document_duplicate"
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +49,20 @@ ROWS = [
     ("blank-2", " ", 2, None, "approved"),  # kept
 ]
 KEPT = {"s-new", "tie-2", "a-new", "b-one", "blank-1", "blank-2"}
+# Derived rows of every document: a chunk and a link.
+INSERT_CHUNK = text(
+    "INSERT INTO chunk (document_id, position, start_offset, end_offset, text, source_url, "
+    "search_vector) VALUES (:id, 0, 0, 1, 'c', 'u', ''::tsvector)"
+)
+INSERT_LINK = text(
+    "INSERT INTO document_link (document_id, position, source_key, relationship, reason, quote) "
+    "VALUES (:id, 0, 'DU/2024/1', 'CITES', 'unknown', 'q')"
+)
+REJECTED_URL = "https://x.pl/a"
+INSERT_REJECTED = text(
+    "INSERT INTO rejected_document (document_id, source_url, source_url_norm, "
+    "admin, rejected_at) VALUES ('gone', :url, :url, 'admin@example.com', now())"
+)
 ARCHIVED = {"s-old": "s-new", "s-mid": "s-new", "tie-1": "tie-2", "a-old": "a-new"}
 
 
@@ -76,6 +90,12 @@ def owner(scratch: ScratchDb, cfg: Config) -> Iterator[Engine]:
         for doc_id, url, day, tenant, status in ROWS:
             params = {"id": doc_id, "url": url, "tenant": tenant, "status": status}
             conn.execute(INSERT_OLD, {**params, "day": f"2026-01-0{day}T00:00:00Z"})
+            # Row level security is forced on both tables, so the owner needs the tenant too.
+            conn.execute(text(TENANT_SQL), {"tenant": tenant or ""})
+            conn.execute(INSERT_CHUNK, {"id": doc_id})
+            conn.execute(INSERT_LINK, {"id": doc_id})
+        conn.execute(INSERT_REJECTED, {"url": REJECTED_URL})
+        conn.execute(text("DELETE FROM graph_sync"))
     yield engine
     engine.dispose()
 
@@ -102,13 +122,32 @@ def test_upgrade_keeps_the_newest_row_and_archives_the_others(owner: Engine, cfg
     assert links == ARCHIVED
 
 
+def test_nothing_derived_is_left_of_a_removed_row(owner: Engine, cfg: Config) -> None:
+    command.upgrade(cfg, NEW_REVISION)
+
+    for table in ("chunk", "document_link"):
+        left: set[str] = set()
+        with owner.begin() as conn:
+            for tenant in ("", "a", "b"):
+                conn.execute(text(TENANT_SQL), {"tenant": tenant})
+                left |= set(conn.execute(text(f"SELECT document_id FROM {table}")).scalars())  # noqa: S608
+        assert left == KEPT
+    # The graph sync removes the graph data of the queued documents.
+    assert {row[0] for row in _all(owner, "SELECT document_id FROM graph_sync")} == set(ARCHIVED)
+    assert _all(owner, "SELECT source_url_norm FROM rejected_document") == [(REJECTED_URL,)]
+
+
 def test_downgrade_restores_every_row(owner: Engine, cfg: Config) -> None:
     before = _documents(owner)
     command.upgrade(cfg, NEW_REVISION)
 
     command.downgrade(cfg, PREVIOUS_REVISION)
 
-    assert _documents(owner) == before
+    # is_processed (column 7) is false for a restored row: its chunks are gone.
+    expected = {
+        i: (*row[:7], False, *row[8:]) if i in ARCHIVED else row for i, row in before.items()
+    }
+    assert _documents(owner) == expected
     inspector = inspect(owner)
     assert not inspector.has_table(ARCHIVE)
     assert "source_url_norm" not in {c["name"] for c in inspector.get_columns("legal_document")}
