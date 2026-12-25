@@ -19,7 +19,7 @@ Step-up:
 3. Compare with bcrypt. A mismatch gives `StepUpFailedError`.
 4. Clear the count.
 
-The count goes up before the check, so parallel guesses cannot pass the limit. The limit uses the login values (`LOGIN_MAX_FAILURES`, `LOGIN_WINDOW_SECONDS`): both guard the same secret. One count covers all five actions.
+The count goes up before the check, so parallel guesses cannot pass the limit. The limit uses the login values (`LOGIN_MAX_FAILURES`, `LOGIN_WINDOW_SECONDS`): both guard the same secret. One count covers all actions.
 
 The page has one "Your password" field in the create form and one in the confirm panel. Activate now opens a panel too. The page refuses an empty field without a service call, so it does not use up an attempt. A wrong password keeps the panel open. The fields are empty after each submit.
 

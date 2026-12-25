@@ -42,6 +42,8 @@ from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from ui.components.checklist import CHANGED, OUTDATED
 from ui.components.checklist import NOT_SAVED as TICK_NOT_SAVED
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE
+from ui.components.erase_data import ERASED, FAILED
+from ui.components.erase_data import QUESTION as ERASE_QUESTION
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "ask.py")
@@ -216,6 +218,8 @@ class Env:
     page_links: list[Any] = field(default_factory=list)
     procedures: dict[str, Procedure] = field(default_factory=dict)
     redis: FakeRedis = field(default_factory=FakeRedis)
+    erased: list[object] = field(default_factory=list)
+    erase_error: Exception | None = None
     settings: SimpleNamespace = field(
         default_factory=lambda: SimpleNamespace(
             min_confidence=0.5, ask_questions_max=QUOTA, ask_questions_window_seconds=WINDOW
@@ -240,7 +244,14 @@ def env() -> Iterator[Env]:
         state.llms.append(llm)
         return llm
 
+    def erase_own_data(store: object) -> bool:
+        state.erased.append(store)
+        if state.erase_error is not None:
+            raise state.erase_error
+        return True
+
     with (
+        patch("core.users.erase_own_data", erase_own_data),
         patch("ui.components.auth.get_current_user", _fake_current_user),
         patch("ui.components.auth.get_store", lambda: state.store),
         patch("ui.components.auth.get_redis", lambda: state.redis),
@@ -787,6 +798,7 @@ def test_qa_012_history_refusal_and_answer_together(env: Env) -> None:
 
 NO_PROGRESS = "Saved ticks cannot be read now."
 SAVED = "Saved checklists"
+YOUR_DATA = "Your data"
 
 
 def _boxes(at: AppTest) -> list[bool]:
@@ -845,7 +857,7 @@ def test_new_session_shows_the_ticks_under_saved_checklists(env: Env) -> None:
     _tick(_ask(), 0)
     env.procedures["pesel"] = _procedure()
     at = _page()
-    assert [s.value for s in at.subheader] == [SAVED]
+    assert [s.value for s in at.subheader] == [SAVED, YOUR_DATA]
     assert "Checklist pesel" in [e.label for e in at.expander]
     assert "1 of 2 steps ticked" in _texts(at)
     assert "**Title**" in _texts(at)
@@ -858,7 +870,7 @@ def test_the_checklist_on_the_screen_is_not_repeated_as_saved(env: Env) -> None:
     env.procedures["pesel"] = _procedure()
     at = _tick(_ask(), 0)
     assert len(at.checkbox) == 2
-    assert list(at.subheader) == []
+    assert [s.value for s in at.subheader] == [YOUR_DATA]
 
 
 def test_tick_of_an_older_revision_shows_procedure_changed(env: Env) -> None:
@@ -961,3 +973,56 @@ def test_a_refusal_removes_the_old_checklist(env: Env) -> None:
     _ask_again(at)
     at.run()
     assert "Go to the office" not in _texts(at)
+
+
+# --- erase own data -------------------------------------------------------------
+
+
+def _click(at: AppTest, key: str) -> AppTest:
+    at.button(key=key).click().run()
+    assert not at.exception
+    return at
+
+
+def test_erase_needs_a_second_click(env: Env) -> None:
+    at = _click(_page(), "erase_own_data")
+    assert ERASE_QUESTION in _texts(at)
+    assert env.erased == []
+    _click(at, "cancel_erase_own_data")
+    assert ERASE_QUESTION not in _texts(at)
+    assert env.erased == []
+
+
+def test_confirmed_erase_runs_once_and_drops_the_checklist(env: Env) -> None:
+    at = _click(_ask(), "erase_own_data")
+    assert "Go to the office" in _texts(at)
+    _click(at, "confirm_erase_own_data")
+    assert env.erased == [env.store]
+    assert [s.value for s in at.success] == [ERASED]
+    assert "Go to the office" not in _texts(at)
+    assert ERASE_QUESTION not in _texts(at)
+    at.run()
+    assert env.erased == [env.store]
+    assert list(at.success) == []
+
+
+def test_failed_erase_says_so_and_keeps_the_checklist(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    env.erase_error = SQLAlchemyError(SECRET)
+    at = _click(_ask(), "erase_own_data")
+    with caplog.at_level(logging.INFO):
+        _click(at, "confirm_erase_own_data")
+    assert _errors(at) == [FAILED]
+    assert list(at.success) == []
+    assert "Go to the office" in _texts(at)
+    assert "own data erasure failed: SQLAlchemyError" in caplog.text
+    assert SECRET not in caplog.text
+
+
+def test_open_erase_question_is_not_shown_to_the_next_user(env: Env) -> None:
+    at = _click(_page(), "erase_own_data")
+    at.session_state["user"] = {"id": "another-user", "role": "user", "email": "o@x.com"}
+    at.run()
+    assert ERASE_QUESTION not in _texts(at)
+    assert "confirm_erase_own_data" not in [b.key for b in at.button]
