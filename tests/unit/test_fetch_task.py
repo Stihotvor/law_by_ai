@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 from celery.exceptions import Retry
 
-from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument
+from agents.fetch.contracts import DocumentMeta, DocumentRef, FetchedDocument, ParsedText
 from agents.fetch.document_fetcher import DocumentFetcherAgent
 from agents.fetch.errors import DocumentRejectedError, FetchTransportError
 from agents.fetch.formats.base import FormatError
@@ -31,7 +31,7 @@ FETCHED_AT = datetime(2026, 1, 2, tzinfo=UTC)
 
 def _fetched(tenant_id: str | None = None) -> FetchedDocument:
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
-    meta = DocumentMeta(ref=ref, title="Act 1", extra={"k": "v"})
+    meta = DocumentMeta(ref=ref, title="Act 1", doc_type="Ustawa", extra={"k": "v"})
     return FetchedDocument(
         meta=meta,
         content=b"raw",
@@ -77,7 +77,7 @@ def agent(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     mock = MagicMock()
     mock.make_ref.side_effect = real.make_ref
     mock.fetch_document.return_value = _fetched()
-    mock.parse.return_value = "parsed text"
+    mock.parse_document.return_value = ParsedText(text="parsed text")
     monkeypatch.setattr(fetch, "_make_agent", lambda rejection: mock)
     yield mock
     real.close()
@@ -115,7 +115,17 @@ def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:
         "last_updated": FETCHED_AT,
         "metadata": {"k": "v"},
         "is_processed": False,
+        "doc_type": "Ustawa",
     }
+
+
+def test_scan_is_marked_in_the_metadata(store: MagicMock, agent: MagicMock) -> None:
+    agent.parse_document.return_value = ParsedText(text="read by OCR", origin="scan")
+    _run()
+
+    document = store.save_document.call_args.args[0]
+    assert document["content"] == "read by OCR"
+    assert document["metadata"] == {"k": "v", "origin": "scan"}
 
 
 def test_agent_gets_canonical_ref_tenant_and_parse_args(store: MagicMock, agent: MagicMock) -> None:
@@ -123,7 +133,7 @@ def test_agent_gets_canonical_ref_tenant_and_parse_args(store: MagicMock, agent:
 
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
     agent.fetch_document.assert_called_once_with(SOURCE, ref, tenant_id="t1")
-    agent.parse.assert_called_once_with(b"raw", URL, "text/plain")
+    agent.parse_document.assert_called_once_with(b"raw", URL, "text/plain")
 
 
 def test_transport_error_schedules_a_retry_and_saves_nothing(
@@ -143,12 +153,12 @@ def test_rejected_document_is_skipped(store: MagicMock, agent: MagicMock) -> Non
 
     assert _run() == {"status": "skipped", "source_url": URL}
     store.save_document.assert_not_called()
-    agent.parse.assert_not_called()
+    agent.parse_document.assert_not_called()
     agent.close.assert_called_once()
 
 
 def test_parse_error_reaches_caller_and_saves_nothing(store: MagicMock, agent: MagicMock) -> None:
-    agent.parse.side_effect = FormatError("bad format")
+    agent.parse_document.side_effect = FormatError("bad format")
 
     with pytest.raises(FormatError):
         _run()

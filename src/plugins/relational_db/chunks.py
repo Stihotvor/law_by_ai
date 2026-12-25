@@ -1,7 +1,11 @@
 """PostgreSQL side of the document processor: chunks and the "is indexed" mark.
 
-Every call is for the document processor only. No call checks a tenant, because the
-processor works on the documents of every tenant. A user request must not use this store.
+Every call is for the document processor only. A user request must not use this store.
+
+Row level security hides a document of another tenant. So the calls for one document run
+inside ``exclusive``, which sets the tenant of that document. ``document_ids`` and
+``tenants`` see the documents of all tenants, but return ids only. The ``chunk`` table has
+no row level security: a read of it joins ``legal_document``.
 
 ``legal_document.is_processed`` is true when the chunks and the vectors of the stored text
 are complete. A row with false is pending: a later run picks it up.
@@ -13,11 +17,12 @@ import hashlib
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, delete, func, insert, literal_column, select, update
+from sqlalchemy import Engine, delete, func, insert, literal_column, select, text, update
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
 from core.chunks import DocumentChunk, DocumentState, IndexableDocument
+from core.security.tenant import tenant_context
 from data.models import Chunk, LegalDocument
 from plugins.relational_db.mappers import doc_to_dict
 from plugins.relational_db.search import search_vector, terms_of
@@ -27,6 +32,9 @@ __all__ = ["ChunkDocumentMissingError", "PostgresChunkStore"]
 
 INSERT_BATCH = 200  # rows per INSERT; bounds the memory of one statement
 LOCK_WAIT_SECONDS = 5.0  # wait for another run on the same document; then the task retries
+
+_IDS_SQL = text("SELECT public.document_ids_after(:after, :limit)")
+_TENANTS_SQL = text("SELECT document_id, tenant FROM public.document_tenants(CAST(:ids AS text[]))")
 
 
 class ChunkDocumentMissingError(LookupError):
@@ -97,20 +105,32 @@ class PostgresChunkStore:
 
     def list_for_document(self, document_id: str) -> list[DocumentChunk]:
         """Return the chunks of one document in text order; ``[]`` when there are none."""
-        stmt = select(Chunk).where(Chunk.document_id == document_id).order_by(Chunk.position)
+        stmt = (
+            select(Chunk)
+            .join(LegalDocument, LegalDocument.id == Chunk.document_id)
+            .where(Chunk.document_id == document_id)
+            .order_by(Chunk.position)
+        )
         with Session(self._engine) as session:
             return [_to_chunk(row) for row in session.execute(stmt).scalars()]
 
     @contextmanager
     def exclusive(self, document_id: str) -> Iterator[None]:
-        """Let one run at a time work on a document; the lock ends with the connection.
+        """Let one run at a time work on a document, with the tenant of the document set.
+
+        A document that is gone gets no tenant, so ``load`` returns ``None`` for it. The lock
+        ends with the connection.
 
         It uses one connection of the pool for the whole block, outside a transaction.
         Raises ``AdvisoryLockTimeout`` when another run keeps the document.
         """
         digest = hashlib.sha256(f"document-index:{document_id}".encode()).digest()
         key = int.from_bytes(digest[:8], "big") >> 1  # a positive PostgreSQL bigint
-        with self._engine.connect() as conn, advisory_lock(conn, key, LOCK_WAIT_SECONDS):
+        with (
+            self._engine.connect() as conn,
+            advisory_lock(conn, key, LOCK_WAIT_SECONDS),
+            tenant_context(self.tenants([document_id]).get(document_id)),
+        ):
             yield
 
     def load(self, document_id: str) -> IndexableDocument | None:
@@ -130,26 +150,33 @@ class PostgresChunkStore:
 
     def state(self, document_id: str) -> DocumentState | None:
         """Return the values that the vectors copy, without the text; ``None`` if it is gone."""
-        stmt = select(LegalDocument.status, LegalDocument.metadata_).where(
-            LegalDocument.id == document_id
-        )
+        stmt = select(
+            LegalDocument.status,
+            LegalDocument.area,
+            LegalDocument.jurisdiction,
+            LegalDocument.doc_type,
+        ).where(LegalDocument.id == document_id)
         with Session(self._engine) as session:
             found = session.execute(stmt).one_or_none()
         if found is None:
             return None
-        status, raw = found
-        metadata = raw if isinstance(raw, dict) else {}
+        status, area, jurisdiction, doc_type = found
+        return DocumentState(status, area=area, jurisdiction=jurisdiction, doc_type=doc_type)
 
-        def facet(key: str) -> str | None:
-            value = metadata.get(key)
-            return value if isinstance(value, str) and value else None
-
-        return DocumentState(
-            status=status,
-            area=facet("area"),
-            jurisdiction=facet("jurisdiction"),
-            doc_type=facet("doc_type"),
+    def sync_facets(self, document_id: str) -> None:
+        """Copy the facets of the document to its chunks, for example the area of an approval."""
+        stmt = (
+            update(Chunk)
+            .where(Chunk.document_id == document_id, LegalDocument.id == Chunk.document_id)
+            .values(
+                area=LegalDocument.area,
+                jurisdiction=LegalDocument.jurisdiction,
+                doc_type=LegalDocument.doc_type,
+            )
+            .execution_options(synchronize_session=False)
         )
+        with Session(self._engine) as session, session.begin():
+            session.execute(stmt)
 
     def mark_processed(self, document_id: str, content_hash: str) -> bool:
         """Set ``is_processed`` if the stored text still has *content_hash*; else ``False``."""
@@ -165,11 +192,11 @@ class PostgresChunkStore:
 
     def document_ids(self, *, after: str = "", limit: int = 500) -> list[str]:
         """Return up to *limit* document ids above *after*, in id order (all tenants)."""
-        stmt = (
-            select(LegalDocument.id)
-            .where(LegalDocument.id > after)
-            .order_by(LegalDocument.id)
-            .limit(limit)
-        )
         with Session(self._engine) as session:
-            return list(session.execute(stmt).scalars())
+            return list(session.execute(_IDS_SQL, {"after": after, "limit": limit}).scalars())
+
+    def tenants(self, document_ids: Sequence[str]) -> dict[str, str | None]:
+        """Return the tenant of each document that exists, of any tenant; ``None`` is shared."""
+        with Session(self._engine) as session:
+            found = session.execute(_TENANTS_SQL, {"ids": list(document_ids)})
+            return {row.document_id: row.tenant for row in found}

@@ -10,6 +10,7 @@ FETCH_DOCUMENT = "fetch_document"
 INDEX_DOCUMENT = "index_document"
 PURGE_EXPIRED_ANSWERS = "purge_expired_answers"
 PURGE_EXPIRED_FAILED_TASKS = "purge_expired_failed_tasks"
+PURGE_EXPIRED_PROGRESS = "purge_expired_progress"
 
 app = Celery(
     "law_by_ai",
@@ -28,9 +29,13 @@ app.conf.beat_schedule = {
         "task": PURGE_EXPIRED_FAILED_TASKS,
         "schedule": crontab(hour=3, minute=10),
     },
+    "purge-expired-progress": {
+        "task": PURGE_EXPIRED_PROGRESS,
+        "schedule": crontab(hour=3, minute=20),
+    },
     "backfill-document-vectors": {
         "task": BACKFILL_VECTORS,
-        "schedule": crontab(hour=3, minute=20),
+        "schedule": crontab(hour=3, minute=30),
     },
 }
 

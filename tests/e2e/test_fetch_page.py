@@ -49,7 +49,7 @@ def test_fetch_page_polls_then_stops_without_worker(
 
     page.get_by_label("Source", exact=True).click()
     page.get_by_role("option", name="sejm_eli", exact=True).click()
-    page.get_by_label("Document id (for example DU/2024/1)").fill("DU/2020/1")
+    page.get_by_label("Document id or URL (for example DU/2024/1)").fill("DU/2020/1")
     page.get_by_role("button", name="Fetch", exact=True).click()
 
     # No click after the submit: the fragment timer alone moves the text on.
@@ -65,3 +65,19 @@ def test_fetch_page_polls_then_stops_without_worker(
 
     expect(page.get_by_role("button", name="Refresh status", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Retry", exact=True)).to_have_count(0)
+
+
+def test_pasted_url_of_a_foreign_host_is_invalid(
+    page: Any, admin_credentials: tuple[str, str]
+) -> None:
+    """The page refuses the URL itself: no task is queued, so no Refresh button shows."""
+    login(page, *admin_credentials)
+    page.goto("/fetch")
+    wait_idle(page, page.get_by_role("heading", name="Fetch a document"))
+    field = page.get_by_label("Document id or URL (for example DU/2024/1)")
+    field.fill("https://evil.example/eli/acts/DU/2024/1")
+    page.get_by_role("button", name="Fetch", exact=True).click()
+    expect(page.get_by_text("Invalid document id for this source.", exact=True)).to_be_visible(
+        timeout=WAIT_MS
+    )
+    expect(page.get_by_role("button", name="Refresh status", exact=True)).to_have_count(0)

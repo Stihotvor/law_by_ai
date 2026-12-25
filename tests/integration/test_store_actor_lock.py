@@ -237,7 +237,7 @@ def test_deactivate_user_waits_for_a_deactivating_actor_then_is_refused(
         postgres_url,
         actor,
         lambda: _start(_deactivate, store, target, actor),
-        "FOR SHARE",
+        "FOR UPDATE",
         commit=True,
     )
 

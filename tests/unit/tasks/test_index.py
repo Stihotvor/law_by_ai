@@ -142,5 +142,5 @@ def test_queue_document_index_sends_the_task_without_publish_retries(
 def test_backfill_runs_every_night() -> None:
     entry = celery_app.app.conf.beat_schedule["backfill-document-vectors"]
     assert entry["task"] == "backfill_document_vectors"
-    assert (entry["schedule"].hour, entry["schedule"].minute) == ({3}, {20})
+    assert (entry["schedule"].hour, entry["schedule"].minute) == ({3}, {30})
     assert "tasks.index" in celery_app.app.conf.include

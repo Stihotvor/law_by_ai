@@ -5,7 +5,7 @@ Reasons are fixed texts and never repeat the input.
 
 from __future__ import annotations
 
-from core.security import valid_role
+from core.security import ADMIN, valid_role
 from core.security.emails import normalise_email
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 
@@ -18,6 +18,14 @@ PASSWORD_RULE = (
 EMAIL_RULE = f"email must hold one @ and at most {MAX_EMAIL_CHARS} characters"
 NAME_RULE = f"name must hold at most {MAX_NAME_CHARS} characters"
 ROLE_RULE = "role is not valid"
+
+
+def role_action(role: str) -> str:
+    """Name of a role change in the log and in ``admin_action_audit``.
+
+    Must match the CHECK ``ck_admin_action_audit_action``.
+    """
+    return "promote_user" if role == ADMIN else "demote_user"
 
 
 def password_problems(password: str) -> list[str]:

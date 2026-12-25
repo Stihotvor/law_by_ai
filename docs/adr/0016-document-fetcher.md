@@ -51,12 +51,22 @@ self-hosted deployment.
    They turn raw bytes into text. They enforce limits on page count, archive
    size, compression ratio, nesting depth, and text length.
 7. **OCR through `OcrManager`.** All OCR goes through one `OcrManager`. It has
-   one provider: Mistral Document AI. OCR is **off by default**. When OCR is
-   off, an image or a scanned input raises a typed `OcrDisabledError`. It is an
-   error, not a result. The system does not read the scan locally, and nothing
-   leaves the host. The `ocr/` package is a leaf package. It imports nothing from the
-   other fetcher packages. A later ADR may add another provider (a local model
-   or a gateway) without a change in the callers.
+   one provider at a time, and `OCR_PROVIDER` picks it:
+   - `tesseract` (default): local Tesseract with the Polish data. The eval in
+     `docs/evals/ocr-pl.md` chose it. Nothing leaves the host.
+   - `mistral`: Mistral Document AI, a cloud service. It stays as an option.
+
+   There is no fallback from one provider to the other, so a local failure never
+   sends a document to the cloud. OCR is **off by default** (`OCR_ENABLED`). When
+   OCR is off, an image or a scanned input raises a typed `OcrDisabledError`. It
+   is an error, not a result. A PDF with a text layer never uses OCR. The `ocr/`
+   package is a leaf package. It imports nothing from the other fetcher packages.
+   - The local provider runs `pdftoppm` (one PDF page at a time) and `tesseract`
+     as separate processes with a memory limit and one deadline for the document
+     (`OCR_TIMEOUT`). The input is untrusted, so a crash or a decompression bomb
+     ends that process and not the worker.
+   - A document that OCR read has `"origin": "scan"` in its metadata. It starts as
+     `needs_review`, like every fetched document.
 8. **No local folder strategy.** The fetcher does not read paths from the local
    file system.
 9. **REST mapping.** A source registers a small mapper in a `REST_MAPPERS`
@@ -87,13 +97,13 @@ self-hosted deployment.
 
 ## Privacy consequence
 
-When OCR is on, the document content goes to a third-party service outside the
+With `OCR_PROVIDER=mistral`, the document content goes to a third-party service outside the
 self-hosted deployment. This breaks the "no document content leaves the host"
 property that the stack has otherwise.
 
-- The operator must opt in. The default stays off.
+- The operator must opt in to Mistral. The default provider is local.
 - The operator must check the legal basis for the transfer before enabling
-  OCR. This includes personal data in the documents.
+  Mistral. This includes personal data in the documents.
 - The setting must be visible to the operator in the configuration and in the
   UI.
 - Document content must not appear in logs, with OCR on or off.
@@ -120,8 +130,11 @@ plugin system that ADR-0014 deprecated.
   catches wrong names, non-HTTPS URLs, and unknown strategies early.
 - Source configuration is not editable at run time. A change needs a code
   release. This is an accepted trade-off for a single maintainer.
-- OCR is limited to one provider at first. Users who turn it off cannot read
-  scanned documents.
+- Users who turn OCR off cannot read scanned documents.
+- The runtime image has Tesseract, its Polish data and `poppler-utils`. The app
+  container carries them too, because the app and the worker share one image.
+- An install that used Mistral must set `OCR_PROVIDER=mistral`. Without it, the
+  worker uses Tesseract.
 - Tavily has a cost and a rate limit. The page cap limits the cost per call.
 - The DNS rebinding window stays open until the connection is pinned to the
   checked address.

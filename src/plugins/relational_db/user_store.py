@@ -27,6 +27,7 @@ from core.users.errors import (
     UserNotFoundError,
 )
 from core.users.ports import UserRecord
+from core.users.rules import role_action
 from plugins.relational_db.mappers import tenant_to_dict as _tenant_to_dict
 from plugins.relational_db.mappers import user_to_dict as _user_to_dict
 from plugins.relational_db.mappers import user_to_record as _user_to_record
@@ -121,19 +122,14 @@ def _lock_admins_or_refuse(session: Session, user_id: str, actor_id: str, tenant
         raise LastAdminError("The last active admin cannot be changed.")
 
 
-def _lock_target(session: Session, user_id: str, tenant: str) -> None:
-    """Lock only the target row (role ``user``)."""
-    stmt = select(User.id).where(User.id == user_id, User.tenant_id == tenant).with_for_update()
-    session.execute(stmt)
-
-
 def _lock_actor_and_target(session: Session, user_id: str, actor_id: str, tenant: str) -> None:
     """Lock the actor and target rows in one statement ordered by id.
 
-    Two admins activating each other would deadlock with two separate locks (one
-    takes the actor first, the other the target first). One ``ORDER BY id`` statement
-    takes both in the same order, which also matches the ordered admin pass of
-    :func:`_lock_admins_or_refuse`. The actor must be an active admin, else
+    Every action on one user takes this lock (or the ordered admin pass), so two actions
+    at once queue instead of a deadlock. Two separate locks would deadlock: two admins who
+    activate each other, or a reset against a deactivation of the same user. One
+    ``ORDER BY id`` statement takes both in the same order, which also matches the
+    ordered admin pass of :func:`_lock_admins_or_refuse`. The actor must be an active admin, else
     ``PrincipalRequiredError``; when actor and target are the same, one row is both.
     """
     stmt = (
@@ -353,6 +349,21 @@ class UserStoreMixin:
             row = session.execute(stmt).scalar_one_or_none()
             return _user_to_record(row) if row is not None else None
 
+    def admin_password_hash(self: _StoreHost, user_id: str) -> str | None:
+        """Password hash of the active admin *user_id* of the current tenant, else ``None``.
+
+        Only for the step-up check of ``UserService``. ``None`` with no tenant set (no SQL).
+        """
+        tenant = get_current_tenant()
+        if not tenant:
+            return None
+        self._ensure_initialized()
+        stmt = select(User.password_hash).where(
+            User.id == user_id, User.tenant_id == tenant, User.role == "admin", User.is_active
+        )
+        with Session(self._engine) as session:
+            return session.execute(stmt).scalar_one_or_none()
+
     def deactivate_user(self: _StoreHost, user_id: str, *, actor_id: str) -> bool:
         """Deactivate *user_id* in the current tenant in one transaction.
 
@@ -373,8 +384,7 @@ class UserStoreMixin:
             if role == "admin":
                 _lock_admins_or_refuse(session, user_id, actor_id, tenant)
             else:
-                _lock_actor(session, actor_id, tenant)
-                _lock_target(session, user_id, tenant)
+                _lock_actor_and_target(session, user_id, actor_id, tenant)
             changed = _set_active(session, user_id, tenant, False)
             if changed:
                 _record_action(
@@ -465,15 +475,14 @@ class UserStoreMixin:
             if current == "admin":
                 _lock_admins_or_refuse(session, user_id, actor_id, tenant)
             else:
-                _lock_actor(session, actor_id, tenant)
-                _lock_target(session, user_id, tenant)
+                _lock_actor_and_target(session, user_id, actor_id, tenant)
             changed = _update_role(session, user_id, tenant, role)
             if changed:
                 _record_action(
                     session,
                     tenant=tenant,
                     actor_id=actor_id,
-                    action="promote_user" if role == "admin" else "demote_user",
+                    action=role_action(role),
                     target_id=user_id,
                 )
             return changed

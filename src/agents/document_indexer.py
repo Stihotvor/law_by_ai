@@ -36,7 +36,7 @@ class DocumentStorePort(Protocol):
     """The PostgreSQL side (``PostgresChunkStore``)."""
 
     def exclusive(self, document_id: str) -> AbstractContextManager[None]:
-        """Let one run at a time work on the document."""
+        """Let one run at a time work on the document, with the tenant of the document set."""
         ...
 
     def load(self, document_id: str) -> IndexableDocument | None:
@@ -45,6 +45,10 @@ class DocumentStorePort(Protocol):
 
     def state(self, document_id: str) -> DocumentState | None:
         """Return the values that the vectors copy, or ``None``."""
+        ...
+
+    def sync_facets(self, document_id: str) -> None:
+        """Copy the facets of the document to its chunks."""
         ...
 
     def replace(self, document_id: str, chunks: Sequence[DocumentChunk]) -> None:
@@ -129,13 +133,14 @@ class DocumentIndexer:
             self._vectors.upsert(points, tenant_id=SHARED if tenant_id is None else tenant_id)
 
     def _sync(self, document_id: str) -> bool:
-        """Copy status and facets to the vectors; return ``False`` when the document is gone.
+        """Copy status and facets to the vectors and chunks; return ``False`` if it is gone.
 
         An approval or a delete can commit between the read and the write. So the state is
         read again after each write, until it is the one that was written.
         """
         state = self._documents.state(document_id)
         while state is not None:
+            self._documents.sync_facets(document_id)
             self._vectors.set_document_facets(document_id, state.facets())
             latest = self._documents.state(document_id)
             if latest == state:
