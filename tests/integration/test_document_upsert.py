@@ -10,10 +10,11 @@ import re
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, false, text
+from sqlalchemy import Select, create_engine, false, text
 
 from core.documents import SavedDocument, SaveOutcome
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
@@ -25,6 +26,7 @@ from plugins.relational_db.postgres import (
     StoreDocumentDuplicateError,
     StoreDocumentRejectedError,
     _owned_row_by_url,
+    _unchanged_id_stmt,
     apply_tenant_rls,
 )
 
@@ -302,12 +304,17 @@ def test_a_hash_collision_ends_with_the_duplicate_error(
 
 
 @pytest.mark.parametrize("tenant", [None, "up-a"])
-def test_lookup_uses_the_unique_index(postgres_url: str, url: str, tenant: str | None) -> None:
+@pytest.mark.parametrize(
+    "lookup", [_owned_row_by_url, partial(_unchanged_id_stmt, digest="0" * 64)], ids=["row", "same"]
+)
+def test_lookup_uses_the_unique_index(
+    postgres_url: str, url: str, lookup: Callable[..., Select[Any]], tenant: str | None
+) -> None:
     """The planner picks the index by itself. On an empty table all indexes cost the same."""
     engine = create_engine(postgres_url, future=True)
     apply_tenant_rls(engine)
     try:
-        statement = _owned_row_by_url(normalize_source_url(url), tenant).compile(
+        statement = lookup(normalize_source_url(url), tenant).compile(
             engine, compile_kwargs={"literal_binds": True}
         )
         with tenant_context(tenant), engine.connect() as conn:

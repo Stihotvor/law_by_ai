@@ -77,6 +77,7 @@ because the generic one costs much more (checked after six runs).
 | Hash collision ends with the duplicate error | same file |
 | Long URL fails before the upgrade and fits after it, on all three indexes | `test_migration_long_source_url.py` |
 | One row per tenant and URL, NULL tenant and empty URL included | same file |
+| The models and the migration build the same indexes | same file |
 | Downgrade and second upgrade restore the index definitions | same file |
 | Downgrade with a long URL changes nothing | same file |
 | URL over the limit is refused with no database call | `test_postgres_upsert_by_url.py` |

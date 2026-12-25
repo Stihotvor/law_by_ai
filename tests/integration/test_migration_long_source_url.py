@@ -16,12 +16,14 @@ from factories.scratch_db import scratch_database
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
+from data.models import Base, LegalDocument, RejectedDocument
 from plugins.relational_db.postgres import SOURCE_URL_INDEX
 
 pytestmark = pytest.mark.integration
 
 PREVIOUS_REVISION = "f28b6d0e1a42"
 NEW_REVISION = "b3e9d5a17c62"
+URL_COLUMNS = ("source_url", "source_url_norm")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _letters = random.Random(1)  # noqa: S311
 # 1024 characters, about 3000 bytes that PostgreSQL cannot compress.
@@ -78,7 +80,7 @@ def test_long_url_fits_only_after_the_upgrade(migrated: tuple[Engine, Config]) -
     rejected = ((LONG_URL, SHORT_URL), (SHORT_URL, LONG_URL))
     with pytest.raises(OperationalError, match=SOURCE_URL_INDEX):
         _add_document(engine, LONG_URL)
-    for (url, norm), column in zip(rejected, ("source_url", "source_url_norm"), strict=True):
+    for (url, norm), column in zip(rejected, URL_COLUMNS, strict=True):
         with pytest.raises(OperationalError, match=f'"ix_rejected_document_{column}"'):
             _add_rejected(engine, url, norm)
 
@@ -126,6 +128,27 @@ def test_downgrade_restores_the_indexes(migrated: tuple[Engine, Config]) -> None
     assert _indexes(engine) == before
 
     command.upgrade(cfg, NEW_REVISION)
+    assert _indexes(engine) == after
+
+
+def test_the_models_build_the_same_indexes(migrated: tuple[Engine, Config]) -> None:
+    engine, cfg = migrated
+    command.upgrade(cfg, NEW_REVISION)
+    after = _indexes(engine)
+    names = {SOURCE_URL_INDEX, *(f"ix_rejected_document_{c}" for c in URL_COLUMNS)}
+    models = [
+        index
+        for model in (LegalDocument, RejectedDocument)
+        for index in Base.metadata.tables[model.__tablename__].indexes
+        if index.name in names
+    ]
+    assert len(models) == len(names)
+
+    with engine.begin() as conn:
+        for index in models:
+            index.drop(conn)
+            index.create(conn)
+
     assert _indexes(engine) == after
 
 

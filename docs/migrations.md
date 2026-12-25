@@ -510,3 +510,6 @@ WHERE md5(source_url_norm) = md5('https://example.org/a')
 
 The downgrade fails and changes nothing while a stored URL is too large for the old
 indexes. The error names the index. Delete or shorten that URL first.
+
+An upgrade from a revision before `d3f18a7c4b20` builds the old index first. It fails there
+if such a URL is already stored. Delete or shorten that URL, then run the upgrade again.
