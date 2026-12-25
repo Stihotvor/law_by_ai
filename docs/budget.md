@@ -4,7 +4,7 @@ ADR-0011 sets the budget: the whole stack, with the small local model, runs in a
 
 ## Result (2026-12-25)
 
-The services of `docker/docker-compose.yml` peaked at **1.23 GB**. That is 4.77 GB below the limit.
+The services of `docker/docker-compose.yml` peaked at **1.22 GB**. That is 4.78 GB below the limit.
 
 | Service | Idle, MiB | Peak, MiB | Peak without telemetry, MiB | Limit, MiB |
 |---|---|---|---|---|
