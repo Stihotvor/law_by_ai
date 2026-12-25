@@ -8,23 +8,18 @@ import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
-from config.settings import Settings
-
-from .helpers import WAIT_MS, login, wait_idle
+from .helpers import WAIT_MS, login, open_select, wait_idle
 
 pytestmark = pytest.mark.e2e
-
-COOKIE = Settings().auth_cookie_name
 
 
 def _open_documents(page: Any, email: str, password: str) -> None:
     login(page, email, password)
-    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
     page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
     page.get_by_role("button", name="Apply", exact=True).click()
-    expect(page.get_by_text("3 documents.")).to_be_visible(timeout=WAIT_MS)
+    wait_idle(page, page.get_by_text("3 documents."))
 
 
 def _pick(page: Any, title: str) -> None:
@@ -48,7 +43,7 @@ def _pick(page: Any, title: str) -> None:
 def _review(page: Any, action: str, done: str) -> None:
     page.get_by_role("button", name=action, exact=True).click()
     page.get_by_role("button", name="Confirm", exact=True).click()
-    expect(page.get_by_text(done, exact=True)).to_be_visible(timeout=WAIT_MS)
+    wait_idle(page, page.get_by_text(done, exact=True))
 
 
 def test_user_sees_rows_no_review_buttons_and_new_tab_link(
@@ -90,6 +85,6 @@ def test_admin_approves_one_row_and_rejects_another(
 
     _pick(page, "E2E reject me")
     _review(page, "Reject", "Document rejected.")
-    expect(page.get_by_text("2 documents.")).to_be_visible(timeout=WAIT_MS)
-    page.get_by_label("Document", exact=True).click()
+    wait_idle(page, page.get_by_text("2 documents."))
+    open_select(page, "Document")
     expect(page.get_by_role("option", name=re.compile("E2E reject me"))).to_have_count(0)
