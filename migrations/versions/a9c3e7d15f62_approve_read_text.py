@@ -38,7 +38,7 @@ DECLARE
   v_content public.legal_document.content%TYPE;
 BEGIN
   SELECT tenant_id, status, content INTO v_tenant, v_status, v_content
-    FROM public.legal_document WHERE id = p_id FOR UPDATE;
+    FROM public.legal_document WHERE id = p_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN
     RETURN 'missing';
   END IF;

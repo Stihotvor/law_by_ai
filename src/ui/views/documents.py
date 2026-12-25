@@ -301,9 +301,13 @@ _NOT_FOUND = "Document not found."
 _EXPIRED = "Session expired. Sign in again."
 _REVIEW_FAILED = "The review action failed. Try again later."
 _TEXT_CHANGED = "The text of this document changed. Read the new text before you approve it."
-_MOVED = "This document is no longer on this page of the list. Your approval was not saved."
+_MOVED = "This document is no longer on this page of the list. Nothing was approved."
 _SHORTENED = "Text shortened. Open the source for the full text."
 _MAX_TEXT = 100000
+_APPROVE_SHORTENED = (
+    "The page shows only the first 100,000 characters. Your approval covers the full text. "
+    "Read the rest at the source first."
+)
 _APPROVE = "approve"
 _REJECT = "reject"
 _QUESTIONS = {
@@ -475,11 +479,15 @@ def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: st
     st.rerun()
 
 
-def _confirmation(store: Any, user: dict[str, Any], pending: dict[str, Any]) -> None:
+def _confirmation(
+    store: Any, user: dict[str, Any], pending: dict[str, Any], *, shortened: bool
+) -> None:
     action = str(pending["action"])
     st.text(_QUESTIONS[action])
     area = None
     if action == _APPROVE:
+        if shortened:
+            st.warning(_APPROVE_SHORTENED)
         area = st.selectbox("Area of law", [None, *AREA_LABELS], format_func=_area_label, key=_AREA)
     if st.button("Confirm", key="documents_confirm"):
         _confirm(store, user, pending, area)
@@ -494,7 +502,7 @@ def _review(
     pending = st.session_state[_PENDING]
     valid = isinstance(pending, dict) and pending.get("action") in _QUESTIONS
     if valid and pending["id"] == doc["id"]:
-        _confirmation(store, user, pending)
+        _confirmation(store, user, pending, shortened=len(str(doc["content"])) > _MAX_TEXT)
     else:
         _review_buttons(doc, marker, was_shown=was_shown)
 

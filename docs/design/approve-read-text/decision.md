@@ -19,7 +19,8 @@ text, as `mark_processed` does for the index.
 It can also be NULL or old for a row written with plain SQL.
 
 **The database** decides. `approve_document` locks the row, compares the text, and then changes the
-status, in one transaction. A fetch takes the same row lock. So a fetch that is first gives
+status, in one transaction. The lock is `FOR NO KEY UPDATE`: it stops a fetch and a reject, but not the
+insert of a chunk. A fetch takes the same row lock. So a fetch that is first gives
 `changed`. A fetch that is second sets `needs_review` again, as today.
 
 The function without the marker is dropped. An overload would leave a way to approve unread text.
@@ -33,8 +34,8 @@ The function without the marker is dropped. An overload would leave a way to app
   another document.
 - The message stays with the new text until the admin approves it or leaves the document. So a
   double click cannot hide it.
-- A new text can move the document to another page of the list. The page then says that the
-  approval was not saved.
+- A new text can move the document to another page of the list. The page then says that
+  nothing was approved.
 
 The database check covers the time between the last read and the write.
 
@@ -59,9 +60,9 @@ The database check covers the time between the last read and the write.
 
 ## Limits
 
-- The page shows the first 100,000 characters and says that the text is shortened. The marker covers
-  the full text, so a change after that point also stops the approval. That the admin reads the rest
-  at the source is not checked.
+- The page shows the first 100,000 characters. It says so again at the approval question. The marker
+  covers the full text, so a change after that point also stops the approval. That the admin reads
+  the rest at the source is not checked.
 - `save_document` and `update_document` can still replace the text of an approved row and keep its
   status. No page or task calls them; only the demo seed calls `save_document`.
 
@@ -74,6 +75,7 @@ The database check covers the time between the last read and the write.
 | New text, layout-only change, approved row with another text: `changed`, nothing written | same file |
 | A fetch holds the row lock while an approval of the old text waits | `test_save_reject_lock.py` |
 | An approval holds the row lock while a fetch of a new text waits | same file |
+| An approval waits for a reject: not found, no approve row | same file |
 | Migration up, down and up: one function, its owner and grants | `test_document_review_audit.py` |
 | Text changes before "Approve", before "Confirm", during the write and during a visit to another document; the document leaves the page | `test_documents_page.py` |
 | Admin sees the message and the new text in a browser | `tests/e2e/test_documents.py` |

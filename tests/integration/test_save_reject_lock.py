@@ -23,6 +23,7 @@ from core.source_url import normalize_source_url
 from plugins.relational_db.postgres import (
     URL_LOCK_NAMESPACE,
     PostgreSQLStore,
+    StoreDocumentNotFoundError,
     StoreDocumentRejectedError,
     StoreDocumentTextChangedError,
     _url_lock_key,
@@ -277,6 +278,27 @@ def test_approve_that_waits_for_a_fetch_does_not_approve_the_new_text(
     assert fetch_errors == []
     assert [type(error) for error in approve_errors] == [StoreDocumentTextChangedError]
     assert _review_state(owner_conn, doc_id) == ("new text", "needs_review", 0)
+
+
+def test_approve_that_waits_for_a_reject_is_not_found(
+    store: PostgreSQLStore, owner_conn: Connection, monitor: Connection, source_url: str
+) -> None:
+    doc_id = store.save_document(_doc(source_url))
+    reject_errors: list[BaseException] = []
+    approve_errors: list[BaseException] = []
+    _holder_begin(owner_conn, source_url)
+    with _worker(lambda: _reject(store, doc_id), reject_errors):
+        _wait_waiting(monitor, "advisory", 1)
+        with _worker(lambda: _approve(store, doc_id, read="C"), approve_errors):
+            _wait_waiting(monitor, "transactionid", 1)
+            owner_conn.commit()
+
+    assert reject_errors == []
+    assert [type(error) for error in approve_errors] == [StoreDocumentNotFoundError]
+    actions = owner_conn.execute(
+        text("SELECT action FROM document_review_audit WHERE document_id = :i"), {"i": doc_id}
+    )
+    assert actions.scalars().all() == ["reject"]
 
 
 def test_fetch_that_waits_for_an_approve_puts_the_new_text_back_to_review(

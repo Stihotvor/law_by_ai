@@ -501,4 +501,5 @@ and approves only when the stored text is the same. No row and no table grant ch
 An `app` of the old image cannot approve after the upgrade, because its function is gone. It
 shows an error and writes nothing. Start the new image after the upgrade.
 
-The downgrade brings back the function that approves by id only.
+The downgrade brings back the function that approves by id only. An `app` of the new image cannot
+approve after it: stop that `app` first, and start the old image after the downgrade.

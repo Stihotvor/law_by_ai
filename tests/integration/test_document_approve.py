@@ -223,6 +223,17 @@ def test_a_text_that_was_not_read_is_not_approved(
     assert _facts(doc_id) == ("approved", None, 1)
 
 
+def test_a_change_far_in_a_long_text_is_seen(store: PostgreSQLStore, source_url: str) -> None:
+    """The Documents page shows 100,000 characters; the marker covers all of them."""
+    read = "ą" * 100_000 + "stary koniec"
+    doc_id = store.save_document({**_doc(source_url), "content": "ą" * 100_000 + "nowy koniec"})
+
+    with pytest.raises(StoreDocumentTextChangedError):
+        _approve_as_admin(store, doc_id, read=read)
+
+    assert _facts(doc_id) == ("needs_review", None, 0)
+
+
 def test_an_approved_row_with_another_text_is_reported(
     store: PostgreSQLStore, source_url: str
 ) -> None:

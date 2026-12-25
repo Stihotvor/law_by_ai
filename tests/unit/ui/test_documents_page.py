@@ -862,7 +862,11 @@ def test_confirm_error_map_shows_fixed_text(
 # --- the text changes while the admin reads ----------------------------------------------
 
 TEXT_CHANGED = "The text of this document changed. Read the new text before you approve it."
-MOVED = "This document is no longer on this page of the list. Your approval was not saved."
+APPROVE_SHORTENED = (
+    "The page shows only the first 100,000 characters. Your approval covers the full text. "
+    "Read the rest at the source first."
+)
+MOVED = "This document is no longer on this page of the list. Nothing was approved."
 
 
 def _fetch_new_text(env: Env, body: str = "new body") -> None:
@@ -914,6 +918,25 @@ def test_text_changed_before_confirm_drops_the_approval(renv: Env, body: str) ->
     assert at.session_state["documents_pending"] is None
 
 
+def test_text_changed_after_the_cut_drops_the_approval(renv: Env) -> None:
+    """The marker covers the full text, also the part that the page does not show."""
+    _fetch_new_text(renv, "a" * 100000 + "old end")
+    at = _open("admin")
+    _click(at, "documents_approve")
+    assert _warnings(at) == [APPROVE_SHORTENED]
+    _fetch_new_text(renv, "a" * 100000 + "new end")
+    _click(at, "documents_confirm")
+    assert _warnings(at) == [TEXT_CHANGED]
+    assert _store_calls(renv) == []
+
+
+def test_reject_of_a_shortened_text_has_no_approval_note(renv: Env) -> None:
+    _fetch_new_text(renv, "a" * 100001)
+    at = _open("admin")
+    _click(at, "documents_reject")
+    assert _warnings(at) == []
+
+
 def test_text_changed_during_the_write_shows_the_new_text(
     renv: Env, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -963,7 +986,7 @@ def test_text_changed_during_a_visit_to_another_document(renv: Env) -> None:
     assert _warnings(at) == []
 
 
-def test_text_changed_and_document_left_the_page(renv: Env) -> None:
+def test_document_that_left_the_page_during_an_approval(renv: Env) -> None:
     at = _open("admin")
     _click(at, "documents_approve")
     _rs(renv).rows = (_doc(2),)

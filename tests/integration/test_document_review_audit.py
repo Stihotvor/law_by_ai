@@ -237,6 +237,11 @@ def test_approve_text_migration_up_down_and_up(scratch: ScratchDb) -> None:
             assert [row[0] for row in tenant_sql(scratch.owner_url, "", signature)] == [args]
             rows = [tuple(row) for row in tenant_sql(scratch.owner_url, "", FUNCTIONS_SQL)]
             assert rows == [(name, "lawbyai_auth", True, True, False) for name in names]
+            path = "SELECT proconfig FROM pg_proc WHERE proname = 'approve_document'"
+            [(config,)] = tenant_sql(scratch.owner_url, "", path)
+            assert config == ["search_path=pg_catalog, pg_temp"]
+    command.downgrade(cfg, BEFORE)
+    assert tenant_sql(scratch.owner_url, "", FUNCTIONS_SQL) == []
 
 
 def test_downgrade_stops_while_audit_rows_exist(scratch: ScratchDb) -> None:
