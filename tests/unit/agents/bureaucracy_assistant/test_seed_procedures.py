@@ -1,10 +1,7 @@
 """Guard: no seed procedure step may be dropped by ``core.citations.decide``."""
 
-from datetime import date
-from pathlib import Path
-
 import pytest
-from fakes.procedures import InMemoryProcedureRepository
+from fakes.procedures import InMemoryProcedureRepository, load_seed_procedures
 
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.agent import CANDIDATE_LIMIT, NEAR_TIE_MARGIN
@@ -12,9 +9,8 @@ from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from agents.bureaucracy_assistant.types import Checklist
 from core.answers import validate_answer
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
-from core.procedures import Procedure, ProcedureService, parse_procedure_yaml
+from core.procedures import Procedure, ProcedureService
 
-DATA_DIR = Path(__file__).resolve().parents[4] / "data" / "procedures"
 REQUIRED_SLUGS = {"pesel", "residence-card", "tax-id"}
 MIN_CONFIDENCE = 0.5
 SEED_QUESTIONS: dict[str, str] = {
@@ -22,15 +18,6 @@ SEED_QUESTIONS: dict[str, str] = {
     "residence-card": "How do I get a residence card?",
     "tax-id": "How do I get a NIP?",
 }
-
-
-def _load_seeds() -> dict[str, Procedure]:
-    seeds: dict[str, Procedure] = {}
-    for path in sorted(DATA_DIR.glob("*.yaml")):
-        text = path.read_text(encoding="utf-8")
-        procedure = parse_procedure_yaml(text, date.today(), source=path.name)
-        seeds[procedure.slug] = procedure
-    return seeds
 
 
 def _hits(procedure: Procedure) -> list[ScoredHit]:
@@ -46,7 +33,7 @@ def _hits(procedure: Procedure) -> list[ScoredHit]:
     ]
 
 
-SEEDS = _load_seeds()
+SEEDS = load_seed_procedures()
 
 
 def test_seed_procedures_exist() -> None:

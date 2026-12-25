@@ -54,6 +54,14 @@ An update that changes the text sets the row back to `needs_review`. Before this
 change, a second fetch made a new row that needed a review. Without the reset, text
 that nobody has read would show as approved.
 
+## Derived data
+
+Chunks and links of a removed row go by cascade. The trigger on `legal_document` queues
+the row for the graph sync. A migration cannot reach Qdrant, so the vectors stay until
+`backfill_document_vectors` finds that their document is gone. The search reads each
+document from PostgreSQL, so it never shows them. A restored row is marked as not
+processed, and the same task indexes it again.
+
 ## Risks and follow-ups
 
 - `approve(document_id)` does not name the text it approves. If a fetch changes the
@@ -75,6 +83,7 @@ that nobody has read would show as approved.
 |---|---|
 | Newest row stays, the rest is archived unchanged | `test_migration_one_row_per_url.py` |
 | Equal dates, two tenants, shared rows, empty URLs | same file |
+| No chunk or link of a removed row is left; the graph sync is queued | same file |
 | Downgrade restores every row, then upgrade again | same file |
 | Index refuses a second row, also for the NULL tenant | same file |
 | Same URL in four forms gives one row | `test_document_upsert.py` |

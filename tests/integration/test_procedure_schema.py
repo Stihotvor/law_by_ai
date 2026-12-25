@@ -349,9 +349,10 @@ def test_downgrade_guards_history(scratch: ScratchDb) -> None:
     """Scenario: downgrade guards history."""
     cfg = _alembic_config()
     command.upgrade(cfg, "head")
-    _insert_revision(scratch.owner_url, _insert_procedure(scratch.owner_url, _slug()))
-    # The answer tables are empty, so stepping down to the procedure revision passes.
+    # The later tables are empty, so stepping down to the procedure revision passes. The row
+    # comes after that step: a new row at head is a draft, and its own guard refuses first.
     command.downgrade(cfg, PROCEDURE_REVISION)
+    _insert_revision(scratch.owner_url, _insert_procedure(scratch.owner_url, _slug()))
     with pytest.raises(RuntimeError, match="procedure_revision holds 1 rows"):
         command.downgrade(cfg, PREVIOUS_REVISION)
     assert _tables(scratch.app_url) == len(TABLES)

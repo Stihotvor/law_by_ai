@@ -6,8 +6,9 @@ ADR-0014). Schema is managed by Alembic migrations (issue #9) — see
 ``migrations/`` and ``docs/migrations.md``. Migrations run as the owner role;
 :meth:`PostgreSQLStore.initialize` only checks that the database is at head.
 
-- Document CRUD (issue #9): shared ``legal_document`` table, no RLS — the corpus
-  is shared, access is scoped by ``tenant_id`` at the query layer.
+- Document CRUD (issue #9): shared ``legal_document`` table. The queries filter by
+  ``tenant_id``, and row level security applies the same rules in the database. Each call
+  sets the tenant it resolved (:func:`core.security.tenant_context`).
 - Document reject (issue #92): delete the row and write a ``rejected_document``
   audit row in one transaction, then notify an optional deletion hook.
 - User/tenant management (issue #52 / ADR-0013): ``users`` and ``tenants`` tables
@@ -26,14 +27,13 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Select,
-    Update,
     create_engine,
     delete,
     event,
@@ -43,7 +43,6 @@ from sqlalchemy import (
     or_,
     select,
     text,
-    update,
 )
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -65,7 +64,7 @@ from core.documents import (
 )
 from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
-from core.security import get_current_tenant, require_admin_principal
+from core.security import get_current_tenant, require_admin_principal, tenant_context
 from core.source_url import normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.chunks import PostgresChunkStore
@@ -93,6 +92,8 @@ if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
     from plugins.relational_db.document_versions import PostgresVersionStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+    from plugins.relational_db.progress import PostgresProgressStore
+    from plugins.relational_db.search_reader import PostgresSearchReader
 
 _log = logging.getLogger(__name__)
 
@@ -113,8 +114,12 @@ __all__ = [
     "apply_tenant_rls",
 ]
 
+# Called with the id of a document after its change is committed.
+DocumentListener = Callable[[str], None]
+
 # Session setting used by the RLS policies. Empty string == no rows (fail closed).
 TENANT_SETTING = "app.current_tenant"
+_LEGAL_DOCUMENT_PKEY = "legal_document_pkey"
 # Seconds a caller waits for a free pool connection before the pool raises.
 POOL_TIMEOUT_SECONDS = 30
 # First key of the two-int advisory lock on a source URL. It must differ from
@@ -158,6 +163,11 @@ class StoreQueryTimedOutError(Exception):
     condition) and from a throttle rejection, which never reaches the store.
     """
 
+
+# Admin review of a document of any tenant. The functions write the audit row (migration
+# ``c9d4b72e15a8``).
+_APPROVE_SQL = text("SELECT public.approve_document(:id, :area, :actor)")
+_REJECT_SQL = text("SELECT public.reject_document(:id, :actor)")
 
 # SQLSTATE for a server-side query cancellation (statement_timeout).
 _QUERY_CANCELED_SQLSTATE = "57014"
@@ -213,17 +223,20 @@ def _owned_row_for_update(document_id: str, tenant: str | None) -> Select[LegalD
     )
 
 
-def _is_duplicate_url(error: IntegrityError) -> bool:
-    diag = getattr(error.orig, "diag", None)
-    return getattr(diag, "constraint_name", None) == SOURCE_URL_INDEX
+def _constraint(error: IntegrityError) -> str | None:
+    """Name of the violated constraint or index, if the driver gives it."""
+    return getattr(getattr(error.orig, "diag", None), "constraint_name", None)
 
 
 @contextmanager
 def _write_errors(session: Session, document_id: str) -> Iterator[None]:
     """Map two failures of a flush or commit to store errors, after a rollback.
 
-    ``StaleDataError`` gives not found. A second row for one source URL gives
-    :class:`StoreDocumentDuplicateError`; its cause is dropped, because it holds the URL.
+    A ``StaleDataError`` means that the row is gone. A second row for one source URL gives
+    :class:`StoreDocumentDuplicateError`; its cause is dropped, because it holds the URL. A
+    duplicate id on insert means that the row exists. When row level security hides it from
+    the caller, it is not found. When the caller owns it, a concurrent insert won, and the
+    ``IntegrityError`` goes on.
     """
     try:
         yield
@@ -232,11 +245,17 @@ def _write_errors(session: Session, document_id: str) -> Iterator[None]:
         raise _not_found(document_id) from exc
     except IntegrityError as exc:
         session.rollback()
-        if not _is_duplicate_url(exc):
+        constraint = _constraint(exc)
+        if constraint == SOURCE_URL_INDEX:
+            raise StoreDocumentDuplicateError(
+                f"Another document has this source URL: {document_id}"
+            ) from None
+        if constraint != _LEGAL_DOCUMENT_PKEY:
             raise
-        raise StoreDocumentDuplicateError(
-            f"Another document has this source URL: {document_id}"
-        ) from None
+        own = exists().where(LegalDocument.id == document_id, _owned_by(get_current_tenant()))
+        if session.execute(select(own)).scalar():
+            raise
+        raise _not_found(document_id) from None
 
 
 def _commit(session: Session, document_id: str) -> None:
@@ -279,6 +298,12 @@ def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> 
         doc_type=_facet_text(document.get("doc_type")),
         jurisdiction=_facet_text(document.get("jurisdiction")),
     )
+
+
+def _keep_processed(row: LegalDocument, document: dict[str, Any], old_content: str) -> None:
+    """Mark *row* as pending when its text changed, unless the payload sets the flag itself."""
+    if row.content != old_content and "is_processed" not in document:
+        row.is_processed = False
 
 
 def _changes_text(document: dict[str, Any]) -> bool:
@@ -358,23 +383,6 @@ def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
     return select(exists().where(RejectedDocument.source_url_norm == norm))
 
 
-def _approve_stmt(document_id: str, area: str | None = None) -> Update:
-    """UPDATE behind ``approve``: sets ``status`` and a given *area* (not ``last_updated``)."""
-    values = {"status": DocumentStatus.APPROVED.value}
-    if area is not None:
-        values["area"] = area
-    return (
-        update(LegalDocument)
-        .where(
-            LegalDocument.id == document_id,
-            LegalDocument.status == DocumentStatus.NEEDS_REVIEW.value,
-        )
-        .values(values)
-        .returning(LegalDocument.id)
-        .execution_options(synchronize_session=False)
-    )
-
-
 def _list_predicates(
     query: str, source: str | None, status: str | None, tenant: str | None
 ) -> list[ColumnElement[bool]]:
@@ -438,7 +446,7 @@ def _search_stmt(
     return (
         select(LegalDocument)
         .where(
-            matches(LegalDocument.search_vector, query),
+            matches(LegalDocument.id, query),
             _readable_by(tenant),
             *filter_predicates(filters),
         )
@@ -460,6 +468,14 @@ def _set_statement_timeout(session: Session, timeout_ms: int) -> None:
     )
 
 
+def _listeners(
+    value: DocumentListener | Sequence[DocumentListener] | None,
+) -> tuple[DocumentListener, ...]:
+    if value is None:
+        return ()
+    return (value,) if callable(value) else tuple(value)
+
+
 class PostgreSQLStore(UserStoreMixin):
     """Direct PostgreSQL data store (ADR-0014, replaces the old plugin).
 
@@ -471,16 +487,19 @@ class PostgreSQLStore(UserStoreMixin):
 
     def __init__(
         self,
-        on_document_deleted: Callable[[str], None] | None = None,
+        on_document_deleted: DocumentListener | Sequence[DocumentListener] | None = None,
         *,
+        on_document_approved: DocumentListener | Sequence[DocumentListener] | None = None,
         pool: PoolConfig | None = None,
         version_repository: VersionRepository | None = None,
     ) -> None:
         self._engine = None
         self._initialized = False
-        # Called once with the document id after a reject commits (issue #92).
-        # Errors it raises are logged, not re-raised.
-        self._on_document_deleted = on_document_deleted
+        # Each is called once with the document id: the first ones after a reject or a delete
+        # commits, the others after an approval. An error of one listener is logged, not
+        # re-raised, and the next one still runs.
+        self._on_document_deleted = _listeners(on_document_deleted)
+        self._on_document_approved = _listeners(on_document_approved)
         # None means the app pool, read from the settings in initialize().
         self._pool = pool
         # Where a save by source URL stores each text. None records no version.
@@ -568,6 +587,17 @@ class PostgreSQLStore(UserStoreMixin):
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresVersionStore(self._engine, self._version_repository)
 
+    def progress_store(self) -> PostgresProgressStore:
+        """Return a progress store on this store's engine (not cached, like ``answer_store``)."""
+        from plugins.relational_db.progress import (
+            PostgresProgressStore,
+        )  # local import: progress.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresProgressStore(self._engine)
+
     def failed_task_store(self) -> PostgresFailedTaskStore:
         """Return a failed-task store on this store's engine (not cached, like ``answer_store``)."""
         from plugins.relational_db.failed_tasks import (
@@ -585,6 +615,18 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresChunkStore(self._engine)
+
+    def search_reader(self) -> PostgresSearchReader:
+        """Return the PostgreSQL side of the hybrid search on this store's engine."""
+        from plugins.relational_db.search_reader import (
+            PostgresSearchReader,
+        )  # local import: search_reader.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        timeout_ms = get_settings().documents_search_statement_timeout_ms
+        return PostgresSearchReader(self._engine, timeout_ms)
 
     # --- documents (issue #9) -----------------------------------------------
 
@@ -607,14 +649,14 @@ class PostgreSQLStore(UserStoreMixin):
         :class:`StoreDocumentDuplicateError`; use :meth:`upsert_document_by_source_url`
         to write by URL. Dropped key names (never values) are logged as one warning.
         Guard limit: a caller with no tenant can write every shared row; caller RBAC
-        (``admin``) is the only guard until RLS exists.
+        (``admin``) is the only guard. Row level security allows this too.
         """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         doc_id = document.get("id") or str(uuid.uuid4())
         # A full payload is analysed before any lock is taken.
         terms = payload_terms(document)
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             row = session.get(LegalDocument, doc_id, with_for_update=True)
             if row is None:
                 new_row = _new_document(doc_id, document, tenant)
@@ -625,7 +667,9 @@ class PostgreSQLStore(UserStoreMixin):
             else:
                 writable = _require_writable(row, doc_id, tenant)
                 _lock_url_and_check(session, doc_id, document.get("source_url", row.source_url))
+                old_content = writable.content
                 dropped = _apply_update(writable, document)
+                _keep_processed(writable, document, old_content)
                 if _changes_text(document):
                     _set_search_vector(writable, terms)
             _commit(session, doc_id)
@@ -659,7 +703,7 @@ class PostgreSQLStore(UserStoreMixin):
         if not norm:
             raise ValueError("source_url is empty")
         digest = content_hash(document["content"])
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             same_id = session.execute(_unchanged_id_stmt(norm, tenant, digest)).scalar_one_or_none()
         if same_id is not None:
             return SavedDocument(same_id, SaveOutcome.UNCHANGED)
@@ -680,7 +724,7 @@ class PostgreSQLStore(UserStoreMixin):
         digest: str,
         terms: tuple[str, str],
     ) -> SavedDocument:
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             row = session.execute(_owned_row_by_url(norm, tenant)).scalar_one_or_none()
             doc_id = str(uuid.uuid4()) if row is None else row.id
             _lock_url_and_check(session, doc_id, document["source_url"])
@@ -696,7 +740,9 @@ class PostgreSQLStore(UserStoreMixin):
                 outcome = SaveOutcome.UPDATED
                 texts.append((row.content, row.last_updated))
                 row.status = DocumentStatus.NEEDS_REVIEW.value
+                old_content = row.content
                 _apply_update(row, document)
+                _keep_processed(row, document, old_content)
             _set_search_vector(row, terms)
             if self._version_repository is not None:
                 texts.append((row.content, row.last_updated))
@@ -726,10 +772,9 @@ class PostgreSQLStore(UserStoreMixin):
         Tenant as in :meth:`save_document`: own and shared rows, or shared only with no tenant.
         """
         self._ensure_initialized()
-        stmt = select(LegalDocument).where(
-            LegalDocument.id == document_id, _readable_by(_resolve_tenant(tenant_id))
-        )
-        with Session(self._engine) as session:
+        tenant = _resolve_tenant(tenant_id)
+        stmt = select(LegalDocument).where(LegalDocument.id == document_id, _readable_by(tenant))
+        with tenant_context(tenant), Session(self._engine) as session:
             row = session.execute(stmt).scalar_one_or_none()
             return _doc_to_dict(row) if row is not None else None
 
@@ -753,10 +798,11 @@ class PostgreSQLStore(UserStoreMixin):
         if not groups:
             return []
         self._ensure_initialized()
-        stmt = _search_stmt(groups, _resolve_tenant(tenant_id), limit, filters)
+        tenant = _resolve_tenant(tenant_id)
+        stmt = _search_stmt(groups, tenant, limit, filters)
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
-            with Session(self._engine) as session, session.begin():
+            with tenant_context(tenant), Session(self._engine) as session, session.begin():
                 _set_statement_timeout(session, timeout_ms)
                 rows = session.execute(stmt).scalars().all()
                 return [_doc_to_dict(r) for r in rows]
@@ -785,12 +831,13 @@ class PostgreSQLStore(UserStoreMixin):
         if query.strip() and not groups:
             return []
         self._ensure_initialized()
-        preds = [_readable_by(_resolve_tenant(tenant_id)), *filter_predicates(filters)]
+        tenant = _resolve_tenant(tenant_id)
+        preds = [_readable_by(tenant), *filter_predicates(filters)]
         if groups:
-            preds.append(matches(LegalDocument.search_vector, ts_query(groups)))
+            preds.append(matches(LegalDocument.id, ts_query(groups)))
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
-            with Session(self._engine) as session, session.begin():
+            with tenant_context(tenant), Session(self._engine) as session, session.begin():
                 _set_statement_timeout(session, timeout_ms)
                 rows = session.execute(facet_counts_stmt(preds)).all()
         except SQLAlchemyError as exc:
@@ -820,10 +867,11 @@ class PostgreSQLStore(UserStoreMixin):
         """
         check_list_args(query, source, status, offset, limit)
         self._ensure_initialized()
-        preds = _list_predicates(query, source, status, _resolve_tenant(tenant_id))
+        tenant = _resolve_tenant(tenant_id)
+        preds = _list_predicates(query, source, status, tenant)
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
-            with Session(self._engine) as session, session.begin():
+            with tenant_context(tenant), Session(self._engine) as session, session.begin():
                 _set_statement_timeout(session, timeout_ms)
                 rows = session.execute(_list_rows_stmt(preds, offset, limit)).all()
                 if rows:
@@ -850,8 +898,9 @@ class PostgreSQLStore(UserStoreMixin):
     def list_document_sources(self, *, tenant_id: str | None = None) -> list[str]:
         """Distinct sources of readable rows, sorted, at most ``MAX_SOURCES``."""
         self._ensure_initialized()
-        stmt = list_sources_stmt(_resolve_tenant(tenant_id))
-        with Session(self._engine) as session:
+        tenant = _resolve_tenant(tenant_id)
+        stmt = list_sources_stmt(tenant)
+        with tenant_context(tenant), Session(self._engine) as session:
             return list(session.execute(stmt).scalars().all())
 
     def get_recent_changes(
@@ -859,14 +908,15 @@ class PostgreSQLStore(UserStoreMixin):
     ) -> list[dict[str, Any]]:
         """Rows the caller tenant can read (see :meth:`get_document`), newest first."""
         self._ensure_initialized()
+        tenant = _resolve_tenant(tenant_id)
         stmt = (
             select(LegalDocument)
-            .where(_readable_by(_resolve_tenant(tenant_id)))
+            .where(_readable_by(tenant))
             .order_by(LegalDocument.last_updated.desc())
         )
         if since:
             stmt = stmt.where(LegalDocument.last_updated > _parse_dt(since))
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             rows = session.execute(stmt).scalars().all()
             return [_doc_to_dict(r) for r in rows]
 
@@ -874,18 +924,24 @@ class PostgreSQLStore(UserStoreMixin):
         """Delete a row the caller tenant owns (write rule) in one ``DELETE`` statement.
 
         A missing, foreign or (for a tenant) shared id deletes nothing, with no
-        error. Guard limit: a caller with no tenant can delete every shared row;
-        caller RBAC (``admin``) is the only guard until RLS exists.
+        error. The ``on_document_deleted`` listeners run after the commit, only when a
+        row was deleted.
+        Guard limit: a caller with no tenant can delete every shared row; caller RBAC
+        (``admin``) is the only guard. Row level security allows this too.
         """
         self._ensure_initialized()
+        tenant = _resolve_tenant(tenant_id)
         stmt = (
             delete(LegalDocument)
-            .where(LegalDocument.id == document_id, _owned_by(_resolve_tenant(tenant_id)))
+            .where(LegalDocument.id == document_id, _owned_by(tenant))
+            .returning(LegalDocument.id)
             .execution_options(synchronize_session=False)
         )
-        with Session(self._engine) as session:
-            session.execute(stmt)
+        with tenant_context(tenant), Session(self._engine) as session:
+            deleted = session.execute(stmt).scalar_one_or_none()
             session.commit()
+        if deleted is not None:
+            self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def update_document(
         self, document_id: str, document: dict[str, Any], tenant_id: str | None = None
@@ -908,12 +964,14 @@ class PostgreSQLStore(UserStoreMixin):
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         terms = payload_terms(document)
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             row = session.execute(_owned_row_for_update(document_id, tenant)).scalar_one_or_none()
             if row is None:
                 raise _not_found(document_id)
             _lock_url_and_check(session, document_id, document.get("source_url", row.source_url))
+            old_content = row.content
             dropped = _apply_update(row, document)
+            _keep_processed(row, document, old_content)
             if _changes_text(document):
                 _set_search_vector(row, terms)
             _commit(session, document_id)
@@ -925,8 +983,9 @@ class PostgreSQLStore(UserStoreMixin):
         """Delete a document and record the reject with the principal email as actor.
 
         Raises ``PrincipalRequiredError`` before any database access when no principal is
-        set, the principal is not an admin, or its email is blank. DELETE RETURNING and the
-        audit insert share one transaction, so only one concurrent reject wins. The audit row
+        set, the principal is not an admin, or its email is blank. ``reject_document`` deletes
+        the row and writes ``document_review_audit``. The insert in ``rejected_document`` is
+        in the same transaction, so only one concurrent reject wins. That row
         keeps the raw ``source_url`` and the normalized ``source_url_norm``. The hook runs
         once after the commit. An unknown id raises :class:`StoreDocumentNotFoundError`; then
         nothing is written and the hook does not run. After the DELETE it takes the advisory
@@ -935,14 +994,9 @@ class PostgreSQLStore(UserStoreMixin):
         """
         principal = require_admin_principal()
         self._ensure_initialized()
-        stmt = (
-            delete(LegalDocument)
-            .where(LegalDocument.id == document_id)
-            .returning(LegalDocument.source_url)
-            .execution_options(synchronize_session=False)
-        )
+        params = {"id": document_id, "actor": principal.email}
         with Session(self._engine) as session, session.begin():
-            source_url = session.execute(stmt).scalar_one_or_none()
+            source_url = session.execute(_REJECT_SQL, params).scalar_one_or_none()
             if source_url is None:
                 raise StoreDocumentNotFoundError(f"Document not found: {document_id}")
             _lock_url(session, normalize_source_url(source_url))
@@ -955,7 +1009,7 @@ class PostgreSQLStore(UserStoreMixin):
                     rejected_at=datetime.now(UTC),
                 )
             )
-        self._notify_document_deleted(document_id)
+        self._notify("on_document_deleted", self._on_document_deleted, document_id)
 
     def approve(self, document_id: str, area: str | None = None) -> None:
         """Set a ``needs_review`` document to ``approved`` and set its *area* (admin only, global).
@@ -966,30 +1020,30 @@ class PostgreSQLStore(UserStoreMixin):
         set, the principal is not an admin, or its email is blank. An already approved row
         is a silent no-op, so it also keeps its area. An unknown id raises
         :class:`StoreDocumentNotFoundError`.
-        ``last_updated`` is not touched. A real change logs the document id only.
+        ``last_updated`` is not touched. A real change writes one row in
+        ``document_review_audit`` with the principal email, in the same transaction, logs the
+        document id only and then calls the ``on_document_approved`` listeners.
         """
-        require_admin_principal()
+        principal = require_admin_principal()
         check_area(area)
         self._ensure_initialized()
+        params = {"id": document_id, "area": area, "actor": principal.email}
         with Session(self._engine) as session, session.begin():
-            changed = session.execute(_approve_stmt(document_id, area)).scalar_one_or_none()
-            if changed is None:
-                found = session.execute(
-                    select(exists().where(LegalDocument.id == document_id))
-                ).scalar_one()
-                if not found:
-                    raise _not_found(document_id)
-                return
-        _log.info("document approved: %s", document_id)
+            outcome = session.execute(_APPROVE_SQL, params).scalar_one()
+        if outcome == "missing":
+            raise _not_found(document_id)
+        if outcome == "approved":
+            _log.info("document approved: %s", document_id)
+            self._notify("on_document_approved", self._on_document_approved, document_id)
 
-    def _notify_document_deleted(self, document_id: str) -> None:
-        """Call the deletion hook; log and swallow its errors (the reject is done)."""
-        if self._on_document_deleted is None:
-            return
-        try:
-            self._on_document_deleted(document_id)
-        except Exception:
-            _log.exception("on_document_deleted hook failed for document %s", document_id)
+    @staticmethod
+    def _notify(hook: str, listeners: tuple[DocumentListener, ...], document_id: str) -> None:
+        """Call each listener; log and swallow its errors (the write is committed)."""
+        for listener in listeners:
+            try:
+                listener(document_id)
+            except Exception:
+                _log.exception("%s hook failed for document %s", hook, document_id)
 
     def is_rejected(self, source_url: str) -> bool:
         """True when a rejected document has the same normalized URL as *source_url*.

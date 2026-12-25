@@ -19,6 +19,7 @@ from core.document_versions import (
     VersionNotFoundError,
     VersionRepository,
 )
+from core.security.tenant import tenant_context
 from data.models import LegalDocument, LegalDocumentVersion
 from plugins.relational_db.postgres import _readable_by, _resolve_tenant
 
@@ -92,12 +93,13 @@ class PostgresVersionStore:
 
         A missing or foreign document and a document with no version give ``[]``.
         """
+        tenant = _resolve_tenant(tenant_id)
         stmt = (
-            _versions_stmt(document_id, _resolve_tenant(tenant_id))
+            _versions_stmt(document_id, tenant)
             .order_by(LegalDocumentVersion.number.desc())
             .limit(MAX_VERSIONS)
         )
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             return [_to_version(row) for row in session.execute(stmt).scalars()]
 
     def diff(
@@ -108,10 +110,11 @@ class PostgresVersionStore:
         Raises ``VersionNotFoundError`` when the caller can read no such version, and
         ``VersionStoreError`` when the repository fails.
         """
-        stmt = _versions_stmt(document_id, _resolve_tenant(tenant_id)).where(
+        tenant = _resolve_tenant(tenant_id)
+        stmt = _versions_stmt(document_id, tenant).where(
             LegalDocumentVersion.number.in_((old_number, new_number))
         )
-        with Session(self._engine) as session:
+        with tenant_context(tenant), Session(self._engine) as session:
             found = {row.number: _to_version(row) for row in session.execute(stmt).scalars()}
         if old_number not in found or new_number not in found:
             raise VersionNotFoundError("Document version not found")

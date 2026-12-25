@@ -2,7 +2,8 @@
 
 One row per stored text of a document: the number, the hash, the Git commit that holds
 the text and the time. ``lawbyai_app`` gets SELECT and INSERT only, so a version cannot
-be changed. The rows go when the document row goes (``ON DELETE CASCADE``).
+be changed. The rows go when the document row goes (``ON DELETE CASCADE``). Row level
+security gives a version the rule of its document, as for ``chunk``.
 
 The table starts empty. The first changed fetch of an old document records the text
 that is stored now as version 1 and the new text as version 2.
@@ -28,10 +29,19 @@ depends_on: str | Sequence[str] | None = None
 
 TABLE = "document_version"
 APP_ROLE = "lawbyai_app"
+TENANT = "nullif(current_setting('app.current_tenant', true), '')"
+# The same rules as the policies of legal_document (c9d4b72e15a8).
+DOCUMENT = "SELECT 1 FROM public.legal_document d WHERE d.id = document_version.document_id"
+READABLE = f"EXISTS ({DOCUMENT} AND (d.tenant_id IS NULL OR d.tenant_id = {TENANT}))"
+WRITABLE = f"EXISTS ({DOCUMENT} AND d.tenant_id IS NOT DISTINCT FROM {TENANT})"
+POLICIES = {
+    "document_version_select": f"FOR SELECT USING ({READABLE})",
+    "document_version_insert": f"FOR INSERT WITH CHECK ({WRITABLE})",
+}
 
 
 def upgrade() -> None:
-    """Create the table, its index and the grants."""
+    """Create the table, its index, the grants and the policies."""
     # The foreign key takes a short lock on legal_document.
     op.execute("SET LOCAL lock_timeout = '5s'")
     op.create_table(
@@ -58,6 +68,10 @@ def upgrade() -> None:
     )
     op.create_index("ix_document_version_created_at", TABLE, ["created_at", "id"])
     op.execute(f"GRANT SELECT, INSERT ON public.{TABLE} TO {APP_ROLE}")
+    for name, rule in POLICIES.items():
+        op.execute(f"CREATE POLICY {name} ON public.{TABLE} {rule}")
+    op.execute(f"ALTER TABLE public.{TABLE} ENABLE ROW LEVEL SECURITY")
+    op.execute(f"ALTER TABLE public.{TABLE} FORCE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:

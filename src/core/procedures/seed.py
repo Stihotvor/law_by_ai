@@ -2,7 +2,9 @@
 
 One code path for init and ``scripts/seed_db.py``. A procedure whose newest
 revision was saved by someone other than ``system:seed`` (an admin upload) is
-skipped, so an admin upload survives every restart. The store checks the owner
+skipped, so an admin upload, also a draft, survives every restart. A seed file is
+approved by ``system:seed`` at import: it ships with the release, and a new stack must
+have procedures. That is not the owner review of its text. The store checks the owner
 inside its write transaction (``only_if_owner``), so a concurrent upload is safe.
 """
 
@@ -73,7 +75,7 @@ def _check(files: Sequence[Path], today: date) -> dict[Path, tuple[str, str]]:
 def _import(path: Path, text: str, service: ProcedureService) -> ImportResult:
     """Import the checked *text* of one file; raise ``SeedError`` naming it on failure."""
     try:
-        return service.import_procedure(text, source=path.name, only_if_owner=True)
+        return service.import_procedure(text, source=path.name, only_if_owner=True, approved=True)
     except (ProcedureValidationError, ProcedureStoreError) as exc:
         raise SeedError(f"seed failed in {path.name}: {exc}") from exc
 
