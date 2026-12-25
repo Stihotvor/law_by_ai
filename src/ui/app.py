@@ -49,6 +49,7 @@ def _page_list(role: str | None) -> list[st.Page]:
     reader = admin or (role is not None and is_user(role))
     return [
         st.Page(_home, title="Home", url_path="", default=True),
+        _gated("views/search.py", "Search", "search", allowed=anonymous or reader),
         _gated("views/procedures.py", "Procedures", "procedures", allowed=anonymous or reader),
         _gated("views/ask.py", "Ask", "ask", allowed=anonymous or reader),
         _gated("views/documents.py", "Documents", "documents", allowed=anonymous or reader),

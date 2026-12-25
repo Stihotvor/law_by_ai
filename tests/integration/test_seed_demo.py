@@ -31,6 +31,7 @@ ADMIN_EMAIL = "demo-admin@example.com"
 TENANT = "demo-tenant"
 ADMIN_PW = secrets.token_urlsafe(18)
 DEMO_PW = secrets.token_urlsafe(18)
+# Read as the owner: row level security would hide a tenant row from the app role.
 DOCS_SQL = "SELECT id, status, tenant_id, source_url FROM legal_document ORDER BY id"
 
 
@@ -87,13 +88,13 @@ def test_seed_twice(stack: ScratchDb, capsys: pytest.CaptureFixture[str]) -> Non
     first_out = capsys.readouterr().out
     assert "demo user created" in first_out
     assert DEMO_PW not in first_out
-    first = _rows(stack.app_url, DOCS_SQL)
+    first = _rows(stack.owner_url, DOCS_SQL)
 
     assert len(first) == 8
     assert all(row[2] is None for row in first), "every demo document is shared"
     assert sum(row[1] == "needs_review" for row in first) == 4
     assert sum(row[1] == "approved" for row in first) == 4
-    assert sum(row[3].startswith("https://") for row in first) == 1
+    assert all(row[3].startswith("https://example.com/demo/") for row in first)
 
     store = PostgreSQLStore()
     try:
@@ -111,7 +112,23 @@ def test_seed_twice(stack: ScratchDb, capsys: pytest.CaptureFixture[str]) -> Non
     second_out = capsys.readouterr().out
     assert "exists; password unchanged" in second_out
     assert DEMO_PW not in second_out
-    assert _rows(stack.app_url, DOCS_SQL) == first
+    assert _rows(stack.owner_url, DOCS_SQL) == first
+
+
+def test_a_rerun_updates_the_links_of_an_older_seed(stack: ScratchDb) -> None:
+    """An older seed wrote ``demo://`` links, which no citation accepts."""
+    module = _load()
+    assert module.main() == 0
+    first = _rows(stack.owner_url, DOCS_SQL)
+    engine = create_engine(stack.owner_url, future=True)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE legal_document SET source_url = 'demo://' || id"))
+    finally:
+        engine.dispose()
+
+    assert module.main() == 0
+    assert _rows(stack.owner_url, DOCS_SQL) == first
 
 
 def test_missing_admin_fails_without_writing(
@@ -121,4 +138,4 @@ def test_missing_admin_fails_without_writing(
     get_settings.cache_clear()
     assert _load().main() == 1
     assert "no active admin" in capsys.readouterr().err
-    assert _rows(stack.app_url, DOCS_SQL) == []
+    assert _rows(stack.owner_url, DOCS_SQL) == []

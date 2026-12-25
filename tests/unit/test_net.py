@@ -31,7 +31,7 @@ def test_qdrant_settings_defaults_and_bounds(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.delenv("QDRANT_VECTOR_SIZE", raising=False)
     monkeypatch.delenv("QDRANT_TIMEOUT", raising=False)
     settings = Settings()
-    assert settings.qdrant_vector_size == 1024
+    assert settings.qdrant_vector_size == 768
     assert settings.qdrant_timeout == 10.0
     monkeypatch.setenv("QDRANT_VECTOR_SIZE", "0")
     with pytest.raises(ValueError, match="QDRANT_VECTOR_SIZE must be at least 1"):

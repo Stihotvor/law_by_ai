@@ -189,6 +189,21 @@ def test_filter_apply_passes_stripped_values_and_resets_page(env: Env) -> None:
     assert at.session_state["documents_pending"] is None
 
 
+def test_filter_fields_keep_their_identity_after_apply(env: Env) -> None:
+    """A new widget id makes the browser drop the next value that the user enters."""
+    at = _page()
+
+    def ids() -> list[str]:
+        return [at.text_input[0].id, at.selectbox[0].id, at.selectbox[1].id]
+
+    before = ids()
+    at.text_input[0].input("pesel")
+    at.selectbox[0].set_value("src-a")
+    at.selectbox[1].select("Approved")
+    _apply(at)
+    assert ids() == before
+
+
 def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
     at = _page()
     at.text_input[0].input("   ")
@@ -209,6 +224,20 @@ def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> Non
     assert at.selectbox[0].options[0] == "All"
     assert at.selectbox[0].value is None
     assert env.store.list_calls()[-1]["source"] is None
+
+
+def test_filter_source_that_goes_and_returns_stays_off(env: Env) -> None:
+    """The box shows All after the source is gone, so the list must not filter by it later."""
+    at = _page()
+    at.selectbox[0].set_value("src-a")
+    _apply(at)
+    assert env.store.list_calls()[-1]["source"] == "src-a"
+    before = env.store.sources
+    for sources in ([s for s in before if s != "src-a"], before):
+        env.store.sources = sources
+        at.run()
+        assert not at.exception
+        assert env.store.list_calls()[-1]["source"] == at.selectbox[0].value
 
 
 def test_filter_source_named_all_is_passed_and_unfiltered_is_none(env: Env) -> None:
@@ -560,6 +589,20 @@ def test_detail_without_metadata_shows_no_json_block(
     at = _open("user")
     assert len(at.code) == 0
     assert "body" in _texts(at)
+
+
+@pytest.mark.parametrize(
+    ("metadata", "line"),
+    [
+        ({"origin": "scan"}, "Text origin: Scan (read by OCR)"),
+        ({"origin": "<b>x</b>"}, None),
+        (None, None),
+    ],
+)
+def test_detail_shows_the_text_origin(renv: Env, metadata: Any, line: str | None) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "metadata": metadata}
+    found = [t for t in _texts(_open("user")) if t.startswith("Text origin")]
+    assert found == ([line] if line else [])
 
 
 def test_detail_missing_document_shows_not_found(renv: Env) -> None:

@@ -63,7 +63,7 @@ def _show_row(store: Any, row: FailedTask) -> None:
     values = (
         row.task_name,
         row.args.get("source", ""),
-        row.args.get("external_id", ""),
+        row.args.get("external_id") or row.args.get("document_id", ""),
         row.reason_code,
         row.error_class,
         row.state,
@@ -77,7 +77,7 @@ def _show_row(store: Any, row: FailedTask) -> None:
 
 def _show_header() -> None:
     cols = st.columns([3, 2, 3, 2, 2, 2, 2, 1])
-    names = ("Task", "Source", "External id", "Reason", "Error", "State", "Created")
+    names = ("Task", "Source", "Document", "Reason", "Error", "State", "Created")
     for col, name in zip(cols, names, strict=False):
         col.caption(name)
 

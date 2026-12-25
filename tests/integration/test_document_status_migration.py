@@ -227,7 +227,7 @@ def test_autogenerate_detects_changed_server_default(
 
 
 def test_rls_only_on_tenant_tables(engine: Engine) -> None:
-    """legal_document and rejected_document have no RLS; the tenant tables and the audit do."""
+    """``rejected_document`` has no RLS; the tenant tables, documents and audits do."""
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -244,4 +244,9 @@ def test_rls_only_on_tenant_tables(engine: Engine) -> None:
             "answer",
             "citation",
             "failed_tasks",
+            "procedure_progress",
+            "legal_document",
+            "document_link",
+            "chunk",
+            "document_review_audit",
         }

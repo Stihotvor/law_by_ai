@@ -2,22 +2,22 @@
 
 Canonical cross-tenant leak proof for every PostgreSQL table that carries row
 level security: ``tenants``, ``users``, ``admin_action_audit``,
-``failed_tasks``, ``answer`` and ``citation``. For each: tenant A reads only
-its own row, a write of A against a tenant-B row either changes 0 rows (RLS
-filters it) or is denied by a missing grant, and an insert stamped with
+``failed_tasks``, ``answer``, ``citation``, ``document_review_audit`` and
+``procedure_progress``. For each: tenant A reads only its own row, a write of A
+against a tenant-B row either changes 0 rows (RLS filters it) or is denied by a missing
+grant, and an insert stamped with
 tenant B is rejected by RLS. A completeness test keeps this list, and each
 table's read/write test functions, in step with the schema, so a later task
 that adds a tenant-owned table with RLS must add its own case here, not just
-a name. ``legal_document`` has deliberately no RLS
-(ADR-0003: a NULL-tenant row is shared, a tenant row is private and only the
-application-level guard enforces that) -- it gets its own shared-read case,
-not the six-table loop, and a test must never claim it has RLS.
+a name. ``legal_document`` has its own cases: a NULL-tenant row is shared, so the "no tenant
+sees zero rows" rule does not hold, and RLS is enabled but not forced, because owner
+migrations must reach every row.
 
 This file is the acceptance proof, not the edge-case suite: migration round
 trips, ``auth_lookup_user``, retention/purge jobs and the application-level
 tenant guard on ``legal_document`` are already covered by
-``test_rls_hardening.py``, ``test_failed_tasks.py``, ``test_answer_store.py``
-and ``tests/integration/plugins/test_postgres_tenant_guard.py``.
+``test_rls_hardening.py``, ``test_failed_tasks.py``, ``test_answer_store.py``,
+``test_progress_store.py`` and ``tests/integration/plugins/test_postgres_tenant_guard.py``.
 
 Runs as ``lawbyai_app`` against a module-scoped scratch database at head.
 Skipped if PostgreSQL is unreachable.
@@ -44,7 +44,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Every table the schema currently grants tenant-scoped RLS. A later task that
 # adds one more must add its own case below and extend this tuple, or
 # test_every_tenant_owned_table_is_in_this_file fails.
-RLS_TABLES = ("tenants", "users", "admin_action_audit", "failed_tasks", "answer", "citation")
+RLS_TABLES = (
+    "tenants",
+    "users",
+    "admin_action_audit",
+    "failed_tasks",
+    "answer",
+    "citation",
+    "procedure_progress",
+    "document_review_audit",
+)
 # Each RLS table mapped to the names of its read- and write-isolation test functions below.
 # test_every_tenant_owned_table_is_in_this_file checks this registry, not just RLS_TABLES, so
 # a table added to that tuple without a real case here fails loudly instead of riding free on
@@ -60,6 +69,14 @@ TABLE_TEST_CASES: dict[str, tuple[str, str]] = {
     "failed_tasks": ("test_failed_tasks_read_isolation", "test_failed_tasks_write_isolation"),
     "answer": ("test_answer_read_isolation", "test_answer_write_isolation"),
     "citation": ("test_citation_read_isolation", "test_citation_write_isolation"),
+    "procedure_progress": (
+        "test_procedure_progress_read_isolation",
+        "test_procedure_progress_write_isolation",
+    ),
+    "document_review_audit": (
+        "test_document_review_audit_read_isolation",
+        "test_document_review_audit_write_isolation",
+    ),
 }
 
 CATALOG_TABLES_SQL = """
@@ -84,14 +101,29 @@ POLICY_COUNT_SQL = """
     GROUP BY c.relname
 """
 ROLE_IDENTITY_SQL = "SELECT current_user, rolbypassrls FROM pg_roles WHERE rolname = current_user"
-NO_POLICY_SQL = (
-    "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'legal_document'"
-)
-INSERT_SHARED_DOCUMENT = (
+INSERT_DOCUMENT = (
     "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
-    "is_processed, tenant_id) VALUES (:id, 'shared', 'body', 'test', "
-    "'https://example.invalid/shared', now(), false, NULL)"
+    "is_processed, tenant_id) VALUES (:id, 'leak', 'body', 'test', "
+    "'https://example.invalid/leak', now(), false, :tid)"
 )
+APPROVE_DOCUMENT = "SELECT public.approve_document(:id, NULL, 'admin@x.pl')"
+UPDATE_DOCUMENT = "UPDATE legal_document SET title = 'x' WHERE id = :v RETURNING id"
+DELETE_DOCUMENT = "DELETE FROM legal_document WHERE id = :v RETURNING id"
+MOVE_DOCUMENT = "UPDATE legal_document SET tenant_id = :to WHERE id = :v"
+COUNT_DOCUMENT = "SELECT count(*) FROM legal_document WHERE id = :v"
+INSERT_REVIEW = (
+    "INSERT INTO document_review_audit (document_id, tenant_id, action, actor) "
+    "VALUES ('d', :tid, 'approve', 'a@x.pl')"
+)
+INSERT_CHUNK = (
+    "INSERT INTO chunk (document_id, position, start_offset, end_offset, text, source_url, "
+    "search_vector) VALUES (:id, :pos, 0, 3, 'abc', 'https://example.invalid/d', '')"
+)
+COUNT_CHUNK = "SELECT count(*) FROM chunk WHERE document_id = :v"
+UPDATE_CHUNK = "UPDATE chunk SET area = 'taxes' WHERE document_id = :v RETURNING document_id"
+DELETE_CHUNK = "DELETE FROM chunk WHERE document_id = :v RETURNING document_id"
+UPDATE_REVIEW = "UPDATE document_review_audit SET actor = 'x' WHERE document_id = :v"
+DELETE_REVIEW = "DELETE FROM document_review_audit WHERE document_id = :v"
 
 INSERT_TENANT = "INSERT INTO tenants (id, name) VALUES (:id, 'leak test')"
 INSERT_USER = (
@@ -118,6 +150,15 @@ INSERT_CITATION = (
 INSERT_CITATION_2 = INSERT_CITATION.replace(":aid, :tid, 0,", ":aid, :tid, 1,")
 # Third citation, for the composite-FK-mismatch case.
 INSERT_CITATION_3 = INSERT_CITATION.replace(":aid, :tid, 0,", ":aid, :tid, 2,")
+# procedure is a shared table: both tenants tick a step of the same row.
+INSERT_PROCEDURE = (
+    "INSERT INTO procedure (slug, title, schema_version, revision) "
+    "VALUES (:slug, 't', 1, 1) ON CONFLICT (slug) DO NOTHING"
+)
+INSERT_PROGRESS = (
+    "INSERT INTO procedure_progress (tenant_id, user_id, procedure_id, step_key, revision) "
+    "SELECT :tid, :uid, id, :step, 1 FROM procedure WHERE slug = :slug"
+)
 
 UPDATE_TENANT = "UPDATE tenants SET name = 'x' WHERE id = :v RETURNING id"
 DELETE_TENANT = "DELETE FROM tenants WHERE id = :v RETURNING id"
@@ -134,6 +175,10 @@ UPDATE_ANSWER = "UPDATE answer SET notice = 'x' WHERE id = :v"
 DELETE_ANSWER = "DELETE FROM answer WHERE id = :v RETURNING id"
 UPDATE_CITATION = "UPDATE citation SET quote = 'x' WHERE answer_id = :v"
 DELETE_CITATION = "DELETE FROM citation WHERE answer_id = :v"
+UPDATE_PROGRESS = "UPDATE procedure_progress SET revision = 2 WHERE user_id = :v"
+DELETE_PROGRESS = "DELETE FROM procedure_progress WHERE user_id = :v RETURNING user_id"
+
+SLUG = "tenant-leak"
 
 
 def _alembic_config() -> Config:
@@ -165,6 +210,7 @@ class TenantRows:
     audit_id: int
     task_id: str
     answer_id: uuid.UUID
+    document_id: str
 
 
 @dataclass(frozen=True)
@@ -190,18 +236,30 @@ def _seed_tenant(owner_url: str, tenant: str) -> TenantRows:
     # (which Postgres would then refuse to compare against uuid with "operator does not exist").
     answer_id: uuid.UUID = answer_rows[0][0]
     tenant_sql(owner_url, tenant, INSERT_CITATION, aid=answer_id, tid=tenant)
+    tenant_sql(owner_url, tenant, INSERT_PROCEDURE, slug=SLUG)
+    tenant_sql(owner_url, tenant, INSERT_PROGRESS, tid=tenant, uid=uid, step="one", slug=SLUG)
+    document_id = str(uuid.uuid4())
+    tenant_sql(owner_url, tenant, INSERT_DOCUMENT, id=document_id, tid=tenant)
     return TenantRows(
-        tenant=tenant, user=uid, audit_id=audit_id, task_id=task_id, answer_id=answer_id
+        tenant=tenant,
+        user=uid,
+        audit_id=audit_id,
+        task_id=task_id,
+        answer_id=answer_id,
+        document_id=document_id,
     )
 
 
 @pytest.fixture(scope="module")
 def world(scratch: ScratchDb) -> World:
     tag = _hex()
-    return World(
+    seeded = World(
         a=_seed_tenant(scratch.owner_url, f"tla-{tag}"),
         b=_seed_tenant(scratch.owner_url, f"tlb-{tag}"),
     )
+    for rows in (seeded.a, seeded.b):
+        tenant_sql(scratch.app_url, rows.tenant, APPROVE_DOCUMENT, id=rows.document_id)
+    return seeded
 
 
 def _count(url: str, tenant: str, sql: str, **params: Any) -> int:
@@ -306,9 +364,21 @@ def test_citation_read_isolation(scratch: ScratchDb, world: World) -> None:
     assert _count(scratch.app_url, world.a.tenant, sql, v=world.b.answer_id) == 0
 
 
+def test_procedure_progress_read_isolation(scratch: ScratchDb, world: World) -> None:
+    sql = "SELECT count(*) FROM procedure_progress WHERE user_id = :v"
+    assert _count(scratch.app_url, world.a.tenant, sql, v=world.a.user) == 1
+    assert _count(scratch.app_url, world.a.tenant, sql, v=world.b.user) == 0
+
+
+def test_document_review_audit_read_isolation(scratch: ScratchDb, world: World) -> None:
+    sql = "SELECT count(*) FROM document_review_audit WHERE document_id = :v"
+    assert _count(scratch.app_url, world.a.tenant, sql, v=world.a.document_id) == 1
+    assert _count(scratch.app_url, world.a.tenant, sql, v=world.b.document_id) == 0
+
+
 # --- write isolation: UPDATE, DELETE and INSERT of a foreign row ------------------------
 # Outcome per table follows its grants (migrations b7e2d41c9a30, c4a91e7f2b58,
-# b7d2e4f9a613, e5a3c91d7b24): "filtered" where the DML is granted and RLS
+# b7d2e4f9a613, e5a3c91d7b24, d4c8a1e97f36): "filtered" where the DML is granted and RLS
 # matches 0 rows, "denied" where lawbyai_app has no grant for it at all.
 
 
@@ -371,6 +441,26 @@ def test_citation_write_isolation(scratch: ScratchDb, world: World) -> None:
     assert _count(scratch.owner_url, b, sql, v=world.b.answer_id) == 1
 
 
+def test_procedure_progress_write_isolation(scratch: ScratchDb, world: World) -> None:
+    a, b = world.a.tenant, world.b.tenant
+    _assert_denied(scratch.app_url, a, UPDATE_PROGRESS, v=world.b.user)
+    _assert_filtered(scratch.app_url, a, DELETE_PROGRESS, v=world.b.user)
+    _assert_rls_rejected(
+        scratch.app_url, a, INSERT_PROGRESS, tid=b, uid=world.b.user, step="two", slug=SLUG
+    )
+    sql = "SELECT count(*) FROM procedure_progress WHERE user_id = :v"
+    assert _count(scratch.owner_url, b, sql, v=world.b.user) == 1
+
+
+def test_document_review_audit_write_isolation(scratch: ScratchDb, world: World) -> None:
+    """The app has SELECT only: the review functions write the rows."""
+    a, own = world.a.tenant, world.a.document_id
+    _assert_denied(scratch.app_url, a, UPDATE_REVIEW, v=own)
+    _assert_denied(scratch.app_url, a, DELETE_REVIEW, v=own)
+    _assert_denied(scratch.app_url, a, "TRUNCATE document_review_audit")
+    _assert_denied(scratch.app_url, a, INSERT_REVIEW, tid=a)
+
+
 def test_citation_insert_rejects_a_foreign_answer_even_with_own_tenant(
     scratch: ScratchDb, world: World
 ) -> None:
@@ -405,14 +495,100 @@ def test_empty_tenant_shows_zero_rows(scratch: ScratchDb, world: World, table: s
 # --- shared documents --------------------------------------------------------------------
 
 
-def test_legal_document_has_no_rls_policy(scratch: ScratchDb) -> None:
-    """Scenario: shared documents. legal_document is shared by design (ADR-0003)."""
-    assert _count(scratch.app_url, "", NO_POLICY_SQL) == 0
+def test_legal_document_rls_is_enabled_and_not_forced(scratch: ScratchDb) -> None:
+    rows = tenant_sql(scratch.app_url, "", RLS_STATE_SQL, names=["legal_document"])
+    assert [tuple(row) for row in rows] == [("legal_document", True, False)]
 
 
-def test_tenant_a_and_b_both_read_the_shared_document(scratch: ScratchDb, world: World) -> None:
+@pytest.fixture
+def shared_document(scratch: ScratchDb) -> Iterator[str]:
     doc_id = str(uuid.uuid4())
-    tenant_sql(scratch.owner_url, world.a.tenant, INSERT_SHARED_DOCUMENT, id=doc_id)
-    sql = "SELECT count(*) FROM legal_document WHERE id = :v"
-    assert _count(scratch.app_url, world.a.tenant, sql, v=doc_id) == 1
-    assert _count(scratch.app_url, world.b.tenant, sql, v=doc_id) == 1
+    tenant_sql(scratch.owner_url, "", INSERT_DOCUMENT, id=doc_id, tid=None)
+    yield doc_id
+    tenant_sql(scratch.owner_url, "", DELETE_DOCUMENT, v=doc_id)
+
+
+def test_tenants_and_no_tenant_read_the_shared_document(
+    scratch: ScratchDb, world: World, shared_document: str
+) -> None:
+    for tenant in (world.a.tenant, world.b.tenant, ""):
+        assert _count(scratch.app_url, tenant, COUNT_DOCUMENT, v=shared_document) == 1
+    assert _unset_tenant_rows(scratch.app_url, COUNT_DOCUMENT, v=shared_document) == [(1,)]
+
+
+def test_private_document_is_read_by_its_tenant_only(scratch: ScratchDb, world: World) -> None:
+    doc_id = world.b.document_id
+    assert _count(scratch.app_url, world.b.tenant, COUNT_DOCUMENT, v=doc_id) == 1
+    assert _count(scratch.app_url, world.a.tenant, COUNT_DOCUMENT, v=doc_id) == 0
+    assert _count(scratch.app_url, "", COUNT_DOCUMENT, v=doc_id) == 0
+
+
+def test_tenant_writes_neither_foreign_nor_shared_documents(
+    scratch: ScratchDb, world: World, shared_document: str
+) -> None:
+    a, b = world.a.tenant, world.b.tenant
+    for doc_id in (world.b.document_id, shared_document):
+        _assert_filtered(scratch.app_url, a, UPDATE_DOCUMENT, v=doc_id)
+        _assert_filtered(scratch.app_url, a, DELETE_DOCUMENT, v=doc_id)
+    for tenant in (b, None):
+        _assert_rls_rejected(scratch.app_url, a, INSERT_DOCUMENT, id=str(uuid.uuid4()), tid=tenant)
+        _assert_rls_rejected(scratch.app_url, a, MOVE_DOCUMENT, v=world.a.document_id, to=tenant)
+
+
+def test_no_tenant_writes_shared_documents_only(
+    scratch: ScratchDb, world: World, shared_document: str
+) -> None:
+    assert len(tenant_sql(scratch.app_url, "", UPDATE_DOCUMENT, v=shared_document)) == 1
+    _assert_filtered(scratch.app_url, "", UPDATE_DOCUMENT, v=world.a.document_id)
+    _assert_filtered(scratch.app_url, "", DELETE_DOCUMENT, v=world.a.document_id)
+    _assert_rls_rejected(
+        scratch.app_url, "", INSERT_DOCUMENT, id=str(uuid.uuid4()), tid=world.a.tenant
+    )
+
+
+@pytest.fixture
+def chunks(scratch: ScratchDb, world: World, shared_document: str) -> World:
+    """One chunk for the document of each tenant and one for the shared document."""
+    for tenant, document_id in (
+        (world.a.tenant, world.a.document_id),
+        (world.b.tenant, world.b.document_id),
+        ("", shared_document),
+    ):
+        tenant_sql(scratch.app_url, tenant, DELETE_CHUNK, v=document_id)
+        tenant_sql(scratch.app_url, tenant, INSERT_CHUNK, id=document_id, pos=0)
+    return world
+
+
+def test_chunk_read_isolation(scratch: ScratchDb, chunks: World, shared_document: str) -> None:
+    """The text of a chunk follows its document, also in a query without a join.
+
+    ``chunk`` has no ``tenant_id``, so the list of tenant tables above does not hold it.
+    """
+    state = tenant_sql(scratch.app_url, "", RLS_STATE_SQL, names=["chunk"])
+    assert [tuple(row) for row in state] == [("chunk", True, True)]
+    a, b = chunks.a, chunks.b
+    assert _count(scratch.app_url, a.tenant, COUNT_CHUNK, v=a.document_id) == 1
+    assert _count(scratch.app_url, a.tenant, COUNT_CHUNK, v=b.document_id) == 0
+    assert _count(scratch.app_url, "", COUNT_CHUNK, v=a.document_id) == 0
+    assert _unset_tenant_rows(scratch.app_url, COUNT_CHUNK, v=a.document_id)[0][0] == 0
+    for tenant in (a.tenant, b.tenant, ""):
+        assert _count(scratch.app_url, tenant, COUNT_CHUNK, v=shared_document) == 1
+
+
+def test_chunk_write_isolation(scratch: ScratchDb, chunks: World, shared_document: str) -> None:
+    a = chunks.a.tenant
+    for document_id in (chunks.b.document_id, shared_document):
+        _assert_filtered(scratch.app_url, a, UPDATE_CHUNK, v=document_id)
+        _assert_filtered(scratch.app_url, a, DELETE_CHUNK, v=document_id)
+        _assert_rls_rejected(scratch.app_url, a, INSERT_CHUNK, id=document_id, pos=1)
+    _assert_filtered(scratch.app_url, "", DELETE_CHUNK, v=chunks.a.document_id)
+
+
+def test_chunks_go_with_their_document(scratch: ScratchDb, chunks: World) -> None:
+    """The cascade removes the chunks, although the policies bind the table owner too."""
+    b, document_id = chunks.b.tenant, chunks.b.document_id
+    assert _count(scratch.app_url, b, COUNT_CHUNK, v=document_id) == 1
+    tenant_sql(scratch.app_url, b, DELETE_DOCUMENT, v=document_id)
+    # A chunk without its document is hidden. The same id again would show one that is left.
+    tenant_sql(scratch.app_url, b, INSERT_DOCUMENT, id=document_id, tid=b)
+    assert _count(scratch.app_url, b, COUNT_CHUNK, v=document_id) == 0
