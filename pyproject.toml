@@ -70,6 +70,11 @@ docs = [
 ocr-eval = [
     "pillow==13.0.0",
 ]
+# scripts/eval_rerank.py runs the candidate rerank models. The app does not need them.
+rerank-eval = [
+    "onnxruntime==1.32.0",
+    "tokenizers==1.0.1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
