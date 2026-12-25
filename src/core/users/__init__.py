@@ -28,7 +28,7 @@ from .rules import (
     create_input_problems,
     password_problems,
 )
-from .service import UserService
+from .service import UserService, erase_own_data
 
 __all__ = [
     "MAX_EMAIL_CHARS",
@@ -50,5 +50,6 @@ __all__ = [
     "UserRepository",
     "UserService",
     "create_input_problems",
+    "erase_own_data",
     "password_problems",
 ]

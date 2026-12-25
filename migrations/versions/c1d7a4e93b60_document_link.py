@@ -11,7 +11,7 @@ A background job works on the laws of all tenants. Two SECURITY DEFINER function
 The job then reads each document as its tenant.
 
 Revision ID: c1d7a4e93b60
-Revises: d4c8a1e97f36
+Revises: c7e2b95a4d18
 Create Date: 2026-12-24 20:00:00.000000
 """
 
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c1d7a4e93b60"
-down_revision: str | Sequence[str] | None = "d4c8a1e97f36"
+down_revision: str | Sequence[str] | None = "c7e2b95a4d18"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -95,6 +95,7 @@ def upgrade() -> None:
     for name, rule in POLICIES.items():
         op.execute(f"CREATE POLICY {name} ON public.document_link {rule}")
     op.execute("ALTER TABLE public.document_link ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE public.document_link FORCE ROW LEVEL SECURITY")
     for signature, sql in ((CURRENT, CURRENT_SQL), (OWNER, OWNER_SQL)):
         op.execute(sql)
         op.execute(f"REVOKE EXECUTE ON FUNCTION {signature} FROM PUBLIC")

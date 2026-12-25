@@ -70,7 +70,7 @@ Reasons for an unresolved reference: `no_publication`, `no_year`, `unclear_act`
 reason, quote)`. A row has a target or a reason, never both. The foreign key deletes the
 rows with the document. `target_law` has an index: it finds every link into a law.
 
-The quote holds text of the document, so the table has row level security. A link has the
+The quote holds text of the document, so the table has forced row level security. A link has the
 rule of its document: a tenant reads the links of its own and of the shared documents, and
 writes only its own.
 
