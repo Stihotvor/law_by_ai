@@ -41,10 +41,13 @@ Variable                          Purpose                             Default
 ``LLM_TIMEOUT``                   seconds per LLM request             ``60.0``
 ``LLM_TIMEOUT_<AGENT>``           per-agent timeout override          ``(LLM_TIMEOUT)``
                                   (``llm_agent_timeout``)
-``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:11434/v1``
+``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:1234/v1``
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
-``EMBEDDING_MODEL``               embedding model name                ``nomic-embed-text``
+``EMBEDDING_MODEL``               embedding model name                EmbeddingGemma 2
+``EMBEDDING_QUERY_PREFIX``        text before a query (empty: none)   task prefix of the model
+``EMBEDDING_DOCUMENT_PREFIX``     text before a document              title prefix of the model
+                                  (empty: none)
 ``EMBEDDING_BATCH_SIZE``          texts per embedding request         ``32``
                                   (1 to 512)
 ``EMBEDDING_TIMEOUT``             seconds per embedding request       ``60``
@@ -54,7 +57,7 @@ Variable                          Purpose                             Default
 ``QDRANT_API_KEY``                Qdrant API key                      *(empty)*
 ``QDRANT_ALLOW_HTTP_KEY``         send the key over plain http        ``false``
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
-``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``1024``
+``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``768``
 ``QDRANT_TIMEOUT``                Qdrant request timeout (s, > 0)     ``10``
 ``MEMGRAPH_URL``                  Memgraph Bolt URL                   ``bolt://localhost:7687``
 ``MEMGRAPH_USER``                 Memgraph user                       *(empty)*
@@ -496,7 +499,7 @@ class Settings:
     @property
     def embedding_base_url(self) -> str:
         """Base URL of the embedding provider (may differ from the LLM)."""
-        return os.getenv("EMBEDDING_BASE_URL", "http://localhost:11434/v1")
+        return os.getenv("EMBEDDING_BASE_URL", "http://localhost:1234/v1")
 
     @property
     def embedding_api_key(self) -> str:
@@ -505,8 +508,23 @@ class Settings:
 
     @property
     def embedding_model(self) -> str:
-        """Embedding model name (eval-selected, ADR-0009)."""
-        return os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
+        """Embedding model name (``EMBEDDING_MODEL``).
+
+        The default is the choice of the owner, EmbeddingGemma 2, with the id of LM Studio.
+        No evaluation has measured it. Set ``QDRANT_VECTOR_SIZE`` and the two prefixes
+        together with the model.
+        """
+        return os.getenv("EMBEDDING_MODEL", "text-embedding-embeddinggemma-2")
+
+    @property
+    def embedding_query_prefix(self) -> str:
+        """Text that the model needs before a query (``EMBEDDING_QUERY_PREFIX``; empty: none)."""
+        return os.getenv("EMBEDDING_QUERY_PREFIX", "task: search result | query: ")
+
+    @property
+    def embedding_document_prefix(self) -> str:
+        """Text that the model needs before a document (``EMBEDDING_DOCUMENT_PREFIX``)."""
+        return os.getenv("EMBEDDING_DOCUMENT_PREFIX", "title: none | text: ")
 
     @property
     def embedding_batch_size(self) -> int:
@@ -557,7 +575,7 @@ class Settings:
     @property
     def qdrant_vector_size(self) -> int:
         """Qdrant vector size (``QDRANT_VECTOR_SIZE``, at least 1)."""
-        return _int_at_least("QDRANT_VECTOR_SIZE", 1024, 1)
+        return _int_at_least("QDRANT_VECTOR_SIZE", 768, 1)
 
     @property
     def qdrant_timeout(self) -> float:
