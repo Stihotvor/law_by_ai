@@ -1,6 +1,17 @@
-schema_version: 1
+schema_version: 2
 slug: tax-id
 title: "Tax identification number (PESEL or NIP) for a foreign national"
+aliases:
+  - "NIP"
+  - "NIP-7"
+  - "PESEL or NIP"
+  - "PESEL number or NIP"
+  - "numer PESEL lub NIP"
+  - "tax ID"
+  - "tax identification number"
+  - "identification form"
+  - "numer identyfikacji podatkowej"
+  - "zgłoszenie identyfikacyjne"
 steps:
   - key: pesel-or-nip
     text: "A foreign national in Poland may need a PESEL or a NIP to settle tax matters. If you register your residence in Poland for more than 30 days, you get a PESEL automatically. Otherwise you can apply for one at the municipal office, free of charge. This page is dated 26 January 2021, so check that it is still current."

@@ -15,3 +15,7 @@ class LLMTimeoutError(LLMError):
 
 class LLMConfigError(Exception):
     """The LLM config for an agent is missing or invalid."""
+
+
+class LLMNotConfiguredError(LLMConfigError):
+    """No model is set for an agent: the deployment runs without one on purpose."""

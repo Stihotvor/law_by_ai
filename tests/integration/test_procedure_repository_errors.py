@@ -75,7 +75,7 @@ def test_invalid_stored_row_maps_to_store_error(
     repo: PostgresProcedureRepository, slug: str, owner_url: str
 ) -> None:
     """A row that passes the database checks but not the model raises ProcedureStoreError."""
-    repo.save(_procedure(slug, step_text=SECRET), ACTOR)
+    repo.save(_procedure(slug, step_text=SECRET), ACTOR, approved=True)
     _run(
         owner_url,
         "UPDATE procedure_step SET source_url = 'https://example.gov.pl/a b' "
@@ -94,7 +94,7 @@ def test_lock_timeout_maps_to_store_error(
     repo: PostgresProcedureRepository, slug: str, owner_url: str
 ) -> None:
     """A save that waits longer than the lock timeout raises ProcedureStoreError."""
-    repo.save(_procedure(slug), ACTOR)
+    repo.save(_procedure(slug), ACTOR, approved=True)
     owner = create_engine(owner_url)
     try:
         with owner.begin() as conn:
@@ -102,7 +102,7 @@ def test_lock_timeout_maps_to_store_error(
                 text("SELECT id FROM procedure WHERE slug = :slug FOR UPDATE"), {"slug": slug}
             )
             with pytest.raises(ProcedureStoreError) as info:
-                repo.save(_procedure(slug, step_text="Two."), ACTOR)
+                repo.save(_procedure(slug, step_text="Two."), ACTOR, approved=True)
     finally:
         owner.dispose()
     cause = info.value.__cause__

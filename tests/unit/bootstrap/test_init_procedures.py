@@ -145,11 +145,11 @@ def test_qa_010_failure_mid_seed_then_rerun_completes(tmp_path: Path) -> None:
     real_save = repo.save
     calls: list[str] = []
 
-    def flaky(procedure, actor, *, only_if_owner: bool = False):  # type: ignore[no-untyped-def]
+    def flaky(procedure, actor, *, only_if_owner: bool = False, approved: bool = False):  # type: ignore[no-untyped-def]
         calls.append(procedure.slug)
         if len(calls) == 2:
             raise ProcedureStoreError("db")
-        return real_save(procedure, actor, only_if_owner=only_if_owner)
+        return real_save(procedure, actor, only_if_owner=only_if_owner, approved=approved)
 
     repo.save = flaky  # type: ignore[method-assign]
     assert go(store, directory) == 4
@@ -158,6 +158,7 @@ def test_qa_010_failure_mid_seed_then_rerun_completes(tmp_path: Path) -> None:
     assert go(store, directory) == 0
     assert set(repo.procedures) == {"pesel", "residence-card", "tax-id"}
     assert all(len(h) == 1 for h in repo.revisions.values())
+    assert all(h[0].state == "approved" for h in repo.revisions.values())
 
 
 def test_qa_011_log_holds_no_note_or_url(caplog: pytest.LogCaptureFixture, tmp_path: Path) -> None:
