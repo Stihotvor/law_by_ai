@@ -4,7 +4,7 @@ The scope is ``[tool.mutmut] source_paths`` in ``pyproject.toml``. Each entry mu
 the threshold alone: a small module would disappear in one score over all entries.
 
 Reads the ``*.meta`` files mutmut writes under ``mutants/``. A mutant counts as
-killed only when mutmut 3.8.1 records the status ``killed`` for it (exit codes 1
+killed only when mutmut 3.10.0 records the status ``killed`` for it (exit codes 1
 and 3, see ``mutmut.stats.status_by_exit_code``). Timeouts, segfaults, type-check
 catches, survivors (0), no-tests (5, 33), skipped, suspicious, interrupted,
 unchecked (None) and unknown codes stay in the total but do not count as killed.
@@ -21,7 +21,7 @@ from pathlib import Path
 MIN_KILLED_PERCENT = 97
 
 
-# Exit codes mutmut 3.8.1 maps to the status "killed".
+# Exit codes mutmut 3.10.0 maps to the status "killed".
 KILLED_CODES = frozenset({1, 3})
 
 
