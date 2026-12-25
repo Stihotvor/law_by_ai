@@ -59,6 +59,7 @@ def _page_list(role: str | None) -> list[st.Page]:
         _gated("views/procedures.py", "Procedures", "procedures", allowed=anonymous or reader),
         _gated("views/ask.py", "Ask", "ask", allowed=anonymous or reader),
         _gated("views/documents.py", "Documents", "documents", allowed=anonymous or reader),
+        _gated("views/changes.py", "Changes", "changes", allowed=anonymous or reader),
         _gated("views/fetch.py", "Fetch a document", "fetch", allowed=anonymous or admin),
         _gated("views/failed_tasks.py", "Failed tasks", "failed-tasks", allowed=anonymous or admin),
         _gated("views/users.py", "Users", "users", allowed=anonymous or admin),
@@ -87,7 +88,8 @@ st.session_state[HOME_PAGE_KEY] = _pages[0]
 if _user is None:
     remember_target(_page)
     login_gate(_cookie, _settings.auth_cookie_name)
-enter_session(_user, _cookie)
+# The switch ends the run, so it comes before the pending cookie write of enter_session.
 follow_target(_pages, _page)
+enter_session(_user, _cookie)
 render_health_status()
 _page.run()

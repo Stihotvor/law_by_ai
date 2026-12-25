@@ -1,5 +1,6 @@
 """Port between the user service and the user store."""
 
+from dataclasses import dataclass
 from typing import Protocol, TypedDict
 
 
@@ -12,6 +13,14 @@ class UserRecord(TypedDict):
     role: str
     name: str
     is_active: bool
+
+
+@dataclass(frozen=True)
+class UserPage:
+    """One page of users ordered by email, and the number of all matching users."""
+
+    rows: tuple[UserRecord, ...]
+    total: int
 
 
 class UserRepository(Protocol):
@@ -48,10 +57,23 @@ class UserRepository(Protocol):
         """
         ...
 
-    def list_users(self) -> list[UserRecord]:
-        """Return the users of the current tenant ordered by email.
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        """Return one page of the users of the current tenant ordered by email.
 
-        Returns ``[]`` with no tenant set. DB errors propagate unmapped.
+        *search* is a literal part of the email, without regard to case; empty text
+        matches every user. Returns an empty page with no tenant set.
+
+        Raises, before any SQL:
+            UserSearchError: *search* is too long or holds a NUL character.
+            ValueError: *offset* or *limit* is out of range (see ``core.users.rules``).
+        DB errors propagate unmapped.
+        """
+        ...
+
+    def find_user(self, user_id: str) -> UserRecord | None:
+        """Return the user with this id, else ``None`` (missing or in another tenant).
+
+        Returns ``None`` with no tenant set. DB errors propagate unmapped.
         """
         ...
 

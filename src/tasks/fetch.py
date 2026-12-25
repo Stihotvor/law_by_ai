@@ -1,5 +1,10 @@
 """Celery task: fetch one document by its source id, parse it and save it to the store.
 
+A new source URL gives the ``saved`` status. A URL that the tenant has already
+updates that row and gives the ``updated`` status. If the text is the same as in
+that row, the task saves nothing and gives the ``unchanged`` status. Each new text is
+also stored as a version (ADR-0007).
+
 The fetcher builds the canonical document URL from the source and the id.
 An id the source does not accept gives the ``invalid`` status.
 A source that cannot build a ref from an id gives the ``unsupported`` status;
@@ -24,13 +29,21 @@ from agents.fetch.errors import (
     RedirectNotAllowedError,
 )
 from config.settings import get_settings
+from core.documents import SaveOutcome
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
+from storage.git_versions import GitVersionRepository
 from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index, request_tenant
 
 _log = logging.getLogger(__name__)
 
 MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
 RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
+# Task result status for each save outcome.
+_STATUS = {
+    SaveOutcome.NEW: "saved",
+    SaveOutcome.UPDATED: "updated",
+    SaveOutcome.UNCHANGED: "unchanged",
+}
 
 
 _store: PostgreSQLStore | None = None
@@ -46,7 +59,11 @@ def _make_store() -> PostgreSQLStore:
     # Call only inside a task: never at import time or in the parent (pre-fork) process.
     global _store
     if _store is None:
-        _store = PostgreSQLStore(pool=get_settings().worker_pool_config())
+        settings = get_settings()
+        _store = PostgreSQLStore(
+            pool=settings.worker_pool_config(),
+            version_repository=GitVersionRepository(settings.document_versions_path),
+        )
     return _store
 
 
@@ -78,7 +95,7 @@ def _close_quietly(agent: DocumentFetcherAgent) -> None:
 
 
 def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
-    """Build the dict that ``PostgreSQLStore.save_document`` stores."""
+    """Build the dict that ``PostgreSQLStore.upsert_document_by_source_url`` stores."""
     metadata = fetched.meta.extra
     if parsed.origin == "scan":
         metadata = {**metadata, "origin": "scan"}  # tells the reviewer that OCR read the text
@@ -136,13 +153,14 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
     finally:
         _close_quietly(agent)
     try:
-        document_id = store.save_document(_to_document(ref, fetched, parsed), tenant_id)
+        saved = store.upsert_document_by_source_url(_to_document(ref, fetched, parsed), tenant_id)
     except StoreDocumentRejectedError:
         return {"status": "skipped", "source_url": ref.url}
-    _queue_index(document_id)
+    if saved.outcome is not SaveOutcome.UNCHANGED:
+        _queue_index(saved.document_id)
     return {
-        "status": "saved",
-        "document_id": document_id,
+        "status": _STATUS[saved.outcome],
+        "document_id": saved.document_id,
         "source_url": ref.url,
         "title": fetched.meta.title,
     }

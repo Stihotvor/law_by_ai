@@ -229,12 +229,13 @@ def test_update_without_source_url_checks_the_stored_url(
     store: PostgreSQLStore, source_url: str
 ) -> None:
     rejected_id = store.save_document(_doc(source_url))
-    sibling_id = store.save_document(_doc(source_url))  # same URL, saved before the reject
+    # The same URL of a tenant, saved before the reject: a reject is global.
+    sibling_id = store.save_document(_doc(source_url), "urllock")
     _reject(store, rejected_id)
 
     with pytest.raises(StoreDocumentRejectedError):
-        store.update_document(sibling_id, {"title": "Z"})
+        store.update_document(sibling_id, {"title": "Z"}, "urllock")
 
-    stored = store.get_document(sibling_id)
+    stored = store.get_document(sibling_id, "urllock")
     assert stored is not None
     assert stored["title"] == "T"
