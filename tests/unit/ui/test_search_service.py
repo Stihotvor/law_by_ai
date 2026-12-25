@@ -10,8 +10,7 @@ import pytest
 from config.settings import get_settings
 from core.embeddings import EmbeddingClient
 from core.search.cited_answers import CitedAnswerService
-from core.search.errors import SearchSourceError
-from core.search.hybrid import HybridSearch
+from core.search.hybrid import VECTOR_SOURCE, HybridSearch
 from ui import search_service
 
 
@@ -41,9 +40,12 @@ def test_bad_embedding_settings_only_turn_the_vector_search_off(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, key: str, value: str
 ) -> None:
     monkeypatch.setenv(key, value)
-    client = search_service._embedder()
-    with pytest.raises(SearchSourceError):
-        client.embed_query("wniosek")
+    reader, vectors = MagicMock(), MagicMock()
+    reader.text_ranking.return_value = []
+    found = HybridSearch(reader, search_service._embedder(), vectors, 0.3).search("wniosek")
+    assert found.unavailable == {VECTOR_SOURCE}
+    reader.text_ranking.assert_called_once()
+    vectors.nearest.assert_not_called()
     assert "embedding client not configured" in caplog.text
 
 
