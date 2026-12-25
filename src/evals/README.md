@@ -25,3 +25,9 @@ of the design record):
 
 Targets: at least 27 of 30 in-scope questions right in each language, 20 of 20 with no steps, p95 of 10
 seconds or less per question on 4-6 GB RAM.
+
+## Search eval corpus
+
+`search_corpus.py` reads the list of acts (`data/eval/sources.md`), the 60 questions
+(`data/eval/queries.jsonl`, the same 20 in Polish, English and Ukrainian) and computes recall@5.
+The texts are not in the repository yet: the owner approves the list first.

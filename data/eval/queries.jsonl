@@ -1,0 +1,60 @@
+{"id": "pl-child-residence", "lang": "pl", "query": "Rozstajemy się. Kto decyduje, z którym z rodziców zamieszka nasza córka?", "expected": ["DU/1964/59"]}
+{"id": "pl-maintenance-fund", "lang": "pl", "query": "Ojciec dziecka nie płaci, a komornik nie może nic ściągnąć. Czy państwo wypłaci mi te pieniądze?", "expected": ["DU/2007/1378"]}
+{"id": "pl-foreign-birth", "lang": "pl", "query": "Syn urodził się za granicą. Jak wpisać jego urodzenie do polskiego rejestru?", "expected": ["DU/2014/1741"]}
+{"id": "pl-violent-partner", "lang": "pl", "query": "Mąż mnie bije. Czy policja może mu od razu kazać opuścić mieszkanie?", "expected": ["DU/2005/1493"]}
+{"id": "pl-which-country-law", "lang": "pl", "query": "Ja jestem Polką, mąż jest Hiszpanem. Prawo którego kraju dotyczy naszego majątku?", "expected": ["DU/2011/432"]}
+{"id": "pl-new-surname", "lang": "pl", "query": "Moje nazwisko mnie ośmiesza. Gdzie mogę wybrać inne?", "expected": ["DU/2008/1414"]}
+{"id": "pl-monthly-child-money", "lang": "pl", "query": "Komu przysługuje 800 zł miesięcznie na dziecko?", "expected": ["DU/2016/195"]}
+{"id": "pl-nursery-fees", "lang": "pl", "query": "Kto ustala, ile płacimy za żłobek dla dwulatka?", "expected": ["DU/2011/235"]}
+{"id": "pl-parental-leave", "lang": "pl", "query": "Ile tygodni wolnego mogą wziąć rodzice po urodzeniu dziecka?", "expected": ["DU/1974/141"]}
+{"id": "pl-maternity-pay", "lang": "pl", "query": "Jaki procent pensji dostanę z ZUS, kiedy będę w domu z noworodkiem?", "expected": ["DU/1999/636"]}
+{"id": "pl-polish-lessons", "lang": "pl", "query": "Dziecko nie mówi po polsku. Czy szkoła musi mu dać dodatkowe lekcje języka?", "expected": ["DU/2017/59"]}
+{"id": "pl-child-tax-credit", "lang": "pl", "query": "Ile mogę odliczyć w rocznym PIT na dwoje dzieci?", "expected": ["DU/1991/350"]}
+{"id": "pl-inherited-flat", "lang": "pl", "query": "Odziedziczyłam mieszkanie po mamie. W jakim terminie zgłosić to w urzędzie skarbowym, żeby nic nie płacić?", "expected": ["DU/1983/207"]}
+{"id": "pl-used-car", "lang": "pl", "query": "Kupiłem używany samochód od sąsiada. Czy muszę zapłacić 2 procent?", "expected": ["DU/2000/959"]}
+{"id": "pl-tax-instalments", "lang": "pl", "query": "Nie stać mnie na zapłatę zaległego podatku. Czy urząd rozłoży go na raty?", "expected": ["DU/1997/926"]}
+{"id": "pl-visa-ends", "lang": "pl", "query": "Wiza kończy mi się za miesiąc, a pracuję w Warszawie. Jaki dokument pozwoli mi zostać?", "expected": ["DU/2013/1650"]}
+{"id": "pl-eu-citizen-stay", "lang": "pl", "query": "Jestem Niemcem i mieszkam w Krakowie od czterech miesięcy. Czy muszę się gdzieś zarejestrować?", "expected": ["DU/2006/1043"]}
+{"id": "pl-polish-passport", "lang": "pl", "query": "Po ilu latach życia w Polsce mogę zostać Polakiem?", "expected": ["DU/2012/161"]}
+{"id": "pl-refused-service", "lang": "pl", "query": "Firma odmówiła mi usługi z powodu koloru skóry. Czy mogę żądać odszkodowania?", "expected": ["DU/2010/1700"]}
+{"id": "pl-hate-speech", "lang": "pl", "query": "Obcy człowiek publicznie wyzywał mnie w tramwaju, bo jestem Ukrainką. Czy to przestępstwo?", "expected": ["DU/1997/553"]}
+{"id": "en-child-residence", "lang": "en", "query": "We are splitting up. Who decides which parent our daughter will live with?", "expected": ["DU/1964/59"]}
+{"id": "en-maintenance-fund", "lang": "en", "query": "The father does not pay for our child and the bailiff cannot collect anything. Will the state pay me instead?", "expected": ["DU/2007/1378"]}
+{"id": "en-foreign-birth", "lang": "en", "query": "My son was born abroad. How do I enter his birth in the Polish register?", "expected": ["DU/2014/1741"]}
+{"id": "en-violent-partner", "lang": "en", "query": "My husband hits me. Can the police order him to leave the flat at once?", "expected": ["DU/2005/1493"]}
+{"id": "en-which-country-law", "lang": "en", "query": "I am Polish and my husband is Spanish. Which country's law applies to our property?", "expected": ["DU/2011/432"]}
+{"id": "en-new-surname", "lang": "en", "query": "My surname makes people laugh at me. Where can I choose another one?", "expected": ["DU/2008/1414"]}
+{"id": "en-monthly-child-money", "lang": "en", "query": "Who can get 800 zloty a month for a child?", "expected": ["DU/2016/195"]}
+{"id": "en-nursery-fees", "lang": "en", "query": "Who sets the price that we pay for a nursery for a two-year-old?", "expected": ["DU/2011/235"]}
+{"id": "en-parental-leave", "lang": "en", "query": "How many weeks off work can parents take after a baby is born?", "expected": ["DU/1974/141"]}
+{"id": "en-maternity-pay", "lang": "en", "query": "What percentage of my pay will ZUS give me while I am at home with a newborn?", "expected": ["DU/1999/636"]}
+{"id": "en-polish-lessons", "lang": "en", "query": "My child does not speak Polish. Must the school give extra language lessons?", "expected": ["DU/2017/59"]}
+{"id": "en-child-tax-credit", "lang": "en", "query": "How much can I deduct for two children in my yearly PIT return?", "expected": ["DU/1991/350"]}
+{"id": "en-inherited-flat", "lang": "en", "query": "I inherited a flat from my mother. By when must I tell the tax office so that I pay nothing?", "expected": ["DU/1983/207"]}
+{"id": "en-used-car", "lang": "en", "query": "I bought a used car from my neighbour. Do I have to pay 2 percent?", "expected": ["DU/2000/959"]}
+{"id": "en-tax-instalments", "lang": "en", "query": "I cannot afford to pay my overdue tax. Will the office let me pay in instalments?", "expected": ["DU/1997/926"]}
+{"id": "en-visa-ends", "lang": "en", "query": "My visa ends in a month and I work in Warsaw. Which document lets me stay?", "expected": ["DU/2013/1650"]}
+{"id": "en-eu-citizen-stay", "lang": "en", "query": "I am German and have lived in Krakow for four months. Do I have to register anywhere?", "expected": ["DU/2006/1043"]}
+{"id": "en-polish-passport", "lang": "en", "query": "After how many years of living in Poland can I become a Polish citizen?", "expected": ["DU/2012/161"]}
+{"id": "en-refused-service", "lang": "en", "query": "A company refused to serve me because of the colour of my skin. Can I claim compensation?", "expected": ["DU/2010/1700"]}
+{"id": "en-hate-speech", "lang": "en", "query": "A stranger shouted abuse at me on a tram because I am Ukrainian. Is that a crime?", "expected": ["DU/1997/553"]}
+{"id": "uk-child-residence", "lang": "uk", "query": "Ми розлучаємося. Хто вирішує, з ким із батьків житиме наша донька?", "expected": ["DU/1964/59"]}
+{"id": "uk-maintenance-fund", "lang": "uk", "query": "Батько дитини не платить, а судовий виконавець нічого не може стягнути. Чи виплатить мені ці гроші держава?", "expected": ["DU/2007/1378"]}
+{"id": "uk-foreign-birth", "lang": "uk", "query": "Син народився за кордоном. Як внести його народження до польського реєстру?", "expected": ["DU/2014/1741"]}
+{"id": "uk-violent-partner", "lang": "uk", "query": "Чоловік мене б'є. Чи може поліція одразу наказати йому залишити квартиру?", "expected": ["DU/2005/1493"]}
+{"id": "uk-which-country-law", "lang": "uk", "query": "Я полька, а чоловік іспанець. Право якої країни застосовується до нашого майна?", "expected": ["DU/2011/432"]}
+{"id": "uk-new-surname", "lang": "uk", "query": "З мого прізвища сміються. Де я можу обрати інше?", "expected": ["DU/2008/1414"]}
+{"id": "uk-monthly-child-money", "lang": "uk", "query": "Кому належить 800 злотих на місяць на дитину?", "expected": ["DU/2016/195"]}
+{"id": "uk-nursery-fees", "lang": "uk", "query": "Хто встановлює, скільки ми платимо за ясла для дворічної дитини?", "expected": ["DU/2011/235"]}
+{"id": "uk-parental-leave", "lang": "uk", "query": "Скільки тижнів відпустки можуть взяти батьки після народження дитини?", "expected": ["DU/1974/141"]}
+{"id": "uk-maternity-pay", "lang": "uk", "query": "Який відсоток зарплати я отримаю від ZUS, поки буду вдома з новонародженим?", "expected": ["DU/1999/636"]}
+{"id": "uk-polish-lessons", "lang": "uk", "query": "Дитина не розмовляє польською. Чи мусить школа дати їй додаткові уроки мови?", "expected": ["DU/2017/59"]}
+{"id": "uk-child-tax-credit", "lang": "uk", "query": "Скільки я можу відняти в річній декларації PIT на двох дітей?", "expected": ["DU/1991/350"]}
+{"id": "uk-inherited-flat", "lang": "uk", "query": "Я успадкувала квартиру від мами. У який строк повідомити податкову, щоб нічого не платити?", "expected": ["DU/1983/207"]}
+{"id": "uk-used-car", "lang": "uk", "query": "Я купив уживане авто в сусіда. Чи маю я заплатити 2 відсотки?", "expected": ["DU/2000/959"]}
+{"id": "uk-tax-instalments", "lang": "uk", "query": "Я не можу сплатити заборгованість з податку. Чи дозволить податкова платити частинами?", "expected": ["DU/1997/926"]}
+{"id": "uk-visa-ends", "lang": "uk", "query": "Моя віза закінчується за місяць, а я працюю у Варшаві. Який документ дозволить мені залишитися?", "expected": ["DU/2013/1650"]}
+{"id": "uk-eu-citizen-stay", "lang": "uk", "query": "Я німець і живу в Кракові чотири місяці. Чи мушу я десь зареєструватися?", "expected": ["DU/2006/1043"]}
+{"id": "uk-polish-passport", "lang": "uk", "query": "Через скільки років життя в Польщі я можу стати громадянином Польщі?", "expected": ["DU/2012/161"]}
+{"id": "uk-refused-service", "lang": "uk", "query": "Фірма відмовила мені в послузі через колір шкіри. Чи можу я вимагати компенсацію?", "expected": ["DU/2010/1700"]}
+{"id": "uk-hate-speech", "lang": "uk", "query": "Незнайомець публічно ображав мене в трамваї, бо я українка. Чи це злочин?", "expected": ["DU/1997/553"]}
