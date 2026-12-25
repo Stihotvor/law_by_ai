@@ -41,7 +41,7 @@ Variable                          Purpose                             Default
 ``LLM_TIMEOUT``                   seconds per LLM request             ``60.0``
 ``LLM_TIMEOUT_<AGENT>``           per-agent timeout override          ``(LLM_TIMEOUT)``
                                   (``llm_agent_timeout``)
-``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:11434/v1``
+``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:1234/v1``
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
 ``EMBEDDING_MODEL``               embedding model name                EmbeddingGemma 2
@@ -499,7 +499,7 @@ class Settings:
     @property
     def embedding_base_url(self) -> str:
         """Base URL of the embedding provider (may differ from the LLM)."""
-        return os.getenv("EMBEDDING_BASE_URL", "http://localhost:11434/v1")
+        return os.getenv("EMBEDDING_BASE_URL", "http://localhost:1234/v1")
 
     @property
     def embedding_api_key(self) -> str:

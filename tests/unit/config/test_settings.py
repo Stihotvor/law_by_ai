@@ -329,9 +329,15 @@ def _isolate_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_embedding_defaults_belong_to_one_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """EmbeddingGemma 2: its LM Studio id, 768 numbers and its two prefixes."""
     _isolate_env(monkeypatch)
-    for key in ("EMBEDDING_QUERY_PREFIX", "EMBEDDING_DOCUMENT_PREFIX", "QDRANT_VECTOR_SIZE"):
+    for key in (
+        "EMBEDDING_BASE_URL",
+        "EMBEDDING_QUERY_PREFIX",
+        "EMBEDDING_DOCUMENT_PREFIX",
+        "QDRANT_VECTOR_SIZE",
+    ):
         monkeypatch.delenv(key, raising=False)
     settings = Settings()
+    assert settings.embedding_base_url == "http://localhost:1234/v1"  # the port of LM Studio
     assert settings.embedding_model == "text-embedding-embeddinggemma-2"
     assert settings.qdrant_vector_size == 768
     assert settings.embedding_query_prefix == "task: search result | query: "
