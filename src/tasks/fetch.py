@@ -140,4 +140,9 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
     except StoreDocumentRejectedError:
         return {"status": "skipped", "source_url": ref.url}
     _queue_index(document_id)
-    return {"status": "saved", "document_id": document_id, "source_url": ref.url}
+    return {
+        "status": "saved",
+        "document_id": document_id,
+        "source_url": ref.url,
+        "title": fetched.meta.title,
+    }
