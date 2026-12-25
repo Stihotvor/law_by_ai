@@ -6,16 +6,17 @@ Marked ``integration``: needs a live PostgreSQL. Skipped if it is unreachable.
 from __future__ import annotations
 
 import random
+import re
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import create_engine, false, text
 
 from core.documents import SavedDocument, SaveOutcome
-from core.security import ADMIN, RequestPrincipal, principal_context
+from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from core.source_url import normalize_source_url
 from plugins.relational_db import postgres
 from plugins.relational_db.postgres import (
@@ -24,6 +25,7 @@ from plugins.relational_db.postgres import (
     StoreDocumentDuplicateError,
     StoreDocumentRejectedError,
     _owned_row_by_url,
+    apply_tenant_rls,
 )
 
 pytestmark = pytest.mark.integration
@@ -31,6 +33,12 @@ pytestmark = pytest.mark.integration
 OLD = "2026-01-01T00:00:00+00:00"
 NEW = "2026-02-01T00:00:00+00:00"
 OwnerSql = Callable[..., list[Any]]
+MANY_ROWS = text(
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, tenant_id) "
+    "SELECT gen_random_uuid()::text, 't', 'c', 's', u, u, now(), false, :tenant "
+    "FROM (SELECT CAST(:url AS text) || '/' || n AS u FROM generate_series(1, 2000) n) urls"
+)
 
 
 @pytest.fixture
@@ -274,20 +282,40 @@ def test_long_non_latin_url_can_be_rejected(
         store.upsert_document_by_source_url(_doc(long_url))
 
 
-def _plan(conn: Connection, sql: str) -> str:
-    conn.execute(text("SET LOCAL enable_seqscan = off"))
-    # On an almost empty table, bitmap scans on the tenant indexes can cost the same.
-    conn.execute(text("SET LOCAL enable_bitmapscan = off"))
-    return "\n".join(row[0] for row in conn.execute(text(f"EXPLAIN {sql}")))
+def test_a_hash_collision_ends_with_the_duplicate_error(
+    store: PostgreSQLStore,
+    url: str,
+    rows: Callable[[], list[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The index refuses the row, but no lookup finds the URL, as with two URLs of one MD5."""
+    doc_id = store.upsert_document_by_source_url(_doc(url)).document_id
+    lookups: list[str] = []
+    monkeypatch.setattr(postgres, "_has_url", lambda norm: lookups.append(norm) or false())
+
+    with pytest.raises(StoreDocumentDuplicateError) as caught:
+        store.upsert_document_by_source_url(_doc(url, content="other"))
+
+    assert len(lookups) == 1 + postgres.UPSERT_ATTEMPTS  # the check without a lock, then each try
+    assert url not in str(caught.value)
+    assert [tuple(row) for row in rows()] == [(doc_id, None, "C")]
 
 
-def test_lookup_uses_the_unique_index(postgres_url: str, url: str) -> None:
+@pytest.mark.parametrize("tenant", [None, "up-a"])
+def test_lookup_uses_the_unique_index(postgres_url: str, url: str, tenant: str | None) -> None:
+    """The planner picks the index by itself. On an empty table all indexes cost the same."""
     engine = create_engine(postgres_url, future=True)
+    apply_tenant_rls(engine)
     try:
-        statement = _owned_row_by_url(normalize_source_url(url), "up-a").compile(
+        statement = _owned_row_by_url(normalize_source_url(url), tenant).compile(
             engine, compile_kwargs={"literal_binds": True}
         )
-        with engine.begin() as conn:
-            assert "uq_legal_document_source_url_norm_tenant" in _plan(conn, str(statement))
+        with tenant_context(tenant), engine.connect() as conn:
+            conn.execute(MANY_ROWS, {"url": url, "tenant": tenant})
+            plan = "\n".join(conn.execute(text(f"EXPLAIN {statement}")).scalars())
+            conn.rollback()
     finally:
         engine.dispose()
+
+    assert "uq_legal_document_source_url_norm_tenant" in plan
+    assert re.search(r"Index Cond: \(+md5\(", plan)

@@ -40,6 +40,15 @@ What stays the same: the upsert reads the row with `FOR UPDATE`, inserts, and tr
 when the index refuses the insert. It finds that error by the index name. The advisory
 lock and the rejected check use the full normalized URL.
 
+No other index has a URL as its key. `chunk`, `citation`, `answer` and the archive
+`legal_document_duplicate` hold URLs, but no index covers them.
+
+## Locks
+
+The swap locks writes and reads of both tables until the commit. Measured with 100,000
+rows in each table: 0.2 s for `legal_document` and 0.2 s for the two indexes of
+`rejected_document`. `lock_timeout` limits the wait for the lock to 5 s, not the build.
+
 ## Query plans
 
 Checked with 30,000 rows. The lookup by URL and the rejected check use the new indexes.
@@ -49,8 +58,8 @@ because the generic one costs much more (checked after six runs).
 
 ## Risks
 
-- Two URLs with one MD5 in one tenant: the second save raises
-  `StoreDocumentDuplicateError`. The first document does not change. This does not happen
+- Two URLs with one MD5 in one tenant: the second save ends after `UPSERT_ATTEMPTS` tries
+  with `StoreDocumentDuplicateError`. The first document does not change. This does not happen
   by chance, and a person who makes such a pair only blocks their own second URL.
 - A PostgreSQL server in FIPS mode refuses `md5()`. The Compose image does not use it.
 - The downgrade fails and changes nothing while a stored URL is too large for the old
@@ -64,7 +73,8 @@ because the generic one costs much more (checked after six runs).
 |---|---|
 | Long URL saved, saved again, changed, in two tenants | `test_document_upsert.py` |
 | Long path and long fragment can be rejected, then count as rejected | same file |
-| Lookup uses the unique index | same file |
+| Lookup uses the unique index, for a tenant and for shared rows | same file |
+| Hash collision ends with the duplicate error | same file |
 | Long URL fails before the upgrade and fits after it, on all three indexes | `test_migration_long_source_url.py` |
 | One row per tenant and URL, NULL tenant and empty URL included | same file |
 | Downgrade and second upgrade restore the index definitions | same file |
