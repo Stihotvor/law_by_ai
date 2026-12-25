@@ -28,6 +28,8 @@ from core.security.actor_throttle import ActorThrottle
 from core.security.emails import normalise_email
 from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
+    MAX_USER_OFFSET,
+    MAX_USER_SEARCH_CHARS,
     LastAdminError,
     SelfDeactivationError,
     SelfPasswordResetError,
@@ -37,6 +39,9 @@ from core.users import (
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
+    UserPage,
+    UserRecord,
+    UserSearchError,
     UserService,
     create_input_problems,
     password_problems,
@@ -63,6 +68,15 @@ CLEAR_PANEL_CRED_KEY = "users_clear_panel_cred"
 CREATE_OWN_CRED_KEY = "users_create_own_cred"
 PANEL_OWN_CRED_KEY = "users_panel_own_cred"
 STEP_UP_KEY_PREFIX = "user:stepup:"
+# Users of one page: Streamlit draws every row again on each click.
+_PAGE_SIZE = 20
+SEARCH_KEY = "users_search"
+SEARCH_BOX_KEY = "users_search_box"
+PAGE_KEY = "users_page"
+OWNER_KEY = "users_list_owner"
+_BAD_SEARCH = "Search text is not valid."
+_NO_USERS = "No users match."
+_NARROW = "Narrow the search to see more users."
 _PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
 # The commit outcome of a failed action can be unknown: ask for a check first.
 _DB_ERROR = (
@@ -362,7 +376,7 @@ def _still_valid(action: str, new_role: str, target: Mapping[str, Any] | None, o
     return bool(target["is_active"]) and not (action == "set_role" and target["role"] == new_role)
 
 
-def _drop_stale_pending(users: list[Any], own_id: str) -> None:
+def _drop_stale_pending(target: Mapping[str, Any] | None, own_id: str) -> None:
     """Drop a pending action whose user is gone, own, or already in the asked state.
 
     A pending reset_password or erase_data is kept for an inactive target and dropped
@@ -373,25 +387,115 @@ def _drop_stale_pending(users: list[Any], own_id: str) -> None:
     pending = _pending()
     if pending is not None:
         action, user_id, new_role = pending
-        target = next((u for u in users if str(u["id"]) == user_id), None)
         if _still_valid(action, new_role, target, user_id != own_id):
             return
     st.session_state.pop(PENDING_KEY, None)
 
 
+def _init_list_state(own_id: str) -> None:
+    """Start with the first page; drop the list state that another signed-in admin left."""
+    if st.session_state.get(OWNER_KEY, own_id) != own_id:
+        for key in (SEARCH_KEY, SEARCH_BOX_KEY, PAGE_KEY, PENDING_KEY):
+            st.session_state.pop(key, None)
+    st.session_state[OWNER_KEY] = own_id
+    st.session_state.setdefault(SEARCH_KEY, "")
+    st.session_state.setdefault(PAGE_KEY, 0)
+
+
+def _search_form() -> None:
+    """Show the search field; on submit keep the text and go back to the first page."""
+    with st.form("users_search_form"):
+        search = st.text_input(
+            "Search by email",
+            value=st.session_state[SEARCH_KEY],
+            max_chars=MAX_USER_SEARCH_CHARS,
+            key=SEARCH_BOX_KEY,
+        )
+        applied = st.form_submit_button("Search")
+    if applied:
+        st.session_state[SEARCH_KEY] = str(search or "").strip()
+        st.session_state[PAGE_KEY] = 0
+
+
+def _last_page(total: int) -> int:
+    return min(max(total - 1, 0), MAX_USER_OFFSET) // _PAGE_SIZE
+
+
+def _load_page(service: UserService) -> UserPage:
+    """Load the current page; when the list got shorter, load the last page instead."""
+
+    def load() -> UserPage:
+        return service.list_users(
+            search=st.session_state[SEARCH_KEY],
+            offset=st.session_state[PAGE_KEY] * _PAGE_SIZE,
+            limit=_PAGE_SIZE,
+        )
+
+    page = load()
+    last = _last_page(page.total)
+    if st.session_state[PAGE_KEY] > last:
+        st.session_state[PAGE_KEY] = last
+        page = load()
+    return page
+
+
+def _pending_target(service: UserService, users: tuple[UserRecord, ...]) -> UserRecord | None:
+    """The user of the pending action: from the loaded rows, else by id from the service."""
+    pending = _pending()
+    if pending is None:
+        return None
+    on_page = next((u for u in users if str(u["id"]) == pending[1]), None)
+    return on_page if on_page is not None else service.find_user(pending[1])
+
+
+def _show_paging(total: int) -> None:
+    page = st.session_state[PAGE_KEY]
+    last = _last_page(total)
+    previous = st.button("Previous", key="users_prev", disabled=page == 0)
+    following = st.button("Next", key="users_next", disabled=page >= last)
+    if previous or following:
+        st.session_state[PAGE_KEY] = page + (1 if following else -1)
+        st.rerun()
+
+
+def _show_users(page: UserPage, own_id: str) -> None:
+    if not page.rows:
+        st.text(_NO_USERS)
+        return
+    pages = _last_page(page.total) + 1
+    st.text(f"Page {st.session_state[PAGE_KEY] + 1} of {pages}. {page.total} users.")
+    for cell, title in zip(st.columns(_WIDTHS), _COLUMNS, strict=True):
+        cell.markdown(f"**{title}**" if title else "")
+    for user in page.rows:
+        _row(user, own_id)
+    _show_paging(page.total)
+    if page.total > pages * _PAGE_SIZE:
+        st.text(_NARROW)
+
+
 def _user_table() -> None:
     own_id = str((get_current_user() or {}).get("id", ""))
+    _init_list_state(own_id)
+    _search_form()
+    page: UserPage | None = None
     try:
-        users = _service().list_users()
+        service = _service()
+        try:
+            page = _load_page(service)
+        except UserSearchError:
+            st.error(_BAD_SEARCH)
+        rows = page.rows if page is not None else ()
+        target = _pending_target(service, rows)
     except Exception as exc:
         st.session_state.pop(PENDING_KEY, None)
         st.error(_message(exc))
         return
-    _drop_stale_pending(users, own_id)
-    for cell, title in zip(st.columns(_WIDTHS), _COLUMNS, strict=True):
-        cell.markdown(f"**{title}**" if title else "")
-    for user in users:
-        _row(user, own_id)
+    _drop_stale_pending(target, own_id)
+    pending = _pending()
+    if pending is not None and target is not None and target not in rows:
+        _confirm_panel(target, pending)
+    if page is not None:
+        _show_users(page, own_id)
 
 
 require_admin()

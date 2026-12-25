@@ -310,7 +310,7 @@ def test_each_action_under_one_second(
             lambda: service.deactivate_user(record["id"], admin_password=SEED_PLAIN)
         )
 
-    assert record["id"] in {r["id"] for r in listed}
+    assert record["id"] in {r["id"] for r in listed.rows}
     assert changed is True
     assert create_s < MAX_SECONDS
     assert list_s < MAX_SECONDS
@@ -339,8 +339,11 @@ class _DeactivatesActorBeforeWrite:
             email=email, password_hash=password_hash, role=role, name=name, actor_id=actor_id
         )
 
-    def list_users(self) -> Any:
-        return self._store.list_users()
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> Any:
+        return self._store.list_users(search=search, offset=offset, limit=limit)
+
+    def find_user(self, user_id: str) -> Any:
+        return self._store.find_user(user_id)
 
     def deactivate_user(self, user_id: str, *, actor_id: str) -> bool:
         return self._store.deactivate_user(user_id, actor_id=actor_id)

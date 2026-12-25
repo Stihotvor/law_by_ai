@@ -21,7 +21,7 @@ from core.document_versions import ChangePage, DocumentChange
 from core.documents import DocumentPage, DocumentSummary
 from core.failed_tasks import FailedTask
 from core.security.rbac import PrivilegeEscalationError
-from core.users import UserRecord
+from core.users import UserPage, UserRecord
 from ui.components import auth
 
 VIEWS = Path(__file__).resolve().parents[3] / "src" / "ui" / "views"
@@ -106,10 +106,9 @@ def _record(uid: str, email: str, role: str) -> UserRecord:
 @pytest.fixture(autouse=True)
 def fakes() -> Iterator[None]:
     users = MagicMock()
-    users.return_value.list_users.return_value = [
-        _record("u-1", "admin@x.com", "admin"),
-        _record("u-2", "bob@x.com", "user"),
-    ]
+    users.return_value.list_users.return_value = UserPage(
+        (_record("u-1", "admin@x.com", "admin"), _record("u-2", "bob@x.com", "user")), 2
+    )
     procedures = MagicMock()
     procedures.return_value.list_procedures.return_value = []
     with (
