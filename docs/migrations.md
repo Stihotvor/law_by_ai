@@ -320,6 +320,32 @@ rows.
 A later change of the reduction rules in `core.polish_text` needs a new
 migration that fills the column again.
 
+## Links between laws
+
+Revision `c1d7a4e93b60` adds `document_link`: the links that the extraction finds in the
+text of approved laws. The rows are derived data and go with their document. The downgrade
+drops the table. `lawbyai_app` can read, insert and delete rows, not update them. Forced row
+level security gives a link the rule of its document. The functions `current_law_ids` and
+`law_document_tenant` belong to `lawbyai_auth` and return ids only. The revision follows
+`c7e2b95a4d18`.
+
+## Queue of the graph sync
+
+Revision `d2e8b5f0a471` follows `c1d7a4e93b60`. It adds the table `graph_sync`, three
+triggers on `legal_document` that fill it, and the index `ix_legal_document_eli`. It queues
+the approved laws that exist, so the worker builds the graph after the upgrade.
+
+It also adds the functions `law_copy_ids` and `links_into_law`, owned by `lawbyai_auth`. This
+role gets `SELECT` on `document_link` and may write `graph_sync`, because the approve and
+reject functions run as this role and fire the triggers.
+
+The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time, it fails and
+changes nothing.
+
+The downgrade drops the queue. Changes that wait in it do not reach the graph. After the
+next upgrade run `rebuild_graph` (see `docs/operations.md`): it also removes data of
+documents that were deleted in the meantime.
+
 ## Facet columns and the tenant index
 
 Revision `d4f1a7c2e8b5` adds `legal_document.doc_type`, `jurisdiction` and `area`.
