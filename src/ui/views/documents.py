@@ -17,13 +17,17 @@ import streamlit as st
 from redis.exceptions import RedisError
 
 from config.settings import get_settings
-from core.documents import MAX_OFFSET, DocumentPage, DocumentSummary
+from core.documents import (
+    MAX_OFFSET,
+    DocumentPage,
+    DocumentSummary,
+)
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
-from data.models import LegalArea
 from plugins.relational_db.postgres import StoreDocumentNotFoundError, StoreQueryTimedOutError
+from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_source
 from ui.components.no_access import render_no_access
@@ -53,7 +57,13 @@ _FLASH = "documents_flash"
 _PICK = "documents_pick"
 _AREA = "documents_area"
 _USER = "documents_user"
-_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK, _AREA)
+# Fixed keys: without one, a new default value makes a new widget, and the browser drops the
+# value that the user enters next.
+_QUERY_BOX = "documents_query_box"
+_SOURCE_BOX = "documents_source_box"
+_STATUS_BOX = "documents_status_box"
+_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX)
+_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK, _AREA, *_BOXES)
 _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
@@ -155,19 +165,27 @@ def _source_label(source: str | None) -> str:
 
 def _filter_form(sources: list[str]) -> None:
     source_options: list[str | None] = [None, *sources]
-    current = st.session_state[_SOURCE]
-    source_index = source_options.index(current) if current in sources else 0
+    if st.session_state[_SOURCE] not in sources:
+        # The box goes back to All, so the filter must not return with the source.
+        st.session_state[_SOURCE] = None
+    source_index = source_options.index(st.session_state[_SOURCE])
     status_options = list(_STATUS_LABELS)
     with st.form("documents_form"):
-        query: Any = st.text_input("Search", value=st.session_state[_QUERY], max_chars=200)
+        query: Any = st.text_input(
+            "Search", value=st.session_state[_QUERY], max_chars=200, key=_QUERY_BOX
+        )
         source: Any = st.selectbox(
             "Source",
             source_options,
             index=source_index,
             format_func=_source_label,
+            key=_SOURCE_BOX,
         )
         status: Any = st.selectbox(
-            "Status", status_options, index=status_options.index(_status_label())
+            "Status",
+            status_options,
+            index=status_options.index(_status_label()),
+            key=_STATUS_BOX,
         )
         applied = st.form_submit_button("Apply")
     if applied:
@@ -266,12 +284,6 @@ _QUESTIONS = {
     _APPROVE: "Approve this document?",
     _REJECT: "Reject this document? The document is deleted.",
 }
-_AREA_LABELS = {
-    LegalArea.FAMILY.value: "Family",
-    LegalArea.CHILD_CARE.value: "Child care",
-    LegalArea.TAXES.value: "Taxes",
-    LegalArea.ANTI_DISCRIMINATION.value: "Anti-discrimination",
-}
 _NO_AREA = "Not set"
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
@@ -319,13 +331,15 @@ def _updated_text(value: Any) -> str:
 
 
 def _area_label(area: str | None) -> str:
-    return _NO_AREA if area is None else _AREA_LABELS.get(area, area)
+    return _NO_AREA if area is None else AREA_LABELS.get(area, area)
 
 
 def _show_detail(doc: dict[str, Any]) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
     st.text(f"Status: {doc['status']}")
+    if (doc["metadata"] or {}).get("origin") == "scan":
+        st.text("Text origin: Scan (read by OCR)")  # needs a closer look
     if doc.get("doc_type"):
         st.text(f"Document type: {doc['doc_type']}")
     if doc.get("area"):
@@ -401,9 +415,7 @@ def _confirmation(store: Any, user: dict[str, Any], pending: dict[str, Any]) -> 
     st.text(_QUESTIONS[action])
     area = None
     if action == _APPROVE:
-        area = st.selectbox(
-            "Area of law", [None, *_AREA_LABELS], format_func=_area_label, key=_AREA
-        )
+        area = st.selectbox("Area of law", [None, *AREA_LABELS], format_func=_area_label, key=_AREA)
     if st.button("Confirm", key="documents_confirm"):
         _confirm(store, user, action, str(pending["id"]), area)
     elif st.button("Cancel", key="documents_cancel"):

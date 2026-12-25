@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from streamlit.testing.v1 import AppTest
 
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE
@@ -17,8 +19,6 @@ show_citation(Citation(source_url={url!r}, quote={quote!r}, confidence=0.9, **{l
 
 
 def _run(url: str = "https://example.org/a", quote: str = "q", **labels: str) -> AppTest:
-    from pathlib import Path
-
     src = str(Path(__file__).resolve().parents[3] / "src")
     at = AppTest.from_string(_SCRIPT.format(src=src, url=url, quote=quote, labels=labels))
     at.run()
@@ -33,6 +33,16 @@ def _texts(at: AppTest) -> list[str]:
 def test_https_url_is_a_link() -> None:
     at = _run(url="https://example.org/a")
     assert [m.value for m in at.markdown] == ["[Source](https://example.org/a)"]
+
+
+def test_the_score_shows_only_when_asked() -> None:
+    script = _SCRIPT.replace("confidence=0.9, **{labels!r})", "confidence=0.876), score=True")
+    at = AppTest.from_string(
+        script.format(src=str(Path(__file__).resolve().parents[3] / "src"), url="x", quote="q")
+    )
+    at.run()
+    assert _texts(at)[:2] == ["Confidence: 0.88", "q"]
+    assert not any(t.startswith("Confidence") for t in _texts(_run()))
 
 
 def test_http_url_is_plain_text() -> None:

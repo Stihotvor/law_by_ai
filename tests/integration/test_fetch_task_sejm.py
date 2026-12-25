@@ -81,7 +81,7 @@ class _NoThrottle:
 
 def _rows(source_url: str) -> list[dict[str, Any]]:
     """Return the test tenant's ``legal_document`` rows with *source_url*."""
-    engine = create_engine(get_settings().postgres_url, future=True)
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -130,9 +130,9 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
 @pytest.fixture
 def clean_db(postgres_url: str) -> Iterator[None]:
     """Remove the test tenant's rows for the Sejm URLs before and after the test."""
-    _cleanup(postgres_url)
+    _cleanup(get_settings().postgres_owner_url)
     yield
-    _cleanup(postgres_url)
+    _cleanup(get_settings().postgres_owner_url)
 
 
 @pytest.fixture
@@ -170,6 +170,7 @@ def test_task_fetches_and_saves_sejm_act(
     assert row["id"] == result["document_id"]
     assert row["source"] == _SOURCE
     assert row["title"] == _TITLE
+    assert result["title"] == _TITLE
     assert _MARKER in row["content"]
     assert row["status"] == "needs_review"
     assert row["tenant_id"] == _TENANT

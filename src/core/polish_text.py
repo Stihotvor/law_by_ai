@@ -130,6 +130,11 @@ def index_terms(title: str, content: str) -> tuple[str, str]:
     return title_terms, content_terms
 
 
+def word_forms(text: str) -> set[str]:
+    """Return the base forms of all words of *text*, as the index holds them."""
+    return {form for word in _words(text) for form in _indexed_forms(word)}
+
+
 def query_groups(query: str) -> list[tuple[str, ...]]:
     """Return one group of base forms for each distinct word of the query."""
     distinct: dict[str, str] = {}
