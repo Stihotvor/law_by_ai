@@ -38,12 +38,14 @@ def _open(page: Any, credentials: tuple[str, str]) -> None:
 
 def _upload(page: Any, slug: str, text: str, revision: int) -> None:
     body = YAML.format(slug=slug, title=f"E2E {slug}", text=text)
+    # A new name each time: the form still shows the file of the import before.
+    name = f"{slug}-{revision}.yaml"
     # A file that is set while a rerun still draws the form is lost.
     wait_idle(page, page.get_by_role("button", name="Import", exact=True))
     page.locator('input[type="file"]').set_input_files(
-        {"name": f"{slug}.yaml", "mimeType": "application/x-yaml", "buffer": body.encode()}
+        {"name": name, "mimeType": "application/x-yaml", "buffer": body.encode()}
     )
-    expect(page.get_by_text(f"{slug}.yaml", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text(name, exact=True)).to_be_visible(timeout=WAIT_MS)
     page.get_by_role("button", name="Import", exact=True).click()
     expect(page.get_by_text(f"{slug}: revision {revision}, new draft")).to_be_visible(
         timeout=WAIT_MS
