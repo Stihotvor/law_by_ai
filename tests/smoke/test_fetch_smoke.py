@@ -35,11 +35,12 @@ def _expected_url() -> str:
 
 
 def _row_saved(engine: Engine, source_url: str, since: datetime) -> bool:
-    """Return True if a legal_document row for *source_url* was updated at or after *since*."""
+    """Return True if *source_url* has a row updated at or after *since*, with a version."""
     with engine.connect() as conn:
         row = conn.execute(
             text(
-                "SELECT 1 FROM legal_document WHERE source_url = :u AND last_updated >= :t LIMIT 1"
+                "SELECT 1 FROM legal_document d JOIN document_version v ON v.document_id = d.id "
+                "WHERE d.source_url = :u AND d.last_updated >= :t LIMIT 1"
             ),
             {"u": source_url, "t": since},
         ).first()

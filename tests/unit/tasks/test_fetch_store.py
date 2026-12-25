@@ -54,13 +54,18 @@ def _store_calls_outside_make_store(tree: ast.Module) -> list[int]:
     ]
 
 
-def test_store_receives_worker_pool(factory: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_store_receives_worker_pool_and_version_repository(
+    factory: MagicMock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DOCUMENT_VERSIONS_PATH", str(tmp_path))
     monkeypatch.setenv(POOL_SIZE, "1")
     monkeypatch.setenv(MAX_OVERFLOW, "1")
 
     fetch._make_store()
 
-    factory.assert_called_once_with(pool=PoolConfig(1, 1))
+    factory.assert_called_once()
+    assert factory.call_args.kwargs["pool"] == PoolConfig(1, 1)
+    assert factory.call_args.kwargs["version_repository"]._path == tmp_path
 
 
 def test_bad_worker_value_raises_and_leaves_store_none(
@@ -88,7 +93,7 @@ def test_retry_after_bad_value(
 
     assert result == {"status": "invalid", "external_id": "x"}
     assert fetch._store is not None
-    factory.assert_called_with(pool=PoolConfig(1, 1))
+    assert factory.call_args.kwargs["pool"] == PoolConfig(1, 1)
 
 
 def test_task_gets_store_from_make_store(
