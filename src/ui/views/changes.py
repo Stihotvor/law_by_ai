@@ -71,17 +71,20 @@ def _stop_with(text: str, exc: Exception) -> None:
 
 
 def _check_throttle(actor_id: str) -> None:
-    """Limit the reruns of one user: each can start a git process. Redis down fails closed."""
-    s = get_settings()
-    limiter = ActorThrottle(
-        get_redis(),
-        s.documents_search_throttle_max_hits,
-        s.documents_search_throttle_window_s,
-        _THROTTLE_PREFIX,
-    )
+    """Limit the reruns of one user: each can start a git process.
+
+    Redis down or a malformed throttle setting (``ValueError``) fails closed.
+    """
     try:
+        s = get_settings()
+        limiter = ActorThrottle(
+            get_redis(),
+            s.documents_search_throttle_max_hits,
+            s.documents_search_throttle_window_s,
+            _THROTTLE_PREFIX,
+        )
         allowed = limiter.hit(actor_id)
-    except RedisError as exc:
+    except (RedisError, ValueError) as exc:
         _stop_with(_UNAVAILABLE, exc)
         raise  # unreachable: st.stop() raises
     if not allowed:

@@ -264,6 +264,26 @@ def test_throttle(env: Env) -> None:
     assert {c[0] for c in env.calls} == {"hit"}
 
 
+@pytest.mark.parametrize(
+    "name", ["DOCUMENTS_SEARCH_THROTTLE_MAX_HITS", "DOCUMENTS_SEARCH_THROTTLE_WINDOW_S"]
+)
+@pytest.mark.parametrize("value", ["abc", "0", ""])
+def test_malformed_throttle_setting_fails_closed(
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    value: str,
+) -> None:
+    monkeypatch.setenv(name, value)
+    with caplog.at_level(logging.ERROR):
+        at = _page()
+    assert not at.exception
+    assert _errors(at) == ["Changes unavailable. Try again later."]
+    assert env.calls == []
+    assert "changes page failed: ValueError" in caplog.text
+
+
 def test_no_session_and_no_tenant_read_nothing(env: Env) -> None:
     assert len(_page(None).title) == 0
     env.tenant = None
