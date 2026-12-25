@@ -474,7 +474,7 @@ law_by_ai/
 │   │   ├── rbac.py          # Role checks (admin/user)
 │   │   └── tenant.py        # tenant_id context helpers
 │   └── observability/
-│       ├── logging.py       # structlog JSON config (anonymized)
+│       ├── logging_setup.py # structlog JSON config (anonymized)
 │       ├── metrics.py       # OTel metrics
 │       └── tracing.py       # OTel traces
 ├── plugins/                 # Direct integrations
