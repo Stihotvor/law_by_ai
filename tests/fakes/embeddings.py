@@ -4,6 +4,9 @@ A text becomes a bag of word stems (the first ``STEM`` letters, lower case). Eac
 1 to one slot of the vector, chosen by a hash. So texts that share words are close, texts
 that share none are (nearly) orthogonal, and the same text always gives the same vector.
 
+The prefixes of EmbeddingGemma 2 do not change the vector: for a real model they are an
+instruction, not content. ``FakeEmbeddings.texts`` holds the texts as they came.
+
 ``python tests/fakes/embeddings.py`` serves it for the browser tests; ``PORT`` and
 ``DIMENSION`` come from the environment.
 """
@@ -23,11 +26,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 STEM = 5  # letters of a word that count, so "wniosek" and "wniosku" meet
+PREFIXES = ("task: search result | query: ", "title: none | text: ")
 _WORD = re.compile(r"\w+")
 
 
 def fake_vector(text: str, dimension: int) -> list[float]:
     """Return the unit vector of *text*."""
+    for prefix in PREFIXES:
+        text = text.removeprefix(prefix)
     slots = [0.0] * dimension
     for word in _WORD.findall(text.lower()):
         digest = hashlib.sha256(word[:STEM].encode()).digest()
@@ -46,6 +52,7 @@ class FakeEmbeddings:
     base_url: str = ""
     status: int = 200
     batches: list[int] = field(default_factory=list)
+    texts: list[str] = field(default_factory=list)
 
 
 def _handler(state: FakeEmbeddings) -> type[BaseHTTPRequestHandler]:
@@ -60,6 +67,7 @@ def _handler(state: FakeEmbeddings) -> type[BaseHTTPRequestHandler]:
                 return
             texts = body["input"]
             state.batches.append(len(texts))
+            state.texts.extend(texts)
             data = [
                 {"index": i, "embedding": fake_vector(text, state.dimension)}
                 for i, text in enumerate(texts)
@@ -99,5 +107,5 @@ def embedding_server(dimension: int) -> Iterator[FakeEmbeddings]:
 if __name__ == "__main__":
     # All interfaces: the browser stack reaches it over the internal Compose network.
     address = ("0.0.0.0", int(os.environ.get("PORT", "8080")))  # noqa: S104
-    dimension = int(os.environ.get("DIMENSION", "1024"))
+    dimension = int(os.environ.get("DIMENSION", "768"))
     ThreadingHTTPServer(address, _handler(FakeEmbeddings(dimension))).serve_forever()

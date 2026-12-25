@@ -54,7 +54,7 @@ def _reply(data: Any) -> Handler:
 
 def _fail(handler: Handler, texts: list[str] | None = None) -> EmbeddingError:
     with _client(handler) as client, pytest.raises(EmbeddingError) as info:
-        client.embed(texts or [TEXT])
+        client.embed_documents(texts or [TEXT])
     error = info.value
     assert error.__cause__ is None
     for secret in (KEY, "embed.test", TEXT):
@@ -62,12 +62,55 @@ def _fail(handler: Handler, texts: list[str] | None = None) -> EmbeddingError:
     return error
 
 
+QUERY_PREFIX = "task: search result | query: "
+DOCUMENT_PREFIX = "title: none | text: "
+
+
+def _sent(env: pytest.MonkeyPatch) -> tuple[list[str], list[str]]:
+    """Return the texts that the server got for one query and for two documents."""
+    env.setenv("EMBEDDING_API_KEY", "")
+    env.setenv("EMBEDDING_BATCH_SIZE", "1")
+    with embedding_server(DIM) as server:
+        env.setenv("EMBEDDING_BASE_URL", server.base_url)
+        with EmbeddingClient(Settings()) as client:
+            client.embed_query("pytanie")
+            queries = list(server.texts)
+            client.embed_documents(["a", "b"])
+    return queries, server.texts[1:]
+
+
+def test_a_query_and_a_document_get_their_own_prefix(env: pytest.MonkeyPatch) -> None:
+    assert _sent(env) == (
+        [f"{QUERY_PREFIX}pytanie"],
+        [f"{DOCUMENT_PREFIX}a", f"{DOCUMENT_PREFIX}b"],
+    )
+
+
+def test_the_prefixes_come_from_the_settings_and_can_be_empty(env: pytest.MonkeyPatch) -> None:
+    env.setenv("EMBEDDING_QUERY_PREFIX", "q: ")
+    env.setenv("EMBEDDING_DOCUMENT_PREFIX", "")
+    assert _sent(env) == (["q: pytanie"], ["a", "b"])
+
+
+def test_query_and_document_vectors_of_the_fake_model_compare(env: pytest.MonkeyPatch) -> None:
+    env.setenv("EMBEDDING_API_KEY", "")
+    with embedding_server(DIM) as server:
+        env.setenv("EMBEDDING_BASE_URL", server.base_url)
+        with EmbeddingClient(Settings()) as client:
+            assert client.embed_query("wniosek") == client.embed_documents(["wniosek"])[0]
+
+
+def test_a_blank_query_is_refused() -> None:
+    with _client(_reply([])) as client, pytest.raises(ValueError, match="blank"):
+        client.embed_query("  ")
+
+
 def test_three_texts_give_three_vectors(env: pytest.MonkeyPatch) -> None:
     env.setenv("EMBEDDING_API_KEY", "")
     with embedding_server(DIM) as server:
         env.setenv("EMBEDDING_BASE_URL", server.base_url)
         with EmbeddingClient(Settings()) as client:
-            vectors = client.embed(["jeden", "dwa", "trzy"])
+            vectors = client.embed_documents(["jeden", "dwa", "trzy"])
             assert client.dimension == DIM
 
     assert vectors == [fake_vector(t, DIM) for t in ("jeden", "dwa", "trzy")]
@@ -84,7 +127,7 @@ def test_number_of_calls_is_the_text_count_over_the_batch_size(
     with embedding_server(DIM) as server:
         env.setenv("EMBEDDING_BASE_URL", server.base_url)
         with EmbeddingClient(Settings()) as client:
-            vectors = client.embed(texts)
+            vectors = client.embed_documents(texts)
             assert client.batch_size == batch
 
     assert len(server.batches) == math.ceil(100 / batch)
@@ -100,11 +143,11 @@ def test_request_holds_model_texts_and_key() -> None:
         return httpx.Response(200, json={"data": [{"index": 0, "embedding": [0.0] * DIM}]})
 
     with _client(handler) as client:
-        client.embed([TEXT])
+        client.embed_documents([TEXT])
 
     (request,) = seen
     assert str(request.url) == "https://embed.test/v1/embeddings"
-    assert json.loads(request.content) == {"model": "m1", "input": [TEXT]}
+    assert json.loads(request.content) == {"model": "m1", "input": [DOCUMENT_PREFIX + TEXT]}
     assert request.headers["authorization"] == f"Bearer {KEY}"
 
 
@@ -112,7 +155,7 @@ def test_vectors_follow_the_index_not_the_reply_order() -> None:
     data = [{"index": 1, "embedding": [2] * DIM}, {"index": 0, "embedding": [1] * DIM}]
 
     with _client(_reply(data)) as client:
-        assert client.embed(["a", "b"]) == [[1.0] * DIM, [2.0] * DIM]
+        assert client.embed_documents(["a", "b"]) == [[1.0] * DIM, [2.0] * DIM]
 
 
 def test_no_texts_make_no_call() -> None:
@@ -120,13 +163,13 @@ def test_no_texts_make_no_call() -> None:
         raise AssertionError("no call expected")
 
     with _client(handler) as client:
-        assert client.embed([]) == []
+        assert client.embed_documents([]) == []
 
 
 @pytest.mark.parametrize("text", ["", "  \n"])
 def test_blank_text_is_refused(text: str) -> None:
     with _client(_reply([])) as client, pytest.raises(ValueError, match="blank"):
-        client.embed(["ok", text])
+        client.embed_documents(["ok", text])
 
 
 def test_other_dimension_names_both_numbers() -> None:
@@ -233,7 +276,7 @@ def test_silent_server_stops_at_the_deadline(env: pytest.MonkeyPatch) -> None:
     started = time.monotonic()
     try:
         with EmbeddingClient(Settings()) as client, pytest.raises(EmbeddingTimeoutError):
-            client.embed([TEXT])
+            client.embed_documents([TEXT])
     finally:
         listener.close()
         for conn in held:
@@ -279,7 +322,7 @@ def test_peak_memory_of_a_large_job_is_logged(env: pytest.MonkeyPatch) -> None:
         env.setenv("EMBEDDING_BASE_URL", server.base_url)
         tracemalloc.start()
         with EmbeddingClient(Settings()) as client:
-            client.embed([f"tekst {i}" for i in range(100)])
+            client.embed_documents([f"tekst {i}" for i in range(100)])
         peak = tracemalloc.get_traced_memory()[1]
         tracemalloc.stop()
 

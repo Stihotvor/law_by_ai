@@ -323,7 +323,8 @@ def test_ensure_collection_mismatch(store: QdrantStore) -> None:
     with pytest.raises(VectorStoreError) as info:
         store.ensure_collection()
     assert str(info.value) == (
-        "qdrant ensure_collection failed: collection vector size or distance differs"
+        "qdrant ensure_collection failed: the collection has another vector size or distance "
+        f"than QDRANT_VECTOR_SIZE {SIZE} and cosine. It was not changed. See docs/operations.md"
     )
     assert "create_payload_index" not in fake(store).names()
 

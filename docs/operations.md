@@ -113,6 +113,54 @@ $COMPOSE run --rm init
 
 It is safe to repeat. Init checks the state first and creates only what is missing.
 
+## Connect the embedding server
+
+The app talks to one OpenAI-compatible embedding server. The default model is EmbeddingGemma 2.
+**This is the choice of the owner, not the result of an evaluation.** How well it finds Polish,
+English and Ukrainian texts has not been measured. The project tests use a fake server only.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `EMBEDDING_MODEL` | `text-embedding-embeddinggemma-2` | The id in LM Studio. On Hugging Face the model is `google/embeddinggemma-2`. |
+| `QDRANT_VECTOR_SIZE` | `768` | Numbers in one vector. |
+| `EMBEDDING_QUERY_PREFIX` | `"task: search result | query: "` | The model needs it before a search query. |
+| `EMBEDDING_DOCUMENT_PREFIX` | `"title: none | text: "` | The model needs it before a document text. |
+
+These four values belong together. For another model change all of them. Set a prefix to an
+empty value when the model needs none.
+
+**Do not run the model with float16.** Its model card warns that float16 can give vectors that
+are not numbers (NaN) or are bad.
+
+### A server on the host
+
+`localhost` in `EMBEDDING_BASE_URL` means the container itself, not your computer. For a server
+on your computer, for example LM Studio on port 1234:
+
+1. Let the server accept connections from the network, not from `localhost` only. Check that
+   your firewall keeps other computers out.
+2. Set `EMBEDDING_BASE_URL=http://host.docker.internal:1234/v1` in `docker/.env`.
+3. On Linux without Docker Desktop, add this name to `app` and `celery-worker` in
+   `docker/docker-compose.override.yml`, and give that file to Compose with a second `-f`:
+
+   ```yaml
+   services:
+     app:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+     celery-worker:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+   ```
+
+4. Run `$COMPOSE up -d`.
+
+A server on another computer that needs a key must use `https`.
+
+### A collection with another vector size
+
+A Qdrant collection keeps its vector size. An older default was 1024. If a collection with
+another size exists, the app reports it and changes nothing. Set `QDRANT_COLLECTION` to a new
+name. The old collection stays until you delete it.
+
 ## Check health and resources
 
 ```bash
