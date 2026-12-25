@@ -382,6 +382,8 @@ services:
       FETCH_HTTP_TIMEOUT:
       FETCH_TOTAL_TIMEOUT:
       FETCH_MAX_BYTES:
+      # The worker exports the health of the app too.
+      APP_HEALTH_URL: http://app:${APP_PORT:-8501}/_stcore/health
       TAVILY_API_KEY:
       TAVILY_TIMEOUT:
       TAVILY_MAX_PAGES:
@@ -417,6 +419,31 @@ services:
     # edge: outbound calls to legal sources, Tavily and Mistral.
     networks: [backend, edge]
 
+  # Local telemetry collector (ADR-0005). Nothing depends on it: without it, the app and
+  # the worker run and drop their telemetry.
+  alloy:
+    <<: *hardening
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    user: "473:473"
+    # The debug exporter is an experimental component. Usage reports to Grafana are off.
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/tmp/alloy
+      - --stability.level=experimental
+      - --disable-reporting
+    environment:
+      GOMEMLIMIT: 128MiB
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    tmpfs:
+      - /tmp
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    pids_limit: 100
+    networks: [backend]
+
   # Test runner. Only `--profile test` builds or starts it.
   test:
     image: law-by-ai:test
@@ -438,6 +465,7 @@ services:
       POSTGRES_URL: ""
       POSTGRES_OWNER_URL: ""
       REDIS_URL: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
       LAWBYAI_OWNER_PASSWORD: ${LAWBYAI_OWNER_PASSWORD:?set LAWBYAI_OWNER_PASSWORD in docker/.env}
       # Test-only scratch database fixture: CREATE and DROP DATABASE.
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}

@@ -29,6 +29,7 @@ services:
       QDRANT_VECTOR_SIZE: "768"
       MISTRAL_API_KEY: ""
       TAVILY_API_KEY: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
     # Chromium forces https for the host "app": ".app" is an HSTS-preloaded TLD.
     # The browser uses this alias instead.
     networks: !override

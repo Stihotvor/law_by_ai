@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ADR-0005: structlog + OTel → Grafana Alloy → Grafana Cloud
@@ -21,6 +21,13 @@ legal data. The original plan had no observability stack.
   content, or query text in telemetry. Tenant IDs are hashed; document/query
   content is excluded entirely.
 - Included in the **MVP**.
+
+## Status of the parts
+
+- Built: JSON logs without personal data, traces (`search`, `task.run`), one health gauge
+  per service, and a local Alloy that writes what it receives to its own log.
+- Not built: the export from Alloy to Grafana Cloud, dashboards, queue depth and latency
+  metrics. No telemetry leaves the host until the owner adds a remote exporter.
 
 ## Consequences
 

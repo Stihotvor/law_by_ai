@@ -16,9 +16,11 @@ from datetime import datetime
 from typing import Protocol
 
 from core.documents import DocumentFilters
+from core.observability.telemetry import set_attributes, span
 from core.polish_text import query_groups
 from core.search.errors import SearchSourceError, SearchUnavailableError
 from core.search.ranking import fuse, score_of
+from core.security.tenant import get_current_tenant
 from data.models import DocumentStatus
 
 _log = logging.getLogger(__name__)
@@ -159,6 +161,18 @@ class HybridSearch:
         sources are down or PostgreSQL cannot read the documents.
         """
         _check(query, limit)
+        with span("search", {"tenant_id": get_current_tenant()}) as current:
+            result = self._search(query, filters, limit)
+            set_attributes(
+                current,
+                {
+                    "search.hits": len(result.hits),
+                    "search.sources_down": ",".join(sorted(result.unavailable)) or None,
+                },
+            )
+        return result
+
+    def _search(self, query: str, filters: DocumentFilters | None, limit: int) -> SearchResult:
         if not query_groups(query):
             return SearchResult(())
         approved = replace(filters or DocumentFilters(), status=DocumentStatus.APPROVED.value)

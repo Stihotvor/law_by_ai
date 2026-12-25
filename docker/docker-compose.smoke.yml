@@ -7,6 +7,8 @@ services:
     # worker_bootstrap.py installs the mock, then starts the worker with the same
     # args as the celery-worker `command` in docker-compose.yml (WORKER_ARGV).
     command: ["python", "/smoke/worker_bootstrap.py"]
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
     # No edge network: the worker gets no outbound network.
     networks: !override [backend]
 # Run with `-p law-by-ai-smoke`: an own project gives an own broker and database,
