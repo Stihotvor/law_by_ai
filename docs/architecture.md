@@ -112,6 +112,9 @@ a provisional score. PostgreSQL checks each candidate again, so an old vector ca
 document that the user may not read. When one source is down, the other one answers and the
 result names the missing one. There is no rerank step yet.
 
+`CitedAnswerService` (`core/search/cited_answers.py`) turns the hits into an answer with
+quotes, or into a refusal, and saves it for the user. No language model writes text here.
+
 ## Direct integrations (ADR-0014)
 
 - **Graph** (built): **Memgraph Community**, self-hosted. (ADR-0019)

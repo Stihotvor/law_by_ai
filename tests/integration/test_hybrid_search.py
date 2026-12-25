@@ -10,13 +10,16 @@ import uuid
 from collections.abc import Callable, Iterator
 
 import pytest
+from factories.scratch_db import tenant_sql
 from fakes.embeddings import FakeEmbeddings, embedding_server
 from sqlalchemy import create_engine, text
 
 from agents.document_indexer import DocumentIndexer
 from config.settings import Settings, get_settings
+from core.citations import Answer, NoReliableAnswer
 from core.documents import DocumentFilters
 from core.embeddings import EmbeddingClient
+from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import HybridSearch, SearchResult
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
@@ -243,6 +246,56 @@ def test_model_down_uses_the_text_search(
     result = search.search(f"{MARK} alimenty")
     assert _names(result) == ["alimony"]
     assert result.unavailable == {"vector"}
+
+
+def _owner_sql(sql: str, tenant: str, **params: object) -> None:
+    tenant_sql(get_settings().postgres_owner_url, tenant, sql, **params)
+
+
+@pytest.fixture
+def user(postgres_url: str) -> Iterator[tuple[str, str]]:
+    """A tenant with one user; the answers go away with them."""
+    tenant, user_id = f"t-{uuid.uuid4().hex[:10]}", f"u-{uuid.uuid4().hex[:10]}"
+    _owner_sql("INSERT INTO tenants (id, name) VALUES (:t, 'search test')", tenant, t=tenant)
+    _owner_sql(
+        "INSERT INTO users (id, tenant_id, email, password_hash, role, name, is_active) "
+        "VALUES (:u, :t, :e, 'h', 'user', '', true)",
+        tenant,
+        u=user_id,
+        t=tenant,
+        e=f"{user_id}@example.invalid",
+    )
+    yield tenant, user_id
+    for sql in (
+        "DELETE FROM answer WHERE tenant_id = :t",
+        "DELETE FROM users WHERE tenant_id = :t",
+        "DELETE FROM tenants WHERE id = :t",
+    ):
+        _owner_sql(sql, tenant, t=tenant)
+
+
+def test_a_cited_answer_is_saved_and_read_for_its_tenant_only(
+    save: Save, search: HybridSearch, store: PostgreSQLStore, user: tuple[str, str]
+) -> None:
+    tenant, user_id = user
+    document_id = save("alimony", TEXTS["alimony"], tenant=tenant)
+    answers = store.answer_store()
+    service = CitedAnswerService(search, answers, min_confidence=0.5)
+    with tenant_context(tenant):
+        saved = service.answer(user_id, f"{MARK} alimenty na dziecko")
+        refusal = service.answer(user_id, f"{MARK} paszport kolejka lotnisko granica celna")
+        found = answers.get(saved.id, user_id)
+    assert found is not None
+    assert isinstance(found.result, Answer)
+    (citation,) = found.result.citations
+    assert citation.document_id == document_id
+    assert citation.quote == TEXTS["alimony"]
+    assert citation.source_url == f"https://example.org/{document_id}"
+    assert 0.5 <= citation.confidence <= 1.0
+    assert isinstance(refusal.result, NoReliableAnswer)
+    with tenant_context("another-tenant"):
+        assert answers.get(saved.id, user_id) is None
+        assert isinstance(service.evaluate(f"{MARK} alimenty").result, NoReliableAnswer)
 
 
 def test_postgresql_down_is_a_clear_error(
