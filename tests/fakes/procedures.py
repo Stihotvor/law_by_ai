@@ -5,6 +5,7 @@ from pathlib import Path
 
 from core.procedures import (
     ImportResult,
+    PendingDraft,
     Procedure,
     ProcedureStoreError,
     ProcedureSummary,
@@ -31,8 +32,19 @@ class RepositoryStub:
     """Every method of the ``ProcedureRepository`` port, refusing. A fake overrides what it uses."""
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
+        raise NotImplementedError
+
+    def approve(self, slug: str, revision: int, approver: str) -> RevisionInfo | None:
+        raise NotImplementedError
+
+    def list_drafts(self, limit: int) -> list[PendingDraft]:
         raise NotImplementedError
 
     def get(self, slug: str) -> Procedure | None:
@@ -71,7 +83,12 @@ class InMemoryProcedureRepository(RepositoryStub):
         self.flags: list[bool] = []
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
         self.writes += 1
         self.flags.append(only_if_owner)
@@ -82,6 +99,9 @@ class InMemoryProcedureRepository(RepositoryStub):
         if self.fail_get:
             raise ProcedureStoreError("down")
         return None if slug in self.hide else self.items.get(slug)
+
+    def list_drafts(self, limit: int) -> list[PendingDraft]:
+        return []
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         return []

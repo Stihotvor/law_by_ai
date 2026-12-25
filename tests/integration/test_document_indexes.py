@@ -28,9 +28,11 @@ BEFORE, REVISION = "e7b39c60d1f4", "a2c5e81f7d36"
 INDEX = "ix_legal_document_tenant_source"
 ROWS, SOURCES = 4000, 20
 INSERT = text(
-    "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
-    "is_processed, tenant_id) "
-    "SELECT :p || n, 't', repeat('c ', 200), :p || (n % :sources), 'https://example.invalid/', "
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, tenant_id) "
+    "SELECT :p || n, 't', repeat('c ', 200), :p || (n % :sources), "
+    "'https://example.invalid/' || CAST(:p AS varchar) || n, "
+    "'https://example.invalid/' || CAST(:p AS varchar) || n, "
     "now(), false, :t FROM generate_series(1, :rows) AS n"
 )
 

@@ -93,6 +93,49 @@ def test_dockerfile_has_runtime_and_test_targets():
     assert "--extra dev" not in runtime_section
 
 
+def _stage(name: str) -> str:
+    """Return the instructions of one Dockerfile stage, without the comments."""
+    text = (ROOT / "docker" / "Dockerfile").read_text()
+    body = re.split(rf"^FROM \S+ AS {name}$", text, flags=re.MULTILINE)[1]
+    body = re.split(r"^FROM ", body, flags=re.MULTILINE)[0]
+    return "\n".join(line for line in body.splitlines() if not line.startswith("#"))
+
+
+def test_dockerfile_installs_dependencies_before_any_source_copy():
+    """Check that a source change reuses the dependency layers of every stage."""
+    assert re.findall(r"^COPY (?!--from).*$", _stage("builder"), re.MULTILINE) == [
+        "COPY pyproject.toml uv.lock ./"
+    ]
+    for name in ("test", "e2e"):
+        stage = _stage(name)
+        lock = stage.index("COPY pyproject.toml uv.lock ./")
+        deps = stage.index("--no-install-project")
+        assert lock < deps < stage.index("COPY --chown=appuser:appuser . /app"), name
+
+
+def test_dockerfile_runtime_copies_only_named_files():
+    """Check that a change in tests/ or docs/ cannot rebuild the runtime image."""
+    copies = re.findall(r"^COPY .*$", _stage("runtime"), re.MULTILINE)
+    from_stage = [line for line in copies if "--from=" in line]
+    assert from_stage == ["COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv"]
+    sources = {line.split()[-2] for line in copies if line not in from_stage}
+    assert sources == {
+        "src",
+        "alembic.ini",
+        "migrations",
+        "data/procedures",
+        ".streamlit",
+        "THIRD_PARTY_NOTICES.md",
+    }
+    assert copies[-1] == "COPY --chown=appuser:appuser src /app/src"
+
+
+def test_dockerignore_excludes_python_caches_at_any_depth():
+    """Check that local cache files never reach the source layers."""
+    lines = (ROOT / ".dockerignore").read_text().splitlines()
+    assert {"**/__pycache__", "**/*.py[cod]", "**/*.egg-info"} <= set(lines)
+
+
 LONG_RUNNING = ("postgres", "redis", "s3", "app", "celery-worker")
 
 

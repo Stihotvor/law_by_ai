@@ -404,6 +404,78 @@ Before the upgrade, take a `pg_dump` of `procedure`, `procedure_step` and
 Rollback order. Code from before this revision cannot read a stored version 2 row:
 
 1. With the new code still running, import the version 1 YAML of each procedure again.
+   At a later revision with approvals, approve each draft too.
 2. Run the downgrade. It drops both columns and keeps all rows. The history keeps the
    version 2 content.
 3. Start the old code.
+
+## Draft and approval of procedure revisions
+
+Revision `c9e1f4a7d230` adds `state`, `approved_by` and `approved_at` to
+`procedure_revision` and makes `procedure.revision` nullable. It follows revision
+`a4c7e2d95b18`. Every existing revision becomes `approved`, with no approver on record, so
+readers see the same procedures as before.
+
+`lawbyai_app` gets UPDATE on the three new columns only. A trigger refuses to change them
+after the approval.
+
+Stop the old code before the upgrade. It writes revisions without a state. They become
+drafts, but the old code shows them as current.
+
+Rollback: the downgrade stops while a draft exists. Approve each draft, or delete it as
+`lawbyai_owner`, with its `procedure` row if that has no approved revision. Then run the
+downgrade again. It drops who approved a revision and when.
+
+## One row per source URL
+
+Revision `d3f18a7c4b20` adds `legal_document.source_url_norm` and the unique index
+`uq_legal_document_source_url_norm_tenant`. It follows revision `c9e1f4a7d230`.
+**It removes rows from `legal_document`.** Make a backup before you run it on data
+that you cannot fetch again.
+
+Which rows go: rows with the same tenant and the same normalized URL are one group.
+Shared rows (no tenant) are a group of their own. The row with the newest
+`last_updated` stays and does not change. If two are equal, the highest `id` stays.
+Every other row of the group moves to the table `legal_document_duplicate`. Rows
+with an empty URL are never merged.
+
+The data derived from a removed row goes too. Its chunks and links are deleted with it.
+The graph sync removes it from the graph within minutes of the next worker start. Its
+vectors stay in Qdrant until the task `backfill_document_vectors` runs, each night or
+when you start it by hand. The search does not show them, because it reads each document
+from PostgreSQL.
+
+An older row can be `approved` while the newest one is `needs_review`. The approval
+then moves to the archive with the older row, and an admin reviews the newest text.
+
+To see what will go, before the upgrade (this compares raw URLs, so it can miss
+pairs that differ only in form):
+
+```sql
+SELECT tenant_id, source_url, count(*) FROM public.legal_document
+GROUP BY tenant_id, source_url HAVING count(*) > 1;
+```
+
+To see what went, after it, as `lawbyai_owner` (the app role has no access):
+
+```sql
+SELECT id, kept_document_id, status, last_updated, source_url
+FROM public.legal_document_duplicate ORDER BY kept_document_id;
+```
+
+The downgrade puts every archived row back with its old id and drops the archive. The
+rows come back as not processed, and `backfill_document_vectors` indexes them again.
+Do not drop the archive by hand while you may still need the downgrade.
+
+Stop `app` and `celery-worker` before the upgrade, as for the search vector. An
+insert with plain SQL must give `source_url_norm`. The offline script (`--sql`)
+merges nothing and works on an empty table only.
+
+## Hash of the document text
+
+Revision `e10a5c7d9f31` adds `legal_document.content_hash` and fills it for existing
+rows. It follows revision `d3f18a7c4b20`. The column can be NULL. NULL means that the
+hash is not known, so the next fetch of that URL counts as a change and sets it.
+
+Plain SQL does not maintain the hash. After an `UPDATE` of `content` with plain SQL,
+set `content_hash` to NULL in the same statement.

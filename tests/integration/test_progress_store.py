@@ -101,7 +101,7 @@ class World:
         }
         steps = [{"key": key, **step} for key in keys]
         content = {"schema_version": 1, "slug": slug, "title": "T", "steps": steps}
-        self.repository.save(Procedure.model_validate(content), ACTOR)
+        self.repository.save(Procedure.model_validate(content), ACTOR, approved=True)
         return slug
 
     def tick(self, tenant: str, user: str, slug: str, key: str, age: int) -> None:

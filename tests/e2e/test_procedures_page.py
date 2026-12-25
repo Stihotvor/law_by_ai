@@ -1,4 +1,4 @@
-"""Browser check of the Procedures page: upload, view and compare revisions as an admin."""
+"""Browser check of the Procedures page: upload, approve, view and compare revisions."""
 
 from typing import Any
 from uuid import uuid4
@@ -45,7 +45,7 @@ def _upload(page: Any, slug: str, text: str, revision: int) -> None:
     )
     expect(page.get_by_text(f"{slug}.yaml", exact=True)).to_be_visible(timeout=WAIT_MS)
     page.get_by_role("button", name="Import", exact=True).click()
-    expect(page.get_by_text(f"{slug}: revision {revision}, new revision")).to_be_visible(
+    expect(page.get_by_text(f"{slug}: revision {revision}, new draft")).to_be_visible(
         timeout=WAIT_MS
     )
 
@@ -70,12 +70,26 @@ def _step_text(page: Any, text: str) -> Any:
     return page.get_by_test_id("stText").get_by_text(text, exact=True)
 
 
+def _approve(page: Any, slug: str, revision: int, text: str) -> None:
+    _choose(page, "Review draft", f"{slug}, revision {revision}")
+    draft = page.get_by_test_id("stCode").filter(has_text=f"slug: {slug}")
+    expect(draft).to_contain_text(f"text: {text}", timeout=WAIT_MS)
+    page.get_by_role("button", name="Approve draft", exact=True).click()
+    expect(page.get_by_text(f"{slug}: revision {revision} approved")).to_be_visible(timeout=WAIT_MS)
+
+
 def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[str, str]) -> None:
     slug = f"e2e-{uuid4().hex[:8]}"
     _open(page, admin_credentials)
     _upload(page, slug, "First text.", 1)
-    _upload(page, slug, "Second text.", 2)
+    _approve(page, slug, 1, "First text.")
     _choose(page, "Procedure", f"E2E {slug} ({slug})")
+    expect(_step_text(page, "First text.")).to_be_visible(timeout=WAIT_MS)
+
+    _upload(page, slug, "Second text.", 2)
+    expect(_step_text(page, "First text.")).to_be_visible(timeout=WAIT_MS)
+    expect(_step_text(page, "Second text.")).to_have_count(0)
+    _approve(page, slug, 2, "Second text.")
     expect(_step_text(page, "Second text.")).to_be_visible(timeout=WAIT_MS)
 
     code = page.get_by_test_id("stCode")

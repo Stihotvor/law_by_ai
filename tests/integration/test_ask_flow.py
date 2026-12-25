@@ -100,7 +100,9 @@ def seeded(pg: PostgreSQLStore) -> ProcedureService:
     service = ProcedureService(pg.procedure_repository())
     with principal_context(RequestPrincipal(ADMIN_EMAIL, ADMIN)):
         for path in sorted(DATA_DIR.glob("*.yaml")):
-            service.import_procedure(path.read_text(encoding="utf-8"), source=path.name)
+            service.import_procedure(
+                path.read_text(encoding="utf-8"), source=path.name, approved=True
+            )
     return service
 
 
