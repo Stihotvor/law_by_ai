@@ -11,15 +11,18 @@ import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from factories.scratch_db import scratch_database
 from sqlalchemy import Select, create_engine, false, text
 
 from core.content_hash import text_digest
 from core.documents import SavedDocument, SaveOutcome
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
-from core.source_url import normalize_source_url
 from plugins.relational_db import postgres
 from plugins.relational_db.postgres import (
     MAX_SOURCE_URL_CHARS,
@@ -36,11 +39,12 @@ pytestmark = pytest.mark.integration
 OLD = "2026-01-01T00:00:00+00:00"
 NEW = "2026-02-01T00:00:00+00:00"
 OwnerSql = Callable[..., list[Any]]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 MANY_ROWS = text(
     "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
     "last_updated, is_processed, tenant_id) "
     "SELECT gen_random_uuid()::text, 't', 'c', 's', u, u, now(), false, :tenant "
-    "FROM (SELECT CAST(:url AS text) || '/' || n AS u FROM generate_series(1, 2000) n) urls"
+    "FROM (SELECT 'https://example.invalid/' || n AS u FROM generate_series(1, 2000) n) urls"
 )
 
 
@@ -304,24 +308,43 @@ def test_a_hash_collision_ends_with_the_duplicate_error(
     assert [tuple(row) for row in rows()] == [(doc_id, None, "C")]
 
 
+@pytest.fixture(scope="module")
+def filled_url() -> Iterator[str]:
+    """App URL of an own database with many rows and fresh statistics.
+
+    In the shared database, old statistics of other tests can change the plan.
+    """
+    with scratch_database("urlplan") as db:
+        cfg = Config(str(REPO_ROOT / "alembic.ini"))
+        cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
+        cfg.set_main_option("sqlalchemy.url", db.owner_url.replace("%", "%%"))
+        command.upgrade(cfg, "head")
+        engine = create_engine(db.owner_url, future=True)
+        try:
+            with engine.begin() as conn:
+                conn.execute(MANY_ROWS, [{"tenant": None}, {"tenant": "up-a"}])
+                conn.execute(text("ANALYZE legal_document"))
+        finally:
+            engine.dispose()
+        yield db.app_url
+
+
 @pytest.mark.parametrize("tenant", [None, "up-a"])
 @pytest.mark.parametrize(
     "lookup", [_owned_row_by_url, partial(_unchanged_id_stmt, digest="0" * 64)], ids=["row", "same"]
 )
 def test_lookup_uses_the_unique_index(
-    postgres_url: str, url: str, lookup: Callable[..., Select[Any]], tenant: str | None
+    filled_url: str, lookup: Callable[..., Select[Any]], tenant: str | None
 ) -> None:
-    """The planner picks the index by itself. On an empty table all indexes cost the same."""
-    engine = create_engine(postgres_url, future=True)
+    """The planner picks the index by itself, as the app role with row level security."""
+    engine = create_engine(filled_url, future=True)
     apply_tenant_rls(engine)
     try:
-        statement = lookup(normalize_source_url(url), tenant).compile(
+        statement = lookup("https://example.invalid/7", tenant).compile(
             engine, compile_kwargs={"literal_binds": True}
         )
         with tenant_context(tenant), engine.connect() as conn:
-            conn.execute(MANY_ROWS, {"url": url, "tenant": tenant})
             plan = "\n".join(conn.execute(text(f"EXPLAIN {statement}")).scalars())
-            conn.rollback()
     finally:
         engine.dispose()
 
