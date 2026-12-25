@@ -24,6 +24,8 @@
 | Change | Target | Result |
 |---|---|---|
 | One line in `src/core/notices.py` | `test` | dependency layers CACHED; 3.9 s instead of 41 s for a cold build with a warm uv cache |
+| One line in `src/core/notices.py`, second build, before and after this change | `runtime` | 29.4 s before, 1.2 s after |
+| The same | `test` | 34.5 s before, 3.1 s after |
 | One line in `docs/index.md` and in `tests/conftest.py` | `runtime` | every layer CACHED, 0.4 s |
 
 ## Alternatives
