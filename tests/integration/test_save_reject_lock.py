@@ -17,12 +17,15 @@ from typing import Any
 import pytest
 from sqlalchemy import Connection, create_engine, text
 
+from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context
 from core.source_url import normalize_source_url
 from plugins.relational_db.postgres import (
     URL_LOCK_NAMESPACE,
     PostgreSQLStore,
+    StoreDocumentNotFoundError,
     StoreDocumentRejectedError,
+    StoreDocumentTextChangedError,
     _url_lock_key,
 )
 
@@ -239,3 +242,81 @@ def test_update_without_source_url_checks_the_stored_url(
     stored = store.get_document(sibling_id, "urllock")
     assert stored is not None
     assert stored["title"] == "T"
+
+
+def _approve(store: PostgreSQLStore, doc_id: str, read: str) -> None:
+    with principal_context(RequestPrincipal(ADMIN_EMAIL, ADMIN)):
+        store.approve(doc_id, expected_hash=text_digest(read))
+
+
+def _review_state(owner_conn: Connection, doc_id: str) -> tuple[str, str, int]:
+    row = owner_conn.execute(
+        text(
+            "SELECT content, status, (SELECT count(*) FROM document_review_audit a "
+            "WHERE a.document_id = d.id) FROM legal_document d WHERE id = :i"
+        ),
+        {"i": doc_id},
+    ).one()
+    return row[0], row[1], row[2]
+
+
+def test_approve_that_waits_for_a_fetch_does_not_approve_the_new_text(
+    store: PostgreSQLStore, owner_conn: Connection, monitor: Connection, source_url: str
+) -> None:
+    doc_id = store.save_document(_doc(source_url))
+    new = _doc(source_url, content="new text")
+    fetch_errors: list[BaseException] = []
+    approve_errors: list[BaseException] = []
+    _holder_begin(owner_conn, source_url)
+    # The fetch has the row lock and waits for the URL lock; the approval waits for the fetch.
+    with _worker(lambda: store.upsert_document_by_source_url(new), fetch_errors):
+        _wait_waiting(monitor, "advisory", 1)
+        with _worker(lambda: _approve(store, doc_id, read="C"), approve_errors):
+            _wait_waiting(monitor, "transactionid", 1)
+            owner_conn.commit()
+
+    assert fetch_errors == []
+    assert [type(error) for error in approve_errors] == [StoreDocumentTextChangedError]
+    assert _review_state(owner_conn, doc_id) == ("new text", "needs_review", 0)
+
+
+def test_approve_that_waits_for_a_reject_is_not_found(
+    store: PostgreSQLStore, owner_conn: Connection, monitor: Connection, source_url: str
+) -> None:
+    doc_id = store.save_document(_doc(source_url))
+    reject_errors: list[BaseException] = []
+    approve_errors: list[BaseException] = []
+    _holder_begin(owner_conn, source_url)
+    with _worker(lambda: _reject(store, doc_id), reject_errors):
+        _wait_waiting(monitor, "advisory", 1)
+        with _worker(lambda: _approve(store, doc_id, read="C"), approve_errors):
+            _wait_waiting(monitor, "transactionid", 1)
+            owner_conn.commit()
+
+    assert reject_errors == []
+    assert [type(error) for error in approve_errors] == [StoreDocumentNotFoundError]
+    actions = owner_conn.execute(
+        text("SELECT action FROM document_review_audit WHERE document_id = :i"), {"i": doc_id}
+    )
+    assert actions.scalars().all() == ["reject"]
+
+
+def test_fetch_that_waits_for_an_approve_puts_the_new_text_back_to_review(
+    store: PostgreSQLStore, postgres_url: str, monitor: Connection, source_url: str
+) -> None:
+    doc_id = store.save_document(_doc(source_url))
+    new = _doc(source_url, content="new text")
+    errors: list[BaseException] = []
+    engine = create_engine(postgres_url, future=True)
+    with engine.connect() as approver:
+        outcome = approver.execute(
+            text("SELECT public.approve_document(:i, NULL, :a, :h)"),
+            {"i": doc_id, "a": ADMIN_EMAIL, "h": text_digest("C")},
+        ).scalar_one()
+        assert outcome == "approved"
+        with _worker(lambda: store.upsert_document_by_source_url(new), errors):
+            _wait_waiting(monitor, "transactionid", 1)
+            approver.commit()
+        assert errors == []
+        assert _review_state(approver, doc_id) == ("new text", "needs_review", 1)
+    engine.dispose()
