@@ -914,6 +914,7 @@ def test_user_has_no_users_page(service: FakeService) -> None:
         assert not at.exception
     assert [p.title for p in pages if p.visibility == "visible"] == [
         "Home",
+        "Search",
         "Procedures",
         "Ask",
         "Documents",

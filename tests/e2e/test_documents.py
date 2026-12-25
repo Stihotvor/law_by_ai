@@ -40,7 +40,8 @@ def _pick(page: Any, title: str) -> None:
         except PlaywrightTimeoutError:
             continue
     option.click()
-    wait_idle(page, page.get_by_text(title, exact=True))
+    # The title is in the table too, so look at the details only.
+    wait_idle(page, page.get_by_test_id("stText").filter(has_text=title))
     expect(page.get_by_text("Source: e2e-source")).to_be_visible(timeout=WAIT_MS)
 
 
