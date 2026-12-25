@@ -42,6 +42,8 @@ services:
     build: !reset null
     image: law-by-ai-e2e-app
     pull_policy: never
+    # The worker and the tests write one repository of document versions, so they need one uid.
+    user: "${E2E_UID:?run scripts/e2e.sh}:${E2E_GID:?run scripts/e2e.sh}"
     volumes: ["../tests/smoke:/smoke:ro"]
     command: ["python", "/smoke/worker_bootstrap.py"]
     environment:
