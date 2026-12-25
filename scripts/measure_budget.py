@@ -6,8 +6,9 @@ Start the stack first. Give a COMMAND that puts load on it: the script samples u
 command ends. Without one it samples for ``--seconds``. It only reads from Docker.
 
 A sample is what ``docker stats`` shows: the memory of the container without the inactive
-file cache, which the kernel gives back when it needs it. The total is the sum of the peaks,
-so it is an upper bound: the services do not peak at the same moment.
+file cache, which the kernel gives back when it needs it. The total is the sum of the highest
+samples, so it is at least the total of each sample. A short peak between two samples is
+missed: a total below the limit is a good estimate, not a proof.
 
 Search latency is not measured yet. It needs an embedding model and a reference corpus.
 """
@@ -20,7 +21,8 @@ import re
 import subprocess  # nosec B404
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 LIMIT_GB = 6  # upper end of the budget of ADR-0011, in GB of 1000^3 bytes
@@ -65,11 +67,19 @@ def find_services(project: str) -> dict[str, str]:
     return {name: service for name, service in pairs if service not in NOT_SERVICES}
 
 
-def docker_sampler(containers: Mapping[str, str]) -> Sampler:
-    """Return a function that reads the memory of each service once."""
+def docker_sampler(project: str) -> Sampler:
+    """Return a function that reads the memory of each running service once."""
 
     def sample() -> dict[str, int]:
-        out = _docker("stats", "--no-stream", "--format", "{{json .}}", *containers)
+        containers = find_services(project)
+        if not containers:  # without a name, docker stats reads every container of the host
+            return {}
+        try:
+            out = _docker("stats", "--no-stream", "--format", "{{json .}}", *containers)
+        except subprocess.CalledProcessError:
+            if find_services(project) == containers:
+                raise
+            return {}  # a container ended after the lookup: keep the samples so far
         used: dict[str, int] = {}
         for line in out.splitlines():
             row = json.loads(line)
@@ -115,14 +125,25 @@ def report(highest: Mapping[str, int], cpu: str) -> str:
     return "\n".join(lines)
 
 
-def _load(command: Sequence[str], seconds: float) -> tuple[Callable[[], bool], Callable[[], int]]:
-    """Start the load; return ``running()`` and a function that gives its exit code."""
+@contextmanager
+def _load(
+    command: Sequence[str], seconds: float
+) -> Iterator[tuple[Callable[[], bool], Callable[[], int]]]:
+    """Start the load; give ``running()`` and a function that returns its exit code.
+
+    A load that still runs when the block ends, because the sampling failed, is stopped.
+    """
     if not command:
         end = time.monotonic() + seconds
-        return (lambda: time.monotonic() < end), (lambda: 0)
+        yield (lambda: time.monotonic() < end), (lambda: 0)
+        return
     # The table goes to stdout, so the output of the load goes to stderr.
-    process = subprocess.Popen(command, stdout=sys.stderr)  # noqa: S603  # nosec B603 B607
-    return (lambda: process.poll() is None), process.wait
+    with subprocess.Popen(command, stdout=sys.stderr) as process:  # noqa: S603  # nosec B603 B607
+        try:
+            yield (lambda: process.poll() is None), process.wait
+        finally:
+            if process.poll() is None:
+                process.terminate()
 
 
 def _arguments(argv: Iterable[str]) -> argparse.Namespace:
@@ -140,10 +161,14 @@ def main(argv: Sequence[str]) -> int:
     if not containers:
         print(f"no running service in the Compose project {args.project}", file=sys.stderr)
         return 1
-    running, exit_code = _load(args.command, args.seconds)
-    highest = peaks(docker_sampler(containers), running, SAMPLE_EVERY_S)
+    with _load(args.command, args.seconds) as (running, exit_code):
+        highest = peaks(docker_sampler(args.project), running, SAMPLE_EVERY_S)
+        code = exit_code()
     print(report(highest, cpu_model()))
-    if code := exit_code():
+    if changed := containers.keys() ^ find_services(args.project).keys():
+        names = ", ".join(sorted(changed))
+        print(f"warning: started or ended in the measurement: {names}", file=sys.stderr)
+    if code:
         print(f"the load command failed with exit code {code}", file=sys.stderr)
         return 1
     return 0

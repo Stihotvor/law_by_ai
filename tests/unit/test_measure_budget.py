@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -62,9 +63,34 @@ def test_one_shot_programs_and_test_runners_do_not_count(monkeypatch: pytest.Mon
 def test_sampler_adds_the_containers_of_one_service(monkeypatch: pytest.MonkeyPatch) -> None:
     rows = [("a1", "10MiB / 1GiB"), ("a2", "5MiB / 1GiB"), ("r", "1MiB / 32MiB")]
     out = "\n".join(json.dumps({"Name": n, "MemUsage": m}) for n, m in rows)
-    _fake_docker(monkeypatch, out)
-    sample = budget.docker_sampler({"a1": "app", "a2": "app", "r": "redis"})
-    assert sample() == {"app": 15 * MIB, "redis": MIB}
+    calls = _fake_docker(monkeypatch, "a1\tapp\na2\tapp\nr\tredis\n", out)
+    assert budget.docker_sampler("p")() == {"app": 15 * MIB, "redis": MIB}
+    assert calls[1][-3:] == ("a1", "a2", "r")
+
+
+def test_sampler_reads_nothing_when_nothing_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _fake_docker(monkeypatch, "")
+    assert budget.docker_sampler("p")() == {}
+    assert [call[0] for call in calls] == ["ps"]
+
+
+@pytest.mark.parametrize("ended", [True, False])
+def test_sampler_forgives_only_a_container_that_ended(
+    ended: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = [{"a": "app", "r": "redis"}, {"r": "redis"} if ended else {"a": "app", "r": "redis"}]
+
+    def fail(*_args: str) -> str:
+        raise subprocess.CalledProcessError(1, "docker")
+
+    monkeypatch.setattr(budget, "find_services", lambda _project: found.pop(0))
+    monkeypatch.setattr(budget, "_docker", fail)
+    sample = budget.docker_sampler("p")
+    if ended:
+        assert sample() == {}
+    else:
+        with pytest.raises(subprocess.CalledProcessError):
+            sample()
 
 
 def test_peaks_keeps_the_highest_value_of_each_service() -> None:
@@ -101,7 +127,7 @@ def test_report_says_by_how_much_the_total_is_above() -> None:
 def stack(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(budget, "SAMPLE_EVERY_S", 0)
     monkeypatch.setattr(budget, "find_services", lambda _project: {"p-app-1": "app"})
-    monkeypatch.setattr(budget, "docker_sampler", lambda _found: lambda: {"app": MIB})
+    monkeypatch.setattr(budget, "docker_sampler", lambda _project: lambda: {"app": MIB})
 
 
 @pytest.mark.usefixtures("stack")
@@ -117,6 +143,37 @@ def test_main_runs_the_load(code: int, result: int, capfd: pytest.CaptureFixture
     out, err = capfd.readouterr()
     assert "total" in out
     assert ("exit code 3" in err) == (code == 3)
+
+
+@pytest.mark.usefixtures("stack")
+def test_main_names_a_container_that_ended(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    found = [{"p-app-1": "app", "p-redis-1": "redis"}, {"p-app-1": "app"}]
+    monkeypatch.setattr(budget, "find_services", lambda _project: found.pop(0))
+    assert budget.main(["--seconds", "0"]) == 0
+    out, err = capsys.readouterr()
+    assert "total" in out
+    assert "started or ended in the measurement: p-redis-1" in err
+
+
+@pytest.mark.usefixtures("stack")
+def test_failed_sampling_stops_the_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[subprocess.Popen[str]] = []
+    real = subprocess.Popen
+
+    def popen(*args: object, **kwargs: object) -> subprocess.Popen[str]:
+        started.append(real(*args, **kwargs))  # type: ignore[call-overload]
+        return started[-1]
+
+    def fail() -> dict[str, int]:
+        raise subprocess.CalledProcessError(1, "docker")
+
+    monkeypatch.setattr(budget.subprocess, "Popen", popen)
+    monkeypatch.setattr(budget, "docker_sampler", lambda _project: fail)
+    with pytest.raises(subprocess.CalledProcessError):
+        budget.main(["--", sys.executable, "-c", "import time; time.sleep(60)"])
+    assert [process.returncode for process in started] == [-15]
 
 
 def test_main_fails_when_nothing_runs(
