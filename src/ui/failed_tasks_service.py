@@ -10,7 +10,7 @@ import logging
 from typing import Any, Protocol
 from uuid import UUID
 
-from core.failed_tasks import FailedTask
+from core.failed_tasks import TASK_ARGS, FailedTask
 from core.security import require_admin_principal
 from ui.components.auth import admin_only
 
@@ -39,7 +39,7 @@ def rerun(store: _Store, send: Any, task_id: UUID) -> bool:
     try:
         send(
             row.task_name,
-            kwargs={"source": row.args["source"], "external_id": row.args["external_id"]},
+            kwargs={key: row.args[key] for key in TASK_ARGS[row.task_name]},
             headers={"tenant_id": row.tenant_id},
         )
     except Exception as exc:

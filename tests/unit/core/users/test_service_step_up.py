@@ -27,6 +27,7 @@ CALLS: dict[str, Call] = {
     "deactivate_user": lambda s, p: s.deactivate_user("U2", admin_password=p),
     "activate_user": lambda s, p: s.activate_user("U2", admin_password=p),
     "set_role": lambda s, p: s.set_role("U2", "admin", admin_password=p),
+    "erase_user_data": lambda s, p: s.erase_user_data("U2", admin_password=p),
     "reset_password": lambda s, p: s.reset_password("U2", NEW, admin_password=p),
 }
 every_action = pytest.mark.parametrize("action", sorted(CALLS))

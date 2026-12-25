@@ -19,7 +19,7 @@ from sqlalchemy.exc import DBAPIError
 pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PREVIOUS = "c9d4b72e15a8"
+PREVIOUS = "f2c9a7d41e60"
 REVISION = "a4c7e2d95b18"
 TABLES = ("procedure", "procedure_step", "procedure_revision")
 INSERT_PROCEDURE = (

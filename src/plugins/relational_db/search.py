@@ -55,6 +55,14 @@ def _form_query(form: str) -> ColumnElement[Any]:
     return func.plainto_tsquery(literal_column("'simple'"), value, type_=TSQUERY)
 
 
+def any_word_query(groups: list[tuple[str, ...]]) -> ColumnElement[Any]:
+    """Return the ``tsquery`` that matches any form of any word."""
+    return reduce(
+        lambda left, right: left.op("||", _OR_PRECEDENCE, return_type=TSQUERY)(right),
+        (_form_query(form) for forms in groups for form in forms),
+    )
+
+
 def ts_query(groups: list[tuple[str, ...]]) -> ColumnElement[Any]:
     """Return the ``tsquery``: forms of one word joined with OR, words with AND."""
     any_of = (

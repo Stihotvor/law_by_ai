@@ -1,8 +1,7 @@
-"""Celery task: delete answers older than the retention period.
+"""Celery tasks: delete answers, checklist progress and failed tasks after their retention.
 
-One call of ``PostgresAnswerStore.purge_expired`` is one transaction and deletes at
-most ``BATCH`` answers of all tenants. The task makes one call per run; the next
-daily run deletes the rest.
+One call of ``purge_expired`` is one transaction and deletes at most ``BATCH`` rows of
+all tenants. Each task makes one call per run; the next daily run deletes the rest.
 
 The log holds counts only, never answer text.
 """
@@ -16,11 +15,22 @@ from sqlalchemy import Engine, create_engine
 from config.settings import get_settings
 from plugins.relational_db.answers import PostgresAnswerStore
 from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
-from tasks.celery_app import PURGE_EXPIRED_ANSWERS, PURGE_EXPIRED_FAILED_TASKS, app
+from plugins.relational_db.progress import PostgresProgressStore
+from tasks.celery_app import (
+    PURGE_EXPIRED_ANSWERS,
+    PURGE_EXPIRED_FAILED_TASKS,
+    PURGE_EXPIRED_PROGRESS,
+    app,
+)
 
 _log = logging.getLogger(__name__)
 
-__all__ = ["BATCH", "purge_expired_answers", "purge_expired_failed_tasks"]
+__all__ = [
+    "BATCH",
+    "purge_expired_answers",
+    "purge_expired_failed_tasks",
+    "purge_expired_progress",
+]
 
 BATCH = 10000  # the purge functions accept at most 10000 rows per call
 
@@ -40,6 +50,22 @@ def purge_expired_answers() -> int:
     finally:
         engine.dispose()
     _log.info("answer purge done: deleted=%d retention_days=%d", deleted, days)
+    return deleted
+
+
+@app.task(name=PURGE_EXPIRED_PROGRESS)
+def purge_expired_progress() -> int:
+    """Delete up to ``BATCH`` ticks of checklists idle for ``ANSWER_RETENTION_DAYS`` days.
+
+    Checklist progress has the same retention period as the stored answers.
+    """
+    days = get_settings().answer_retention_days
+    engine = _make_engine()
+    try:
+        deleted = PostgresProgressStore(engine).purge_expired(days, batch=BATCH)
+    finally:
+        engine.dispose()
+    _log.info("progress purge done: deleted=%d retention_days=%d", deleted, days)
     return deleted
 
 
