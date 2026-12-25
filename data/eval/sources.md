@@ -1,19 +1,19 @@
 # Sources of the search eval corpus
 
-**Status: draft. The owner has not approved this list, so no text is downloaded.**
+**Status: approved by the owner on 2026-12-25.** `scripts/fetch_eval_corpus.py` downloaded the
+texts to `corpus/` on that day.
 
 53 Polish acts in the areas of the charter. The search evals use them as documents, and
 `queries.jsonl` names the act that answers each question.
 
-- **Not checked yet.** The ids and titles were written from memory, because the official sites
-  were not reachable. Check each id against the Sejm ELI API before the approval.
+- **Checked on 2026-12-25 with the Sejm ELI API:** every id has the title in the table, every act
+  is in force, and every act has a consolidated text.
 - **Text to use.** The consolidated text (`tekst ujednolicony`) of each act, not the first
   published text: the first text of an old act is out of date.
 - **Licence note.** Acts and their official drafts are not subject to copyright (article 4 of
   the Act of 4 February 1994 on copyright and related rights). This holds for every row.
-- **To change the list:** edit the rows. A test checks that every act of a question is listed.
-
-To approve the list, the owner writes it on the corpus issue.
+- **To change the list:** edit the rows and run the script again.
+  A test checks that every act of a question is listed.
 
 | Act | Title | Area | Source |
 |---|---|---|---|
