@@ -43,6 +43,7 @@ def _create() -> AppTest:
     at = at.run()
     at.text_input(key="new_user_email").input("new@x.com")
     at.text_input(key="new_user_initial_cred").input("very-secret-password-1")
+    at.text_input(key="users_create_own_cred").input("own-admin-pass-1")
     next(b for b in at.button if b.label == "Create user").click()
     return at.run()
 
@@ -61,8 +62,8 @@ def test_service_gets_store_and_actor_throttle_from_settings(
         at.session_state["user"] = {"role": "admin"}
         at.run()
     throttle.assert_any_call(REDIS, 7, 120, "user:create:")
-    assert throttle.call_count == 2
-    factory.assert_called_with(STORE, throttle.return_value, throttle.return_value)
+    assert throttle.call_count == 3
+    factory.assert_called_with(STORE, *[throttle.return_value] * 3)
 
 
 def test_throttled_create_shows_fixed_message(factory: MagicMock) -> None:

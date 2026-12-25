@@ -7,19 +7,25 @@ import logging
 import pytest
 
 from tasks import purge
-from tasks.celery_app import PURGE_EXPIRED_ANSWERS, app
+from tasks.celery_app import PURGE_EXPIRED_ANSWERS, PURGE_EXPIRED_PROGRESS, app
 
 DAYS = 45
 
 
 def test_beat_schedule_has_the_daily_answer_entry() -> None:
     schedule = app.conf.beat_schedule
-    assert len(schedule) == 2
+    assert len(schedule) == 3
     entry = schedule["purge-expired-answers"]
     assert entry["task"] == PURGE_EXPIRED_ANSWERS
     assert entry["schedule"].hour == {3}
     assert entry["schedule"].minute == {0}
     assert PURGE_EXPIRED_ANSWERS in app.tasks or "tasks.purge" in app.conf.include
+
+
+def test_beat_schedule_has_the_daily_progress_entry() -> None:
+    entry = app.conf.beat_schedule["purge-expired-progress"]
+    assert entry["task"] == PURGE_EXPIRED_PROGRESS
+    assert (entry["schedule"].hour, entry["schedule"].minute) == ({3}, {20})
 
 
 class FakeEngine:
@@ -84,6 +90,19 @@ def test_make_engine_is_small_and_uses_settings(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(purge, "get_settings", lambda: type("S", (), {"postgres_url": "pg://x"})())
     assert purge._make_engine() == "engine"  # type: ignore[comparison-overlap]
     assert captured == {"url": "pg://x", "future": True, "pool_size": 1, "max_overflow": 0}
+
+
+def test_progress_purge_uses_the_answer_retention_logs_and_disposes_engine(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    engine, store = FakeEngine(), FakeStore(12)
+    _patch_task(monkeypatch, engine, store)
+    monkeypatch.setattr(purge, "PostgresProgressStore", lambda _engine: store)
+    with caplog.at_level(logging.INFO, logger=purge.__name__):
+        assert purge.purge_expired_progress() == 12
+    assert store.calls == [(DAYS, 10000)]
+    assert engine.disposed
+    assert "progress purge done: deleted=12 retention_days=45" in caplog.text
 
 
 def test_failed_task_purge_makes_one_call_logs_and_disposes_engine(

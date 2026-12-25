@@ -22,11 +22,11 @@ import pytest
 from fakes.postgres_session import FakeSession, make_doc, make_store, store_warnings
 from sqlalchemy import literal_column
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql.elements import TextClause
 
-from core.security import tenant_context
+from core.security import get_current_tenant, tenant_context
 from data.models import LegalDocument
 from plugins.relational_db import postgres, search
 from plugins.relational_db.postgres import (
@@ -327,7 +327,7 @@ def test_read_without_tenant_sends_shared_only(
 def test_search_filters_tenant_before_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     sql, params = _read_sql(monkeypatch, "search_documents", "A", None)
     assert sql.index(_READABLE_BY_TENANT) < sql.index("LIMIT")
-    assert "@@" in sql
+    assert "public.search_document_ids(" in sql
     assert params["param_1"] == 10
 
 
@@ -402,11 +402,11 @@ def test_search_without_words_makes_no_database_call(
 @pytest.mark.parametrize(
     ("groups", "expected"),
     [
-        ([("a",)], "v @@ q(a)"),
-        ([("a", "b")], "v @@ (q(a) || q(b))"),
-        ([("a",), ("b",)], "v @@ (q(a) && q(b))"),
-        ([("a", "b"), ("c", "d")], "v @@ ((q(a) || q(b)) && (q(c) || q(d)))"),
-        ([("a",), ("b", "c"), ("d",)], "v @@ ((q(a) && (q(b) || q(c))) && q(d))"),
+        ([("a",)], "q(a)"),
+        ([("a", "b")], "q(a) || q(b)"),
+        ([("a",), ("b",)], "q(a) && q(b)"),
+        ([("a", "b"), ("c", "d")], "(q(a) || q(b)) && (q(c) || q(d))"),
+        ([("a",), ("b", "c"), ("d",)], "(q(a) && (q(b) || q(c))) && q(d)"),
     ],
     ids=["one", "or", "and", "or-inside-and", "three-words"],
 )
@@ -414,7 +414,9 @@ def test_search_expression_keeps_its_grouping(groups: list[tuple[str, ...]], exp
     vector = literal_column("v")
     stmt = search.matches(vector, search.ts_query(groups))
     sql = str(stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
-    assert re.sub(r"plainto_tsquery\('simple', '(\w+)'\)", r"q(\1)", sql) == expected
+    assert re.sub(r"plainto_tsquery\('simple', '(\w+)'\)", r"q(\1)", sql) == (
+        f"v IN (SELECT public.search_document_ids({expected}) AS search_document_ids_1)"
+    )
 
 
 class _CancelingSession(_Session):
@@ -471,3 +473,54 @@ def test_delete_without_tenant_matches_shared_only(monkeypatch: pytest.MonkeyPat
     session = _delete(monkeypatch, "", None)
     assert "legal_document.tenant_id IS NOT DISTINCT FROM NULL" in session.statements[0]
     assert session.commits == 1
+
+
+def _duplicate(constraint: str) -> IntegrityError:
+    orig = Exception("duplicate key")
+    orig.diag = SimpleNamespace(constraint_name=constraint)  # type: ignore[attr-defined]
+    return IntegrityError("INSERT", {}, orig)
+
+
+def test_hidden_duplicate_id_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Row level security hides the row, so the insert hits the primary key."""
+    session = FakeSession(None, commit_error=_duplicate("legal_document_pkey"))
+    with pytest.raises(StoreDocumentNotFoundError, match="d1"):
+        make_store(monkeypatch, session).save_document(make_doc(id="d1"), tenant_id="A")
+    assert session.rollbacks == 1
+
+
+def test_other_integrity_error_is_raised_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    error = _duplicate("ck_legal_document_area")
+    session = FakeSession(None, commit_error=error)
+    with pytest.raises(IntegrityError) as raised:
+        make_store(monkeypatch, session).save_document(make_doc(id="d1"), tenant_id="A")
+    assert raised.value is error
+
+
+def test_owned_duplicate_id_keeps_the_integrity_error() -> None:
+    """A concurrent insert of the caller's own row won; the row is visible to the caller."""
+    error = _duplicate("legal_document_pkey")
+
+    class Session(FakeSession):
+        def execute(self, *_args: Any, **_kwargs: Any) -> Any:
+            return SimpleNamespace(scalar=lambda: True)
+
+    session = Session(None, commit_error=error)
+    with pytest.raises(IntegrityError) as raised:
+        postgres._commit(session, "d1")  # type: ignore[arg-type]
+    assert raised.value is error
+    assert session.rollbacks == 1
+
+
+def test_list_sources_runs_with_the_resolved_tenant(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str | None] = []
+
+    class Session(FakeSession):
+        def execute(self, *_args: Any, **_kwargs: Any) -> Any:
+            seen.append(get_current_tenant())
+            return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: ["eli"]))
+
+    store = make_store(monkeypatch, Session(None))
+    assert store.list_document_sources(tenant_id="A") == ["eli"]
+    assert seen == ["A"]
+    assert get_current_tenant() is None

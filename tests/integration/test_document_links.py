@@ -17,9 +17,9 @@ from sqlalchemy.exc import ProgrammingError
 
 from agents.knowledge_graph import extract_links
 from config.settings import get_settings
-from core.security import ADMIN, RequestPrincipal, principal_context
+from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.document_links import PostgresDocumentLinkStore
-from plugins.relational_db.postgres import PostgreSQLStore
+from plugins.relational_db.postgres import PostgreSQLStore, apply_tenant_rls
 
 pytestmark = pytest.mark.integration
 
@@ -40,6 +40,7 @@ def documents(postgres_url: str) -> Iterator[PostgreSQLStore]:
 @pytest.fixture
 def links(postgres_url: str) -> Iterator[PostgresDocumentLinkStore]:
     engine = create_engine(postgres_url)
+    apply_tenant_rls(engine)
     yield PostgresDocumentLinkStore(engine)
     engine.dispose()
 
@@ -76,14 +77,14 @@ def test_links_are_replaced_and_go_with_the_document(
     assert law is not None
     rows = extract_links(law.law_key, law.content).rows()
     for _ in range(2):
-        assert links.replace_links(document_id, rows)
+        assert links.replace_links(law, rows)
         assert links.links_of(document_id) == rows
-    assert links.replace_links(document_id, rows[:1])
+    assert links.replace_links(law, rows[:1])
     assert links.links_of(document_id) == rows[:1]
 
     documents.delete_document(document_id)
     assert links.links_of(document_id) == []
-    assert not links.replace_links(document_id, rows)
+    assert not links.replace_links(law, rows)
     assert links.links_of(document_id) == []
 
 
@@ -112,6 +113,47 @@ def test_only_approved_documents_with_an_eli_id_are_laws(
     documents.delete_document(own, "A")
 
 
+def test_job_reaches_all_tenants_and_a_tenant_sees_its_own_and_shared_links(
+    documents: PostgreSQLStore, links: PostgresDocumentLinkStore, postgres_url: str
+) -> None:
+    ids = {tenant: _save(documents, tenant=tenant) for tenant in (None, "A", "B")}
+    assert set(ids.values()) <= set(links.current_law_ids())
+    laws = {tenant: links.read_law(document_id) for tenant, document_id in ids.items()}
+    for tenant, law in laws.items():
+        assert law is not None
+        assert law.tenant_id == tenant
+        assert links.replace_links(law, extract_links(KEY, law.content).rows())
+
+    def visible() -> set[str | None]:
+        return {tenant for tenant, document_id in ids.items() if links.links_of(document_id)}
+
+    assert visible() == {None}
+    for tenant in ("A", "B"):
+        with tenant_context(tenant):
+            assert visible() == {None, tenant}
+    # A tenant cannot write the links of another tenant or of a shared document.
+    engine = create_engine(postgres_url)
+    apply_tenant_rls(engine)
+    remove = text("DELETE FROM document_link WHERE document_id = ANY(:ids)")
+    add = text(
+        "INSERT INTO document_link (document_id, position, source_key, relationship, reason, "
+        "quote) VALUES (:id, 99999, 'DU/2024/1', 'CITES', 'no_year', 'q')"
+    )
+    foreign = [ids[None], ids["B"]]
+    with tenant_context("A"):
+        with engine.begin() as conn:
+            assert conn.execute(remove, {"ids": foreign}).rowcount == 0
+        for document_id in foreign:
+            with (
+                engine.connect() as conn,
+                pytest.raises(ProgrammingError, match="row-level security"),
+            ):
+                conn.execute(add, {"id": document_id})
+    engine.dispose()
+    for tenant, document_id in ids.items():
+        documents.delete_document(document_id, tenant)
+
+
 def test_app_role_cannot_change_a_link(postgres_url: str) -> None:
     engine = create_engine(postgres_url)
     try:
@@ -131,7 +173,7 @@ def test_migration_goes_down_and_up() -> None:
         mp.setenv("POSTGRES_OWNER_URL", db.owner_url)
         engine = create_engine(db.owner_url)
         try:
-            for revision, exists in (("c1d7a4e93b60", True), ("f3b8c1d52a47", False)):
+            for revision, exists in (("c1d7a4e93b60", True), ("c1d7a4e93b60-1", False)):
                 if exists:
                     command.upgrade(cfg, revision)
                 else:
