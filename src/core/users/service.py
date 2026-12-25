@@ -16,6 +16,7 @@ from core.security import (
     PrincipalRequiredError,
     check_password,
     get_current_tenant,
+    get_principal,
     hash_password,
     require_admin_principal,
 )
@@ -250,11 +251,46 @@ class UserService:
             )
         _audit(actor["id"], user_id, "reset_password", changed=changed)
 
+    def erase_user_data(self, user_id: str, *, admin_password: str) -> bool:
+        """Erase the stored data of *user_id*; return ``True`` if there was any.
+
+        Step-up errors (see ``_step_up``) come first; no store write follows them.
+        Port errors (not found, actor not an admin) propagate unchanged.
+        Known refusals are logged at WARNING before they propagate.
+        """
+        with _RefusalLog("erase_user_data") as refusal:
+            actor = self._actor()
+            refusal.actor_id = actor["id"]
+            self._step_up(actor["id"], admin_password)
+            changed = self._repo.erase_user_data(user_id, actor_id=actor["id"])
+        _audit(actor["id"], user_id, "erase_user_data", changed=changed)
+        return changed
+
     def list_users(self) -> list[UserRecord]:
         """Return the users of the current tenant (no password hashes)."""
         with _RefusalLog("list_users"):
             self._actor()
         return self._repo.list_users()
+
+
+def erase_own_data(repo: UserRepository) -> bool:
+    """Erase the stored data of the signed-in user; return ``True`` if there was any.
+
+    Takes no user id: the user comes from the request principal, so no caller can name
+    another user. Raises ``PrincipalRequiredError`` without a tenant or a principal, or when
+    the user is not active any more.
+    """
+    with _RefusalLog("erase_own_data"):
+        principal = get_principal()
+        if not get_current_tenant() or principal is None or not principal.email.strip():
+            raise PrincipalRequiredError("no tenant or no request principal is set")
+        changed = repo.erase_own_data(email=normalise_email(principal.email))
+    _log.info(
+        "user audit action=%s",
+        "erase_own_data",
+        extra={"action": "erase_own_data", "changed": changed},
+    )
+    return changed
 
 
 def _audit(

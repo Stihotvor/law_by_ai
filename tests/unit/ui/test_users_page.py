@@ -90,6 +90,8 @@ class FakeService:
     activate_error: Exception | None = None
     reset_error: Exception | None = None
     resets: list[tuple[str, str]] = field(default_factory=list)
+    erased: list[str] = field(default_factory=list)
+    erase_error: Exception | None = None
     activated: list[str] = field(default_factory=list)
     role_calls: list[tuple[str, str]] = field(default_factory=list)
     created: list[tuple[str, str, str, str]] = field(default_factory=list)
@@ -144,6 +146,13 @@ class FakeService:
         self.resets.append((user_id, password))
         if self.reset_error is not None:
             raise self.reset_error
+
+    def erase_user_data(self, user_id: str, *, admin_password: str) -> bool:
+        self.own_passwords.append(admin_password)
+        self.erased.append(user_id)
+        if self.erase_error is not None:
+            raise self.erase_error
+        return True
 
     def set_role(self, user_id: str, role: str, *, admin_password: str) -> bool:
         self.own_passwords.append(admin_password)
@@ -991,6 +1000,7 @@ def test_row_layout_inactive_other(service: FakeService) -> None:
     assert not {k for k in keys if k.endswith("u-3") or "_u-3_" in k} - {
         "activate_u-3",
         "reset_password_u-3",
+        "erase_data_u-3",
     }
 
 
@@ -1152,6 +1162,57 @@ def test_stale_pending_reset(service: FakeService, target: str, kept: bool) -> N
     assert not at.error
     assert not at.success
     assert service.resets == []
+
+
+# --- erase stored data ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(("user_id", "email"), [("u-2", "bob@x.com"), ("u-3", "gone@x.com")])
+def test_erase_data_needs_confirm_and_runs_once(
+    service: FakeService, user_id: str, email: str
+) -> None:
+    at = _page()
+    at.button(key=f"erase_data_{user_id}").click()
+    at = at.run()
+    question = f"Erase all questions, answers and ticked steps of {email}? You cannot undo this."
+    assert question in _texts(at)
+    assert service.erased == []
+    at = _confirm(at, "erase_data", user_id)
+    assert service.erased == [user_id]
+    assert service.role_calls == []
+    assert len(service.own_passwords) == 1
+    assert [s.value for s in at.success] == ["Stored data erased."]
+    assert at.run().session_state["user"]["id"] == "u-1"
+    assert service.erased == [user_id]
+
+
+def test_erase_data_cancel_changes_nothing(service: FakeService) -> None:
+    at = _page()
+    at.button(key="erase_data_u-2").click()
+    at.run()
+    at.button(key="cancel_erase_data_u-2").click()
+    at = at.run()
+    assert service.erased == []
+    assert CONFIRM_KEY not in at.session_state
+
+
+def test_erase_data_error_shows_the_fixed_text(service: FakeService) -> None:
+    service.erase_error = UserNotFoundError("secret")
+    at = _page()
+    at.button(key="erase_data_u-2").click()
+    at.run()
+    at = _confirm(at, "erase_data", "u-2")
+    assert [e.value for e in at.error] == ["User not found."]
+
+
+def test_erase_data_without_the_own_password_calls_nothing(service: FakeService) -> None:
+    at = _page()
+    at.button(key="erase_data_u-2").click()
+    at.run()
+    at.button(key="confirm_erase_data_u-2").click()
+    at = at.run()
+    assert service.erased == []
+    assert "your own password is required" in str(at.error[0].value)
 
 
 # --- step-up: the acting admin's own password -------------------------------------

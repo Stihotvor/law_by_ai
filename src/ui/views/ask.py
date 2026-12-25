@@ -10,6 +10,8 @@ or when Redis is down (fail closed), the run stops with no agent and no answer s
 
 The last checklist stays in the session, so a tick (which reruns the page) does not remove
 it. Ticks are stored per user and step. After a new login they show under "Saved checklists".
+
+The last section erases the stored answers and ticks of the signed-in user.
 """
 
 from __future__ import annotations
@@ -41,9 +43,11 @@ from core.procedures import Procedure, ProcedureService
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
+from core.users import erase_own_data
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.checklist import OUTDATED, Ticks, apply_changes, show_steps
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation
+from ui.components.erase_data import show_erase_outcome, show_erase_panel
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -283,6 +287,13 @@ def _show_history(answers: AnswerStore, user_id: str) -> None:
         _show_entry(entry)
 
 
+def _show_erase(user_id: str) -> None:
+    """Show the erase panel; after an erasure also drop the checklist of this session."""
+    if show_erase_panel(user_id, lambda: erase_own_data(get_store())):
+        st.session_state.pop(_CHECKLIST_KEY, None)
+        st.rerun()
+
+
 def _form() -> tuple[bool, str]:
     with st.form("ask_form"):
         question: Any = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
@@ -299,6 +310,7 @@ def _page() -> None:
         render_no_access()
         st.stop()
     st.title("Ask")
+    show_erase_outcome()
     st.info(PROCEDURE_DRAFT_NOTICE)
     # Also before the first answer: a reader must know this before the first question.
     st.info(NOT_LEGAL_ADVICE_NOTICE)
@@ -323,6 +335,7 @@ def _page() -> None:
     _show_history(answers, user_id)
     if ticks is not None and ticks.changes:
         _save_ticks(user_id, ticks)
+    _show_erase(user_id)
 
 
 _page()
