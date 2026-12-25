@@ -22,6 +22,7 @@ from core.embeddings import (
     EmbeddingConfigError,
     EmbeddingError,
     EmbeddingTimeoutError,
+    VectorSpace,
 )
 
 DIM = 8
@@ -335,3 +336,18 @@ def test_peak_memory_of_a_large_job_is_logged(env: pytest.MonkeyPatch) -> None:
 
     print(f"embedding client peak memory (with the fake server): {peak / 2**20:.1f} MiB")
     assert peak < 64 * 2**20
+
+
+def test_a_vector_space_depends_on_the_model_and_the_document_prefix() -> None:
+    space = VectorSpace("m", 3, "text: ")
+    assert space.key == VectorSpace("m", 3, "text: ").key
+    assert len({space.key, VectorSpace("n", 3, "text: ").key, VectorSpace("m", 3, "").key}) == 3
+
+
+def test_a_given_space_replaces_model_and_document_prefix(env: pytest.MonkeyPatch) -> None:
+    env.setenv("EMBEDDING_API_KEY", "")
+    with embedding_server(DIM) as server:
+        env.setenv("EMBEDDING_BASE_URL", server.base_url)
+        with EmbeddingClient(Settings(), space=VectorSpace("new", DIM, "new: ")) as client:
+            client.embed_documents(["a"])
+        assert server.texts == ["new: a"]

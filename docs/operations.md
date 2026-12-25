@@ -156,15 +156,8 @@ on your computer, for example LM Studio on port 1234:
 
 A server on another computer that needs a key must use `https`.
 
-### A collection of another model
-
-Vectors of two models, or of two prefixes, cannot be compared, also when they have the same
-size. If you change the model or a prefix, or if your collection comes from an older default
-(size 1024), set `QDRANT_COLLECTION` to a new name. The old collection stays until you delete it.
-
-The app cannot see that a collection comes from another model. It only sees another vector
-size: the first use of the collection for indexing then fails with an error that names
-`QDRANT_VECTOR_SIZE`, and nothing is changed. The start of the stack and the health checks do not test this.
+To change the model or the document prefix later, see
+[Change the embedding model](#change-the-embedding-model). Never change only the settings.
 
 ## Index documents for search
 
@@ -185,6 +178,53 @@ $COMPOSE exec celery-worker celery -A tasks.celery_app call backfill_document_ve
 ```
 
 You can run it again at any time. A document that is complete is not embedded again.
+
+## Change the embedding model
+
+`QDRANT_COLLECTION` is an alias. It points to a collection for one model, one vector
+size and one document prefix. Vectors of two models or prefixes cannot be compared, also when
+they have the same size. Do not only change `EMBEDDING_MODEL`: the worker then reports that
+the collection is for another model, and the search uses the text search only. Build the new
+vectors first. The search keeps the old ones until they are complete.
+
+1. Make the new model available on the server of `EMBEDDING_BASE_URL`. That server must serve
+   both models during the rebuild.
+2. Start the rebuild with the name of the model, its vector size and its document prefix (an
+   empty text for none):
+
+   ```bash
+   $COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+     --args='["new-model", 768, "title: none | text: "]'
+   ```
+
+3. Wait for `vector alias moved to the new collection` in the log of `celery-worker`. The line
+   names the old collection. If the rebuild stops with an error, repair the cause and start it
+   again. It goes on where it stopped.
+4. Set `EMBEDDING_MODEL`, `QDRANT_VECTOR_SIZE` and `EMBEDDING_DOCUMENT_PREFIX` in `docker/.env`
+   to the same three values, and `EMBEDDING_QUERY_PREFIX` to the one of the new model. Then
+   run `$COMPOSE up -d`. Between steps 3 and 4 the search uses the text search only, and the
+   page shows a warning. The nightly check indexes documents that failed in this time.
+
+To go back, run the same steps with the old model. Its collection still exists, so only
+changed documents are embedded. Both collections use disk space. When you do not need the old
+one any more, delete it by its name through the Qdrant API. Never delete the one behind the
+alias.
+
+### Update from a version without the alias
+
+An older version made a real collection with the name `QDRANT_COLLECTION`, and not an alias.
+After the update the worker cannot index documents, and its log says that the collection is for
+another embedding model. The search uses the text search only. Run the rebuild once with the
+values that you have now. These are the defaults:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+  --args='["text-embedding-embeddinggemma-2", 768, "title: none | text: "]'
+```
+
+The task deletes the old collection, but only after the new one is complete. When the log says
+`vector alias moved to the new collection`, both parts of the search work again. You do not
+need to change a setting or restart. A new installation does not need this step.
 
 ## Check health and resources
 

@@ -12,10 +12,12 @@ No logging here: texts and the key must not leak. An error holds no text, key or
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass
 from types import TracebackType
 from typing import Self, cast
 
@@ -28,6 +30,7 @@ from core.search.errors import SearchSourceError
 
 __all__ = ["EmbeddingClient", "EmbeddingConfigError", "EmbeddingError", "EmbeddingTimeoutError"]
 
+_KEY_CHARS = 12  # of the hash of a vector space; enough to tell a few models apart
 # Response bytes allowed for one number (JSON text of a double, a comma and white space).
 _BYTES_PER_NUMBER = 32
 # Response bytes allowed for the rest of the reply (field names, usage).
@@ -102,6 +105,33 @@ def _parse(raw: bytes, count: int, dimension: int) -> list[list[float]]:
     return [found[i] for i in range(count)]
 
 
+@dataclass(frozen=True)
+class VectorSpace:
+    """What makes the vectors of documents comparable: model, vector size, document prefix.
+
+    Vectors of two spaces must never be compared.
+    """
+
+    model: str
+    size: int
+    document_prefix: str
+
+    @classmethod
+    def of(cls, settings: Settings) -> VectorSpace:
+        """Return the space that *settings* name."""
+        return cls(
+            settings.embedding_model,
+            settings.qdrant_vector_size,
+            settings.embedding_document_prefix,
+        )
+
+    @property
+    def key(self) -> str:
+        """Short hash of the model and the prefix, for names in the vector store."""
+        text = f"{self.model}\0{self.document_prefix}"
+        return hashlib.sha256(text.encode()).hexdigest()[:_KEY_CHARS]
+
+
 class EmbeddingClient:
     """Turns texts into vectors. Reuses one ``httpx.Client``; close it after use."""
 
@@ -110,18 +140,21 @@ class EmbeddingClient:
         settings: Settings | None = None,
         *,
         timeout: float | None = None,
+        space: VectorSpace | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         """Read and check the settings; no network call.
 
         *timeout* replaces ``EMBEDDING_TIMEOUT``, for a caller that a person waits for.
+        *space* replaces the model, the vector size and the document prefix of the settings.
         A custom *transport* must enforce its own deadline.
         """
         cfg = settings or get_settings()
+        space = space or VectorSpace.of(cfg)
         base_url, key = cfg.embedding_base_url, cfg.embedding_api_key
         if not is_http_base_url(base_url):
             raise EmbeddingConfigError("EMBEDDING_BASE_URL is missing or invalid")
-        if not cfg.embedding_model:
+        if not space.model:
             raise EmbeddingConfigError("EMBEDDING_MODEL is empty")
         if not (key.isascii() and (key.isprintable() or not key)):
             raise EmbeddingConfigError("EMBEDDING_API_KEY is invalid")
@@ -132,10 +165,10 @@ class EmbeddingClient:
                 "EMBEDDING_API_KEY needs https for a non-loopback host"
             ) from None
         self._url = f"{base_url.rstrip('/')}/embeddings"
-        self._model = cfg.embedding_model
+        self._model = space.model
         self._query_prefix = cfg.embedding_query_prefix
-        self._document_prefix = cfg.embedding_document_prefix
-        self._dimension = cfg.qdrant_vector_size
+        self._document_prefix = space.document_prefix
+        self._dimension = space.size
         self._batch = cfg.embedding_batch_size
         self._timeout = cfg.embedding_timeout if timeout is None else timeout
         self._headers = {"Accept-Encoding": "identity"}

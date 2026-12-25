@@ -17,12 +17,20 @@ PURGE_EXPIRED_FAILED_TASKS = "purge_expired_failed_tasks"
 SYNC_GRAPH = "sync_graph"
 REBUILD_GRAPH = "rebuild_graph"
 PURGE_EXPIRED_PROGRESS = "purge_expired_progress"
+REBUILD_VECTORS = "rebuild_document_vectors"
 
 app = Celery(
     "law_by_ai",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend_url,
-    include=["tasks.fetch", "tasks.purge", "tasks.failures", "tasks.graph", "tasks.index"],
+    include=[
+        "tasks.fetch",
+        "tasks.purge",
+        "tasks.failures",
+        "tasks.graph",
+        "tasks.index",
+        "tasks.rebuild",
+    ],
 )
 
 # Daily entries, and the graph sync each minute; the worker runs beat

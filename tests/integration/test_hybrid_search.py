@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from factories.scratch_db import tenant_sql
+from factories.vectors import drop_vectors
 from fakes.embeddings import FakeEmbeddings, embedding_server
 from sqlalchemy import create_engine, text
 
@@ -66,7 +67,7 @@ def vectors(server: FakeEmbeddings) -> Iterator[QdrantStore]:
     with QdrantStore(Settings()) as v:
         v.ensure_collection()
         yield v
-        v._client.delete_collection(v._collection)
+        drop_vectors(v._client, v._collection)
 
 
 @pytest.fixture
