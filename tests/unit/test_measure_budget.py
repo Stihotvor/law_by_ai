@@ -179,12 +179,16 @@ def test_an_empty_measurement_fails(
 
 
 @pytest.mark.usefixtures("stack")
-def test_main_names_a_container_that_ended(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(("flags", "result"), [([], 0), (["--check"], 1)])
+def test_a_container_that_ended_is_named_and_fails_a_check(
+    flags: list[str],
+    result: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     found = [{"p-app-1": "app", "p-redis-1": "redis"}, {"p-app-1": "app"}]
     monkeypatch.setattr(budget, "find_services", lambda _project: found.pop(0))
-    assert budget.main(["--seconds", "0"]) == 0
+    assert budget.main(["--seconds", "0", *flags]) == result
     out, err = capsys.readouterr()
     assert "total" in out
     assert "started or ended in the measurement: p-redis-1" in err

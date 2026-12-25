@@ -11,7 +11,8 @@ file cache, which the kernel gives back when it needs it. The total is the sum o
 samples, so it is at least the total of each sample. A short peak between two samples is
 missed: a total below the limit is a good estimate, not a proof.
 
-With ``--check`` the exit code is 1 when the total is above the limit.
+With ``--check`` the exit code is 1 when the total is above the limit, or when a container
+started or ended in the measurement, because the total may then be incomplete.
 
 Search latency is not measured yet. It needs an embedding model and a reference corpus.
 """
@@ -183,7 +184,8 @@ def main(argv: Sequence[str]) -> int:
     if not highest:  # else an empty total would pass the check
         print("nothing was measured", file=sys.stderr)
         return 1
-    return 1 if args.check and not within_limit(highest) else 0
+    # A check needs every service: one that ended may be missing from the total.
+    return 1 if args.check and (changed or not within_limit(highest)) else 0
 
 
 if __name__ == "__main__":

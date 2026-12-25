@@ -14,6 +14,7 @@ Nothing stops a change that makes the stack need more than the 6 GB of ADR-0011.
 | Total above 6 GB | 1 | the same, with "ABOVE" |
 | Total above 6 GB, no `--check` | 0 | the same |
 | The load command fails | 1 | the message names its exit code |
+| A container starts or ends in the measurement | 1, without `--check` 0 | the table and a warning that names it |
 | No service of the project runs, or no sample worked | 1 | a message |
 
 ## Limits
