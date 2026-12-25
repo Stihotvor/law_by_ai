@@ -182,3 +182,33 @@ def test_a_repository_made_by_another_worker_is_kept(
     second = _commit(GitVersionRepository(path), "b", 2, first)
 
     assert _git(path, "rev-list", second).split() == [second, first]
+
+
+def test_an_unfinished_repository_is_completed(path: Path) -> None:
+    """A worker that stops during ``git init`` can leave HEAD without the rest."""
+    path.mkdir()
+    (path / "HEAD").write_text("ref: refs/heads/main\n")
+
+    commit = _commit(GitVersionRepository(path), "a")
+
+    assert _git(path, "show", f"{commit}:document.txt") == "a"
+
+
+def test_a_failed_parent_check_stops_the_commit(
+    repo: GitVersionRepository, path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a parent that is known to be missing may be left out."""
+    first = _commit(repo, "a")
+    run = subprocess.run
+
+    def slow_check(command: list[str], **kwargs: object) -> object:
+        if "cat-file" in command:
+            raise subprocess.TimeoutExpired(command, 1)
+        return run(command, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(git_versions.subprocess, "run", slow_check)
+    with pytest.raises(VersionStoreError, match="git cat-file failed: TimeoutExpired"):
+        _commit(repo, "b", 2, first)
+    monkeypatch.undo()
+
+    assert _git(path, "for-each-ref", "--format=%(objectname)").split() == [first]

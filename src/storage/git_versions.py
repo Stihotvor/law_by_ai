@@ -26,6 +26,8 @@ from core.document_versions import VersionStoreError
 _log = logging.getLogger(__name__)
 
 FILE_NAME = "document.txt"
+# Written after ``git init`` ends. HEAD alone can belong to an unfinished repository.
+_READY = "law-by-ai-ready"
 # Seconds for one git command. A text has at most 5,000,000 characters, so a longer run hangs.
 COMMAND_TIMEOUT_S = 30.0
 # Largest diff returned, in bytes; bounds the memory of the app container (256 MB).
@@ -127,7 +129,8 @@ class GitVersionRepository:
 
     def _ensure_repository(self) -> None:
         """Create the bare repository once, also when two workers start together."""
-        if (self._path / "HEAD").exists():
+        ready = self._path / _READY
+        if ready.exists():
             return
         try:
             self._path.mkdir(parents=True, exist_ok=True)
@@ -136,15 +139,18 @@ class GitVersionRepository:
             raise VersionStoreError(f"git init failed: {type(exc).__name__}") from None
         try:
             fcntl.flock(directory, fcntl.LOCK_EX)
-            if not (self._path / "HEAD").exists():
-                self._run("init", "--bare", "--quiet", str(self._path))
+            if not ready.exists():
+                self._run("init", "--bare", "--quiet", str(self._path))  # safe to repeat
+                ready.touch()
+        except OSError as exc:
+            raise VersionStoreError(f"git init failed: {type(exc).__name__}") from None
         finally:
             os.close(directory)  # also releases the lock
 
     def _has_commit(self, commit_id: str) -> bool:
-        try:
-            self._run("cat-file", "-e", f"{commit_id}^{{commit}}")
-        except VersionStoreError:
+        """Whether the commit exists. A failed check raises: it does not mean "missing"."""
+        found = self._run("cat-file", "--batch-check", data=f"{commit_id}^{{commit}}\n".encode())
+        if found.endswith(" missing"):
             _log.warning("version repository has no commit %s: version stored alone", commit_id)
             return False
         return True

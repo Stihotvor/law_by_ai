@@ -704,6 +704,7 @@ def test_qdrant_allow_http_key_is_off_unless_set(
 
 
 def test_document_versions_path_default_and_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_env(monkeypatch)
     monkeypatch.delenv("DOCUMENT_VERSIONS_PATH", raising=False)
     assert Settings().document_versions_path == ROOT_DIR / "var" / "document-versions"
 
