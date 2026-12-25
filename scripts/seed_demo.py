@@ -35,6 +35,8 @@ ENABLE_VAR = "DEMO_SEED"
 DEMO_EMAIL = "demo.user@example.com"
 DEMO_NAME = "Demo User"
 DEMO_SOURCE_PREFIX = "DEMO DATA - "
+# Public https: a citation drops any other address. example.com is reserved for examples.
+DEMO_URL_PREFIX = "https://example.com/demo/"
 # Fixed namespace: the same slug always gives the same document id.
 _NAMESPACE = uuid.UUID("6f1c2d0e-3b8a-4c57-9e41-5d2a7b9c1e30")
 # The demo user password comes from this variable (set in the stack settings file).
@@ -61,7 +63,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "for a temporary residence permit. The application goes to the voivode of the "
         "place of stay, at least 45 days before the end of the legal stay.",
         DEMO_SOURCE_PREFIX + "Residence guide",
-        "https://example.com/demo/residence-permit",
+        DEMO_URL_PREFIX + "residence-permit",
         True,
     ),
     DemoDocument(
@@ -70,7 +72,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "A resident registers a permanent or temporary address at the local office "
         "within 30 days of arrival. The office issues a confirmation of registration.",
         DEMO_SOURCE_PREFIX + "Residence guide",
-        "demo://residence-registration",
+        DEMO_URL_PREFIX + "residence-registration",
         True,
     ),
     DemoDocument(
@@ -79,7 +81,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "The PESEL number identifies a person in public registers. A resident applies "
         "at the local office with an identity document and proof of the address.",
         DEMO_SOURCE_PREFIX + "Civil registry guide",
-        "demo://pesel-number",
+        DEMO_URL_PREFIX + "pesel-number",
         True,
     ),
     DemoDocument(
@@ -88,7 +90,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "With a PESEL number a person can confirm a trusted profile and use public "
         "online services. This draft needs a check of the confirmation steps.",
         DEMO_SOURCE_PREFIX + "Civil registry guide",
-        "demo://pesel-trusted-profile",
+        DEMO_URL_PREFIX + "pesel-trusted-profile",
         False,
     ),
     DemoDocument(
@@ -97,7 +99,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "Parents and guardians can apply for the family benefit for a child under 18. "
         "The local social office takes the application. The income criterion applies.",
         DEMO_SOURCE_PREFIX + "Family law guide",
-        "demo://child-benefit",
+        DEMO_URL_PREFIX + "child-benefit",
         False,
     ),
     DemoDocument(
@@ -106,7 +108,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "A child of a foreigner has the right to education on the same terms as a Polish "
         "child. The parent enrols the child at the school for the place of residence.",
         DEMO_SOURCE_PREFIX + "Family law guide",
-        "demo://school-enrolment",
+        DEMO_URL_PREFIX + "school-enrolment",
         True,
     ),
     DemoDocument(
@@ -115,7 +117,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "A resident who earns income in Poland needs a tax identification number. The "
         "person submits the form to the tax office. This text waits for a legal check.",
         DEMO_SOURCE_PREFIX + "Tax guide",
-        "demo://tax-id",
+        DEMO_URL_PREFIX + "tax-id",
         False,
     ),
     DemoDocument(
@@ -124,7 +126,7 @@ DEMO_DOCUMENTS: tuple[DemoDocument, ...] = (
         "A taxpayer files the annual return for the previous year by 30 April. The "
         "return can be filed online with the trusted profile.",
         DEMO_SOURCE_PREFIX + "Tax guide",
-        "demo://annual-tax-return",
+        DEMO_URL_PREFIX + "annual-tax-return",
         False,
     ),
 )
@@ -187,8 +189,8 @@ def check_documents(documents: tuple[DemoDocument, ...] = DEMO_DOCUMENTS) -> Non
         raise SeedError("every demo source must start with the demo marker")
     if sum(not d.approved for d in documents) < 3:
         raise SeedError("at least 3 demo documents must need review")
-    if not any(d.source_url.startswith("https://") for d in documents):
-        raise SeedError("one demo document needs an https source link")
+    if any(not d.source_url.startswith(DEMO_URL_PREFIX) for d in documents):
+        raise SeedError(f"every demo source link must start with {DEMO_URL_PREFIX}")
 
 
 def _payload(doc: DemoDocument) -> dict[str, Any]:

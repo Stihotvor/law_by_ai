@@ -59,7 +59,7 @@ docker compose --profile test -f docker/docker-compose.yml run --rm test
 
 ## Demo
 
-The demo stack has the five working pages (login, Fetch, Users, Ask, Documents) with
+The demo stack has the six working pages (login, Search, Fetch, Users, Ask, Documents) with
 sample data. The sample documents are fake and the source name starts with `DEMO DATA`.
 Use them for a demo only.
 
@@ -81,7 +81,7 @@ volume, so it holds no leftovers from the test suite and it never touches your d
 
 3. Seed the demo data. This runs `scripts/seed_db.py` (3 procedures) and
    `scripts/seed_demo.py` (the demo user and 8 shared documents: 4 approved, 4 in
-   `needs_review`, one with an https source link).
+   `needs_review`). The source links are examples and open no real page.
 
    ```bash
    docker compose -p law-by-ai-demo --profile demo -f docker/docker-compose.yml run --rm seed-demo
@@ -106,6 +106,7 @@ What each page shows:
 |---|---|---|
 | Login | Signs in and out. Repeated failures are throttled. | Same |
 | Documents | Lists the documents, filters by source and status, opens a document, approves or rejects one in `needs_review` | Same list and detail, no approve or reject button |
+| Search | Finds approved documents and shows quotes, a confidence score and source links. Without an embedding server it uses the text search only and shows a warning. | Same |
 | Ask | Answers a question with a checklist, a confidence score, source links and a history | Same |
 | Fetch | Queues a fetch (source `sejm_eli`, id such as `DU/2024/1`), shows the task status, the failure reason and a Retry button. A fetched document joins the Documents list. | Hidden |
 | Users | Lists, creates and deactivates users, changes roles, resets passwords | Hidden |

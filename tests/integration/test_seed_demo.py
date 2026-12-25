@@ -94,7 +94,7 @@ def test_seed_twice(stack: ScratchDb, capsys: pytest.CaptureFixture[str]) -> Non
     assert all(row[2] is None for row in first), "every demo document is shared"
     assert sum(row[1] == "needs_review" for row in first) == 4
     assert sum(row[1] == "approved" for row in first) == 4
-    assert sum(row[3].startswith("https://") for row in first) == 1
+    assert all(row[3].startswith("https://example.com/demo/") for row in first)
 
     store = PostgreSQLStore()
     try:
@@ -112,6 +112,23 @@ def test_seed_twice(stack: ScratchDb, capsys: pytest.CaptureFixture[str]) -> Non
     second_out = capsys.readouterr().out
     assert "exists; password unchanged" in second_out
     assert DEMO_PW not in second_out
+    assert _rows(stack.owner_url, DOCS_SQL) == first
+
+
+def test_a_rerun_updates_the_links_of_an_older_seed(stack: ScratchDb) -> None:
+    """An older seed wrote ``demo://`` links, which no citation accepts."""
+    module = _load()
+    assert module.main() == 0
+    first = _rows(stack.owner_url, DOCS_SQL)
+    engine = create_engine(stack.owner_url, future=True)
+    try:
+        with engine.begin() as conn:
+            old = "UPDATE legal_document SET source_url = 'demo://' || id"
+            assert conn.execute(text(old)).rowcount == len(first)
+    finally:
+        engine.dispose()
+
+    assert module.main() == 0
     assert _rows(stack.owner_url, DOCS_SQL) == first
 
 

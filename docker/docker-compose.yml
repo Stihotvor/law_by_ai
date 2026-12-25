@@ -323,8 +323,8 @@ services:
       - "127.0.0.1:${APP_PORT:-8501}:${APP_PORT:-8501}"
     tmpfs:
       - /tmp
-    mem_limit: 256m
-    memswap_limit: 256m
+    mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
