@@ -230,6 +230,7 @@ def test_service_health_names_every_running_service(monkeypatch: pytest.MonkeyPa
         return httpx.Response(200)
 
     monkeypatch.setenv("MINIO_ENDPOINT", "s3:8333")
+    monkeypatch.setenv("MINIO_SECURE", "false")
     monkeypatch.setenv("APP_HEALTH_URL", "http://app:8501/_stcore/health")
     monkeypatch.setattr(
         worker, "health", lambda: {"postgres": "up", "redis": "down", "status": "x"}
@@ -244,7 +245,9 @@ def test_service_health_names_every_running_service(monkeypatch: pytest.MonkeyPa
     }
     assert asked == ["http://s3:8333/healthz", "http://app:8501/_stcore/health"]
     monkeypatch.delenv("APP_HEALTH_URL")
+    monkeypatch.setenv("MINIO_SECURE", "true")
     assert "app" not in worker.service_health()
+    assert asked[2:] == ["https://s3:8333/healthz"]
 
 
 # Runs in its own process, because it forks. Each export writes one line with its process.

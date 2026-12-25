@@ -34,6 +34,7 @@ The OpenTelemetry SDK starts the export thread again in each forked child. Celer
 ## Limits
 - Telemetry adds 45 to 75 MiB to the worker. Two documents of 5,000,000 characters at once needed 826 MiB before this change and 891 MiB with it, above the limit of 640 MiB. The owner chose on 2026-12-25 to restart a child that grew large and to raise the limit to 896 MiB. The restart size is 350000 KiB, because the first idea of 200000 restarted a child after each small task. The peak is 798 MiB now. `docs/operations.md` has the numbers.
 - The container log of `alloy` rotates at 3 files of 10 MB.
+- The address is not checked: a value outside the host sends the data there. An internal service can also write to Alloy without a password. `docs/operations.md` tells the operator both.
 - The debug exporter of Alloy is an experimental component, so `--stability.level=experimental` is set.
 - A trace does not go from the app to the worker yet.
 - The search span measures the time of a search, also in the assistant. There is no separate latency metric.
