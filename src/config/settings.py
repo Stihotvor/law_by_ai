@@ -69,6 +69,8 @@ Variable                          Purpose                             Default
 ``SEARCH_EMBEDDING_TIMEOUT``     seconds to embed one search query   ``5.0``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
+``APP_HEALTH_URL``                health URL of the app, for the      *(empty)*
+                                  metric that the worker exports
 ``OCR_ENABLED``                   send documents to the OCR provider  ``false``
 ``MISTRAL_API_KEY``               Mistral API key (OCR)               ``(empty)``
 ``MISTRAL_BASE_URL``              Mistral API base URL                ``https://api.mistral.ai/v1``
@@ -654,6 +656,11 @@ class Settings:
     def otel_service_name(self) -> str:
         """Service name reported to OpenTelemetry."""
         return os.getenv("OTEL_SERVICE_NAME") or "law-by-ai"
+
+    @property
+    def app_health_url(self) -> str:
+        """URL the worker asks for the health metric of the app (empty: not reported)."""
+        return os.getenv("APP_HEALTH_URL") or ""
 
     # --- OCR ---------------------------------------------------------------
     @property

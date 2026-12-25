@@ -478,8 +478,7 @@ law_by_ai/
 │   │   └── tenant.py        # tenant_id context helpers
 │   └── observability/
 │       ├── logging_setup.py # structlog JSON config (anonymized)
-│       ├── metrics.py       # OTel metrics
-│       └── tracing.py       # OTel traces
+│       └── telemetry.py     # OTel spans and health gauges
 ├── plugins/                 # Direct integrations
 │   └── relational_db/
 │       └── postgres.py      # PostgreSQLStore (direct, ADR-0014)
@@ -688,7 +687,7 @@ Records. See the [ADR index](adr/index.md) for full records.
 | [ADR-0002](adr/0002-graph-database.md) | Neo4j AuraDB Free as the graph database | Superseded by ADR-0019 |
 | [ADR-0003](adr/0003-multi-tenancy.md) | Shared document storage, per-tenant state | Accepted |
 | [ADR-0004](adr/0004-auth-rbac.md) | JWT auth + RBAC (admin/user) — JWT superseded by ADR-0013, RBAC retained | Superseded | 2026-07-31 |
-| [ADR-0005](adr/0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Proposed |
+| [ADR-0005](adr/0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Accepted |
 | [ADR-0006](adr/0006-celery-reliability.md) | Celery retries + in-DB failed-task registry + re-run | Proposed |
 | [ADR-0007](adr/0007-document-diffs.md) | Git-backed document-level diffs | Accepted |
 | [ADR-0008](adr/0008-mvp-scope.md) | Citations, filters, bureaucracy assistant in MVP | Accepted |
