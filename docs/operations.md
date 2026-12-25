@@ -29,7 +29,7 @@ COMPOSE="docker compose -f docker/docker-compose.yml"
     chmod 600 docker/.env
     ```
 
-2. Replace every value that starts with `change-me`. Init stops with exit code 2 while `INIT_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY` or `REDIS_PASSWORD` still starts with `change-me`. Use letters and digits only in `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY`.
+2. Replace every value that starts with `change-me`. Init stops with exit code 2 while `INIT_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY`, `REDIS_PASSWORD` or `QDRANT_API_KEY` still starts with `change-me`. Use letters and digits only in `MINIO_ACCESS_KEY` and `MINIO_SECRET_KEY`.
 3. Start the stack and check it:
 
     ```bash
@@ -49,10 +49,10 @@ The S3 service has no published port. Only the services on the backend network c
 $COMPOSE down
 ```
 
-`down` removes the containers. It keeps the `pgdata` and `s3data` volumes, but it discards the queued tasks and results in `redis`, which keeps no data on disk.
+`down` removes the containers. It keeps the `pgdata`, `s3data` and `document_versions` volumes, but it discards the queued tasks and results in `redis`, which keeps no data on disk.
 
 !!! warning
-    `down -v` deletes the `pgdata` and `s3data` volumes. All database rows and all stored files are lost. Make a dump first if you need the data.
+    `down -v` deletes the `pgdata`, `s3data` and `document_versions` volumes. All database rows, all stored files and all document versions are lost. Make a dump first if you need the data.
 
 ```bash
 $COMPOSE down -v
@@ -79,6 +79,17 @@ $COMPOSE up -d
 - Rebuild the test image: `$COMPOSE --profile test build test`. A stale test image runs old code.
 - Before you apply a change to the `redis` image, pause producers, drain pending and active tasks, and save any results you still need. The broker keeps no data on disk, so the restart discards them.
 - After a change to an image pin, pull the images, then start: `$COMPOSE pull`, then `$COMPOSE up -d`.
+
+## Telemetry
+
+The app and the worker send traces and health metrics to the `alloy` service. Alloy writes
+them to its own log. With the address below, nothing leaves the host.
+
+- Turn it on: set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` in `docker/.env`, then `$COMPOSE up -d`.
+- Turn it off: leave the value empty, then `$COMPOSE up -d --no-deps app celery-worker`, then `$COMPOSE stop alloy`. The app and the worker read the value only when they start.
+- Read the health of each service (1 is healthy): `$COMPOSE logs --since 1m alloy`, metric `service.health`.
+- The app and the worker send to whatever address you set. With an address outside the host, the traces and the health data leave the host. Before an upgrade, check that an old value still points to `alloy`.
+- Alloy accepts data from each service in the Compose network without a password, so its log is no proof of who wrote a line.
 
 ## Develop
 
@@ -113,6 +124,119 @@ $COMPOSE run --rm init
 
 It is safe to repeat. Init checks the state first and creates only what is missing.
 
+## Connect the embedding server
+
+The app talks to one OpenAI-compatible embedding server. The default model is EmbeddingGemma 2.
+**This is the choice of the owner, not the result of an evaluation.** How well it finds Polish,
+English and Ukrainian texts has not been measured. The project tests use a fake server only.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | LM Studio on the same computer. Not inside Docker, see below. |
+| `EMBEDDING_MODEL` | `text-embedding-embeddinggemma-2` | The id in LM Studio. On Hugging Face the model is `google/embeddinggemma-2`. |
+| `QDRANT_VECTOR_SIZE` | `768` | Numbers in one vector. |
+| `EMBEDDING_QUERY_PREFIX` | `"task: search result \| query: "` | The model needs it before a search query. |
+| `EMBEDDING_DOCUMENT_PREFIX` | `"title: none \| text: "` | The model needs it before a document text. |
+
+The last four values belong together. For another model change all of them. Set a prefix to an
+empty value when the model needs none.
+
+**Do not run the model with float16.** Its model card warns that float16 can give vectors that
+are not numbers (NaN) or are bad.
+
+### A server on the host
+
+`localhost` in `EMBEDDING_BASE_URL` means the container itself, not your computer. For a server
+on your computer, for example LM Studio on port 1234:
+
+1. Let the server accept connections from the network, not from `localhost` only. Check that
+   your firewall keeps other computers out.
+2. Set `EMBEDDING_BASE_URL=http://host.docker.internal:1234/v1` in `docker/.env`.
+3. On Linux without Docker Desktop, add this name to `app` and `celery-worker` in
+   `docker/docker-compose.override.yml`, and give that file to Compose with a second `-f`:
+
+   ```yaml
+   services:
+     app:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+     celery-worker:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+   ```
+
+4. Run `$COMPOSE up -d`.
+
+A server on another computer that needs a key must use `https`.
+
+To change the model or the document prefix later, see
+[Change the embedding model](#change-the-embedding-model). Never change only the settings.
+
+## Index documents for search
+
+The worker indexes a document after a fetch saves it and after an admin approves it. It
+splits the text into chunks, gets their vectors from the embedding server and writes them
+to Qdrant. Connect the embedding server first.
+
+Every night at 03:30 (UTC) the worker checks all documents again. It indexes each document
+that is still pending, for example after the embedding server was down. It also removes
+vectors of deleted documents. The Failed tasks page shows index runs that failed, with a
+Re-run button.
+
+Documents that existed before this feature, and documents from the demo seed, are pending
+too. To index them now, queue the check once:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call backfill_document_vectors
+```
+
+You can run it again at any time. A document that is complete is not embedded again.
+
+## Change the embedding model
+
+`QDRANT_COLLECTION` is an alias. It points to a collection for one model, one vector
+size and one document prefix. Vectors of two models or prefixes cannot be compared, also when
+they have the same size. Do not only change `EMBEDDING_MODEL`: the worker then reports that
+the collection is for another model, and the search uses the text search only. Build the new
+vectors first. The search keeps the old ones until they are complete.
+
+1. Make the new model available on the server of `EMBEDDING_BASE_URL`. That server must serve
+   both models during the rebuild.
+2. Start the rebuild with the name of the model, its vector size and its document prefix (an
+   empty text for none):
+
+   ```bash
+   $COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+     --args='["new-model", 768, "title: none | text: "]'
+   ```
+
+3. Wait for `vector alias moved to the new collection` in the log of `celery-worker`. The line
+   names the old collection. If the rebuild stops with an error, repair the cause and start it
+   again. It goes on where it stopped.
+4. Set `EMBEDDING_MODEL`, `QDRANT_VECTOR_SIZE` and `EMBEDDING_DOCUMENT_PREFIX` in `docker/.env`
+   to the same three values, and `EMBEDDING_QUERY_PREFIX` to the one of the new model. Then
+   run `$COMPOSE up -d`. Between steps 3 and 4 the search uses the text search only, and the
+   page shows a warning. The nightly check indexes documents that failed in this time.
+
+To go back, run the same steps with the old model. Its collection still exists, so only
+changed documents are embedded. Both collections use disk space. When you do not need the old
+one any more, delete it by its name through the Qdrant API. Never delete the one behind the
+alias.
+
+### Update from a version without the alias
+
+An older version made a real collection with the name `QDRANT_COLLECTION`, and not an alias.
+After the update the worker cannot index documents, and its log says that the collection is for
+another embedding model. The search uses the text search only. Run the rebuild once with the
+values that you have now. These are the defaults:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+  --args='["text-embedding-embeddinggemma-2", 768, "title: none | text: "]'
+```
+
+The task deletes the old collection, but only after the new one is complete. When the log says
+`vector alias moved to the new collection`, both parts of the search work again. You do not
+need to change a setting or restart. A new installation does not need this step.
+
 ## Check health and resources
 
 ```bash
@@ -125,13 +249,30 @@ Measured limits:
 | Service | Peak memory | Memory limit | CPUs | PIDs | Basis |
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
-| `celery-worker` | 229 MiB | 304m | 1.0 | 200 | The same upload, 10 pings. |
-| `app` | 54 MiB | 256m | 1.0 | 200 | Provisional. One browser session only. |
-| `postgres` | 58 MiB | 128m | 1.0 | 200 | Provisional. Light load only. |
+| `celery-worker` | 798 MiB | 896m | 1.0 | 200 | Two 5,000,000-character documents at the same time, with small ones waiting: saved, indexed, changed and indexed again. |
+| `app` | 476 MiB | 512m | 1.0 | 200 | Worst case: eight browsers that each open a 5,000,000-character document about 19 times. Eight sessions that only search need about 250 MiB. The use levels off and is no leak, but the app gives little memory back. |
+| `postgres` | 183 MiB | 256m | 1.0 | 200 | Eight threads that search and read documents of 4.8 million characters, while the worker saves two more. With 128m the kernel killed a server process. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
-| `init` | not measured | 128m | 0.5 | 100 | Runs once and exits. |
+| `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-Measured on 2026-11-05. No container was stopped for memory. The steady services add up to 1216 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `app`, `postgres` and `celery-worker` rows were measured on 2026-12-25, the `init` row on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 2192 MiB, and with `qdrant` (384m) to 2576 MiB. With `memgraph` (1g) the sum is 3600 MiB, and with `alloy` (192m) 3792 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+
+**Large documents in the worker.** A worker process keeps the memory that a large document
+needed. So `--max-memory-per-child=350000` (KiB) ends a process that grew above this size after
+its task, and Celery starts a new one. Waiting tasks are not lost. Measured with two documents
+of 5,000,000 characters at the same time:
+
+| Step | No restart, without telemetry | No restart, with telemetry | Restart above 350000 KiB, with telemetry |
+|---|---|---|---|
+| Save both | 591 MiB | 667 MiB | 628 MiB |
+| Index both | 730 MiB | 793 MiB | 736 MiB |
+| Save both again, changed | 809 MiB | 853 MiB | 798 MiB |
+| Index both again | 826 MiB | 891 MiB | 773 MiB |
+
+The first two columns had a limit of 1536m, the last one the real limit of 896m and 20 small
+documents behind each save. With the old limit of 640m the kernel killed a process and its task
+was lost. Do not set the restart size below 300000: a process that saved only small documents
+has about 267000, so with 200000 each task got a new process.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 
@@ -140,6 +281,33 @@ docker inspect -f '{{.State.OOMKilled}}' <container>
 ```
 
 `true` means an out-of-memory kill. Increase the limit of that service.
+
+## Graph of laws
+
+The graph in Memgraph is a copy. PostgreSQL holds the source. Each approve, reject, delete
+or edit of a law puts the document in the table `graph_sync`, in the same transaction. The
+worker reads the table each minute and updates the graph. So a rejected law can stay in the
+graph for about a minute, or longer when many documents wait.
+
+See what waits, and why it failed:
+
+```bash
+$COMPOSE exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM graph_sync ORDER BY attempts DESC LIMIT 20"'
+```
+
+- `last_error` is `GraphStoreError`: Memgraph did not answer. Check `$COMPOSE ps` and the
+  log of `memgraph`. The worker tries again each minute. You do not have to do anything else.
+- Another error with rising `attempts`: this document cannot be synced. The other documents
+  are not blocked. The worker log has a line `graph sync failed: document=...`.
+
+Build the graph again from PostgreSQL, for example after the volume of Memgraph was lost:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_graph
+```
+
+The command only puts all laws in the queue. It is safe to run twice. The graph stays
+readable, and is complete when `graph_sync` is empty.
 
 ## Change a password
 
@@ -152,6 +320,25 @@ The S3 key pair comes from `docker/.env` on each start of the `s3` service. To c
 
 Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. Change that password in the app.
 
+## Back up the document versions
+
+The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
+
+```bash
+B="backup-$(date +%Y%m%d-%H%M%S)"
+mkdir "$B"
+$COMPOSE stop celery-worker
+$COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B/dump.sql" \
+  && $COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > "$B/versions.tar" \
+  && tar -tf "$B/versions.tar" > /dev/null \
+  && echo "backup complete: $B"
+$COMPOSE start celery-worker
+```
+
+Delete an older backup only after you see `backup complete`. Restore the two files of one directory together.
+
+If the volume is lost, new fetches still work. A diff that needs a lost version fails. If a worker was killed during a save, a file `refs/heads/documents/*.lock` can stay in the volume. Fetches of that document then fail. Stop the worker and delete the file.
+
 ## Upgrade to Postgres 18
 
 The stack uses Postgres 18. Postgres 18 cannot open data from an older major version. The volume also mounts at `/var/lib/postgresql` now. If your `pgdata` volume has older data, do one of these:
@@ -159,14 +346,23 @@ The stack uses Postgres 18. Postgres 18 cannot open data from an older major ver
 - Delete the data with `$COMPOSE down -v`, then start again.
 - Dump the data with the old stack (`pg_dump`). Start the new stack. Restore the dump (`psql` or `pg_restore`).
 
+## Upgrade to the Qdrant API key
+
+Qdrant now requires a key. Add `QDRANT_API_KEY` to your settings file before the next Compose command. Use letters and digits only.
+
+Qdrant upgrades one minor version at a time. Upgrade a `qdrant_storage` volume from before 1.15 through 1.15 first.
+
 ## Security facts
 
 - Published ports bind to `127.0.0.1` only.
+- Qdrant requires an API key. The key crosses the internal backend network in clear text.
+- The Qdrant health probe sends no key. `up` means that the server answers, not that the key is correct.
 - The backend network has no internet access. Only `app` and `celery-worker` also join the edge network.
 - Containers run as non-root users with all Linux capabilities dropped.
 - The S3 service runs as UID 1000. This UID owns `/data` in the image.
 - SeaweedFS telemetry is off (`-master.telemetry=false`). Keep it off.
-- OCR is off by default. When `OCR_ENABLED=true`, document content goes to the Mistral service.
+- OCR is off by default. With `OCR_ENABLED=true`, `OCR_PROVIDER=tesseract` (the default) reads scans inside the worker, and nothing leaves the host.
+- `OCR_PROVIDER=mistral` sends document content to the Mistral service. An install that used Mistral before `OCR_PROVIDER` existed must set it. Without it, the worker uses Tesseract.
 - All services use one S3 key pair with admin rights until a scoped key exists.
 - Keep `docker/.env` at mode 600. It holds every secret of the stack.
 

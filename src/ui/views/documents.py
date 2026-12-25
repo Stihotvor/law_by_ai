@@ -14,13 +14,26 @@ from datetime import UTC, datetime
 from typing import Any
 
 import streamlit as st
+from redis.exceptions import RedisError
 
-from core.documents import MAX_OFFSET, DocumentPage, DocumentSummary
+from config.settings import get_settings
+from core.content_hash import text_digest
+from core.documents import (
+    MAX_OFFSET,
+    DocumentPage,
+    DocumentSummary,
+)
 from core.security import PrincipalRequiredError
+from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
-from plugins.relational_db.postgres import StoreDocumentNotFoundError
-from ui.components.auth import admin_only, get_current_user, get_store
+from plugins.relational_db.postgres import (
+    StoreDocumentNotFoundError,
+    StoreDocumentTextChangedError,
+    StoreQueryTimedOutError,
+)
+from ui.components.area_labels import AREA_LABELS
+from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_source
 from ui.components.no_access import render_no_access
 
@@ -35,6 +48,9 @@ _NO_ROWS = "No documents match."
 _NARROW = "Narrow the search to see more documents."
 _ALL = "All"
 _STATUS_LABELS = {_ALL: None, "Needs review": "needs_review", "Approved": "approved"}
+_THROTTLE_PREFIX = "documents:search:"
+_THROTTLED_MSG = "Too many searches in a short time. Try again later."
+_SEARCH_UNAVAILABLE = "Search unavailable. Try again later."
 
 _QUERY = "documents_query"
 _SOURCE = "documents_source"
@@ -43,9 +59,33 @@ _PAGE = "documents_page"
 _SELECTED = "documents_selected"
 _PENDING = "documents_pending"
 _FLASH = "documents_flash"
+# (id, marker) of the text that the page showed last.
+_SHOWN = "documents_shown"
+# Id of the document whose text changed while the admin had it open.
+_CHANGED = "documents_changed"
 _PICK = "documents_pick"
+_AREA = "documents_area"
 _USER = "documents_user"
-_KEYS = (_QUERY, _SOURCE, _STATUS, _PAGE, _SELECTED, _PENDING, _FLASH, _PICK)
+# Fixed keys: without one, a new default value makes a new widget, and the browser drops the
+# value that the user enters next.
+_QUERY_BOX = "documents_query_box"
+_SOURCE_BOX = "documents_source_box"
+_STATUS_BOX = "documents_status_box"
+_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX)
+_KEYS = (
+    _QUERY,
+    _SOURCE,
+    _STATUS,
+    _PAGE,
+    _SELECTED,
+    _PENDING,
+    _FLASH,
+    _SHOWN,
+    _CHANGED,
+    _PICK,
+    _AREA,
+    *_BOXES,
+)
 _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
@@ -54,6 +94,8 @@ _DEFAULTS: dict[str, Any] = {
     _SELECTED: None,
     _PENDING: None,
     _FLASH: None,
+    _SHOWN: None,
+    _CHANGED: None,
 }
 
 
@@ -67,7 +109,10 @@ def _init_state(user: dict[str, Any]) -> None:
 
 
 def _read_failed(exc: Exception) -> None:
-    _log.error("documents list failed: %s", type(exc).__name__)
+    if isinstance(exc, StoreQueryTimedOutError):
+        _log.error("documents list timed out: %s", type(exc).__name__)
+    else:
+        _log.error("documents list failed: %s", type(exc).__name__)
     st.error(_UNREADABLE)
     st.stop()
 
@@ -80,6 +125,41 @@ def _store_or_stop() -> Any:
         raise  # unreachable: st.stop() raises
 
 
+def _search_limiter() -> ActorThrottle:
+    s = get_settings()
+    return ActorThrottle(
+        get_redis(),
+        s.documents_search_throttle_max_hits,
+        s.documents_search_throttle_window_s,
+        _THROTTLE_PREFIX,
+    )
+
+
+def _throttled() -> None:
+    """Reject the request: logged and shown distinctly from a store failure (QA T1)."""
+    _log.warning("documents list throttled")
+    st.error(_THROTTLED_MSG)
+    st.stop()
+
+
+def _check_throttle(actor_id: str) -> None:
+    """Gate every rerun of ``_page()`` before ``_load_sources``/``_fetch`` run.
+
+    A Redis outage or a malformed throttle setting (``ValueError`` from ``Settings``)
+    fails closed with a fixed message, distinct from a throttle rejection: neither
+    lets the request reach the store.
+    """
+    try:
+        allowed = _search_limiter().hit(actor_id)
+    except (RedisError, ValueError) as exc:
+        _log.error("documents search throttle unavailable: %s", type(exc).__name__)
+        st.error(_SEARCH_UNAVAILABLE)
+        st.stop()
+        return
+    if not allowed:
+        _throttled()
+
+
 def _load_sources(store: Any) -> list[str]:
     try:
         return list(store.list_document_sources())
@@ -90,8 +170,8 @@ def _load_sources(store: Any) -> list[str]:
 
 def _reset_selection() -> None:
     st.session_state.pop(_PICK, None)
-    st.session_state[_SELECTED] = None
-    st.session_state[_PENDING] = None
+    for key in (_SELECTED, _PENDING, _SHOWN, _CHANGED):
+        st.session_state[key] = None
 
 
 def _status_label() -> str:
@@ -109,19 +189,27 @@ def _source_label(source: str | None) -> str:
 
 def _filter_form(sources: list[str]) -> None:
     source_options: list[str | None] = [None, *sources]
-    current = st.session_state[_SOURCE]
-    source_index = source_options.index(current) if current in sources else 0
+    if st.session_state[_SOURCE] not in sources:
+        # The box goes back to All, so the filter must not return with the source.
+        st.session_state[_SOURCE] = None
+    source_index = source_options.index(st.session_state[_SOURCE])
     status_options = list(_STATUS_LABELS)
     with st.form("documents_form"):
-        query: Any = st.text_input("Search", value=st.session_state[_QUERY], max_chars=200)
+        query: Any = st.text_input(
+            "Search", value=st.session_state[_QUERY], max_chars=200, key=_QUERY_BOX
+        )
         source: Any = st.selectbox(
             "Source",
             source_options,
             index=source_index,
             format_func=_source_label,
+            key=_SOURCE_BOX,
         )
         status: Any = st.selectbox(
-            "Status", status_options, index=status_options.index(_status_label())
+            "Status",
+            status_options,
+            index=status_options.index(_status_label()),
+            key=_STATUS_BOX,
         )
         applied = st.form_submit_button("Apply")
     if applied:
@@ -212,14 +300,21 @@ def _show_list(result: DocumentPage) -> None:
 _NOT_FOUND = "Document not found."
 _EXPIRED = "Session expired. Sign in again."
 _REVIEW_FAILED = "The review action failed. Try again later."
+_TEXT_CHANGED = "The text of this document changed. Read the new text before you approve it."
+_MOVED = "This document is no longer on this page of the list. Nothing was approved."
 _SHORTENED = "Text shortened. Open the source for the full text."
 _MAX_TEXT = 100000
+_APPROVE_SHORTENED = (
+    "The page shows only the first 100,000 characters. Your approval covers the full text. "
+    "Read the rest at the source first."
+)
 _APPROVE = "approve"
 _REJECT = "reject"
 _QUESTIONS = {
     _APPROVE: "Approve this document?",
     _REJECT: "Reject this document? The document is deleted.",
 }
+_NO_AREA = "Not set"
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
 
@@ -231,11 +326,21 @@ def _stamp(when: datetime) -> str:
     return "Updated " + when.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def _open_approval(doc_id: object) -> bool:
+    """Whether an approval of *doc_id* is not finished: open, or stopped by a new text."""
+    pending = st.session_state[_PENDING]
+    if isinstance(pending, dict) and pending.get("action") == _APPROVE:
+        return pending.get("id") == doc_id
+    return st.session_state[_CHANGED] == doc_id
+
+
 def _pick(rows: tuple[DocumentSummary, ...]) -> str | None:
     ids = [doc.id for doc in rows]
     labels = {doc.id: _label(doc) for doc in rows}
     selected = st.session_state[_SELECTED]
     if selected is not None and selected not in ids:
+        if _open_approval(selected):
+            st.warning(_MOVED)  # a new text can move the document in the list
         selected = None
         _reset_selection()
     picked = st.selectbox(
@@ -265,10 +370,20 @@ def _updated_text(value: Any) -> str:
         return "Updated " + str(value)
 
 
+def _area_label(area: str | None) -> str:
+    return _NO_AREA if area is None else AREA_LABELS.get(area, area)
+
+
 def _show_detail(doc: dict[str, Any]) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
     st.text(f"Status: {doc['status']}")
+    if (doc["metadata"] or {}).get("origin") == "scan":
+        st.text("Text origin: Scan (read by OCR)")  # needs a closer look
+    if doc.get("doc_type"):
+        st.text(f"Document type: {doc['doc_type']}")
+    if doc.get("area"):
+        st.text(f"Area of law: {_area_label(doc['area'])}")
     st.text(_updated_text(doc["last_updated"]))
     show_source(str(doc["source_url"]))
     if doc["metadata"]:
@@ -283,24 +398,46 @@ def _show_detail(doc: dict[str, Any]) -> None:
         st.text(_SHORTENED)
 
 
-def _start(action: str, doc_id: str) -> None:
-    st.session_state[_PENDING] = {"action": action, "id": doc_id}
+def _text_changed(doc_id: str, marker: str) -> None:
+    """Drop an approval of an older text, and remember that the text changed."""
+    shown = st.session_state[_SHOWN]
+    changed = shown is not None and shown[0] == doc_id and shown[1] != marker
+    pending = st.session_state[_PENDING]
+    if (
+        isinstance(pending, dict)
+        and (pending.get("action"), pending.get("id")) == (_APPROVE, doc_id)
+        and pending.get("hash") != marker
+    ):
+        st.session_state[_PENDING] = None
+        changed = True
+    if changed:
+        st.session_state[_CHANGED] = doc_id
+    elif st.session_state[_CHANGED] != doc_id:
+        st.session_state[_CHANGED] = None
+
+
+def _start(action: str, doc_id: str, marker: str) -> None:
+    st.session_state.pop(_AREA, None)
+    st.session_state[_PENDING] = {"action": action, "id": doc_id, "hash": marker}
     st.rerun()
 
 
-def _review_buttons(doc: dict[str, Any]) -> None:
+def _review_buttons(doc: dict[str, Any], marker: str, *, was_shown: bool) -> None:
     doc_id = str(doc["id"])
-    if doc["status"] == "needs_review" and st.button("Approve", key="documents_approve"):
-        _start(_APPROVE, doc_id)
+    if doc["status"] == "needs_review":
+        clicked = st.button("Approve", key="documents_approve")
+        if clicked and was_shown:  # else the click was on an older text
+            _start(_APPROVE, doc_id, marker)
     if st.button("Reject", key="documents_reject"):
-        _start(_REJECT, doc_id)
+        _start(_REJECT, doc_id, marker)
 
 
 @admin_only
-def _write(store: Any, action: str, doc_id: str) -> bool:
+def _write(store: Any, pending: dict[str, Any], area: str | None) -> bool:
+    doc_id = str(pending["id"])
     try:
-        if action == _APPROVE:
-            store.approve(doc_id)
+        if pending["action"] == _APPROVE:
+            store.approve(doc_id, area, expected_hash=str(pending["hash"]))
         else:
             store.reject(doc_id)
     except PrincipalRequiredError as exc:
@@ -311,6 +448,11 @@ def _write(store: Any, action: str, doc_id: str) -> bool:
         _log.error("documents review failed: %s", type(exc).__name__)
         st.error(_NOT_FOUND)
         return False
+    except StoreDocumentTextChangedError as exc:
+        _log.warning("documents review stopped: %s", type(exc).__name__)
+        st.session_state[_PENDING] = None
+        st.session_state[_CHANGED] = doc_id
+        st.rerun()
     except Exception as exc:
         _log.error("documents review failed: %s", type(exc).__name__)
         st.error(_REVIEW_FAILED)
@@ -318,39 +460,51 @@ def _write(store: Any, action: str, doc_id: str) -> bool:
     return True
 
 
-def _confirm(store: Any, user: dict[str, Any], action: str, doc_id: str) -> None:
+def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: str | None) -> None:
     if not is_admin(user["role"]):
         return
-    if _read_document(store, doc_id) is None:
+    # Only checks that the row exists. The marker stays the one of the text on the page.
+    if _read_document(store, str(pending["id"])) is None:
         st.error(_NOT_FOUND)
         _reset_selection()
         return
-    if not _write(store, action, doc_id):
+    if not _write(store, pending, area):
         return
+    action = str(pending["action"])
     st.session_state[_FLASH] = _DONE[action]
     st.session_state[_PENDING] = None
+    st.session_state[_CHANGED] = None
     if action == _REJECT:
         _reset_selection()
     st.rerun()
 
 
-def _confirmation(store: Any, user: dict[str, Any], pending: dict[str, Any]) -> None:
+def _confirmation(
+    store: Any, user: dict[str, Any], pending: dict[str, Any], *, shortened: bool
+) -> None:
     action = str(pending["action"])
     st.text(_QUESTIONS[action])
+    area = None
+    if action == _APPROVE:
+        if shortened:
+            st.warning(_APPROVE_SHORTENED)
+        area = st.selectbox("Area of law", [None, *AREA_LABELS], format_func=_area_label, key=_AREA)
     if st.button("Confirm", key="documents_confirm"):
-        _confirm(store, user, action, str(pending["id"]))
+        _confirm(store, user, pending, area)
     elif st.button("Cancel", key="documents_cancel"):
         st.session_state[_PENDING] = None
         st.rerun()
 
 
-def _review(store: Any, user: dict[str, Any], doc: dict[str, Any]) -> None:
+def _review(
+    store: Any, user: dict[str, Any], doc: dict[str, Any], marker: str, *, was_shown: bool
+) -> None:
     pending = st.session_state[_PENDING]
     valid = isinstance(pending, dict) and pending.get("action") in _QUESTIONS
     if valid and pending["id"] == doc["id"]:
-        _confirmation(store, user, pending)
+        _confirmation(store, user, pending, shortened=len(str(doc["content"])) > _MAX_TEXT)
     else:
-        _review_buttons(doc)
+        _review_buttons(doc, marker, was_shown=was_shown)
 
 
 def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict[str, Any]) -> None:
@@ -361,9 +515,18 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     if doc is None:
         st.error(_NOT_FOUND)
         return
+    if not is_admin(user["role"]):
+        _show_detail(doc)
+        return
+    shown = (doc_id, text_digest(str(doc["content"])))
+    was_shown = st.session_state[_SHOWN] == shown
+    _text_changed(*shown)
+    if st.session_state[_CHANGED] == doc_id:
+        st.warning(_TEXT_CHANGED)
     _show_detail(doc)
-    if is_admin(user["role"]):
-        _review(store, user, doc)
+    # After the text: a run that a click stops earlier did not show it.
+    st.session_state[_SHOWN] = shown
+    _review(store, user, doc, shown[1], was_shown=was_shown)
 
 
 def _page() -> None:
@@ -381,6 +544,7 @@ def _page() -> None:
     if flash:
         st.success(flash)
     store = _store_or_stop()
+    _check_throttle(str(user["id"]))
     sources = _load_sources(store)
     _filter_form(sources)
     result = _fetch(store, sources)

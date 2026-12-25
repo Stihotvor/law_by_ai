@@ -23,8 +23,8 @@ Handler = Callable[[httpx.Request], httpx.Response]
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 SEJM_HOST = "api.sejm.gov.pl"
 STRATEGY_NAME = "smoke_rest_api"
-# Same args as the celery-worker `command` in docker/docker-compose.yml.
-WORKER_ARGV = ["worker", "--loglevel=info", "--concurrency=2"]
+# Same args as the celery-worker `command` in docker/docker-compose.yml, without the scheduler.
+WORKER_ARGV = ["worker", "--loglevel=info", "--concurrency=2", "--max-memory-per-child=350000"]
 _ROUTES = {
     "/eli/acts/DU/2024/1": ("du_2024_1_meta.json", "application/json"),
     "/eli/acts/DU/2024/1/text.html": ("du_2024_1_text.html", "text/html; charset=utf-8"),

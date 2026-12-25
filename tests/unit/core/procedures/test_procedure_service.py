@@ -4,8 +4,14 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from fakes.procedures import RepositoryStub
 
-from core.answers import MAX_CITATIONS, MAX_DOCUMENT_ID_LENGTH, MAX_QUOTE_LENGTH
+from core.answers import (
+    MAX_CITATIONS,
+    MAX_DOCUMENT_ID_LENGTH,
+    MAX_PROCEDURE_SLUG_LENGTH,
+    MAX_QUOTE_LENGTH,
+)
 from core.citations import Answer, ScoredHit, decide
 from core.procedures import (
     ImportResult,
@@ -17,10 +23,12 @@ from core.procedures import (
     ProcedureValidationError,
 )
 from core.procedures.models import (
+    MAX_SLUG_CHARS,
     MAX_STEP_KEY_CHARS,
     MAX_STEP_TEXT_CHARS,
     MAX_STEPS,
     RevisionInfo,
+    RevisionState,
 )
 from core.procedures.parse import parse_procedure_yaml
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
@@ -43,7 +51,7 @@ def _yaml(slug: str = "pesel", url: str = "https://example.gov.pl/form") -> str:
     )
 
 
-class FakeRepository:
+class FakeRepository(RepositoryStub):
     """In-memory port double that records every call."""
 
     def __init__(self, *, changed: bool = True, error: Exception | None = None) -> None:
@@ -51,18 +59,31 @@ class FakeRepository:
         self.error = error
         self.saved: list[tuple[Procedure, str]] = []
         self.flags: list[bool] = []
+        self.approvals: list[bool] = []
         self.get_calls: list[str] = []
         self.items: dict[str, Procedure] = {}
 
     def save(
-        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+        self,
+        procedure: Procedure,
+        actor: str,
+        *,
+        only_if_owner: bool = False,
+        approved: bool = False,
     ) -> ImportResult:
         self.flags.append(only_if_owner)
+        self.approvals.append(approved)
         if self.error is not None:
             raise self.error
         self.saved.append((procedure, actor))
-        self.items[procedure.slug] = procedure
-        return ImportResult(slug=procedure.slug, revision=len(self.saved), changed=self.changed)
+        if approved:  # readers never get a draft
+            self.items[procedure.slug] = procedure
+        return ImportResult(
+            slug=procedure.slug,
+            revision=len(self.saved),
+            state=RevisionState.APPROVED if approved else RevisionState.DRAFT,
+            changed=self.changed,
+        )
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         return []
@@ -102,6 +123,17 @@ def test_only_if_owner_flag_reaches_save_and_bytes_import_does_not_set_it() -> N
     assert repo.flags == [True, False]
 
 
+def test_an_import_is_a_draft_unless_approved_is_asked() -> None:
+    """Scenario: an upload creates a draft."""
+    repo = FakeRepository()
+    service = _service(repo)
+    with principal_context(_admin()):
+        assert service.import_procedure_bytes(_yaml().encode("utf-8")).state is RevisionState.DRAFT
+        service.import_procedure(_yaml())
+        service.import_procedure(_yaml(), approved=True)
+    assert repo.approvals == [False, False, True]
+
+
 def test_qa_025_actor_comes_from_the_principal_even_with_the_flag() -> None:
     repo = FakeRepository()
     with principal_context(_admin("admin@example.com")):
@@ -133,7 +165,7 @@ def test_admin_import_saves_once_with_actor() -> None:
     procedure, actor = repo.saved[0]
     assert actor == "a@x.org"
     assert procedure.slug == "pesel"
-    assert result == ImportResult(slug="pesel", revision=1, changed=True)
+    assert result == ImportResult(slug="pesel", revision=1, state=RevisionState.DRAFT, changed=True)
 
 
 def test_identical_content_returns_unchanged() -> None:
@@ -224,7 +256,7 @@ def test_known_slug_returns_procedure() -> None:
     repo = FakeRepository()
     service = _service(repo)
     with principal_context(_admin()):
-        service.import_procedure(_yaml())
+        service.import_procedure(_yaml(), approved=True)
     found = service.get_procedure("pesel")
     assert found is not None
     assert found.slug == "pesel"
@@ -245,8 +277,8 @@ def test_list_is_sorted_by_slug() -> None:
     repo = FakeRepository()
     service = _service(repo)
     with principal_context(_admin()):
-        service.import_procedure(_yaml("tax-id"))
-        service.import_procedure(_yaml("pesel"))
+        service.import_procedure(_yaml("tax-id"), approved=True)
+        service.import_procedure(_yaml("pesel"), approved=True)
     assert [s.slug for s in service.list_procedures()] == ["pesel", "tax-id"]
 
 
@@ -304,6 +336,19 @@ def test_import_accepts_4000_text_chars_and_refuses_4001() -> None:
     assert "aaaa" not in str(info.value)
 
 
+def test_import_accepts_4000_text_pl_chars_and_refuses_4001() -> None:
+    """A Polish text is saved as a citation quote too, so it has the same cap."""
+    repo = FakeRepository()
+    base = _steps_yaml(["one"]).replace("schema_version: 1", "schema_version: 2")
+    _import(repo, base + f"    text_pl: {'a' * 4000}\n")
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, base + f"    text_pl: {'a' * 4001}\n")
+    assert info.value.reason == "step text_pl is too long: over 4000 characters"
+    assert info.value.step_key == "one"
+    assert "aaaa" not in str(info.value)
+
+
 def test_import_accepts_64_key_chars_and_refuses_65() -> None:
     repo = FakeRepository()
     _import(repo, _steps_yaml(["a" * 64]))
@@ -312,6 +357,16 @@ def test_import_accepts_64_key_chars_and_refuses_65() -> None:
         _import(repo, _steps_yaml(["a" * 65]))
     assert info.value.reason == "step key is too long: over 64 characters"
     assert info.value.step_key == "a" * 65
+
+
+def test_import_accepts_128_slug_chars_and_refuses_129() -> None:
+    repo = FakeRepository()
+    _import(repo, _yaml(slug="a" * 128))
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, _yaml(slug="a" * 129))
+    assert info.value.reason == "slug is too long: over 128 characters"
+    assert info.value.step_key is None
 
 
 def test_refusal_stores_nothing() -> None:
@@ -340,6 +395,7 @@ def test_import_caps_equal_answer_caps() -> None:
     assert MAX_STEPS == MAX_CITATIONS
     assert MAX_STEP_TEXT_CHARS == MAX_QUOTE_LENGTH
     assert MAX_STEP_KEY_CHARS == MAX_DOCUMENT_ID_LENGTH
+    assert MAX_SLUG_CHARS == MAX_PROCEDURE_SLUG_LENGTH
 
 
 @pytest.mark.parametrize("path", SEEDS, ids=lambda path: path.name)

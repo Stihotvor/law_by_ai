@@ -1,6 +1,12 @@
-schema_version: 1
+schema_version: 2
 slug: pesel
 title: "PESEL number for a foreign national"
+aliases:
+  - "PESEL"
+  - "PESEL number"
+  - "PESEL application"
+  - "numer PESEL"
+  - "wniosek o PESEL"
 steps:
   - key: choose-your-case
     text: "Find out if you are a non-EU foreign national or an EU/EFTA citizen (or an eligible family member). The form and the way to file differ. These steps come from the Warsaw city office pages. Other municipalities may differ."

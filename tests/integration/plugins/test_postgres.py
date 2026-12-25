@@ -8,6 +8,7 @@ skipped if ``POSTGRES_URL`` (or its defaults) is unreachable.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 
 import pytest
@@ -32,7 +33,7 @@ def plugin(tmp_path):
     # TRUNCATE needs the owner: lawbyai_app has DML grants only.
     engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE legal_document"))
+        conn.execute(text("TRUNCATE legal_document CASCADE"))
     engine.dispose()
     yield p
     p.close()
@@ -94,7 +95,7 @@ def make_document() -> Callable:
             "title": "Untitled",
             "content": "Body",
             "source": "test",
-            "source_url": "https://example.invalid/",
+            "source_url": f"https://example.invalid/{uuid.uuid4().hex}",
             "metadata": {"pages": 1, "language": "pl"},
             "is_processed": False,
         }
@@ -103,7 +104,7 @@ def make_document() -> Callable:
     return _factory
 
 
-def test_search_ilike_matches_title_and_content(plugin, make_document: Callable):
+def test_search_matches_title_and_content(plugin, make_document: Callable):
     plugin.save_document(make_document(title="Kodeks cywilny", content="artykuły"))
     plugin.save_document(make_document(title="Inny akt", content="Kodeks karny"))
     plugin.save_document(make_document(title="Janusz", content="Nie dotyczy"))

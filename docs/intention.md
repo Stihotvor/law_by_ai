@@ -8,6 +8,7 @@ status: completed
 > This document now serves as the project charter.
 > Rev. 3 — incorporates the plugin deprecation and hardcoded PostgreSQL
 > direction (ADR-0014); Rev. 2 covered ADRs 1–11.
+> Rev. 4 — self-hosted Memgraph replaces Neo4j AuraDB (ADR-0019), see #18.
 
 ---
 
@@ -25,7 +26,7 @@ status: completed
 
 **6.** *Scope boundary* – The system will **not bypass or trick the law**.
 
-**7.** *Efficiency mandate* – The application must run **fast on ~4–6 GB RAM with a small local model (SLM)**. Efficiency is a hard requirement, not a nice-to-have. Every architectural choice (plugin type, model size, task queue) is made with this budget in mind.
+**7.** *Efficiency mandate* – The application must run **fast on ~4–6 GB RAM with a small local model (SLM)**. Efficiency is a hard requirement, not a nice-to-have. Every architectural choice (integration, model size, task queue) is made with this budget in mind.
 
 ---
 
@@ -55,7 +56,9 @@ status: completed
 
 **17.** *Vector database* – **Qdrant**. (ADR-0014)
 
-**18.** *Graph database* – **Neo4j AuraDB Free** (cloud-managed). (ADR-0002, ADR-0014)
+**18.** *Graph database* – **Memgraph Community**, self-hosted in Docker Compose. (ADR-0019, ADR-0014)
+Until 2026-12-24 the choice was Neo4j AuraDB Free, cloud-managed (ADR-0002).
+This change also applies to #50 and #55.
 
 **19.** *LLM provider* – **OpenAI-compatible endpoints**; each agent may use its
 own model (SLM or hosted). (ADR-0014)
@@ -72,7 +75,7 @@ LLM provider); final model selected by **evaluation on Polish legal texts**.
 
 **24.** *Data access* – PostgreSQL is a **direct, hardcoded integration**
 (`PostgreSQLStore`) with schema managed by **Alembic migrations**.
-The plugin system is **deprecated**. (ADR-0014)
+The plugin system is **removed**. (ADR-0014)
 
 **25.** *Observability* – **MUST in the MVP**: `structlog` (JSON logs) + metrics + traces via **OpenTelemetry**, shipped through **Grafana Alloy → Grafana Cloud**. **All telemetry must be anonymized** (no PII). (ADR-0005)
 
@@ -143,7 +146,7 @@ The plugin system is **deprecated**. (ADR-0014)
 **50.** *Multi-tenant isolation* – Enforced at every layer:
 - PostgreSQL — row-level isolation with `tenant_id` (shared document store, per-tenant notes/states/chats).
 - Qdrant — collection or partition per tenant.
-- Neo4j — subgraph per tenant.
+- Memgraph — a `tenant` property on every node and edge, enforced in the application (until 2026-12-24: a subgraph per tenant).
 
 **51.** *Tenant leak tests* – Automated tests assert that no tenant can access another tenant's data. (ADR-0003)
 
@@ -163,7 +166,7 @@ Detailed targets live in ADR-0011.
 
 ## 🚀 Delivery & Timeline
 
-**55.** *Minimum Viable Product* – Data collection, processing, annotation, push to PostgreSQL (schema via Alembic migrations), vector store (Qdrant), graph store (Neo4j AuraDB), **citations with confidence**, **filters**, **document diffs**, **bureaucracy assistant**, and answering complex questions / internal data research — all on the **4–6 GB RAM + SLM** budget.
+**55.** *Minimum Viable Product* – Data collection, processing, push to PostgreSQL (schema via Alembic migrations), vector store (Qdrant), graph store (Memgraph), **citations with confidence**, **filters**, **document diffs**, **bureaucracy assistant**, and answering complex questions / internal data research — all on the **4–6 GB RAM + SLM** budget.
 
 **56.** *Target timeline* – **MVP**: planning date **2027-02-28**. If work overruns, the date moves and the scope stays. **v1**: the date is set after the MVP.
 

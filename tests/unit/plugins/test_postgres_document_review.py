@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import SQLAlchemyError
 
 from core.security.principal import (
     PrincipalRequiredError,
@@ -15,7 +16,12 @@ from core.security.principal import (
     principal_context,
 )
 from plugins.relational_db import postgres as pg
-from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentNotFoundError
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentNotFoundError,
+    StoreQueryTimedOutError,
+)
+from plugins.relational_db.sources import list_sources_stmt
 
 
 def _sql(stmt: Any) -> str:
@@ -64,17 +70,34 @@ def test_list_blank_query_adds_no_search_predicate(query: str) -> None:
     assert "ESCAPE" not in _sql(pg._list_count_stmt(preds))
 
 
-def test_list_sources_stmt_is_distinct_sorted_and_capped() -> None:
-    stmt = pg._list_sources_stmt(None)
-    sql = _sql(stmt)
-    assert "DISTINCT" in sql
-    assert "ORDER BY legal_document.source" in sql
-    assert 100 in _params(stmt).values()
+def test_list_sources_stmt_jumps_by_index_and_is_capped() -> None:
+    sql = _sql(list_sources_stmt(None))
+    assert sql.startswith("WITH RECURSIVE")
+    assert "ORDER BY legal_document.tenant_id, legal_document.source" in sql
+    assert "least(" not in sql
+    assert 100 in _params(list_sources_stmt(None)).values()
+
+
+def test_list_sources_stmt_reads_shared_and_own_rows() -> None:
+    stmt = list_sources_stmt("t1")
+    assert "least(" in _sql(stmt)
+    assert _sql(stmt).count("legal_document.tenant_id IS NULL") == 2
+    assert list(_params(stmt).values()).count("t1") == 2
 
 
 class _FakeSession:
-    def __init__(self, rows: list[Any]) -> None:
+    """Dispatches by statement shape: rows-plus-count, count-only, or ``SET LOCAL``.
+
+    The merged rows statement always selects the row columns (e.g.
+    ``legal_document.id``) alongside its ``count(*) OVER()`` column, so dispatch
+    matches on a column only the rows statement has, not on ``"count(" in sql``
+    alone (true for both the merged statement and the count-only fallback).
+    """
+
+    def __init__(self, rows: list[Any], count: int = 7) -> None:
         self._rows = rows
+        self._count = count
+        self.statements: list[str] = []
 
     def __enter__(self) -> _FakeSession:
         return self
@@ -82,18 +105,31 @@ class _FakeSession:
     def __exit__(self, *exc: object) -> None:
         return None
 
-    def execute(self, stmt: Any) -> Any:
-        if "count(" in _sql(stmt):
-            return SimpleNamespace(scalar_one=lambda: 7)
-        return SimpleNamespace(all=lambda: self._rows)
+    def begin(self) -> _FakeSession:
+        return self
+
+    def execute(self, stmt: Any, params: Any = None) -> Any:
+        sql = _sql(stmt)
+        self.statements.append(sql)
+        if "legal_document.id" in sql:
+            return SimpleNamespace(all=lambda: self._rows)
+        if "count(" in sql:
+            return SimpleNamespace(scalar_one=lambda: self._count)
+        return SimpleNamespace()
 
 
 def test_list_documents_sets_shared_and_hides_tenant(monkeypatch: pytest.MonkeyPatch) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC)
 
-    def row(i: int, tenant: str | None) -> Any:
+    def row(i: int, tenant: str | None, total: int = 7) -> Any:
         return SimpleNamespace(
-            id=i, title="t", source="s", status="active", last_updated=now, tenant_id=tenant
+            id=i,
+            title="t",
+            source="s",
+            status="active",
+            last_updated=now,
+            tenant_id=tenant,
+            total=total,
         )
 
     store = PostgreSQLStore()
@@ -104,6 +140,92 @@ def test_list_documents_sets_shared_and_hides_tenant(monkeypatch: pytest.MonkeyP
     assert [r.shared for r in page.rows] == [True, False]
     assert page.total == 7
     assert not any(hasattr(r, "tenant_id") for r in page.rows)
+
+
+# --- T1 (#333): merged query, count-only fallback, statement timeout ----------------
+
+
+def test_list_documents_merged_query_matches_two_query_shape_for_valid_offset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One scan (SET LOCAL + merged rows-plus-count) supplies the same rows/total."""
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def row(i: int, tenant: str | None) -> Any:
+        return SimpleNamespace(
+            id=i,
+            title=f"t{i}",
+            source="s",
+            status="active",
+            last_updated=now,
+            tenant_id=tenant,
+            total=42,
+        )
+
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _FakeSession([row(1, None), row(2, "acme")], count=999)
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    page = store.list_documents()
+    assert [r.id for r in page.rows] == [1, 2]
+    assert page.total == 42
+    # No fallback count-only query runs when the merged statement already has rows.
+    assert sum("legal_document.id" in s for s in fake.statements) == 1
+    assert sum(s.startswith("SELECT count(*) AS") for s in fake.statements) == 0
+
+
+def test_list_documents_count_only_fallback_when_offset_past_result_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Zero rows (offset past the end) triggers the count(*)-only fallback for the total."""
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _FakeSession([], count=3)
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    page = store.list_documents(offset=1000)
+    assert page.rows == ()
+    assert page.total == 3
+    assert sum(s.startswith("SELECT count(*) AS") for s in fake.statements) == 1
+
+
+class _CancelingSession:
+    """Fake session whose execute raises a SQLAlchemyError with SQLSTATE 57014."""
+
+    def __enter__(self) -> _CancelingSession:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def begin(self) -> _CancelingSession:
+        return self
+
+    def execute(self, stmt: Any, params: Any = None) -> Any:
+        sql = _sql(stmt)
+        if "legal_document.id" in sql:
+            raise _make_cancel_error(SimpleNamespace(sqlstate="57014"))
+        return SimpleNamespace()
+
+
+def _make_cancel_error(orig: SimpleNamespace) -> SQLAlchemyError:
+    error = SQLAlchemyError("canceling statement due to statement timeout")
+    error.orig = orig  # type: ignore[attr-defined]
+    return error
+
+
+def test_list_documents_raises_timed_out_on_sqlstate_57014(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    fake = _CancelingSession()
+    monkeypatch.setattr(pg, "Session", lambda _engine: fake)
+    with pytest.raises(StoreQueryTimedOutError):
+        store.list_documents()
+
+
+def test_store_query_timed_out_error_is_exported() -> None:
+    assert "StoreQueryTimedOutError" in pg.__all__
 
 
 _LOGGER = "plugins.relational_db.postgres"
@@ -125,17 +247,16 @@ def test_approve_requires_admin_principal_before_initialize(
     calls: list[int] = []
     monkeypatch.setattr(store, "initialize", lambda: calls.append(1))
     with principal_context(principal), pytest.raises(PrincipalRequiredError, match="principal"):
-        store.approve("doc-1")
+        store.approve("doc-1", expected_hash="h")
     assert calls == []
 
 
 class _ApproveSession:
-    """Fake session: UPDATE returns ``updated``; the exists check returns ``found``."""
+    """Fake session: ``approve_document`` returns *outcome*; records the bound values."""
 
-    def __init__(self, *, updated: bool, found: bool) -> None:
-        self._updated = updated
-        self._found = found
-        self.statements: list[str] = []
+    def __init__(self, outcome: str) -> None:
+        self._outcome = outcome
+        self.calls: list[tuple[str, dict[str, Any]]] = []
 
     def __enter__(self) -> _ApproveSession:
         return self
@@ -146,21 +267,20 @@ class _ApproveSession:
     def begin(self) -> _ApproveSession:
         return self
 
-    def execute(self, stmt: Any) -> Any:
-        sql = _sql(stmt)
-        self.statements.append(sql)
-        if sql.startswith("UPDATE"):
-            return SimpleNamespace(scalar_one_or_none=lambda: "doc-1" if self._updated else None)
-        return SimpleNamespace(scalar_one=lambda: self._found)
+    def execute(self, stmt: Any, params: dict[str, Any]) -> Any:
+        self.calls.append((str(stmt), params))
+        return SimpleNamespace(scalar_one=lambda: self._outcome)
 
 
-def _approve(monkeypatch: pytest.MonkeyPatch, *, updated: bool, found: bool) -> _ApproveSession:
+def _approve(
+    monkeypatch: pytest.MonkeyPatch, outcome: str, area: str | None = None
+) -> _ApproveSession:
     store = PostgreSQLStore()
     monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
-    fake = _ApproveSession(updated=updated, found=found)
+    fake = _ApproveSession(outcome)
     monkeypatch.setattr(pg, "Session", lambda _engine: fake)
-    with principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")):
-        store.approve("doc-1")
+    with principal_context(RequestPrincipal(email=f" {_ADMIN_EMAIL} ", role="admin")):
+        store.approve("doc-1", area, expected_hash="h")
     return fake
 
 
@@ -168,7 +288,7 @@ def test_approve_logs_document_id_without_admin_email(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level("INFO", logger=_LOGGER):
-        _approve(monkeypatch, updated=True, found=True)
+        _approve(monkeypatch, "approved")
     records = [r for r in caplog.records if r.name == _LOGGER]
     assert len(records) == 1
     assert "doc-1" in records[0].getMessage()
@@ -179,8 +299,8 @@ def test_approve_already_approved_is_silent_noop(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level("INFO", logger=_LOGGER):
-        fake = _approve(monkeypatch, updated=False, found=True)
-    assert len(fake.statements) == 2
+        fake = _approve(monkeypatch, "unchanged")
+    assert len(fake.calls) == 1
     assert [r for r in caplog.records if r.name == _LOGGER] == []
 
 
@@ -191,17 +311,40 @@ def test_approve_missing_document_raises_not_found_without_log(
         caplog.at_level("INFO", logger=_LOGGER),
         pytest.raises(StoreDocumentNotFoundError, match="Document not found: doc-1"),
     ):
-        _approve(monkeypatch, updated=False, found=False)
+        _approve(monkeypatch, "missing")
     assert [r for r in caplog.records if r.name == _LOGGER] == []
 
 
-def test_approve_stmt_sets_status_only_and_guards_on_needs_review() -> None:
-    stmt = pg._approve_stmt("doc-1")
-    sql = _sql(stmt)
-    assert "last_updated" not in sql
-    assert sql.startswith("UPDATE legal_document SET status=")
-    assert "legal_document.status = " in sql
-    assert "RETURNING legal_document.id" in sql
-    values = list(_params(stmt).values())
-    assert "approved" in values
-    assert "needs_review" in values
+def test_approve_changed_text_raises_and_calls_no_listener(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    notified: list[str] = []
+    monkeypatch.setattr(PostgreSQLStore, "_notify", lambda *args: notified.append(args[-1]))
+    with (
+        caplog.at_level("INFO", logger=_LOGGER),
+        pytest.raises(pg.StoreDocumentTextChangedError, match="Document text changed: doc-1"),
+    ):
+        _approve(monkeypatch, "changed")
+    assert notified == []
+    assert [r for r in caplog.records if r.name == _LOGGER] == []
+
+
+def test_approve_bad_area_does_not_initialize(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = PostgreSQLStore()
+    calls: list[int] = []
+    monkeypatch.setattr(store, "initialize", lambda: calls.append(1))
+    with (
+        principal_context(RequestPrincipal(email=_ADMIN_EMAIL, role="admin")),
+        pytest.raises(ValueError, match="area is invalid"),
+    ):
+        store.approve("doc-1", "tax", expected_hash="h")
+    assert calls == []
+
+
+@pytest.mark.parametrize("area", [None, "taxes"])
+def test_approve_sends_the_area_and_the_principal_email(
+    monkeypatch: pytest.MonkeyPatch, area: str | None
+) -> None:
+    [(sql, params)] = _approve(monkeypatch, "approved", area).calls
+    assert "public.approve_document(" in sql
+    assert params == {"id": "doc-1", "area": area, "actor": _ADMIN_EMAIL, "hash": "h"}

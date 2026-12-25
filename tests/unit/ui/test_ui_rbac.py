@@ -17,10 +17,11 @@ from uuid import UUID
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from core.document_versions import ChangePage, DocumentChange
 from core.documents import DocumentPage, DocumentSummary
 from core.failed_tasks import FailedTask
 from core.security.rbac import PrivilegeEscalationError
-from core.users import UserRecord
+from core.users import UserPage, UserRecord
 from ui.components import auth
 
 VIEWS = Path(__file__).resolve().parents[3] / "src" / "ui" / "views"
@@ -43,6 +44,12 @@ class _DocStore:
     def answer_store(self) -> MagicMock:
         store = MagicMock()
         store.list_for_user.return_value = []
+        return store
+
+    def version_store(self) -> MagicMock:
+        store = MagicMock()
+        change = DocumentChange("id1", "T", "src-a", False, 1, WHEN)
+        store.list_changes.return_value = ChangePage((change,), False)
         return store
 
     def procedure_repository(self) -> object:
@@ -99,15 +106,18 @@ def _record(uid: str, email: str, role: str) -> UserRecord:
 @pytest.fixture(autouse=True)
 def fakes() -> Iterator[None]:
     users = MagicMock()
-    users.return_value.list_users.return_value = [
-        _record("u-1", "admin@x.com", "admin"),
-        _record("u-2", "bob@x.com", "user"),
-    ]
+    users.return_value.list_users.return_value = UserPage(
+        (_record("u-1", "admin@x.com", "admin"), _record("u-2", "bob@x.com", "user")), 2
+    )
     procedures = MagicMock()
     procedures.return_value.list_procedures.return_value = []
     with (
         patch("ui.components.auth._store", lambda: _DocStore()),
         patch("ui.components.auth._redis_client", lambda: object()),
+        patch(
+            "core.security.actor_throttle.ActorThrottle",
+            lambda *a, **k: MagicMock(hit=lambda *a, **k: True),
+        ),
         patch("core.security.tenant.get_current_tenant", lambda: "tenant-a"),
         patch("core.users.UserService", users),
         patch("core.procedures.ProcedureService", procedures),
@@ -161,6 +171,12 @@ def test_ask_has_no_admin_only_widget() -> None:
         assert {str(b.key) for b in at.button} & every_write == set()
         assert len(at.text_area) == 1
     assert len(_run("ask", None).text_area) == 0
+
+
+def test_changes_has_no_write_widget() -> None:
+    for role in ("user", "admin"):
+        assert {str(b.key) for b in _run("changes", role).button} == {"changes_open_id1_1"}
+    assert len(_run("changes", None).button) == 0
 
 
 # --- admin_only -------------------------------------------------------------------

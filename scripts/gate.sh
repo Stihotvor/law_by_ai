@@ -48,7 +48,9 @@ start() { # name, time limit in seconds, command...
 start lint 300 bash -c "$PY/ruff check . && $PY/ruff format --check . && $PY/pyright && $PY/bandit -q -r src/ scripts/ -c pyproject.toml"
 start lock 120 uv lock --check
 # Audit the locked versions (as CI does), not the local environment: it can be out of date.
-start audit 300 bash -c "uv export --locked --extra dev --no-emit-project -o $LOG_DIR/audit-requirements.txt >/dev/null && $PY/pip-audit -r $LOG_DIR/audit-requirements.txt --no-deps --disable-pip"
+# CVE-2026-137940 (pillow): no patched release yet. ci.yml has the full reason. Remove the ignore
+# here, in ci.yml and in .claude/quality-gates.json together.
+start audit 300 bash -c "uv export --locked --extra dev --no-emit-project -o $LOG_DIR/audit-requirements.txt >/dev/null && $PY/pip-audit -r $LOG_DIR/audit-requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940"
 start unit 900 bash -c "PYTHONPATH=src $PY/pytest -m 'not integration' -n auto --cov --cov-branch --cov-report=xml -q tests"
 if [ "$WITH_DOCKER" = 1 ]; then
   DCQ="$(printf '%q ' "${DC[@]}")"

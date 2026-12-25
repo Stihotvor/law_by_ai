@@ -6,7 +6,7 @@ import pytest
 
 from config.settings import Settings
 from core.llm.config import LLM_AGENTS, AgentLLMConfig, resolve
-from core.llm.errors import LLMConfigError
+from core.llm.errors import LLMConfigError, LLMNotConfiguredError
 from core.llm.ports import ChatModel
 
 _AGENT = "bureaucracy_assistant"
@@ -215,3 +215,12 @@ def test_plain_http_without_key_is_allowed_for_any_host(env: pytest.MonkeyPatch,
 def test_https_with_key_is_allowed_for_remote_host(env: pytest.MonkeyPatch) -> None:
     _set_agent(env, _AGENT, base_url="https://remote-host/v1", model="m-a", api_key="k-a")
     assert resolve(Settings(), _AGENT).api_key == "k-a"
+
+
+def test_missing_model_is_told_apart_from_a_bad_config(env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(LLMNotConfiguredError, match="set LLM_MODEL_BUREAUCRACY_ASSISTANT"):
+        resolve(Settings(), _AGENT)
+    _set_agent(env, _AGENT, base_url="ftp://host/v1", model="m-a")
+    with pytest.raises(LLMConfigError) as info:
+        resolve(Settings(), _AGENT)
+    assert not isinstance(info.value, LLMNotConfiguredError)

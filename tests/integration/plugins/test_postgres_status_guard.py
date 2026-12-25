@@ -30,7 +30,7 @@ def store() -> Iterator[PostgreSQLStore]:
     """Fresh store as the app role; the owner empties ``legal_document``."""
     if not can_connect(get_settings().postgres_url):
         pytest.skip("PostgreSQL unavailable")
-    _owner_exec("TRUNCATE legal_document")
+    _owner_exec("TRUNCATE legal_document CASCADE")
     s = PostgreSQLStore()
     s.initialize()
     yield s
@@ -46,7 +46,7 @@ def make_document() -> DocFactory:
             "title": "Untitled",
             "content": "Body",
             "source": "test",
-            "source_url": "https://example.invalid/",
+            "source_url": f"https://example.invalid/{uuid.uuid4().hex}",
             "metadata": {"pages": 1},
             "is_processed": False,
         }

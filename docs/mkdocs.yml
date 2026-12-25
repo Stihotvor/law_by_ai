@@ -98,7 +98,9 @@ nav:
   - Architecture: architecture.md
   - Migrations: migrations.md
   - Operations: operations.md
+  - Memory budget: budget.md
   - Procedures page: procedures-page.md
+  - Precision of law links: evals/law-links.md
   - ADRs:
       - ADR Index: adr/index.md
       - 0001 - Plugin Architecture: adr/0001-plugin-architecture.md
@@ -116,3 +118,4 @@ nav:
       - 0013 - Streamlit Authenticator: adr/0013-streamlit-authenticator.md
       - 0014 - Hardcoded PostgreSQL: adr/0014-hardcoded-postgresql.md
       - 0017 - Object Store SeaweedFS: adr/0017-object-store-seaweedfs.md
+      - 0019 - Memgraph Graph Database: adr/0019-memgraph-graph-database.md

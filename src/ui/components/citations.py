@@ -1,4 +1,4 @@
-"""Citation display shared by the Procedures and Ask pages.
+"""Citation display shared by the Procedures, Ask and Search pages.
 
 ``quote`` and ``law`` can hold untrusted text, so they are shown with ``st.text``,
 never as markdown. The component does not log.
@@ -27,8 +27,10 @@ def show_source(url: str) -> None:
         st.text(f"Source: {url}")
 
 
-def show_citation(citation: Citation) -> None:
-    """Show the quote, the labels that are set and the source."""
+def show_citation(citation: Citation, *, score: bool = False) -> None:
+    """Show the quote, the labels that are set and the source; with *score* the confidence."""
+    if score:
+        st.text(f"Confidence: {citation.confidence:.2f}")
     st.text(citation.quote)
     for label in (citation.law, citation.article, citation.paragraph):
         if label is not None:

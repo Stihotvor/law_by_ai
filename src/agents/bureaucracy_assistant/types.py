@@ -51,4 +51,5 @@ class Checklist:
     language: str
     notice: str
     answer: Answer
+    revision: int | None
     runner_up: str | None = None

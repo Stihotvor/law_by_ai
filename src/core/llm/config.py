@@ -1,11 +1,11 @@
 """Resolve one frozen LLM config per agent from Settings."""
 
 from dataclasses import dataclass, field
-from urllib.parse import SplitResult, urlsplit
+from urllib.parse import urlsplit
 
 from config.settings import Settings
-from core.llm.errors import LLMConfigError
-from core.net import is_loopback
+from core.llm.errors import LLMConfigError, LLMNotConfiguredError
+from core.net import is_http_base_url, is_loopback
 
 LLM_AGENTS: tuple[str, ...] = (
     "document_fetcher",
@@ -36,7 +36,9 @@ def resolve(settings: Settings, agent_name: str) -> AgentLLMConfig:
     if not model:
         var = settings.llm_var_name("model", agent_name)
         fallback = settings.llm_var_name("model", None)
-        raise LLMConfigError(f"no LLM model for agent {agent_name!r}: set {var} or {fallback}")
+        raise LLMNotConfiguredError(
+            f"no LLM model for agent {agent_name!r}: set {var} or {fallback}"
+        )
     base_url = settings.llm_setting("base_url", agent_name)
     _check_base_url(base_url, agent_name)
     api_key = settings.llm_setting("api_key", agent_name)
@@ -55,35 +57,8 @@ def _check_base_url(base_url: str, agent_name: str) -> None:
 
     The URL may hold secrets, so it is not echoed.
     """
-    if not _is_valid_base_url(base_url):
+    if not is_http_base_url(base_url):
         raise LLMConfigError(f"invalid or missing LLM base URL for agent {agent_name!r}")
-
-
-def _is_valid_base_url(base_url: str) -> bool:
-    """Require http(s), a hostname, a valid port, no credentials, query or fragment."""
-    if "?" in base_url or "#" in base_url:
-        return False
-    try:
-        parts = urlsplit(base_url)
-    except ValueError:
-        return False
-    return (
-        _has_valid_port(parts)
-        and bool(parts.hostname)
-        and parts.scheme in ("http", "https")
-        and "@" not in parts.netloc
-        and not parts.query
-        and not parts.fragment
-    )
-
-
-def _has_valid_port(parts: SplitResult) -> bool:
-    """True when the URL has no port or a numeric port in 0..65535."""
-    try:
-        _ = parts.port
-    except ValueError:
-        return False
-    return True
 
 
 def _check_api_key(api_key: str, agent_name: str) -> None:

@@ -15,14 +15,19 @@ dependencies = [
     "alembic==1.20.1",
     "bcrypt==5.0.0",
     "celery[redis]==5.6.3",
+    "extra-streamlit-components==0.1.81",  # cookie component, also used by streamlit-authenticator
     "httpx==0.28.1",
     "mako==1.4.3",  # transitive via alembic; pinned for the CVE fix
     "minio==7.2.20",
+    "morfeusz2==1.99.16",
+    "neo4j==6.4.1",
+    "opentelemetry-exporter-otlp-proto-http==1.46.2",
+    "opentelemetry-sdk==1.46.2",
     "psycopg[binary]==3.3.6",
     "pydantic==2.14.2",
     "qdrant-client>=1.15,<1.16",
     "pyjwt==2.15.0",
-    "pypdf==6.21.4",
+    "pypdf==7.2.0",
     "python-docx==1.2.0",
     "python-dotenv==1.2.4",
     "pyyaml==6.0.3",
@@ -30,6 +35,7 @@ dependencies = [
     "sqlalchemy==2.1.6",
     "streamlit==1.66.1",
     "streamlit-authenticator==0.4.2",
+    "structlog==26.1.0",
     "tavily-python==0.8.5",
 ]
 
@@ -52,10 +58,17 @@ dev = [
 e2e = [
     "playwright==1.65.3",
     "pytest-playwright==0.10.0",
+    "pytest-rerunfailures==16.7",
 ]
 docs = [
     "mkdocs-material==9.8.0",
     "pymdown-extensions==12.3",
+]
+# scripts/eval_ocr.py's synthetic corpus generator (issue #106). Streamlit and
+# streamlit-authenticator already pull Pillow in transitively; declared here so
+# the eval script has its own pin, independent of that.
+ocr-eval = [
+    "pillow==13.0.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -97,10 +110,21 @@ fail_under = 88
 show_missing = true
 
 [tool.mutmut]
-# Scope: the document fetcher and bureaucracy assistant packages. To change it, edit source_paths and
-# pytest_add_cli_args_test_selection here (mutmut 3.8.1 reads scope only from this file).
-source_paths = ["src/agents/fetch/", "src/agents/bureaucracy_assistant/"]
-pytest_add_cli_args_test_selection = ["tests/unit/agents/fetch/", "tests/unit/agents/bureaucracy_assistant/"]
+# Scope: two agent packages and the core input validation. Core modules join one by one. To change
+# it, edit source_paths and pytest_add_cli_args_test_selection here (mutmut 3.8.1 reads scope only
+# from this file). scripts/mutation_score.py reads source_paths too and checks each entry alone.
+source_paths = [
+    "src/agents/fetch/",
+    "src/agents/bureaucracy_assistant/",
+    "src/core/documents.py",
+    "src/core/answers.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/agents/fetch/",
+    "tests/unit/agents/bureaucracy_assistant/",
+    "tests/unit/core/test_documents.py",
+    "tests/unit/core/test_answers.py",
+]
 # also_copy: src/ for imports, data/procedures/ because the bureaucracy tests read the seed YAML
 # from the repo root (the mutants/ copy fails its stats run without it).
 also_copy = ["src/", "data/procedures/"]

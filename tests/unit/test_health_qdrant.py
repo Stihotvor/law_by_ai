@@ -63,4 +63,4 @@ def test_qdrant_timeout_is_down(
 
 
 def test_default_probes_include_qdrant() -> None:
-    assert set(health_mod._default_probes()) == {"postgres", "redis", "qdrant"}  # pyright: ignore[reportPrivateUsage]
+    assert set(health_mod._default_probes()) == {"postgres", "redis", "qdrant", "memgraph"}  # pyright: ignore[reportPrivateUsage]

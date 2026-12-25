@@ -2,7 +2,7 @@
 
 The test tree is organised as ``tests/unit`` (pure, no external services),
 ``tests/integration`` (postgres/redis) and ``tests/e2e`` (whole stack).
-Reusable construction helpers live in ``tests/factories``; shared fixtures in
+Reusable construction helpers live in ``tests/factories``; shared test data is in
 ``tests/fixtures``. See tests/README.md.
 """
 
@@ -16,8 +16,6 @@ import pytest
 collect_ignore = (
     [] if os.environ.get("E2E_BASE_URL") and importlib.util.find_spec("playwright") else ["e2e"]
 )
-
-pytest_plugins = ["fixtures.plugins"]
 
 
 @pytest.fixture(autouse=True)

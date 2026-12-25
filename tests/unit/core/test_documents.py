@@ -1,12 +1,14 @@
 """Tests for the Documents page list types and argument check."""
 
 import dataclasses
+import re
 from datetime import UTC, datetime
 
 import pytest
 
 from core import documents
 from core.documents import (
+    DocumentFilters,
     DocumentPage,
     DocumentSummary,
     check_list_args,
@@ -98,3 +100,108 @@ def test_page_is_frozen() -> None:
     page = DocumentPage(rows=(row,), total=1)
     with pytest.raises(dataclasses.FrozenInstanceError):
         page.total = 2  # type: ignore[misc]
+
+
+# --- DocumentFilters ----------------------------------------------------------------
+
+_EARLY = datetime(2026, 1, 1, tzinfo=UTC)
+_LATE = datetime(2026, 2, 1, tzinfo=UTC)
+
+
+def test_filters_default_to_not_set() -> None:
+    assert all(value is None for value in dataclasses.asdict(DocumentFilters()).values())
+
+
+def test_filters_accept_valid_values() -> None:
+    filters = DocumentFilters(
+        area="taxes",
+        jurisdiction="PL",
+        doc_type="x" * documents.MAX_DOC_TYPE_CHARS,
+        status="approved",
+        updated_from=_EARLY,
+        updated_before=_LATE,
+    )
+    assert filters.area == "taxes"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("area", "tax"),
+        ("area", ""),
+        ("area", 1),
+        ("jurisdiction", ""),
+        ("jurisdiction", "x" * (documents.MAX_JURISDICTION_CHARS + 1)),
+        ("doc_type", ""),
+        ("doc_type", "a\x00b"),
+        ("doc_type", 5),
+        ("doc_type", "x" * (documents.MAX_DOC_TYPE_CHARS + 1)),
+        ("status", "bogus"),
+        ("updated_from", datetime(2026, 1, 1)),
+        ("updated_before", "2026-01-01"),
+    ],
+)
+def test_filters_reject_bad_values_by_name(name: str, value: object) -> None:
+    with pytest.raises(ValueError, match=name) as error:
+        DocumentFilters(**{name: value})  # type: ignore[arg-type]
+    assert not isinstance(value, str) or len(value) < 3 or value not in str(error.value)
+
+
+@pytest.mark.parametrize("before", [_EARLY, datetime(2025, 1, 1, tzinfo=UTC)])
+def test_filters_need_an_ordered_range(before: datetime) -> None:
+    with pytest.raises(ValueError, match=r"^updated_from must be before updated_before$"):
+        DocumentFilters(updated_from=_EARLY, updated_before=before)
+
+
+def test_areas_are_the_charter_areas() -> None:
+    assert {"family", "child_care", "taxes", "anti_discrimination"} == documents.ALLOWED_AREAS
+
+
+@pytest.mark.parametrize(
+    ("over", "message"),
+    [
+        ({"query": 5}, "query must be a string"),
+        ({"query": None}, "query must be a string"),
+        ({"query": "a" * 201}, "query is invalid"),
+        ({"query": "a\x00b"}, "query is invalid"),
+        ({"source": ""}, "source is invalid"),
+        ({"source": "a" * 257}, "source is invalid"),
+        ({"source": 5}, "source is invalid"),
+        ({"status": "rejected"}, "status is invalid"),
+        ({"status": 5}, "status is invalid"),
+        ({"offset": "1"}, "offset must be an integer"),
+        ({"offset": True}, "offset must be an integer"),
+        ({"offset": -1}, "offset out of range"),
+        ({"offset": 10001}, "offset out of range"),
+        ({"limit": 1.5}, "limit must be an integer"),
+        ({"limit": True}, "limit must be an integer"),
+        ({"limit": 0}, "limit out of range"),
+        ({"limit": 51}, "limit out of range"),
+    ],
+)
+def test_error_message_is_exact(over: dict[str, object], message: str) -> None:
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        _ok(**over)
+
+
+def test_shortest_source_is_ok() -> None:
+    _ok(source="a")
+
+
+@pytest.mark.parametrize(
+    ("over", "message"),
+    [
+        ({"area": "tax"}, "area is invalid"),
+        ({"jurisdiction": ""}, "jurisdiction is invalid"),
+        ({"doc_type": ""}, "doc_type is invalid"),
+        ({"updated_from": 5}, "updated_from must be a datetime with a time zone"),
+        ({"updated_before": 5}, "updated_before must be a datetime with a time zone"),
+    ],
+)
+def test_filter_error_message_is_exact(over: dict[str, object], message: str) -> None:
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        DocumentFilters(**over)  # type: ignore[arg-type]
+
+
+def test_shortest_filter_text_is_ok() -> None:
+    assert DocumentFilters(jurisdiction="P", doc_type="a").doc_type == "a"

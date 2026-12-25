@@ -9,8 +9,10 @@ Marked ``integration``: needs a live PostgreSQL. Skipped if it is unreachable.
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -18,9 +20,12 @@ import pytest
 from sqlalchemy import create_engine, text
 
 import agents.fetch.sources.sejm_eli  # noqa: F401  (registers the source and mapper)
+from agents.fetch.sources.sejm_eli import SejmEliSource
 from agents.fetch.strategies.rest_api import RestApiStrategy
 from config.settings import get_settings
+from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
+from storage.git_versions import GitVersionRepository
 from tasks import fetch
 from tasks.celery_app import FETCH_DOCUMENT, app
 
@@ -79,7 +84,7 @@ class _NoThrottle:
 
 def _rows(source_url: str) -> list[dict[str, Any]]:
     """Return the test tenant's ``legal_document`` rows with *source_url*."""
-    engine = create_engine(get_settings().postgres_url, future=True)
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -128,15 +133,17 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
 @pytest.fixture
 def clean_db(postgres_url: str) -> Iterator[None]:
     """Remove the test tenant's rows for the Sejm URLs before and after the test."""
-    _cleanup(postgres_url)
+    _cleanup(get_settings().postgres_owner_url)
     yield
-    _cleanup(postgres_url)
+    _cleanup(get_settings().postgres_owner_url)
 
 
 @pytest.fixture
-def store(clean_db: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[PostgreSQLStore]:
-    """Real store that the task gets from ``_make_store``."""
-    s = PostgreSQLStore()
+def store(
+    clean_db: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[PostgreSQLStore]:
+    """Real store that the task gets from ``_make_store``, with a real Git repository."""
+    s = PostgreSQLStore(version_repository=GitVersionRepository(tmp_path / "versions"))
     s.initialize()
     monkeypatch.setattr(fetch, "_store", None)
     monkeypatch.setattr(fetch, "_make_store", lambda: s)
@@ -168,11 +175,41 @@ def test_task_fetches_and_saves_sejm_act(
     assert row["id"] == result["document_id"]
     assert row["source"] == _SOURCE
     assert row["title"] == _TITLE
+    assert result["title"] == _TITLE
     assert _MARKER in row["content"]
     assert row["status"] == "needs_review"
     assert row["tenant_id"] == _TENANT
     assert row["metadata"]["eli"] == _ELI
     assert [str(r.url) for r in requests] == [_META_URL, _TEXT_URL]
+
+
+def test_refetch_skips_the_same_text_and_records_a_change(
+    store: PostgreSQLStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a changed text is written. The markup and the layout may differ."""
+    first = _run(_ELI)
+    saved = _rows(_TEXT_URL)
+    before = store.get_document(first["document_id"], _TENANT)
+    module = sys.modules[__name__]
+
+    monkeypatch.setattr(module, "_HTML", _HTML.replace("<h1>", '<h1 class="x">\n'))
+    same = _run(_ELI)
+    assert same == {**first, "status": "unchanged"}
+    assert _rows(_TEXT_URL) == saved
+    assert store.get_document(first["document_id"], _TENANT) == before
+
+    monkeypatch.setattr(module, "_HTML", _HTML.replace("Art. 1.", "Art. 2."))
+    changed = _run(_ELI)
+    after = store.get_document(first["document_id"], _TENANT)
+    assert changed == {**first, "status": "updated"}
+    assert len(_rows(_TEXT_URL)) == 1
+    assert before is not None
+    assert after is not None
+    assert "Art. 2." in after["content"]
+    assert after["last_updated"] > before["last_updated"]
+    diff = store.version_store().diff(first["document_id"], 1, 2, tenant_id=_TENANT)
+    assert any(line.startswith("-") and "Art. 1." in line for line in diff.text.splitlines())
+    assert any(line.startswith("+") and "Art. 2." in line for line in diff.text.splitlines())
 
 
 def test_task_rejects_url_as_id_without_http(
@@ -185,3 +222,41 @@ def test_task_rejects_url_as_id_without_http(
     assert requests == []
     assert _rows(_TEXT_URL) == []
     assert _rows(_META_URL) == []
+
+
+@pytest.fixture
+def clean_audit() -> Iterator[None]:
+    """Remove the rejection rows of the act; only the owner role may delete them."""
+
+    def clean() -> None:
+        engine = create_engine(get_settings().postgres_owner_url, future=True)
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM rejected_document WHERE source_url = :u"), {"u": _TEXT_URL}
+            )
+        engine.dispose()
+
+    clean()
+    yield
+    clean()
+
+
+def test_rejected_act_stays_rejected_through_every_url_form(
+    store: PostgreSQLStore, requests: list[httpx.Request], clean_audit: None
+) -> None:
+    """The page maps a pasted URL to the id, so the task sees one canonical URL."""
+    saved = _run(_ELI)
+    with tenant_context(_TENANT), principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.reject(saved["document_id"])
+    requests.clear()
+
+    for url in (
+        _META_URL,
+        f"{_META_URL}/text.pdf",
+        "https://eli.gov.pl/eli/DU/2024/1/ogl",
+        "https://eli.gov.pl/api/acts/DU/2024/1/text.html",
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20240000001",
+    ):
+        result = _run(SejmEliSource.to_external_id(url))
+        assert result == {"status": "skipped", "source_url": _TEXT_URL}
+    assert requests == []

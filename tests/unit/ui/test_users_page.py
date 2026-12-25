@@ -33,9 +33,12 @@ from core.users import (
     SelfDeactivationError,
     SelfPasswordResetError,
     SelfRoleChangeError,
+    StepUpFailedError,
+    StepUpThrottledError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
+    UserPage,
     UserRecord,
 )
 
@@ -57,6 +60,10 @@ NAME_RULE = "name must hold at most 256 characters"
 ROLE_RULE = "role is not valid"
 CONFIRM_KEY = "users_pending_action"
 RESET_KEY = "users_reset_cred"
+CREATE_OWN_KEY = "users_create_own_cred"
+PANEL_OWN_KEY = "users_panel_own_cred"
+OWN_PW = "own-admin-pass-1"
+OWN_RULE = "your own password is required"
 RESET_DONE = "Password reset. The user must log in again with the new password."
 
 
@@ -77,32 +84,51 @@ class FakeService:
 
     users: list[Any] = field(default_factory=list)
     list_error: Exception | None = None
+    list_calls: list[tuple[str, int, int]] = field(default_factory=list)
+    find_calls: list[str] = field(default_factory=list)
     create_error: Exception | None = None
     refuse_create: bool = False
     deactivate_error: Exception | None = None
     set_role_error: Exception | None = None
+    activate_error: Exception | None = None
     reset_error: Exception | None = None
     resets: list[tuple[str, str]] = field(default_factory=list)
+    erased: list[str] = field(default_factory=list)
+    erase_error: Exception | None = None
     activated: list[str] = field(default_factory=list)
     role_calls: list[tuple[str, str]] = field(default_factory=list)
     created: list[tuple[str, str, str, str]] = field(default_factory=list)
     deactivated: list[str] = field(default_factory=list)
     repos: list[object] = field(default_factory=list)
+    own_passwords: list[str] = field(default_factory=list)
     limiters: list[object] = field(default_factory=list)
     reset_limiters: list[object] = field(default_factory=list)
+    step_up_limiters: list[object] = field(default_factory=list)
 
-    def __call__(self, repo: object, limiter: object, reset_limiter: object) -> FakeService:
+    def __call__(
+        self, repo: object, limiter: object, reset_limiter: object, step_up_limiter: object
+    ) -> FakeService:
         self.repos.append(repo)
         self.limiters.append(limiter)
         self.reset_limiters.append(reset_limiter)
+        self.step_up_limiters.append(step_up_limiter)
         return self
 
-    def list_users(self) -> list[Any]:
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        self.list_calls.append((search, offset, limit))
         if self.list_error is not None:
             raise self.list_error
-        return self.users
+        found = [u for u in self.users if search in u["email"]]
+        return UserPage(tuple(found[offset : offset + limit]), len(found))
 
-    def create_user(self, email: str, password: str, role: str, name: str) -> UserRecord:
+    def find_user(self, user_id: str) -> UserRecord | None:
+        self.find_calls.append(user_id)
+        return next((u for u in self.users if u["id"] == user_id), None)
+
+    def create_user(
+        self, email: str, password: str, role: str, name: str, *, admin_password: str
+    ) -> UserRecord:
+        self.own_passwords.append(admin_password)
         if self.refuse_create:
             pytest.fail("create_user must not run")
         self.created.append((email, password, role, name))
@@ -110,22 +136,35 @@ class FakeService:
             raise self.create_error
         return _record("u-new", email, role)
 
-    def deactivate_user(self, user_id: str) -> bool:
+    def deactivate_user(self, user_id: str, *, admin_password: str) -> bool:
+        self.own_passwords.append(admin_password)
         self.deactivated.append(user_id)
         if self.deactivate_error is not None:
             raise self.deactivate_error
         return True
 
-    def activate_user(self, user_id: str) -> bool:
+    def activate_user(self, user_id: str, *, admin_password: str) -> bool:
+        self.own_passwords.append(admin_password)
         self.activated.append(user_id)
+        if self.activate_error is not None:
+            raise self.activate_error
         return True
 
-    def reset_password(self, user_id: str, password: str) -> None:
+    def reset_password(self, user_id: str, password: str, *, admin_password: str) -> None:
+        self.own_passwords.append(admin_password)
         self.resets.append((user_id, password))
         if self.reset_error is not None:
             raise self.reset_error
 
-    def set_role(self, user_id: str, role: str) -> bool:
+    def erase_user_data(self, user_id: str, *, admin_password: str) -> bool:
+        self.own_passwords.append(admin_password)
+        self.erased.append(user_id)
+        if self.erase_error is not None:
+            raise self.erase_error
+        return True
+
+    def set_role(self, user_id: str, role: str, *, admin_password: str) -> bool:
+        self.own_passwords.append(admin_password)
         self.role_calls.append((user_id, role))
         if self.set_role_error is not None:
             raise self.set_role_error
@@ -161,6 +200,7 @@ def _fill(at: AppTest, email: str = "new@x.com", role: str = "user") -> AppTest:
     at.text_input(key="new_user_name").input("New")
     at.selectbox(key="new_user_role").select(role)
     at.text_input(key=PW_KEY).input(PASSWORD)
+    at.text_input(key=CREATE_OWN_KEY).input(OWN_PW)
     next(b for b in at.button if b.label == "Create user").click()
     return at
 
@@ -169,11 +209,16 @@ def _create(at: AppTest, email: str = "new@x.com", role: str = "user") -> AppTes
     return _fill(at, email, role).run()
 
 
+def _confirm(at: AppTest, action: str, user_id: str, own: str = OWN_PW) -> AppTest:
+    """Type the own password in the open panel and press Confirm."""
+    at.text_input(key=PANEL_OWN_KEY).input(own)
+    at.button(key=f"confirm_{action}_{user_id}").click()
+    return at.run()
+
+
 def _deactivate(at: AppTest, user_id: str) -> AppTest:
     at.button(key=f"deactivate_{user_id}").click()
-    at.run()
-    at.button(key=f"confirm_deactivate_{user_id}").click()
-    return at.run()
+    return _confirm(at.run(), "deactivate", user_id)
 
 
 def _all_text(at: AppTest) -> str:
@@ -343,6 +388,7 @@ def _submit(at: AppTest, email: str, password: str, name: str = "New") -> AppTes
     at.text_input(key="new_user_email").input(email)
     at.text_input(key="new_user_name").input(name)
     at.text_input(key=PW_KEY).input(password)
+    at.text_input(key=CREATE_OWN_KEY).input(OWN_PW)
     next(b for b in at.button if b.label == "Create user").click()
     return at.run()
 
@@ -501,8 +547,12 @@ def test_page_rejected_input_makes_no_service_call_and_no_limiter_hit(
     assert limiter.mock_calls == []
 
 
-def test_service_gets_two_throttles(service: FakeService, monkeypatch: pytest.MonkeyPatch) -> None:
-    """One throttle per prefix, both with the create limit values."""
+def test_service_gets_three_throttles(
+    service: FakeService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One per prefix: two with the create limit values, the step-up with the login values."""
+    monkeypatch.setenv("LOGIN_MAX_FAILURES", "4")
+    monkeypatch.setenv("LOGIN_WINDOW_SECONDS", "300")
     monkeypatch.setenv("USER_CREATE_MAX", "7")
     monkeypatch.setenv("USER_CREATE_WINDOW_SECONDS", "120")
     built: list[tuple[Any, ...]] = []
@@ -513,9 +563,14 @@ def test_service_gets_two_throttles(service: FakeService, monkeypatch: pytest.Mo
 
     with patch("core.security.actor_throttle.ActorThrottle", build):
         _page()
-    assert built == [(7, 120, "user:create:"), (7, 120, "user:reset:")]
+    assert built == [
+        (7, 120, "user:create:"),
+        (7, 120, "user:reset:"),
+        (4, 300, "user:stepup:"),
+    ]
     assert len(service.reset_limiters) == 1
     assert service.reset_limiters[0] is not service.limiters[0]
+    assert service.step_up_limiters[0] not in (service.limiters[0], service.reset_limiters[0])
 
 
 def test_create_db_error_shows_generic_message_without_raw_text(service: FakeService) -> None:
@@ -670,14 +725,15 @@ def test_deactivate_on_another_row_replaces_the_pending_confirm(service: FakeSer
     at.run()
     assert "Deactivate ann@x.com?" in _texts(at)
     assert "Deactivate bob@x.com?" not in _texts(at)
-    at.button(key="confirm_deactivate_u-4").click()
-    at.run()
+    _confirm(at, "deactivate", "u-4")
     assert service.deactivated == ["u-4"]
 
 
 def test_double_confirm_on_inactive_user_shows_success(service: FakeService) -> None:
     """QA-014: the second run finds the user already inactive (service returns False)."""
-    service.deactivate_user = lambda user_id: service.deactivated.append(user_id) or False  # type: ignore[method-assign]
+    service.deactivate_user = lambda user_id, *, admin_password: (
+        service.deactivated.append(user_id) or False
+    )  # type: ignore[method-assign]
     at = _deactivate(_page(), "u-2")
     assert not at.exception
     assert len(at.error) == 0
@@ -730,13 +786,16 @@ def test_role_button_key_carries_the_new_role(service: FakeService) -> None:
     assert "setrole_u-2_user" not in keys
 
 
-def test_activate_abandons_a_pending_action(service: FakeService) -> None:
+def test_activate_replaces_a_pending_action(service: FakeService) -> None:
     at = AppTest.from_file(PAGE)
     at.session_state["user"] = {"role": "admin", "id": "u-1"}
     at.session_state[CONFIRM_KEY] = ("deactivate", "u-2", "")
     at = at.run()
     at.button(key="activate_u-3").click()
     at = at.run()
+    assert "Activate gone@x.com?" in _texts(at)
+    assert service.activated == []
+    at = _confirm(at, "activate", "u-3")
     assert service.activated == ["u-3"]
     assert CONFIRM_KEY not in at.session_state
     assert not any(k.startswith("confirm_") for k in _buttons(at))
@@ -746,6 +805,9 @@ def test_activate_calls_service_once(service: FakeService) -> None:
     at = _page()
     at.button(key="activate_u-3").click()
     at = at.run()
+    assert "Activate gone@x.com?" in _texts(at)
+    assert service.activated == []
+    at = _confirm(at, "activate", "u-3")
     assert service.activated == ["u-3"]
     assert len(at.success) == 1
 
@@ -757,8 +819,7 @@ def test_role_change_needs_confirm(service: FakeService) -> None:
     assert at.session_state[CONFIRM_KEY] == ("set_role", "u-2", "admin")
     assert "Make bob@x.com an admin?" in _texts(at)
     assert service.role_calls == []
-    at.button(key="confirm_set_role_u-2").click()
-    at = at.run()
+    at = _confirm(at, "set_role", "u-2")
     assert service.role_calls == [("u-2", "admin")]
     assert CONFIRM_KEY not in at.session_state
 
@@ -806,8 +867,7 @@ def test_role_change_error_message(service: FakeService) -> None:
     at = _page()
     at.button(key="setrole_u-2_admin").click()
     at = at.run()
-    at.button(key="confirm_set_role_u-2").click()
-    at = at.run()
+    at = _confirm(at, "set_role", "u-2")
     assert [e.value for e in at.error] == ["You cannot change your own role."]
 
 
@@ -863,15 +923,17 @@ def test_user_has_no_users_page(service: FakeService) -> None:
         assert not at.exception
     assert [p.title for p in pages if p.visibility == "visible"] == [
         "Home",
+        "Search",
         "Procedures",
         "Ask",
         "Documents",
+        "Changes",
     ]
     assert service.repos == []
 
 
 def test_confirm_role_change_shows_new_role_in_same_rerun(service: FakeService) -> None:
-    def apply(user_id: str, role: str) -> bool:
+    def apply(user_id: str, role: str, *, admin_password: str) -> bool:
         service.role_calls.append((user_id, role))
         for user in service.users:
             if user["id"] == user_id:
@@ -882,8 +944,7 @@ def test_confirm_role_change_shows_new_role_in_same_rerun(service: FakeService) 
     at = _page()
     at.button(key="setrole_u-2_admin").click()
     at = at.run()
-    at.button(key="confirm_set_role_u-2").click()
-    at = at.run()
+    at = _confirm(at, "set_role", "u-2")
     assert service.role_calls == [("u-2", "admin")]
     assert "bob@x.com" in _texts(at)
     row = _texts(at)[_texts(at).index("bob@x.com") :][:3]
@@ -910,8 +971,7 @@ def _open_reset(at: AppTest, user_id: str = "u-2") -> AppTest:
 
 def _confirm_reset(at: AppTest, password: str = NEW_PW, user_id: str = "u-2") -> AppTest:
     at.text_input(key=RESET_KEY).input(password)
-    at.button(key=f"confirm_reset_password_{user_id}").click()
-    return at.run()
+    return _confirm(at, "reset_password", user_id)
 
 
 def _reset(service: FakeService, password: str = NEW_PW) -> AppTest:
@@ -924,8 +984,10 @@ def _state_values(at: AppTest) -> list[Any]:
 
 def _assert_cleared(at: AppTest, password: str = NEW_PW) -> None:
     assert at.session_state[RESET_KEY] == ""
-    assert password not in _state_values(at)
-    assert password not in _all_text(at)
+    assert at.session_state[PANEL_OWN_KEY] == ""
+    for secret in (password, OWN_PW):
+        assert secret not in _state_values(at)
+        assert secret not in _all_text(at)
 
 
 def test_row_layout_own_row(service: FakeService) -> None:
@@ -949,6 +1011,7 @@ def test_row_layout_inactive_other(service: FakeService) -> None:
     assert not {k for k in keys if k.endswith("u-3") or "_u-3_" in k} - {
         "activate_u-3",
         "reset_password_u-3",
+        "erase_data_u-3",
     }
 
 
@@ -1110,3 +1173,166 @@ def test_stale_pending_reset(service: FakeService, target: str, kept: bool) -> N
     assert not at.error
     assert not at.success
     assert service.resets == []
+
+
+# --- erase stored data ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(("user_id", "email"), [("u-2", "bob@x.com"), ("u-3", "gone@x.com")])
+def test_erase_data_needs_confirm_and_runs_once(
+    service: FakeService, user_id: str, email: str
+) -> None:
+    at = _page()
+    at.button(key=f"erase_data_{user_id}").click()
+    at = at.run()
+    question = f"Erase all questions, answers and ticked steps of {email}? You cannot undo this."
+    assert question in _texts(at)
+    assert service.erased == []
+    at = _confirm(at, "erase_data", user_id)
+    assert service.erased == [user_id]
+    assert service.role_calls == []
+    assert len(service.own_passwords) == 1
+    assert [s.value for s in at.success] == ["Stored data erased."]
+    assert at.run().session_state["user"]["id"] == "u-1"
+    assert service.erased == [user_id]
+
+
+def test_erase_data_cancel_changes_nothing(service: FakeService) -> None:
+    at = _page()
+    at.button(key="erase_data_u-2").click()
+    at.run()
+    at.button(key="cancel_erase_data_u-2").click()
+    at = at.run()
+    assert service.erased == []
+    assert CONFIRM_KEY not in at.session_state
+
+
+def test_erase_data_error_shows_the_fixed_text(service: FakeService) -> None:
+    service.erase_error = UserNotFoundError("secret")
+    at = _page()
+    at.button(key="erase_data_u-2").click()
+    at.run()
+    at = _confirm(at, "erase_data", "u-2")
+    assert [e.value for e in at.error] == ["User not found."]
+
+
+def test_erase_data_without_the_own_password_calls_nothing(service: FakeService) -> None:
+    at = _page()
+    at.button(key="erase_data_u-2").click()
+    at.run()
+    at.button(key="confirm_erase_data_u-2").click()
+    at = at.run()
+    assert service.erased == []
+    assert "your own password is required" in str(at.error[0].value)
+
+
+# --- step-up: the acting admin's own password -------------------------------------
+
+STEP_UP_WRONG = "Your password is wrong. Nothing was changed."
+STEP_UP_THROTTLED = "Too many password attempts. Nothing was changed. Try again later."
+ACTION_DOWN = "This action is unavailable. Nothing was changed. Try again later."
+# action -> (button that opens the panel, target, name of the error field of the fake)
+PANELS = {
+    "deactivate": ("deactivate_u-2", "u-2", "deactivate_error"),
+    "activate": ("activate_u-3", "u-3", "activate_error"),
+    "set_role": ("setrole_u-2_admin", "u-2", "set_role_error"),
+    "reset_password": ("reset_password_u-2", "u-2", "reset_error"),
+}
+
+
+def _act(at: AppTest, action: str, own: str = OWN_PW) -> AppTest:
+    button, target, _ = PANELS[action]
+    at.button(key=button).click()
+    at = at.run()
+    if action == "reset_password":
+        at.text_input(key=RESET_KEY).input(NEW_PW)
+    return _confirm(at, action, target, own)
+
+
+@pytest.mark.parametrize("action", sorted(PANELS))
+def test_every_row_action_sends_the_own_password(service: FakeService, action: str) -> None:
+    at = _act(_page(), action)
+    assert len(at.success) == 1
+    assert service.own_passwords == [OWN_PW]
+    assert OWN_PW not in _state_values(at)
+
+
+def test_create_sends_the_own_password_and_clears_it(service: FakeService) -> None:
+    at = _create(_page())
+    assert service.own_passwords == [OWN_PW]
+    assert at.text_input(key=CREATE_OWN_KEY).value == ""
+    assert OWN_PW not in _state_values(at)
+
+
+@pytest.mark.parametrize("action", sorted(PANELS))
+def test_empty_own_password_makes_no_service_call(service: FakeService, action: str) -> None:
+    at = _act(_page(), action, own="")
+    assert service.own_passwords == []
+    assert [e.value for e in at.error] == [f"- {OWN_RULE}"]
+    assert CONFIRM_KEY in at.session_state
+
+
+def test_create_without_own_password_makes_no_service_call(service: FakeService) -> None:
+    at = _fill(_page())
+    at.text_input(key=CREATE_OWN_KEY).input("")
+    at = at.run()
+    assert service.own_passwords == []
+    assert [e.value for e in at.error] == [f"- {OWN_RULE}"]
+
+
+@pytest.mark.parametrize("action", sorted(PANELS))
+def test_wrong_own_password_keeps_the_panel_open(service: FakeService, action: str) -> None:
+    setattr(service, PANELS[action][2], StepUpFailedError("raw"))
+    at = _act(_page(), action)
+    assert [e.value for e in at.error] == [STEP_UP_WRONG]
+    assert at.session_state[CONFIRM_KEY][0] == action
+    assert at.text_input(key=PANEL_OWN_KEY).value == ""
+    assert OWN_PW not in _state_values(at)
+
+
+@pytest.mark.parametrize("action", sorted(PANELS))
+def test_step_up_limit_closes_the_panel(service: FakeService, action: str) -> None:
+    setattr(service, PANELS[action][2], StepUpThrottledError("raw"))
+    at = _act(_page(), action)
+    assert [e.value for e in at.error] == [STEP_UP_THROTTLED]
+    assert CONFIRM_KEY not in at.session_state
+
+
+@pytest.mark.parametrize("action", ["activate", "deactivate", "set_role"])
+def test_redis_error_shows_the_action_text(
+    service: FakeService, action: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    setattr(service, PANELS[action][2], RedisConnectionError("valkey down"))
+    at = _act(_page(), action)
+    assert [e.value for e in at.error] == [ACTION_DOWN]
+    logged = [r.getMessage() for r in caplog.records]
+    assert f"user {action} throttle unavailable: ConnectionError" in logged
+
+
+def test_wrong_own_password_on_create_keeps_the_form(service: FakeService) -> None:
+    service.create_error = StepUpFailedError("raw")
+    at = _create(_page())
+    assert [e.value for e in at.error] == [STEP_UP_WRONG]
+    assert at.text_input(key="new_user_email").value == "new@x.com"
+    assert at.text_input(key=CREATE_OWN_KEY).value == ""
+
+
+def test_own_password_fields_are_password_inputs(service: FakeService) -> None:
+    at = _page()
+    at.button(key="deactivate_u-2").click()
+    at = at.run()
+    for key in (CREATE_OWN_KEY, PANEL_OWN_KEY):
+        proto = at.text_input(key=key).proto
+        assert proto.type == TextInputProto.PASSWORD
+        assert proto.autocomplete == "current-password"
+
+
+@pytest.mark.parametrize("target", ["u-missing", "u-1", "u-2"])
+def test_stale_pending_activate_is_dropped(service: FakeService, target: str) -> None:
+    """Gone, own, or already active."""
+    at = AppTest.from_file(PAGE)
+    at.session_state["user"] = {"role": "admin", "id": "u-1"}
+    at.session_state[CONFIRM_KEY] = ("activate", target, "")
+    at = at.run()
+    assert CONFIRM_KEY not in at.session_state
+    assert service.activated == []

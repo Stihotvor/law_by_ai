@@ -1,4 +1,4 @@
-"""Health check for the backing services (PostgreSQL, Redis and Qdrant).
+"""Health check for the backing services (PostgreSQL, Redis, Qdrant and Memgraph).
 
 ``health()`` never raises. Each probe runs in its own thread and all probes share one
 deadline of ``PROBE_TIMEOUT_S`` seconds. A failed probe logs the service name and the
@@ -20,6 +20,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
 from config.settings import get_settings
+from storage.memgraph import MemgraphStore
 
 _log = logging.getLogger(__name__)
 
@@ -71,8 +72,19 @@ def probe_qdrant() -> None:
     response.raise_for_status()
 
 
+def probe_memgraph() -> None:
+    """Log in and run ``RETURN 1`` within the probe deadline."""
+    with MemgraphStore(get_settings(), timeout=PROBE_TIMEOUT_S) as store:
+        store.ping()
+
+
 def _default_probes() -> dict[str, Probe]:
-    return {"postgres": probe_postgres, "redis": probe_redis, "qdrant": probe_qdrant}
+    return {
+        "postgres": probe_postgres,
+        "redis": probe_redis,
+        "qdrant": probe_qdrant,
+        "memgraph": probe_memgraph,
+    }
 
 
 def _outcome(name: str, future: Future[None], done: set[Future[None]]) -> str:

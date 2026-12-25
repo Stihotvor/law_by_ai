@@ -2,6 +2,7 @@
 
 import re
 import tomllib
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PACKAGES = (
     "core",
-    "core/plugins",
     "core/security",
     "core/observability",
     "plugins",
@@ -71,6 +71,17 @@ def test_dockerignore_keeps_local_secret_files_out_of_context():
     assert not any(line.strip() in ("*.env*", ".env*", "*.example") for line in lines)
 
 
+def test_dockerignore_excludes_env_files_in_every_folder():
+    """Check that .env is ignored at any depth, never re-included, and .env.example is kept."""
+    lines = [line.strip() for line in (ROOT / ".dockerignore").read_text().splitlines()]
+    patterns = [line for line in lines if line and not line.startswith("#")]
+    assert "**/.env" in patterns
+    # A later "!" pattern could put an ignored file back into the context.
+    assert not any(pattern.startswith("!") for pattern in patterns)
+    last_parts = [pattern.rstrip("/").split("/")[-1] for pattern in patterns]
+    assert not any(fnmatchcase(".env.example", part) for part in last_parts)
+
+
 def test_dockerfile_has_runtime_and_test_targets():
     """Check that the Dockerfile has runtime and test targets and only test has dev extras."""
     text = (ROOT / "docker" / "Dockerfile").read_text()
@@ -80,6 +91,49 @@ def test_dockerfile_has_runtime_and_test_targets():
     assert "--extra dev" in text
     runtime_section = text.split("AS runtime")[1].split("AS test")[0]
     assert "--extra dev" not in runtime_section
+
+
+def _stage(name: str) -> str:
+    """Return the instructions of one Dockerfile stage, without the comments."""
+    text = (ROOT / "docker" / "Dockerfile").read_text()
+    body = re.split(rf"^FROM \S+ AS {name}$", text, flags=re.MULTILINE)[1]
+    body = re.split(r"^FROM ", body, flags=re.MULTILINE)[0]
+    return "\n".join(line for line in body.splitlines() if not line.startswith("#"))
+
+
+def test_dockerfile_installs_dependencies_before_any_source_copy():
+    """Check that a source change reuses the dependency layers of every stage."""
+    assert re.findall(r"^COPY (?!--from).*$", _stage("builder"), re.MULTILINE) == [
+        "COPY pyproject.toml uv.lock ./"
+    ]
+    for name in ("test", "e2e"):
+        stage = _stage(name)
+        lock = stage.index("COPY pyproject.toml uv.lock ./")
+        deps = stage.index("--no-install-project")
+        assert lock < deps < stage.index("COPY --chown=appuser:appuser . /app"), name
+
+
+def test_dockerfile_runtime_copies_only_named_files():
+    """Check that a change in tests/ or docs/ cannot rebuild the runtime image."""
+    copies = re.findall(r"^COPY .*$", _stage("runtime"), re.MULTILINE)
+    from_stage = [line for line in copies if "--from=" in line]
+    assert from_stage == ["COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv"]
+    sources = {line.split()[-2] for line in copies if line not in from_stage}
+    assert sources == {
+        "src",
+        "alembic.ini",
+        "migrations",
+        "data/procedures",
+        ".streamlit",
+        "THIRD_PARTY_NOTICES.md",
+    }
+    assert copies[-1] == "COPY --chown=appuser:appuser src /app/src"
+
+
+def test_dockerignore_excludes_python_caches_at_any_depth():
+    """Check that local cache files never reach the source layers."""
+    lines = (ROOT / ".dockerignore").read_text().splitlines()
+    assert {"**/__pycache__", "**/*.py[cod]", "**/*.egg-info"} <= set(lines)
 
 
 LONG_RUNNING = ("postgres", "redis", "s3", "app", "celery-worker")
