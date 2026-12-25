@@ -80,5 +80,4 @@ without RLS. The time goes to the rank of every match.
 - New code that reads `legal_document` with its own session must set the tenant.
   `PostgresChunkStore.replace` is one case: without the tenant of the document it raises
   `ChunkDocumentMissingError`.
-- The `chunk` table holds document text and has no row level security.
 - Documents that were approved before this change have no audit row. No page shows the audit.

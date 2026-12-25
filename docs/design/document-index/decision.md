@@ -55,9 +55,8 @@ the error is logged, and the backfill repairs the vectors.
   tenant of the caller or of the task header does not matter.
 - An approval can set the area. The run copies the area, the jurisdiction and the type to the
   points and to the stored chunks. The app role may update only these three columns of `chunk`.
-- **`chunk` has no row level security.** Every read joins `legal_document`, whose policy then
-  applies. A test checks that another tenant gets no chunk. New code that reads `chunk` alone
-  would see the chunks of all tenants.
+- `chunk` has row level security with the rule of the parent document (migration
+  `f2c9a7d41e60`). A test checks that another tenant gets no chunk, also without a join.
 - The app role can call the two functions, so app code can learn ids and tenant ids of all
   documents. It cannot read their text this way.
 
