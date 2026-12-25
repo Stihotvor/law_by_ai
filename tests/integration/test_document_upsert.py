@@ -13,9 +13,10 @@ from typing import Any
 import pytest
 from sqlalchemy import Connection, create_engine, text
 
-from core.documents import SaveOutcome
+from core.documents import SavedDocument, SaveOutcome
 from core.security import ADMIN, RequestPrincipal, principal_context
 from core.source_url import normalize_source_url
+from plugins.relational_db import postgres
 from plugins.relational_db.postgres import (
     PostgreSQLStore,
     StoreDocumentDuplicateError,
@@ -108,6 +109,40 @@ def test_changed_text_needs_a_new_review(store: PostgreSQLStore, url: str) -> No
 
     store.upsert_document_by_source_url(_doc(url, content="C2"))
     assert _read(store, doc_id)["status"] == "needs_review"
+
+
+def test_same_text_writes_nothing(
+    store: PostgreSQLStore, url: str, owner_sql: OwnerSql, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doc_id = store.upsert_document_by_source_url(_doc(url, content="Art. 1.\nTreść")).document_id
+    version = "SELECT xmin::text FROM legal_document WHERE id = :id"
+    before = owner_sql("", version, id=doc_id)
+    monkeypatch.setattr(postgres, "terms_of", lambda *_: pytest.fail("the text was analysed"))
+
+    again = store.upsert_document_by_source_url(
+        _doc(url + "/", title="T2", content="Art. 1. Treść ", last_updated=NEW)
+    )
+
+    assert again == SavedDocument(doc_id, SaveOutcome.UNCHANGED)
+    assert owner_sql("", version, id=doc_id) == before
+    assert _read(store, doc_id)["last_updated"] == OLD
+
+
+def test_same_text_of_another_tenant_is_a_new_document(store: PostgreSQLStore, url: str) -> None:
+    store.upsert_document_by_source_url(_doc(url))
+
+    assert store.upsert_document_by_source_url(_doc(url), "up-a").outcome is SaveOutcome.NEW
+
+
+def test_a_row_with_no_hash_counts_as_changed(
+    store: PostgreSQLStore, url: str, owner_sql: OwnerSql
+) -> None:
+    doc_id = store.upsert_document_by_source_url(_doc(url)).document_id
+    owner_sql("", "UPDATE legal_document SET content_hash = NULL WHERE id = :id", id=doc_id)
+
+    outcomes = [store.upsert_document_by_source_url(_doc(url)).outcome for _ in range(2)]
+
+    assert outcomes == [SaveOutcome.UPDATED, SaveOutcome.UNCHANGED]
 
 
 def test_payload_id_status_and_tenant_are_not_used(store: PostgreSQLStore, url: str) -> None:

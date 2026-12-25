@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from fakes.postgres_session import FakeSession, make_doc, make_store
+from fakes.postgres_session import FakeResult, FakeSession, make_doc, make_store
 from sqlalchemy.exc import IntegrityError
 
 from core.documents import SavedDocument, SaveOutcome
@@ -60,23 +60,41 @@ def test_tries_are_limited_and_the_error_hides_the_url(monkeypatch: pytest.Monke
     assert "example.org" not in str(caught.value)
 
 
-@pytest.mark.parametrize(("content", "status"), [("old", "approved"), ("changed", "needs_review")])
-def test_a_known_url_updates_the_row(
-    monkeypatch: pytest.MonkeyPatch, content: str, status: str
-) -> None:
+def test_a_known_url_updates_the_row(monkeypatch: pytest.MonkeyPatch) -> None:
     row = LegalDocument(id="d1", title="t", content="old", source_url=URL, status="approved")
     row.is_processed = True
     session = FakeSession(row)
 
     saved = make_store(monkeypatch, session).upsert_document_by_source_url(
-        make_doc(source_url=URL, title="t2", content=content)
+        make_doc(source_url=URL, title="t2", content="changed")
     )
 
     assert saved == SavedDocument("d1", SaveOutcome.UPDATED)
-    assert (row.title, row.content, row.status) == ("t2", content, status)
-    assert row.is_processed is (content == "old")  # new text must be indexed again
+    assert (row.title, row.content, row.status) == ("t2", "changed", "needs_review")
+    assert row.is_processed is False  # new text must be indexed again
     assert session.added == []
-    assert "FOR UPDATE" in session.statements[0]
+    assert "FOR UPDATE" in session.statements[1]
+
+
+def test_the_same_text_is_found_before_any_lock(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = FakeSession(None)
+    monkeypatch.setattr(FakeResult, "scalar_one_or_none", lambda _self: "d1")
+
+    saved = make_store(monkeypatch, session).upsert_document_by_source_url(make_doc(source_url=URL))
+
+    assert saved == SavedDocument("d1", SaveOutcome.UNCHANGED)
+    assert len(session.statements) == 1
+    assert "FOR UPDATE" not in session.statements[0]
+
+
+def test_the_same_text_saved_in_a_race_writes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check without a lock misses; the locked row then has the text already."""
+    session = FakeSession(LegalDocument(id="d1", title="t", content="c", source_url=URL))
+
+    saved = make_store(monkeypatch, session).upsert_document_by_source_url(make_doc(source_url=URL))
+
+    assert saved == SavedDocument("d1", SaveOutcome.UNCHANGED)
+    assert session.commits == 0
 
 
 def test_an_empty_url_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:

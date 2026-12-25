@@ -470,3 +470,12 @@ Do not drop the archive by hand while you may still need the downgrade.
 Stop `app` and `celery-worker` before the upgrade, as for the search vector. An
 insert with plain SQL must give `source_url_norm`. The offline script (`--sql`)
 merges nothing and works on an empty table only.
+
+## Hash of the document text
+
+Revision `e10a5c7d9f31` adds `legal_document.content_hash` and fills it for existing
+rows. It follows revision `d3f18a7c4b20`. The column can be NULL. NULL means that the
+hash is not known, so the next fetch of that URL counts as a change and sets it.
+
+Plain SQL does not maintain the hash. After an `UPDATE` of `content` with plain SQL,
+set `content_hash` to NULL in the same statement.

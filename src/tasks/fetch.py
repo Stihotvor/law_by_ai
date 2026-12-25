@@ -1,7 +1,8 @@
 """Celery task: fetch one document by its source id, parse it and save it to the store.
 
 A new source URL gives the ``saved`` status. A URL that the tenant has already
-updates that row and gives the ``updated`` status.
+updates that row and gives the ``updated`` status. If the text is the same as in
+that row, the task saves nothing and gives the ``unchanged`` status.
 
 The fetcher builds the canonical document URL from the source and the id.
 An id the source does not accept gives the ``invalid`` status.
@@ -36,7 +37,11 @@ _log = logging.getLogger(__name__)
 MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
 RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
 # Task result status for each save outcome.
-_STATUS = {SaveOutcome.NEW: "saved", SaveOutcome.UPDATED: "updated"}
+_STATUS = {
+    SaveOutcome.NEW: "saved",
+    SaveOutcome.UPDATED: "updated",
+    SaveOutcome.UNCHANGED: "unchanged",
+}
 
 
 _store: PostgreSQLStore | None = None
@@ -145,7 +150,8 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
         saved = store.upsert_document_by_source_url(_to_document(ref, fetched, parsed), tenant_id)
     except StoreDocumentRejectedError:
         return {"status": "skipped", "source_url": ref.url}
-    _queue_index(saved.document_id)
+    if saved.outcome is not SaveOutcome.UNCHANGED:
+        _queue_index(saved.document_id)
     return {
         "status": _STATUS[saved.outcome],
         "document_id": saved.document_id,

@@ -80,6 +80,14 @@ def test_result_text_updated() -> None:
     )
 
 
+def test_result_text_unchanged() -> None:
+    payload = {"status": "unchanged", "document_id": "d1", "source_url": "http://s/1"}
+    assert result_text(payload) == (
+        "Nothing was saved, because the text did not change. Document id: d1. Source: http://s/1.",
+        False,
+    )
+
+
 def test_result_text_updated_with_title() -> None:
     payload = {"status": "updated", "document_id": "d1", "source_url": "u", "title": "Ustawa"}
     assert result_text(payload) == (

@@ -49,6 +49,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql import ColumnElement
 
 from config.settings import PoolConfig, get_settings
+from core.content_hash import content_hash
 from core.documents import (
     DocumentFilters,
     DocumentPage,
@@ -251,6 +252,15 @@ def _commit(session: Session, document_id: str) -> None:
         if session.execute(select(own)).scalar():
             raise
         raise _not_found(document_id) from None
+
+
+def _unchanged_id_stmt(norm: str, tenant: str | None, digest: str) -> Select[str]:
+    """Id of the row *tenant* owns for a normalized URL, only when its text has this hash."""
+    return select(LegalDocument.id).where(
+        LegalDocument.source_url_norm == norm,
+        _owned_by(tenant),
+        LegalDocument.content_hash == digest,
+    )
 
 
 def _owned_row_by_url(norm: str, tenant: str | None) -> Select[LegalDocument]:
@@ -644,9 +654,10 @@ class PostgreSQLStore(UserStoreMixin):
         """Write the one row that the caller tenant has for ``document["source_url"]``.
 
         The tenant is resolved as in :meth:`save_document`, and URLs are compared in
-        their normalized form. No row: insert one (``needs_review``). A row exists:
-        update it and keep its id. If its text changes, it goes back to
-        ``needs_review``, because the approval was for the old text. A row of another
+        their normalized form. No row: insert one (``needs_review``). A row with the same
+        text (``core.content_hash``): write nothing, also when another field differs. A
+        row with another text: update it and keep its id. It goes back to
+        ``needs_review``, because an approval was for the old text. A row of another
         tenant, or a shared row when the caller has a tenant, is not touched.
         A payload ``id``, ``status`` or ``tenant_id`` is not used.
 
@@ -658,17 +669,27 @@ class PostgreSQLStore(UserStoreMixin):
         norm = normalize_source_url(document["source_url"])
         if not norm:
             raise ValueError("source_url is empty")
+        digest = content_hash(document["content"])
+        with tenant_context(tenant), Session(self._engine) as session:
+            same_id = session.execute(_unchanged_id_stmt(norm, tenant, digest)).scalar_one_or_none()
+        if same_id is not None:
+            return SavedDocument(same_id, SaveOutcome.UNCHANGED)
         # The payload is analysed before any lock is taken.
         terms = terms_of(document["title"], document["content"])
         for _ in range(UPSERT_ATTEMPTS - 1):
             try:
-                return self._upsert_once(document, norm, tenant, terms)
+                return self._upsert_once(document, norm, tenant, digest, terms)
             except StoreDocumentDuplicateError:
                 continue  # another writer inserted the row first: update that row
-        return self._upsert_once(document, norm, tenant, terms)
+        return self._upsert_once(document, norm, tenant, digest, terms)
 
     def _upsert_once(
-        self, document: dict[str, Any], norm: str, tenant: str | None, terms: tuple[str, str]
+        self,
+        document: dict[str, Any],
+        norm: str,
+        tenant: str | None,
+        digest: str,
+        terms: tuple[str, str],
     ) -> SavedDocument:
         with tenant_context(tenant), Session(self._engine) as session:
             row = session.execute(_owned_row_by_url(norm, tenant)).scalar_one_or_none()
@@ -678,11 +699,13 @@ class PostgreSQLStore(UserStoreMixin):
                 outcome = SaveOutcome.NEW
                 row = _new_document(doc_id, document, tenant)
                 session.add(row)
+            elif row.content_hash == digest:
+                # Another writer saved this text after the check without a lock.
+                return SavedDocument(doc_id, SaveOutcome.UNCHANGED)
             else:
                 outcome = SaveOutcome.UPDATED
+                row.status = DocumentStatus.NEEDS_REVIEW.value
                 old_content = row.content
-                if old_content != document["content"]:
-                    row.status = DocumentStatus.NEEDS_REVIEW.value
                 _apply_update(row, document)
                 _keep_processed(row, document, old_content)
             _set_search_vector(row, terms)
