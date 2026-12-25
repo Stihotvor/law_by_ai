@@ -182,6 +182,12 @@ class RevisionInfo(BaseModel):
     created_at: datetime
 
 
+class RevisionDetail(RevisionInfo):
+    """One revision with its content. ``procedure.revision`` equals ``revision``."""
+
+    procedure: Procedure
+
+
 class ImportResult(BaseModel):
     """Outcome of one import: the current revision and whether a new one was written."""
 

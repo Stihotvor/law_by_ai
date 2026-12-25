@@ -8,6 +8,7 @@ from core.procedures import (
     Procedure,
     ProcedureStoreError,
     ProcedureSummary,
+    RevisionDetail,
     RevisionInfo,
     parse_procedure_yaml,
 )
@@ -26,7 +27,28 @@ def load_seed_procedures() -> dict[str, Procedure]:
     return seeds
 
 
-class InMemoryProcedureRepository:
+class RepositoryStub:
+    """Every method of the ``ProcedureRepository`` port, refusing. A fake overrides what it uses."""
+
+    def save(
+        self, procedure: Procedure, actor: str, *, only_if_owner: bool = False
+    ) -> ImportResult:
+        raise NotImplementedError
+
+    def get(self, slug: str) -> Procedure | None:
+        raise NotImplementedError
+
+    def get_revision(self, slug: str, revision: int) -> RevisionDetail | None:
+        raise NotImplementedError
+
+    def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
+        raise NotImplementedError
+
+    def list(self) -> list[ProcedureSummary]:
+        raise NotImplementedError
+
+
+class InMemoryProcedureRepository(RepositoryStub):
     """In-memory store: reads are recorded, `save` is counted and not supported.
 
     `fail_get` and `fail_list` raise `ProcedureStoreError`; slugs in `hide` read as missing.

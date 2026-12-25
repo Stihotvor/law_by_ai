@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from .models import ImportResult, Procedure, ProcedureSummary, RevisionInfo
+from .models import ImportResult, Procedure, ProcedureSummary, RevisionDetail, RevisionInfo
 
 
 class ProcedureRepository(Protocol):
@@ -31,6 +31,14 @@ class ProcedureRepository(Protocol):
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         """Return up to *limit* revisions of *slug*, newest first; ``[]`` if unknown.
 
+        Raises ``ProcedureStoreError`` on a store failure, with the cause chained.
+        """
+        ...
+
+    def get_revision(self, slug: str, revision: int) -> RevisionDetail | None:
+        """Return one revision of *slug* with its content, or ``None`` if unknown.
+
+        This is the only method that returns stored revision content.
         Raises ``ProcedureStoreError`` on a store failure, with the cause chained.
         """
         ...

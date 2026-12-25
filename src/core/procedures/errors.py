@@ -24,5 +24,12 @@ class ProcedureValidationError(Exception):
         super().__init__(f"invalid procedure in {safe_text(source)}, {where}: {reason}")
 
 
+class ProcedureNotFoundError(Exception):
+    """Raised for an unknown slug or revision. The message names neither."""
+
+    def __init__(self) -> None:
+        super().__init__("procedure revision not found")
+
+
 class ProcedureStoreError(Exception):
     """Raised when the procedure store fails. The cause is chained."""

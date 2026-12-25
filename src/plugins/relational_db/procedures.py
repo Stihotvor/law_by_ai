@@ -45,6 +45,7 @@ from core.procedures import (
     Procedure,
     ProcedureStoreError,
     ProcedureSummary,
+    RevisionDetail,
     RevisionInfo,
 )
 from data.models import Procedure as ProcedureRow
@@ -260,6 +261,34 @@ class PostgresProcedureRepository:
             )
             for row in rows
         ]
+
+    def get_revision(self, slug: str, revision: int) -> RevisionDetail | None:
+        """Return one revision of *slug* with its content, or ``None`` if unknown.
+
+        The model defaults fill the keys that an older row does not have. Raises
+        ``ProcedureStoreError`` on a database failure or content that fails validation
+        (cause chained, no content in the message).
+        """
+        stmt = (
+            select(
+                ProcedureRevision.revision,
+                ProcedureRevision.actor,
+                ProcedureRevision.created_at,
+                ProcedureRevision.content,
+            )
+            .join(ProcedureRow, ProcedureRevision.procedure_id == ProcedureRow.id)
+            .where(ProcedureRow.slug == slug, ProcedureRevision.revision == revision)
+        )
+        with _store_errors("get_revision"), Session(self._engine) as session:
+            row = session.execute(stmt).one_or_none()
+            if row is None:
+                return None
+            return RevisionDetail(
+                revision=row.revision,
+                actor=row.actor,
+                created_at=row.created_at,
+                procedure=Procedure.model_validate({**row.content, "revision": row.revision}),
+            )
 
     def list_revisions(self, slug: str, limit: int) -> builtins.list[RevisionInfo]:
         """Return up to *limit* revisions of *slug*, newest first; ``[]`` if unknown.

@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from fakes.procedures import RepositoryStub
 
 from core.answers import (
     MAX_CITATIONS,
@@ -49,7 +50,7 @@ def _yaml(slug: str = "pesel", url: str = "https://example.gov.pl/form") -> str:
     )
 
 
-class FakeRepository:
+class FakeRepository(RepositoryStub):
     """In-memory port double that records every call."""
 
     def __init__(self, *, changed: bool = True, error: Exception | None = None) -> None:
