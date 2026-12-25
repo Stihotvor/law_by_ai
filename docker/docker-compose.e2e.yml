@@ -4,7 +4,7 @@ services:
     image: law-by-ai:e2e
     networks: [backend]
     command: ["python", "tests/fakes/embeddings.py"]
-    environment: {PORT: "8080", DIMENSION: "1024"}
+    environment: {PORT: "8080", DIMENSION: "768"}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/', timeout=3)"]
       interval: 2s
@@ -26,7 +26,7 @@ services:
       EMBEDDING_API_KEY: ""
       EMBEDDING_BASE_URL: http://embeddings:8080/v1
       EMBEDDING_MODEL: fake
-      QDRANT_VECTOR_SIZE: "1024"
+      QDRANT_VECTOR_SIZE: "768"
       MISTRAL_API_KEY: ""
       TAVILY_API_KEY: ""
     # Chromium forces https for the host "app": ".app" is an HSTS-preloaded TLD.
@@ -66,7 +66,7 @@ services:
       QDRANT_API_KEY: ${QDRANT_API_KEY:?run scripts/e2e.sh}
       QDRANT_ALLOW_HTTP_KEY: "true"
       QDRANT_COLLECTION:
-      QDRANT_VECTOR_SIZE: "1024"
+      QDRANT_VECTOR_SIZE: "768"
       EMBEDDING_BASE_URL: http://embeddings:8080/v1
       EMBEDDING_MODEL: fake
       AUTH_COOKIE_NAME:

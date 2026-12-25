@@ -4,6 +4,9 @@ The model comes from ``EMBEDDING_MODEL``. Its vectors must have ``QDRANT_VECTOR_
 numbers: that one setting is the dimension for the client and for the vector store, so
 the two cannot disagree. A model with another dimension gives an ``EmbeddingError``.
 
+Some models need a different text before a query and before a document. So there are two
+calls, ``embed_query`` and ``embed_documents``, and no call that leaves the choice open.
+
 No logging here: texts and the key must not leak. An error holds no text, key or URL.
 """
 
@@ -130,6 +133,8 @@ class EmbeddingClient:
             ) from None
         self._url = f"{base_url.rstrip('/')}/embeddings"
         self._model = cfg.embedding_model
+        self._query_prefix = cfg.embedding_query_prefix
+        self._document_prefix = cfg.embedding_document_prefix
         self._dimension = cfg.qdrant_vector_size
         self._batch = cfg.embedding_batch_size
         self._timeout = cfg.embedding_timeout if timeout is None else timeout
@@ -165,18 +170,28 @@ class EmbeddingClient:
     ) -> None:
         self.close()
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """Return one vector for each text, in the same order.
+    def embed_query(self, query: str) -> list[float]:
+        """Return the vector of a search query; the errors are those of ``embed_documents``."""
+        (vector,) = self._embed([query], self._query_prefix)
+        return vector
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        """Return one vector for each document text, in the same order.
 
         One request holds at most ``EMBEDDING_BATCH_SIZE`` texts, and each request has its
         own deadline. An empty list makes no call. A blank text raises ``ValueError``.
         Raises ``EmbeddingTimeoutError`` or ``EmbeddingError``. There is no retry here.
         """
+        return self._embed(texts, self._document_prefix)
+
+    def _embed(self, texts: Sequence[str], prefix: str) -> list[list[float]]:
         if any(not text.strip() for text in texts):
             raise ValueError("a text to embed must not be blank")
         vectors: list[list[float]] = []
         for first in range(0, len(texts), self._batch):
-            vectors.extend(self._embed_batch(list(texts[first : first + self._batch])))
+            vectors.extend(
+                self._embed_batch([prefix + text for text in texts[first : first + self._batch]])
+            )
         return vectors
 
     def _embed_batch(self, texts: list[str]) -> list[list[float]]:

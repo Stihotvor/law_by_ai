@@ -13,12 +13,17 @@ quote and a score. There is no rerank step. It waits for the evaluation of the r
 | `HybridSearch.search(query, filters=None, limit=10)` | 1 to 4000 characters; `DocumentFilters`; limit 1 to 50 | `SearchResult(hits, unavailable)` | `ValueError`, `SearchUnavailableError` |
 | `PostgresSearchReader.text_ranking`, `documents`, `quotes` | see the port `DocumentReader` | ids, documents, quotes | `SearchSourceError` with the SQLSTATE only |
 | `QdrantStore.nearest(vector, limit, facets)` | vector of the collection size | `VectorMatch` list | `VectorStoreError`, `ValueError` |
-| `EmbeddingClient.embed([query])` | the query | one vector | `EmbeddingError` |
+| `EmbeddingClient.embed_query(query)` | the query, sent with the query prefix | one vector | `EmbeddingError` |
 
 `VectorStoreError` and `EmbeddingError` are now subclasses of `SearchSourceError`, so the core
 knows a failed source without an import of the adapters.
 
 The tenant is never an argument. Both stores read it from the tenant context.
+
+The `chunk` table has no row level security. Each statement of the reader therefore joins
+`legal_document` with the tenant rule, and the policy of that table applies too. A test asks
+for the quote of a document of another tenant by its id and gets nothing. An area filter and
+the area of a hit come from `legal_document`, so an area that an approval sets counts at once.
 
 ## Steps
 

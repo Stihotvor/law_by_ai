@@ -1,12 +1,14 @@
-"""Hand-written fakes for the user service: a ``UserRepository`` and a ``CreateRateLimiter``."""
+"""Hand-written fakes for the user service: a ``UserRepository`` and a rate limiter."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from core.security import hash_password
 from core.users import UserRecord
 
 TENANT = "t1"
+ADMIN_PASSWORD = "own-admin-pass-1"  # noqa: S105 (test value)
 Calls = list[tuple[str, dict[str, Any]]]
 
 
@@ -19,18 +21,26 @@ class FakeRepo:
 
     def __init__(self, admin: UserRecord | None = None) -> None:
         self.admin: UserRecord | None = admin or user_record("A1", "a@x.pl", "admin")
+        self.admin_password = ADMIN_PASSWORD
         self.calls: Calls = []
         self.writes: Calls = []
         self.deactivate_result: bool | Exception = True
         self.activate_result: bool | Exception = True
         self.set_role_result: bool | Exception = True
         self.reset_result: bool | Exception = True
+        self.erase_result: bool | Exception = True
 
     def find_active_admin(self, email: str) -> UserRecord | None:
         self.calls.append(("find_active_admin", {"email": email}))
         if self.admin is None or self.admin["email"] != email:
             return None
         return self.admin
+
+    def admin_password_hash(self, user_id: str) -> str | None:
+        self.calls.append(("admin_password_hash", {"user_id": user_id}))
+        if self.admin is None or self.admin["id"] != user_id:
+            return None
+        return hash_password(self.admin_password)
 
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str
@@ -84,16 +94,31 @@ class FakeRepo:
         self.writes.append(("reset_password", args))
         return self.reset_result
 
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        return self._erase("erase_user_data", {"user_id": user_id, "actor_id": actor_id})
+
+    def erase_own_data(self, *, email: str) -> bool:
+        return self._erase("erase_own_data", {"email": email})
+
+    def _erase(self, name: str, args: dict[str, Any]) -> bool:
+        self.calls.append((name, args))
+        if isinstance(self.erase_result, Exception):
+            raise self.erase_result
+        self.writes.append((name, args))
+        return self.erase_result
+
 
 class FakeLimiter:
-    """CreateRateLimiter that records each hit, also in *log* when given.
+    """Rate limiter that records each hit and reset; hits also go in *log* when given.
 
     ``allow`` is the result of ``hit``; an exception there is raised instead.
     """
 
     def __init__(self, log: Calls | None = None) -> None:
         self.hits: list[str] = []
+        self.resets: list[str] = []
         self.allow: bool | Exception = True
+        self.reset_error: Exception | None = None
         self._log = log
 
     def hit(self, actor_id: str) -> bool:
@@ -103,3 +128,8 @@ class FakeLimiter:
         if isinstance(self.allow, Exception):
             raise self.allow
         return self.allow
+
+    def reset(self, actor_id: str) -> None:
+        if self.reset_error is not None:
+            raise self.reset_error
+        self.resets.append(actor_id)

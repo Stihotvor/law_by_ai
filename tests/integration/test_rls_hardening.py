@@ -234,13 +234,19 @@ def test_app_cannot_set_role_auth(postgres_url: str) -> None:
         _app_tuples(postgres_url, "SET ROLE lawbyai_auth")
 
 
-def test_auth_role_owns_exactly_three_objects(postgres_url: str) -> None:
-    """lawbyai_auth owns auth_lookup_user and the two purge functions, nothing else."""
+def test_auth_role_owns_exactly_nine_functions(postgres_url: str) -> None:
+    """The login lookup, three purges, two reviews, the search and two lookups, nothing else."""
     owned = sorted(row[0] for row in _app_tuples(postgres_url, AUTH_OWNED_SQL))
     assert owned == [
+        "public.approve_document(p_id text, p_area text, p_actor text)",
         "public.auth_lookup_user(p_email text)",
+        "public.document_ids_after(p_after text, p_limit integer)",
+        "public.document_tenants(p_ids text[])",
         "public.purge_expired_answers(p_retention_days integer, p_batch integer)",
+        "public.purge_expired_progress(p_retention_days integer, p_batch integer)",
         "public.purge_failed_tasks(p_retention_days integer, p_batch integer)",
+        "public.reject_document(p_id text, p_actor text)",
+        "public.search_document_ids(tsquery)",
     ]
 
 
@@ -250,11 +256,11 @@ def _rls_state(url: str) -> dict[str, tuple[bool, bool]]:
 
 
 def test_force_rls_state_at_head(postgres_url: str) -> None:
-    """Scenario: FORCE RLS state at head (RLS on and forced on tenants and users only)."""
+    """Scenario: FORCE RLS state at head (only enabled on legal_document)."""
     assert _rls_state(postgres_url) == {
         "tenants": (True, True),
         "users": (True, True),
-        "legal_document": (False, False),
+        "legal_document": (True, False),
         "rejected_document": (False, False),
     }
 
@@ -283,15 +289,17 @@ def _function_count(url: str) -> int:
     return int(_app_scalar(url, sql))
 
 
-def _policies(url: str) -> dict[str, tuple[str, str]]:
+def _policies(url: str) -> dict[str, tuple[Any, Any]]:
     return {row[0]: (row[1], row[2]) for row in _app_tuples(url, POLICY_SQL)}
 
 
 def _assert_head_state(db: ScratchDb, email: str) -> None:
     assert _function_count(db.app_url) == 1
     for using, check in _policies(db.app_url).values():
-        assert "nullif" in using.lower()
-        assert "nullif" in check.lower()
+        # A policy for one command can have only one of the two clauses.
+        clauses = [clause for clause in (using, check) if clause is not None]
+        assert clauses
+        assert all("nullif" in clause.lower() for clause in clauses)
     assert _rls_state(db.app_url)["users"] == (True, True)
     assert _rls_state(db.app_url)["tenants"] == (True, True)
     assert _app_scalar(db.app_url, "SELECT count(*) FROM users") == 0

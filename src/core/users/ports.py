@@ -24,6 +24,14 @@ class UserRepository(Protocol):
         """
         ...
 
+    def admin_password_hash(self, user_id: str) -> str | None:
+        """Return the password hash of an active admin of the current tenant, else ``None``.
+
+        Only for the step-up check; the hash never leaves the service. Returns ``None``
+        with no tenant set. Raises no domain error.
+        """
+        ...
+
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str
     ) -> UserRecord:
@@ -97,6 +105,25 @@ class UserRepository(Protocol):
         """
         ...
 
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        """Erase the stored answers, citations and ticks of a user; ``True`` if any existed.
+
+        Raises, in check order:
+            PrincipalRequiredError: no tenant is set (before any SQL).
+            UserNotFoundError: the id is missing or in another tenant.
+            PrincipalRequiredError: the actor is not an active admin of the tenant.
+        The target may be inactive, an admin or the actor. The user row stays.
+        """
+        ...
+
+    def erase_own_data(self, *, email: str) -> bool:
+        """Erase the stored data of the active user with exactly *email*; ``True`` if any existed.
+
+        Raises ``PrincipalRequiredError`` when no tenant is set (before any SQL) or when
+        the tenant has no active user with this email.
+        """
+        ...
+
 
 class CreateRateLimiter(Protocol):
     """Counts user-create attempts per acting admin."""
@@ -117,4 +144,19 @@ class ResetRateLimiter(Protocol):
 
         May raise ``RedisError`` (the limiter store is unreachable).
         """
+        ...
+
+
+class StepUpLimiter(Protocol):
+    """Counts own-password attempts per acting admin; a right password clears the count."""
+
+    def hit(self, actor_id: str) -> bool:
+        """Count one attempt of *actor_id*; return ``False`` when the count is above the limit.
+
+        May raise ``RedisError`` (the limiter store is unreachable).
+        """
+        ...
+
+    def reset(self, actor_id: str) -> None:
+        """Clear the count of *actor_id*. May raise ``RedisError``."""
         ...

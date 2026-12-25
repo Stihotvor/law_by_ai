@@ -161,19 +161,77 @@ def test_backfill_twice_gives_the_same_points(
     assert seen.count(doc_id) == 2
 
 
-def test_points_of_a_tenant_document_are_only_for_that_tenant(store: PostgreSQLStore) -> None:
+def test_points_of_a_tenant_document_are_only_for_that_tenant(tenant_doc: str) -> None:
+    index.index_document(tenant_doc)
+    with QdrantStore(Settings()) as vectors:
+        assert vectors.count() == 0
+        with tenant_context("tenant-b"):
+            assert vectors.count() == 0
+        with tenant_context("tenant-a"):
+            assert vectors.count() == 1
+
+
+def test_an_approval_with_an_area_reaches_the_chunks_and_the_points(
+    store: PostgreSQLStore, doc_id: str, server: FakeEmbeddings
+) -> None:
+    index.index_document(doc_id)
+    calls = len(server.batches)
+    with principal_context(ADMIN_USER):
+        store.approve(doc_id, "family")
+
+    chunks = store.chunk_store().list_for_document(doc_id)
+    assert {chunk.area for chunk in chunks} == {"family"}
+    with QdrantStore(Settings()) as vectors:
+        assert vectors.count(facets={"area": "family", "status": "approved"}) == len(chunks)
+        assert vectors.count(facets={"area": "taxes"}) == 0
+    assert len(server.batches) == calls
+
+
+@pytest.fixture
+def tenant_doc(store: PostgreSQLStore) -> Iterator[str]:
+    """A document of ``tenant-a``."""
     value = f"index-{uuid.uuid4().hex}"
     store.save_document(_document(value, "Tekst najemcy."), tenant_id="tenant-a")
-    try:
-        index.index_document(value)
-        with QdrantStore(Settings()) as vectors:
-            assert vectors.count() == 0
-            with tenant_context("tenant-b"):
-                assert vectors.count() == 0
-            with tenant_context("tenant-a"):
-                assert vectors.count() == 1
-    finally:
-        store.delete_document(value, tenant_id="tenant-a")
+    yield value
+    store.delete_document(value, tenant_id="tenant-a")
+
+
+@pytest.mark.parametrize("caller", [None, "tenant-a", "tenant-b"])
+def test_the_worker_indexes_a_document_of_any_tenant(
+    store: PostgreSQLStore, tenant_doc: str, caller: str | None
+) -> None:
+    """Row level security hides the row from another caller; it must not look deleted."""
+    with tenant_context(caller):
+        assert index.index_document(tenant_doc) == "indexed"
+        assert index.index_document(tenant_doc) == "synced"
+    with tenant_context("tenant-a"):
+        assert _count() == 1
+
+
+def test_the_backfill_sees_documents_of_every_tenant(
+    store: PostgreSQLStore, tenant_doc: str
+) -> None:
+    documents = store.chunk_store()
+    assert tenant_doc in documents.document_ids(limit=10_000)
+    assert documents.document_ids(after=tenant_doc[:-1], limit=1) == [tenant_doc]
+    assert documents.tenants([tenant_doc, "gone"]) == {tenant_doc: "tenant-a"}
+
+
+def test_a_hidden_document_is_not_missing(store: PostgreSQLStore, tenant_doc: str) -> None:
+    """The backfill removes vectors of missing documents, so a hidden one must not count."""
+    assert store.chunk_store().missing(["gone", tenant_doc]) == ["gone"]
+
+
+def test_chunks_of_a_tenant_document_are_hidden_from_another_tenant(
+    store: PostgreSQLStore, tenant_doc: str
+) -> None:
+    index.index_document(tenant_doc)
+    documents = store.chunk_store()
+    assert documents.list_for_document(tenant_doc) == []
+    with tenant_context("tenant-b"):
+        assert documents.list_for_document(tenant_doc) == []
+    with tenant_context("tenant-a"):
+        assert [c.text for c in documents.list_for_document(tenant_doc)] == ["Tekst najemcy."]
 
 
 def test_two_runs_on_one_document_do_not_overlap(

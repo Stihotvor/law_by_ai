@@ -93,7 +93,7 @@ class AnswerStore(Protocol):
         ...
 
 
-def _check_text(value: str | None, field: str, cap: int, *, required: bool) -> None:
+def _check_text(value: str | None, field: str, cap: int, *, required: bool = False) -> None:
     if value is None:
         return
     if required and not value.strip():
@@ -105,10 +105,10 @@ def _check_text(value: str | None, field: str, cap: int, *, required: bool) -> N
 def _check_citation(citation: Citation) -> None:
     _check_text(citation.source_url, "source_url", MAX_URL_LENGTH, required=True)
     _check_text(citation.quote, "quote", MAX_QUOTE_LENGTH, required=True)
-    _check_text(citation.law, "law", MAX_LABEL_LENGTH, required=False)
-    _check_text(citation.article, "article", MAX_LABEL_LENGTH, required=False)
-    _check_text(citation.paragraph, "paragraph", MAX_LABEL_LENGTH, required=False)
-    _check_text(citation.document_id, "document_id", MAX_DOCUMENT_ID_LENGTH, required=False)
+    _check_text(citation.law, "law", MAX_LABEL_LENGTH)
+    _check_text(citation.article, "article", MAX_LABEL_LENGTH)
+    _check_text(citation.paragraph, "paragraph", MAX_LABEL_LENGTH)
+    _check_text(citation.document_id, "document_id", MAX_DOCUMENT_ID_LENGTH)
 
 
 def _check_result(result: Answer | NoReliableAnswer) -> None:

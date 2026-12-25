@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
 from typing import NoReturn
 
 import streamlit as st
@@ -21,7 +20,7 @@ _log = logging.getLogger(__name__)
 class _NotConfigured:
     """Stands in for an embedding client with bad settings: the text search still works."""
 
-    def embed(self, texts: Sequence[str]) -> NoReturn:
+    def embed_query(self, query: str) -> NoReturn:
         raise SearchSourceError("the embedding client is not configured")
 
 
