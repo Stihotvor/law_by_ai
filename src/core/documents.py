@@ -27,11 +27,6 @@ MAX_JURISDICTION_CHARS = 16
 # Most facet counts in one answer; doc_type and jurisdiction have no fixed value list.
 MAX_FACET_COUNTS = 300
 
-# Metadata key and values that tell how the text of a fetched document was read.
-TEXT_ORIGIN = "text_origin"
-ORIGIN_SCAN = "scan"
-ORIGIN_TEXT = "text"
-
 ALLOWED_STATUSES: frozenset[str] = frozenset(s.value for s in DocumentStatus)
 ALLOWED_AREAS: frozenset[str] = frozenset(a.value for a in LegalArea)
 

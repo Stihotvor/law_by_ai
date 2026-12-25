@@ -92,11 +92,20 @@ uv run python scripts/mutation_score.py
   (88%; raise it as coverage grows, never lower it).
 - `src/agents` has its own floor of 100% (CI runs `coverage report --include='src/agents/*' --fail-under=100`).
 - New and changed lines need at least 90% coverage (`diff-cover`, pull requests only).
-- Mutation testing (`mutmut`) is scoped by `[tool.mutmut]` in `pyproject.toml` to
-  `src/agents/fetch` and `src/agents/bureaucracy_assistant`, with tests in
-  `tests/unit/agents/fetch` and `tests/unit/agents/bureaucracy_assistant`. The CI job is
+- Mutation testing (`mutmut`) is scoped by `[tool.mutmut]` in `pyproject.toml`:
+
+  | Source | Tests |
+  |---|---|
+  | `src/agents/fetch` | `tests/unit/agents/fetch` |
+  | `src/agents/bureaucracy_assistant` | `tests/unit/agents/bureaucracy_assistant` |
+  | `src/core/documents.py` | `tests/unit/core/test_documents.py` |
+  | `src/core/answers.py` | `tests/unit/core/test_answers.py` |
+
+  Core modules join one by one: bring the score of a module to the threshold in the same
+  PR that adds it. The CI job is
   blocking: after the run, `scripts/mutation_score.py` fails it when the killed
-  percentage is below `MIN_KILLED_PERCENT` (the one place the threshold lives; raise
+  percentage of any one source entry is below `MIN_KILLED_PERCENT` (the one place the
+  threshold lives, the same for agents and core; raise
   it as the score grows, never lower it). The job runs in CI only and uploads a
   results summary. To change the
   scope, edit `source_paths` and `pytest_add_cli_args_test_selection` in
@@ -104,8 +113,7 @@ uv run python scripts/mutation_score.py
   there must list `src/` and `data/procedures/`: the tests run in a `mutants/` copy and
   read the seed YAML from the repo root, so without it the baseline stats run fails.
   The CI
-  job fails (it does not skip) when either `src/agents/fetch` or
-  `src/agents/bureaucracy_assistant` does not exist.
+  job fails (it does not skip) when a source or test path of the table does not exist.
 - Each Celery task has at least one integration test with production
   collaborators. Mock only the network edge.
 - Fetch smoke test: the real broker and worker, with the Sejm ELI API served

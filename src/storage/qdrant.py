@@ -55,7 +55,10 @@ _POSITION_KEY: Final = "position"
 _INDEXED_KEYS: Final = ("tenant", *_FACET_KEYS, _DOCUMENT_KEY)
 _RESERVED_KEYS: Final = ("tenant", "chunk_id")
 _MAX_LIMIT: Final = 100
-_MISMATCH: Final = "qdrant ensure_collection failed: collection vector size or distance differs"
+_MISMATCH: Final = (
+    "qdrant ensure_collection failed: the collection has another vector size or distance than "
+    "QDRANT_VECTOR_SIZE {size} and cosine. It was not changed. See docs/operations.md"
+)
 _ERRORS: Final = (UnexpectedResponse, ResponseHandlingException, httpx.HTTPError)
 
 FacetValue = str | Sequence[str]
@@ -221,7 +224,7 @@ class QdrantStore:
             or params.size != self._size
             or params.distance != Distance.COSINE
         ):
-            raise VectorStoreError("ensure_collection", _MISMATCH)
+            raise VectorStoreError("ensure_collection", _MISMATCH.format(size=self._size))
 
     # -- writes -------------------------------------------------------------
 

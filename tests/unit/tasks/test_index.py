@@ -159,5 +159,5 @@ def test_queue_document_index_names_the_tenant(monkeypatch: pytest.MonkeyPatch) 
 def test_backfill_runs_every_night() -> None:
     entry = celery_app.app.conf.beat_schedule["backfill-document-vectors"]
     assert entry["task"] == "backfill_document_vectors"
-    assert (entry["schedule"].hour, entry["schedule"].minute) == ({3}, {20})
+    assert (entry["schedule"].hour, entry["schedule"].minute) == ({3}, {30})
     assert "tasks.index" in celery_app.app.conf.include

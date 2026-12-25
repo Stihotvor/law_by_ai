@@ -24,7 +24,6 @@ from agents.fetch.errors import (
     RedirectNotAllowedError,
 )
 from config.settings import get_settings
-from core.documents import ORIGIN_SCAN, ORIGIN_TEXT, TEXT_ORIGIN
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
 from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index, request_tenant
 
@@ -80,14 +79,16 @@ def _close_quietly(agent: DocumentFetcherAgent) -> None:
 
 def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
     """Build the dict that ``PostgreSQLStore.save_document`` stores."""
-    origin = ORIGIN_SCAN if parsed.scanned else ORIGIN_TEXT
+    metadata = fetched.meta.extra
+    if parsed.origin == "scan":
+        metadata = {**metadata, "origin": "scan"}  # tells the reviewer that OCR read the text
     return {
         "title": fetched.meta.title,
         "content": parsed.text,
         "source": ref.source,
         "source_url": ref.url,
         "last_updated": fetched.fetched_at,
-        "metadata": {**fetched.meta.extra, TEXT_ORIGIN: origin},
+        "metadata": metadata,
         "is_processed": False,
         "doc_type": fetched.meta.doc_type,
     }

@@ -8,6 +8,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 import agents.fetch.document_fetcher as df
 from agents.fetch import text_limits
+from agents.fetch.contracts import ParsedText
 from agents.fetch.document_fetcher import PARSE_ERRORS, DocumentFetcherAgent
 from agents.fetch.formats import image as image_mod
 from agents.fetch.formats._safety import (
@@ -126,19 +127,6 @@ def test_image_through_agent(monkeypatch: pytest.MonkeyPatch) -> None:
         DocumentFetcherAgent().parse(PNG, "a.png", "image/png")
 
 
-def test_parse_document_tells_if_ocr_read_the_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    _use(monkeypatch, OcrManager(Fake()))
-    monkeypatch.setattr(image_mod, "get_ocr_manager", MagicMock(return_value=OcrManager(Fake())))
-    agent = DocumentFetcherAgent()
-    blank = PdfWriter()
-    blank.add_blank_page(72, 72)
-    buf = BytesIO()
-    blank.write(buf)
-    assert agent.parse_document(PNG, "a.png", "image/png").scanned
-    assert agent.parse_document(buf.getvalue(), "a.pdf").scanned
-    assert not agent.parse_document(b"tekst", "a.txt").scanned
-
-
 def test_parse_errors_and_unsupported() -> None:
     assert (FormatError, OcrError) == PARSE_ERRORS
     with pytest.raises(UnsupportedFormatError):
@@ -159,3 +147,21 @@ def test_scanned_pdf_ocr_text_is_capped(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 5)
     with pytest.raises(TextLimitError):
         DocumentFetcherAgent().parse(_blank_pdf(), "a.pdf")
+
+
+def test_origin_tells_ocr_text_from_a_text_layer(monkeypatch: pytest.MonkeyPatch) -> None:
+    manager = OcrManager(Fake())
+    _use(monkeypatch, manager)
+    monkeypatch.setattr(image_mod, "get_ocr_manager", MagicMock(return_value=manager))
+    agent = DocumentFetcherAgent()
+    assert agent.parse_document(_blank_pdf(), "a.pdf") == ParsedText(
+        text="scan text", origin="scan"
+    )
+    assert agent.parse_document(PNG, "a", "image/png") == ParsedText(
+        text="image text", origin="scan"
+    )
+    assert agent.parse_document(_text_pdf(), "a.pdf").origin == "text"
+    # The charset of the MIME type reaches the parser.
+    assert agent.parse_document(b"\xb1", "a.txt", "text/plain; charset=iso-8859-2") == ParsedText(
+        text="\u0105", origin="text"
+    )
