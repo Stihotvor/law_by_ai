@@ -9,6 +9,7 @@ Marked ``integration``: needs a live PostgreSQL. Skipped if it is unreachable.
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -176,6 +177,32 @@ def test_task_fetches_and_saves_sejm_act(
     assert row["tenant_id"] == _TENANT
     assert row["metadata"]["eli"] == _ELI
     assert [str(r.url) for r in requests] == [_META_URL, _TEXT_URL]
+
+
+def test_refetch_skips_the_same_text_and_records_a_change(
+    store: PostgreSQLStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a changed text is written. The markup and the layout may differ."""
+    first = _run(_ELI)
+    saved = _rows(_TEXT_URL)
+    before = store.get_document(first["document_id"], _TENANT)
+    module = sys.modules[__name__]
+
+    monkeypatch.setattr(module, "_HTML", _HTML.replace("<h1>", '<h1 class="x">\n'))
+    same = _run(_ELI)
+    assert same == {**first, "status": "unchanged"}
+    assert _rows(_TEXT_URL) == saved
+    assert store.get_document(first["document_id"], _TENANT) == before
+
+    monkeypatch.setattr(module, "_HTML", _HTML.replace("Art. 1.", "Art. 2."))
+    changed = _run(_ELI)
+    after = store.get_document(first["document_id"], _TENANT)
+    assert changed == {**first, "status": "updated"}
+    assert len(_rows(_TEXT_URL)) == 1
+    assert before is not None
+    assert after is not None
+    assert "Art. 2." in after["content"]
+    assert after["last_updated"] > before["last_updated"]
 
 
 def test_task_rejects_url_as_id_without_http(

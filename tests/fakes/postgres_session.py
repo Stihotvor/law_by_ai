@@ -88,6 +88,8 @@ class FakeSession:
         if isinstance(stmt, TextClause):  # the advisory lock
             return FakeResult(None)
         row = self.row
+        if "content_hash_1" in params:  # the check for an unchanged text: always a miss
+            return FakeResult(None)
         if row is None or ("id_1" in params and row.id != params["id_1"]):
             return FakeResult(None)
         return FakeResult(row if _tenant_matches(str(compiled), dict(params), row) else None)

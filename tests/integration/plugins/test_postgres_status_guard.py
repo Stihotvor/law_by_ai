@@ -46,7 +46,7 @@ def make_document() -> DocFactory:
             "title": "Untitled",
             "content": "Body",
             "source": "test",
-            "source_url": "https://example.invalid/",
+            "source_url": f"https://example.invalid/{uuid.uuid4().hex}",
             "metadata": {"pages": 1},
             "is_processed": False,
         }

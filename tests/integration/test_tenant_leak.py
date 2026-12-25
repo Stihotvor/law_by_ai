@@ -86,7 +86,7 @@ CATALOG_TABLES_SQL = """
       AND (c.relname = 'tenants' OR EXISTS (
             SELECT 1 FROM pg_attribute a
             WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
-      AND c.relname <> 'legal_document'
+      AND c.relname NOT IN ('legal_document', 'legal_document_duplicate')
 """
 RLS_STATE_SQL = """
     SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
@@ -102,9 +102,11 @@ POLICY_COUNT_SQL = """
 """
 ROLE_IDENTITY_SQL = "SELECT current_user, rolbypassrls FROM pg_roles WHERE rolname = current_user"
 INSERT_DOCUMENT = (
-    "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
-    "is_processed, tenant_id) VALUES (:id, 'leak', 'body', 'test', "
-    "'https://example.invalid/leak', now(), false, :tid)"
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, tenant_id) VALUES (CAST(:id AS varchar), 'leak', 'body', 'test', "
+    "'https://example.invalid/leak/' || CAST(:id AS varchar), "
+    "'https://example.invalid/leak/' || CAST(:id AS varchar), "
+    "now(), false, :tid)"
 )
 APPROVE_DOCUMENT = "SELECT public.approve_document(:id, NULL, 'admin@x.pl')"
 UPDATE_DOCUMENT = "UPDATE legal_document SET title = 'x' WHERE id = :v RETURNING id"
@@ -306,6 +308,17 @@ def test_every_tenant_owned_table_is_in_this_file(scratch: ScratchDb) -> None:
         for table, cases in TABLE_TEST_CASES.items()
     }
     assert not any(missing.values()), missing
+
+
+def test_app_role_cannot_read_the_duplicate_archive(scratch: ScratchDb) -> None:
+    """The archive holds rows of every tenant and has no RLS: only the owner may touch it."""
+    rows = tenant_sql(
+        scratch.app_url,
+        "",
+        "SELECT p FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p "
+        "WHERE has_table_privilege('lawbyai_app', 'public.legal_document_duplicate', p)",
+    )
+    assert rows == []
 
 
 def test_every_rls_table_is_enabled_forced_and_has_a_policy(scratch: ScratchDb) -> None:
