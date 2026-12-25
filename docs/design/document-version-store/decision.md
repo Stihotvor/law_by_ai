@@ -10,9 +10,9 @@
 Non-goals: section-level diffs, the Changes page, an analysis of changes, an agent
 class. The change detection is part of the save, so no agent is needed.
 
-## Owner decision assumed
+## Owner decision (confirmed 2026-12-25)
 
-ADR-0007 becomes `accepted` with this change. The owner confirms it with the merge.
+ADR-0007 becomes `accepted` with this change.
 
 ## Paths
 
