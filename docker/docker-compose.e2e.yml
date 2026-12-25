@@ -55,6 +55,7 @@ services:
       QDRANT_VECTOR_SIZE: "768"
       MISTRAL_API_KEY: ""
       TAVILY_API_KEY: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
     networks: !override [backend]
   e2e:
     build: {context: .., dockerfile: docker/Dockerfile, target: e2e}
