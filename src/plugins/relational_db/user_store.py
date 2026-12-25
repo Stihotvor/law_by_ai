@@ -12,7 +12,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Protocol
 
-from sqlalchemy import Engine, delete, insert, select, text, update
+from sqlalchemy import Engine, delete, func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,8 +26,8 @@ from core.users.errors import (
     UserCreateRefusedError,
     UserNotFoundError,
 )
-from core.users.ports import UserRecord
-from core.users.rules import role_action
+from core.users.ports import UserPage, UserRecord
+from core.users.rules import check_user_list_args, role_action
 from plugins.relational_db.mappers import tenant_to_dict as _tenant_to_dict
 from plugins.relational_db.mappers import user_to_dict as _user_to_dict
 from plugins.relational_db.mappers import user_to_record as _user_to_record
@@ -352,16 +352,51 @@ class UserStoreMixin:
             raise
         return record
 
-    def list_users(self: _StoreHost) -> list[UserRecord]:
-        """Users of the current tenant ordered by email; ``[]`` with no tenant set."""
+    def list_users(
+        self: _StoreHost, *, search: str = "", offset: int = 0, limit: int = 20
+    ) -> UserPage:
+        """One page of the users of the current tenant ordered by email, with the total.
+
+        One statement reads the rows and the total. An offset past the end returns no
+        row, so a second statement then counts. An empty page with no tenant set.
+        """
+        search = check_user_list_args(search, offset, limit)
         # Reads return empty (no raise): with no tenant, RLS would show no rows anyway.
         tenant = get_current_tenant()
         if not tenant:
-            return []
+            return UserPage((), 0)
         self._ensure_initialized()
-        stmt = select(User).where(User.tenant_id == tenant).order_by(User.email)
+        preds = [User.tenant_id == tenant]
+        if search:
+            preds.append(User.email.icontains(search, autoescape=True))
+        stmt = (
+            select(User, func.count().over().label("total"))
+            .where(*preds)
+            .order_by(User.email)
+            .offset(offset)
+            .limit(limit)
+        )
         with Session(self._engine) as session:
-            return [_user_to_record(r) for r in session.execute(stmt).scalars().all()]
+            rows = session.execute(stmt).all()
+            if rows:
+                total = rows[0].total
+            elif offset:
+                count = select(func.count()).select_from(User).where(*preds)
+                total = session.execute(count).scalar_one()
+            else:
+                total = 0
+            return UserPage(tuple(_user_to_record(r.User) for r in rows), int(total))
+
+    def find_user(self: _StoreHost, user_id: str) -> UserRecord | None:
+        """User of the current tenant with this id, else ``None``; no SQL without a tenant."""
+        tenant = get_current_tenant()
+        if not tenant:
+            return None
+        self._ensure_initialized()
+        stmt = select(User).where(User.id == user_id, User.tenant_id == tenant)
+        with Session(self._engine) as session:
+            row = session.execute(stmt).scalar_one_or_none()
+            return _user_to_record(row) if row is not None else None
 
     def find_active_admin(self: _StoreHost, email: str) -> UserRecord | None:
         """Active admin of the current tenant with exactly *email*, else ``None``.
