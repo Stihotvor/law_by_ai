@@ -185,4 +185,4 @@ def test_qa_012_seed_folder_has_three_yaml_files() -> None:
 def test_image_copies_procedures_in_runtime_stage() -> None:
     stages = re.split(r"(?im)^FROM\s", DOCKERFILE.read_text(encoding="utf-8"))
     runtime = next(s for s in stages if re.match(r"\S+\s+AS\s+runtime\b", s, re.I))
-    assert "/app/data/procedures /app/data/procedures" in runtime
+    assert "COPY --chown=appuser:appuser data/procedures /app/data/procedures" in runtime

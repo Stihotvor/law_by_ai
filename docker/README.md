@@ -5,6 +5,10 @@ Containers and orchestration. The operations page in the docs has the full run g
 - `Dockerfile`: pinned `python:3.13` slim base, multi-stage uv build (`builder`, `base`,
   `runtime`, `test`), non-root user (UID 10001). Dev extras (pytest, etc.) are
   installed only in the `test` target, never in `runtime`.
+  Each target installs the dependencies from `pyproject.toml` and `uv.lock` before it
+  copies any source, so a change in `src/` or `tests/` reuses the dependency layers. The
+  `runtime` target copies only the files it names: a change in `tests/` or `docs/`
+  rebuilds nothing there.
 - `docker-compose.yml`: services `postgres`, `redis` (Valkey), `s3` (SeaweedFS), `init`
   (one-shot setup), `app` (Streamlit), `celery-worker`, and `test`.
   - Every long-running service has a healthcheck, memory and CPU limits, a
