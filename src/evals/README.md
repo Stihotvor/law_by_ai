@@ -10,6 +10,10 @@ The OCR eval is `scripts/eval_ocr.py`.
 `pesel`, `residence-card`, `tax-id`), 10 off-topic and 10 advice questions (some Polish). CI runs it on the
 deterministic path with a fake model (`tests/unit/evals/test_bureaucracy_assistant_eval.py`).
 
+`scripts/eval_bureaucracy.py` runs all questions, and 10 Ukrainian ones, without a model. It
+writes `docs/evals/bureaucracy.md` with the results, the citations and the link status. The
+owner fills the Judgement column there. A rerun keeps it.
+
 Manual run with the real local model (not run in CI; the result goes into the test results
 of the design record):
 
