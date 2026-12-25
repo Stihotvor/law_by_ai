@@ -4,8 +4,8 @@ Every call is for the document processor only. A user request must not use this 
 
 Row level security hides a document of another tenant. So the calls for one document run
 inside ``exclusive``, which sets the tenant of that document. ``document_ids`` and
-``tenants`` see the documents of all tenants, but return ids only. The ``chunk`` table has
-no row level security: a read of it joins ``legal_document``.
+``tenants`` see the documents of all tenants, but return ids only. The policies of ``chunk``
+give each chunk the rule of its document.
 
 ``legal_document.is_processed`` is true when the chunks and the vectors of the stored text
 are complete. A row with false is pending: a later run picks it up.

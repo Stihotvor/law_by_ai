@@ -115,6 +115,13 @@ INSERT_REVIEW = (
     "INSERT INTO document_review_audit (document_id, tenant_id, action, actor) "
     "VALUES ('d', :tid, 'approve', 'a@x.pl')"
 )
+INSERT_CHUNK = (
+    "INSERT INTO chunk (document_id, position, start_offset, end_offset, text, source_url, "
+    "search_vector) VALUES (:id, :pos, 0, 3, 'abc', 'https://example.invalid/d', '')"
+)
+COUNT_CHUNK = "SELECT count(*) FROM chunk WHERE document_id = :v"
+UPDATE_CHUNK = "UPDATE chunk SET area = 'taxes' WHERE document_id = :v RETURNING document_id"
+DELETE_CHUNK = "DELETE FROM chunk WHERE document_id = :v RETURNING document_id"
 UPDATE_REVIEW = "UPDATE document_review_audit SET actor = 'x' WHERE document_id = :v"
 DELETE_REVIEW = "DELETE FROM document_review_audit WHERE document_id = :v"
 
@@ -537,3 +544,51 @@ def test_no_tenant_writes_shared_documents_only(
     _assert_rls_rejected(
         scratch.app_url, "", INSERT_DOCUMENT, id=str(uuid.uuid4()), tid=world.a.tenant
     )
+
+
+@pytest.fixture
+def chunks(scratch: ScratchDb, world: World, shared_document: str) -> World:
+    """One chunk for the document of each tenant and one for the shared document."""
+    for tenant, document_id in (
+        (world.a.tenant, world.a.document_id),
+        (world.b.tenant, world.b.document_id),
+        ("", shared_document),
+    ):
+        tenant_sql(scratch.app_url, tenant, DELETE_CHUNK, v=document_id)
+        tenant_sql(scratch.app_url, tenant, INSERT_CHUNK, id=document_id, pos=0)
+    return world
+
+
+def test_chunk_read_isolation(scratch: ScratchDb, chunks: World, shared_document: str) -> None:
+    """The text of a chunk follows its document, also in a query without a join.
+
+    ``chunk`` has no ``tenant_id``, so the list of tenant tables above does not hold it.
+    """
+    state = tenant_sql(scratch.app_url, "", RLS_STATE_SQL, names=["chunk"])
+    assert [tuple(row) for row in state] == [("chunk", True, True)]
+    a, b = chunks.a, chunks.b
+    assert _count(scratch.app_url, a.tenant, COUNT_CHUNK, v=a.document_id) == 1
+    assert _count(scratch.app_url, a.tenant, COUNT_CHUNK, v=b.document_id) == 0
+    assert _count(scratch.app_url, "", COUNT_CHUNK, v=a.document_id) == 0
+    assert _unset_tenant_rows(scratch.app_url, COUNT_CHUNK, v=a.document_id)[0][0] == 0
+    for tenant in (a.tenant, b.tenant, ""):
+        assert _count(scratch.app_url, tenant, COUNT_CHUNK, v=shared_document) == 1
+
+
+def test_chunk_write_isolation(scratch: ScratchDb, chunks: World, shared_document: str) -> None:
+    a = chunks.a.tenant
+    for document_id in (chunks.b.document_id, shared_document):
+        _assert_filtered(scratch.app_url, a, UPDATE_CHUNK, v=document_id)
+        _assert_filtered(scratch.app_url, a, DELETE_CHUNK, v=document_id)
+        _assert_rls_rejected(scratch.app_url, a, INSERT_CHUNK, id=document_id, pos=1)
+    _assert_filtered(scratch.app_url, "", DELETE_CHUNK, v=chunks.a.document_id)
+
+
+def test_chunks_go_with_their_document(scratch: ScratchDb, chunks: World) -> None:
+    """The cascade removes the chunks, although the policies bind the table owner too."""
+    b, document_id = chunks.b.tenant, chunks.b.document_id
+    assert _count(scratch.app_url, b, COUNT_CHUNK, v=document_id) == 1
+    tenant_sql(scratch.app_url, b, DELETE_DOCUMENT, v=document_id)
+    # A chunk without its document is hidden. The same id again would show one that is left.
+    tenant_sql(scratch.app_url, b, INSERT_DOCUMENT, id=document_id, tid=b)
+    assert _count(scratch.app_url, b, COUNT_CHUNK, v=document_id) == 0
