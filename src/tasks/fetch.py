@@ -25,7 +25,7 @@ from agents.fetch.errors import (
 )
 from config.settings import get_settings
 from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
-from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index
+from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index, request_tenant
 
 _log = logging.getLogger(__name__)
 
@@ -97,10 +97,13 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText)
 def _queue_index(document_id: str) -> None:
     """Queue the indexing; a queue error is logged, because the document is saved.
 
+    The message carries the tenant that asked for the fetch, so its admins see a failure.
     The document stays pending (``is_processed`` is false) and the daily backfill takes it.
     """
     try:
-        queue_document_index(document_id)
+        task: Any = fetch_document
+        tenant = request_tenant(task.request)
+        queue_document_index(document_id, tenant if isinstance(tenant, str) else None)
     except Exception as exc:
         _log.warning("index not queued for %s: %s", document_id, type(exc).__name__)
 

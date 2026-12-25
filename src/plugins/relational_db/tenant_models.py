@@ -253,7 +253,10 @@ class FailedTaskRow(Base):
         PrimaryKeyConstraint("id", name=conv("failed_tasks_pkey")),
         UniqueConstraint("task_id", name=conv("uq_failed_tasks_task_id")),
         ForeignKeyConstraint(["tenant_id"], ["tenants.id"], name=conv("failed_tasks_tenant_fk")),
-        CheckConstraint("task_name IN ('fetch_document')", name=conv("ck_failed_tasks_task_name")),
+        CheckConstraint(
+            "task_name IN ('fetch_document', 'index_document')",
+            name=conv("ck_failed_tasks_task_name"),
+        ),
         CheckConstraint(
             "jsonb_typeof(args) = 'object' AND octet_length(args::text) <= 4096",
             name=conv("ck_failed_tasks_args"),

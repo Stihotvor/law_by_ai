@@ -204,3 +204,8 @@ def test_exclusive_sets_the_tenant_of_the_document(monkeypatch: pytest.MonkeyPat
         with store.exclusive("gone"):
             assert get_current_tenant() is None
         assert get_current_tenant() == "t-caller"
+
+
+def test_missing_keeps_the_order_of_the_ids(session: MagicMock) -> None:
+    session.execute.return_value = [SimpleNamespace(document_id="b", tenant="t1")]
+    assert PostgresChunkStore(MagicMock()).missing(["c", "b", "a"]) == ["c", "a"]

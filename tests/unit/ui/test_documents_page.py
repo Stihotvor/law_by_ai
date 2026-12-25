@@ -562,6 +562,20 @@ def test_detail_without_metadata_shows_no_json_block(
     assert "body" in _texts(at)
 
 
+@pytest.mark.parametrize(
+    ("metadata", "line"),
+    [
+        ({"origin": "scan"}, "Text origin: Scan (read by OCR)"),
+        ({"origin": "<b>x</b>"}, None),
+        (None, None),
+    ],
+)
+def test_detail_shows_the_text_origin(renv: Env, metadata: Any, line: str | None) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "metadata": metadata}
+    found = [t for t in _texts(_open("user")) if t.startswith("Text origin")]
+    assert found == ([line] if line else [])
+
+
 def test_detail_missing_document_shows_not_found(renv: Env) -> None:
     _rs(renv).doc = None
     at = _open("user")

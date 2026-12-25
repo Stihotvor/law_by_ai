@@ -20,6 +20,8 @@ from tasks.celery_app import BACKFILL_VECTORS, INDEX_DOCUMENT, app, queue_docume
 
 _log = logging.getLogger(__name__)
 
+# Every step can be repeated, so each of these is worth another try.
+RETRIED_ERRORS = (VectorStoreError, EmbeddingError, DocumentChangedError, AdvisoryLockTimeout)
 MAX_RETRIES = 5  # retries after the first try; about 10 minutes with the backoff below
 RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
 PAGE = 500  # ids read per query in the backfill; bounds the memory of one page
@@ -77,7 +79,7 @@ def _ensure_collection(**_: object) -> None:
 
 @app.task(
     name=INDEX_DOCUMENT,
-    autoretry_for=(VectorStoreError, EmbeddingError, DocumentChangedError, AdvisoryLockTimeout),
+    autoretry_for=RETRIED_ERRORS,
     retry_backoff=True,
     retry_backoff_max=RETRY_BACKOFF_MAX,
     retry_jitter=True,
@@ -93,9 +95,10 @@ def index_document(document_id: str) -> str:
 
 @app.task(name=BACKFILL_VECTORS)
 def backfill_document_vectors() -> int:
-    """Queue ``index_document`` for every document; return the count.
+    """Queue ``index_document`` for every document and every lost one; return the count.
 
-    A document with complete vectors costs two small writes and no embedding.
+    A document with complete vectors costs two small writes and no embedding. A lost
+    document has vectors but no row any more: its delete event did not reach Qdrant.
     """
     documents = fetch._make_store().chunk_store()
     queued = 0
@@ -105,5 +108,10 @@ def backfill_document_vectors() -> int:
             queue_document_index(document_id)
         queued += len(ids)
         after = ids[-1]
+    for page in _make_vectors().document_id_pages(PAGE):
+        lost = documents.missing(page)
+        for document_id in lost:
+            queue_document_index(document_id)
+        queued += len(lost)
     _log.info("vector backfill queued: %d", queued)
     return queued

@@ -207,3 +207,14 @@ def test_rerun_send_failure_raises_without_chaining() -> None:
 def test_no_session_renders_nothing(env: Env) -> None:
     at = _page(None)
     assert len(at.button) == 0
+
+
+def test_index_task_shows_its_document_and_is_sent_again_with_it(env: Env) -> None:
+    row = replace(FAILED, task_name="index_document", args={"document_id": "doc-9"})
+    env.store.rows, env.store.marked = [row], [row]
+    at = _page()
+    assert "doc-9" in [t.value for t in at.text]
+    _click(at)
+    env.send.assert_called_once_with(
+        "index_document", kwargs={"document_id": "doc-9"}, headers={"tenant_id": "tenant-a"}
+    )

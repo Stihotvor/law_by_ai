@@ -1,7 +1,11 @@
+from collections.abc import Mapping
+from typing import Any
+
 from celery import Celery
 from celery.schedules import crontab
 
 from config.settings import get_settings
+from core.security.tenant import get_current_tenant
 
 settings = get_settings()
 
@@ -49,10 +53,30 @@ app.conf.beat_schedule = {
 }
 
 
-def queue_document_index(document_id: str) -> None:
+def request_tenant(request: Any) -> object:
+    """Return the raw tenant value of a task request, else from its headers. Not validated."""
+    value = request.get("tenant_id")
+    if value is None:
+        headers = getattr(request, "headers", None)
+        if isinstance(headers, Mapping):
+            value = headers.get("tenant_id")
+    return value
+
+
+def queue_document_index(document_id: str, tenant: str | None = None) -> None:
     """Queue ``index_document`` for one document; raise when the broker does not take it.
+
+    *tenant* (else the current one) is the tenant whose admins see a failure of the task. It
+    does not limit the task, which reads the tenant of the document itself.
 
     The task reads the current state of the document, so it is right after every change:
     a new text, an approval or a delete. No result is kept.
     """
-    app.send_task(INDEX_DOCUMENT, args=[document_id], retry=False, ignore_result=True)
+    owner = tenant or get_current_tenant()
+    app.send_task(
+        INDEX_DOCUMENT,
+        args=[document_id],
+        retry=False,
+        ignore_result=True,
+        headers={"tenant_id": owner} if owner else None,
+    )

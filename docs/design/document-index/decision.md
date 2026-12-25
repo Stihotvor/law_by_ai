@@ -63,7 +63,5 @@ the error is logged, and the backfill repairs the vectors.
 
 ## Not covered
 
-- The delete event is not connected in this task. A repeat run already removes the vectors
-  of a missing document.
 - No real embedding model was called.
 - A change of the model or its dimension needs a new collection.

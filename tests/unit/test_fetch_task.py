@@ -62,7 +62,7 @@ def reset_store(monkeypatch: pytest.MonkeyPatch) -> None:
 def queued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Ids for which the task queued an index run; no broker is needed."""
     ids: list[str] = []
-    monkeypatch.setattr(fetch, "queue_document_index", ids.append)
+    monkeypatch.setattr(fetch, "queue_document_index", lambda doc, tenant: ids.append(doc))
     return ids
 
 
@@ -280,6 +280,21 @@ def test_saved_document_is_queued_for_the_index(
 ) -> None:
     _run()
     assert queued == ["doc-1"]
+
+
+@pytest.mark.parametrize(("header", "expected"), [("t-1", "t-1"), (None, None), (7, None)])
+def test_index_message_carries_the_tenant_of_the_fetch(
+    monkeypatch: pytest.MonkeyPatch, header: object, expected: str | None
+) -> None:
+    queue = MagicMock()
+    monkeypatch.setattr(fetch, "queue_document_index", queue)
+    task: Any = fetch.fetch_document
+    task.push_request(headers={"tenant_id": header})
+    try:
+        fetch._queue_index("doc-1")
+    finally:
+        task.pop_request()
+    queue.assert_called_once_with("doc-1", expected)
 
 
 def test_rejected_document_is_not_queued_for_the_index(

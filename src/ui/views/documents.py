@@ -17,7 +17,11 @@ import streamlit as st
 from redis.exceptions import RedisError
 
 from config.settings import get_settings
-from core.documents import MAX_OFFSET, DocumentPage, DocumentSummary
+from core.documents import (
+    MAX_OFFSET,
+    DocumentPage,
+    DocumentSummary,
+)
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
@@ -325,6 +329,8 @@ def _show_detail(doc: dict[str, Any]) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
     st.text(f"Status: {doc['status']}")
+    if (doc["metadata"] or {}).get("origin") == "scan":
+        st.text("Text origin: Scan (read by OCR)")  # needs a closer look
     if doc.get("doc_type"):
         st.text(f"Document type: {doc['doc_type']}")
     if doc.get("area"):

@@ -45,6 +45,7 @@ class FakeClient:
         self.create_error: Exception | None = None
         self.params = VectorParams(size=SIZE, distance=Distance.COSINE)
         self.points: list[Any] = []
+        self.pages: list[tuple[list[Any], Any]] = []
         self.lock = threading.Lock()
         self.created = False
 
@@ -81,6 +82,10 @@ class FakeClient:
 
     def delete_payload(self, *a: Any, **kw: Any) -> None:
         self._rec("delete_payload", *a, **kw)
+
+    def scroll(self, *a: Any, **kw: Any) -> Any:
+        self._rec("scroll", *a, **kw)
+        return self.pages.pop(0)
 
     def query_points(self, *a: Any, **kw: Any) -> Any:
         self._rec("query_points", *a, **kw)
@@ -472,3 +477,20 @@ def test_document_calls_wrap_client_errors(store: QdrantStore) -> None:
         store.delete_document("d1")
     with pytest.raises(VectorStoreError, match="set_document_facets"):
         store.set_document_facets("d1", {"status": "approved"})
+
+
+def test_document_id_pages_follows_the_offset(store: QdrantStore) -> None:
+    def record(document_id: str) -> Any:
+        return SimpleNamespace(payload={"document_id": document_id})
+
+    fake(store).pages = [([record("a"), record("b")], "next"), ([record("c")], None)]
+    assert list(store.document_id_pages(2)) == [["a", "b"], ["c"]]
+    first, second = (c[2] for c in fake(store).calls)
+    assert (first["offset"], second["offset"], first["limit"]) == (None, "next", 2)
+    assert first["with_payload"] == ["document_id"]
+
+
+def test_document_id_pages_wraps_client_errors(store: QdrantStore) -> None:
+    fake(store).fail = _resp(500)
+    with pytest.raises(VectorStoreError, match="document_id_pages"):
+        list(store.document_id_pages(2))

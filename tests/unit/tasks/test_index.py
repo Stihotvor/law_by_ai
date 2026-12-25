@@ -10,6 +10,7 @@ import pytest
 
 from agents.document_indexer import DocumentChangedError, IndexResult
 from core.embeddings import EmbeddingError
+from core.security import tenant_context
 from storage.advisory_lock import AdvisoryLockTimeout
 from storage.qdrant import VectorStoreError
 from tasks import celery_app, index
@@ -120,14 +121,18 @@ def test_backfill_queues_every_document_page_by_page(
 ) -> None:
     pages = {"": ["a", "b"], "b": ["c"], "c": []}
     documents.document_ids.side_effect = lambda after, limit: pages[after]
+    vectors = MagicMock()
+    vectors.document_id_pages.return_value = [["a", "gone"], ["b"]]
+    documents.missing.side_effect = lambda page: [i for i in page if i == "gone"]
+    monkeypatch.setattr(index, "_vectors", vectors)
     queued: list[str] = []
     monkeypatch.setattr(index, "queue_document_index", queued.append)
 
     with caplog.at_level(logging.INFO, logger=index.__name__):
-        assert index.backfill_document_vectors() == 3
+        assert index.backfill_document_vectors() == 4
 
-    assert queued == ["a", "b", "c"]
-    assert "vector backfill queued: 3" in caplog.text
+    assert queued == ["a", "b", "c", "gone"]
+    assert "vector backfill queued: 4" in caplog.text
 
 
 def test_queue_document_index_sends_the_task_without_publish_retries(
@@ -136,7 +141,19 @@ def test_queue_document_index_sends_the_task_without_publish_retries(
     send = MagicMock()
     monkeypatch.setattr(celery_app.app, "send_task", send)
     celery_app.queue_document_index("d1")
-    send.assert_called_once_with("index_document", args=["d1"], retry=False, ignore_result=True)
+    send.assert_called_once_with(
+        "index_document", args=["d1"], retry=False, ignore_result=True, headers=None
+    )
+
+
+def test_queue_document_index_names_the_tenant(monkeypatch: pytest.MonkeyPatch) -> None:
+    send = MagicMock()
+    monkeypatch.setattr(celery_app.app, "send_task", send)
+    with tenant_context("t-ui"):
+        celery_app.queue_document_index("d1")
+        celery_app.queue_document_index("d1", "t-task")
+    headers = [call.kwargs["headers"] for call in send.call_args_list]
+    assert headers == [{"tenant_id": "t-ui"}, {"tenant_id": "t-task"}]
 
 
 def test_backfill_runs_every_night() -> None:

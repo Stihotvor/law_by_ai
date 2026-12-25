@@ -60,8 +60,10 @@ _LOGOUT_WARNING = (
 
 @st.cache_resource
 def _store() -> PostgreSQLStore:
-    # After an approval the vectors must get the new status.
-    return PostgreSQLStore(on_document_approved=queue_document_index)
+    # Vectors follow the document: a new status after an approval, no vectors after a delete.
+    return PostgreSQLStore(
+        on_document_deleted=queue_document_index, on_document_approved=queue_document_index
+    )
 
 
 def get_store() -> PostgreSQLStore:
