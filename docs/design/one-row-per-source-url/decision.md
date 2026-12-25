@@ -9,7 +9,7 @@
 
 Non-goals: detecting unchanged content, a version history, a merge across tenants.
 
-## Owner decision assumed
+## Owner decision (confirmed 2026-12-25)
 
 Option A: the migration keeps the newest row of each group and removes the others
 from `legal_document`. The removed rows go to `legal_document_duplicate` in full,
