@@ -64,12 +64,16 @@ class FakeStore:
         return [kw for name, kw in self.calls if name == "list"]
 
 
+REDIS = object()
+THROTTLE_VARS = ("DOCUMENTS_SEARCH_THROTTLE_MAX_HITS", "DOCUMENTS_SEARCH_THROTTLE_WINDOW_S")
+
+
 class FakeThrottle:
     """Stand-in for ``ActorThrottle``: ``hit()`` returns/raises what *env* holds."""
 
     def __init__(self, env: Env, *args: Any, **kwargs: Any) -> None:
         self._env = env
-        self.build_args = args
+        env.throttle_builds.append((args, kwargs))
 
     def hit(self, actor_id: str) -> bool:
         self._env.throttle_hits.append(actor_id)
@@ -86,6 +90,7 @@ class Env:
     throttle_allowed: bool = True
     throttle_error: Exception | None = None
     throttle_hits: list[str] = field(default_factory=list)
+    throttle_builds: list[tuple[tuple[Any, ...], dict[str, Any]]] = field(default_factory=list)
 
 
 @pytest.fixture
@@ -93,10 +98,13 @@ def env() -> Iterator[Env]:
     state = Env(FakeStore())
     with (
         patch("ui.components.auth._store", lambda: state.store),
-        patch("ui.components.auth._redis_client", lambda: object()),
+        patch("ui.components.auth._redis_client", lambda: REDIS),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
-        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: FakeThrottle(state)),
+        patch(
+            "core.security.actor_throttle.ActorThrottle",
+            lambda *a, **k: FakeThrottle(state, *a, **k),
+        ),
     ):
         yield state
 
@@ -443,6 +451,42 @@ def test_redis_error_from_throttle_fails_closed(env: Env, caplog: pytest.LogCapt
     assert "documents search throttle unavailable: ConnectionError" in caplog.text
 
 
+def test_throttle_is_built_from_the_default_settings(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in THROTTLE_VARS:
+        monkeypatch.delenv(name, raising=False)
+    _page()
+    assert env.throttle_builds == [((REDIS, 30, 10, "documents:search:"), {})]
+
+
+def test_throttle_is_built_from_the_configured_settings(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCUMENTS_SEARCH_THROTTLE_MAX_HITS", "7")
+    monkeypatch.setenv("DOCUMENTS_SEARCH_THROTTLE_WINDOW_S", "120")
+    _page()
+    assert env.throttle_builds == [((REDIS, 7, 120, "documents:search:"), {})]
+
+
+@pytest.mark.parametrize("name", THROTTLE_VARS)
+@pytest.mark.parametrize("value", ["abc", "0", ""])
+def test_malformed_throttle_setting_fails_closed(
+    env: Env,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    value: str,
+) -> None:
+    monkeypatch.setenv(name, value)
+    with caplog.at_level(logging.ERROR):
+        at = _page()
+    assert [e.value for e in at.error] == [SEARCH_UNAVAILABLE]
+    assert env.store.calls == []
+    assert name not in _all_text(at)
+    assert "documents search throttle unavailable: ValueError" in caplog.text
+
+
 def _all_text(at: AppTest) -> str:
     return " ".join(_texts(at)) + " ".join(e.value for e in at.error)
 
@@ -525,10 +569,13 @@ def renv() -> Iterator[Env]:
     state = Env(ReviewStore())
     with (
         patch("ui.components.auth._store", lambda: state.store),
-        patch("ui.components.auth._redis_client", lambda: object()),
+        patch("ui.components.auth._redis_client", lambda: REDIS),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
-        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: FakeThrottle(state)),
+        patch(
+            "core.security.actor_throttle.ActorThrottle",
+            lambda *a, **k: FakeThrottle(state, *a, **k),
+        ),
     ):
         yield state
 
