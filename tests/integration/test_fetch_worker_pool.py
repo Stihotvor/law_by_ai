@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -42,8 +43,9 @@ def _row_count(postgres_url: str, source_url: str) -> int:
 
 
 @pytest.fixture(autouse=True)
-def registries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Swap in local registries holding the shared fakes."""
+def registries(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Swap in local registries holding the shared fakes, and a versions directory."""
+    monkeypatch.setenv("DOCUMENT_VERSIONS_PATH", str(tmp_path / "versions"))
     sources: Registry[type[LegalSource]] = Registry("sources", _validate_source)
     strategies: Registry[type[FetchStrategy]] = Registry("strategies")
     sources.register(FAKE_SOURCE)(FakeSource)
