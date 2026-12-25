@@ -13,6 +13,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from agents.document_processor import DocumentProcessorAgent
+from core.chunks import DocumentChunk
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EVAL_DIR = REPO_ROOT / "data" / "eval"
 SOURCES_PATH = EVAL_DIR / "sources.md"
@@ -108,6 +111,16 @@ def load_texts(sources: Iterable[Source], folder: Path = CORPUS_DIR) -> dict[str
     if missing:
         raise CorpusError(f"{len(missing)} acts have no text in {folder}, first: {missing[0]}")
     return texts
+
+
+def make_chunks(texts: Mapping[str, str]) -> list[DocumentChunk]:
+    """Split the texts as the app does. ``document_id`` is the act."""
+    processor = DocumentProcessorAgent()
+    return [
+        chunk
+        for act, text in texts.items()
+        for chunk in processor.chunk({"id": act, "content": text, "source_url": act})
+    ]
 
 
 def recall_at_k(ranked: Sequence[str], expected: frozenset[str], k: int = RECALL_K) -> float:
