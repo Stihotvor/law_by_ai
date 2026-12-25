@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Iterator
+from dataclasses import astuple
 from typing import Any
 
 import pytest
@@ -191,11 +192,13 @@ def test_a_second_start_embeds_nothing_and_the_way_back_neither(
     assert _found() == {document_id}
 
 
-def test_a_real_collection_with_the_name_of_the_alias_is_replaced(
-    save: Save, queue: list[list[Any]], monkeypatch: pytest.MonkeyPatch
+def test_an_update_from_a_real_collection_needs_one_rebuild_with_the_same_model(
+    server: FakeEmbeddings, save: Save, queue: list[list[Any]]
 ) -> None:
-    document_id = save(TEXT, None)
+    """An older version made a real collection with the name that is an alias now."""
     settings = Settings()
+    same = VectorSpace.of(settings)
+    document_id = save(TEXT, None)
     with QdrantStore(settings) as vectors:
         vectors._client.create_collection(
             settings.qdrant_collection,
@@ -203,6 +206,14 @@ def test_a_real_collection_with_the_name_of_the_alias_is_replaced(
         )
         with pytest.raises(VectorStoreError, match="another embedding model"):
             vectors.ensure_collection()
-    _run(queue)
-    _use_new_model(monkeypatch)
+
+        assert rebuild.rebuild_document_vectors(*astuple(same)) == "building"
+        # The new vectors are complete, but the old collection stays until the next pass.
+        assert vectors._live_collection() is None
+        assert vectors._client.collection_exists(settings.qdrant_collection)
+        while queue:
+            _step(queue)
+        assert vectors.is_live()
+        vectors.ensure_collection()
     assert _found() == {document_id}
+    assert len(server.batches) == 2  # one for the document, one for the query
