@@ -146,6 +146,25 @@ def test_query_is_dropped_at_any_depth() -> None:
     assert event["d"] == {"n": 1}
 
 
+@pytest.mark.parametrize("key", ["question", "content"])
+def test_user_text_keys_are_dropped(key: str) -> None:
+    assert key not in _capture(**{key: "my divorce"})
+
+
+@pytest.mark.parametrize("key", ["password", "api_key", "LLM_API_KEY", "access_token", "secret"])
+def test_secret_fields_are_redacted(key: str) -> None:
+    assert _capture(d={key: "v"})["d"] == {key: "[redacted]"}
+
+
+def test_secrets_of_the_environment_are_redacted_in_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("QDRANT_API_KEY", "qdrant-0123456789")
+    monkeypatch.setenv("REDIS_PASSWORD", "short")
+    event = _capture(note="got qdrant-0123456789, Authorization: Bearer abc.def short")
+    assert event["note"] == "got [redacted], Authorization: Bearer [redacted] short"
+
+
 def test_unknown_object_is_cleaned_as_text() -> None:
     assert _capture(v=ValueError("anna@example.com"))["v"] == "***@example.com"
 

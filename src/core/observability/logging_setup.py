@@ -9,7 +9,10 @@ The formatter removes values, whoever logged them:
 
 - the local part of an email address becomes ``***``;
 - a ``tenant_id`` becomes 12 characters of its SHA-256;
-- the key ``query`` and the arguments and results of Celery tasks are dropped;
+- the keys ``query``, ``question`` and ``content`` are dropped, and so are the arguments
+  and results of Celery tasks;
+- passwords, keys and tokens become ``[redacted]``: by the name of the field, after
+  ``Bearer``, and every value of a secret environment variable of this process;
 - an exception keeps its class names and stack frames and loses its message, because a
   database error message holds the statement parameters.
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import logging
+import os
 import re
 import sys
 import traceback
@@ -44,7 +48,8 @@ __all__ = [
 REDACTED = "[redacted]"
 TENANT_HASH_CHARS = 12  # enough to tell tenants apart, short enough to read
 
-_DROPPED_KEYS = frozenset({"query"})  # ADR-0005: no query text in telemetry
+# ADR-0005: no query text and no document content in telemetry.
+_DROPPED_KEYS = frozenset({"query", "question", "content"})
 _FORMATTER_KEYS = frozenset({"_record", "_from_structlog"})  # removed before rendering
 _HTTP_LOGGERS = ("httpx", "httpcore")  # INFO lines hold full request URLs with their query
 
@@ -54,6 +59,9 @@ _WORD = r"[^\s@\"'<>=:/,;()\[\]{}]"
 _EMAIL = re.compile(rf"(?<!{_WORD}){_WORD}+@(?=\w)")
 _EMAIL_FIELD = re.compile(r"\bemail=[^\s@]+(?=\s|$)")  # typed at the login, not an address
 _TENANT_FIELD = re.compile(r"(tenant_id['\"]?\s*[=:]\s*['\"]?)(?!None\b|null\b)([A-Za-z0-9_-]+)")
+_SECRET_NAME = re.compile(r"(password|secret|token|api_?key|cookie_key|authorization)$", re.I)
+_BEARER = re.compile(r"(\bBearer\s+)\S+", re.I)
+_MIN_SECRET_CHARS = 8  # a shorter value could be a normal word and garble the logs
 _CLASS_NAME = re.compile(r"[A-Za-z_][\w.]*")
 
 
@@ -62,7 +70,21 @@ def hash_tenant_id(tenant_id: str) -> str:
     return hashlib.sha256(tenant_id.encode()).hexdigest()[:TENANT_HASH_CHARS]
 
 
+def _env_secrets() -> tuple[str, ...]:
+    """Return the values of the secret environment variables, the longest first."""
+    values = {
+        value
+        for name, value in os.environ.items()
+        if _SECRET_NAME.search(name) and len(value) >= _MIN_SECRET_CHARS
+    }
+    return tuple(sorted(values, key=len, reverse=True))
+
+
 def _clean_text(text: str) -> str:
+    for secret in _secrets:
+        if secret in text:
+            text = text.replace(secret, REDACTED)
+    text = _BEARER.sub(rf"\1{REDACTED}", text)
     if "@" in text:
         text = _EMAIL.sub("***@", text)
     if "email=" in text:
@@ -77,6 +99,8 @@ def _clean_item(key: str, value: object) -> object:
         return None
     if key == "tenant_id":
         return hash_tenant_id(str(value))
+    if _SECRET_NAME.search(key):
+        return REDACTED
     if key == "email" and "@" not in str(value):
         return REDACTED
     return _clean(value)
@@ -200,6 +224,7 @@ def _formatter() -> logging.Formatter:
     )
 
 
+_secrets: tuple[str, ...] = ()
 _handler: logging.Handler = _JsonHandler()
 _handler.setFormatter(_formatter())
 _handler.addFilter(_prepare)
@@ -222,6 +247,8 @@ def _adopt_other_loggers() -> None:
 
 def configure_logging(level: int = logging.INFO) -> None:
     """Send all logs of this process to stderr as JSON. Safe to call again at any time."""
+    global _secrets
+    _secrets = _env_secrets()
     root = logging.getLogger()
     if _handler not in root.handlers:
         root.addHandler(_handler)
