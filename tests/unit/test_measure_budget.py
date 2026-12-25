@@ -146,12 +146,49 @@ def test_main_runs_the_load(code: int, result: int, capfd: pytest.CaptureFixture
 
 
 @pytest.mark.usefixtures("stack")
-def test_main_names_a_container_that_ended(
+@pytest.mark.parametrize(
+    ("used", "flags", "result"),
+    [
+        (6_200_000_000, ["--check"], 1),
+        (6_000_000_000, ["--check"], 0),
+        (5_400_000_000, ["--check"], 0),
+        (6_200_000_000, [], 0),
+    ],
+)
+def test_check_fails_above_the_limit(
+    used: int,
+    flags: list[str],
+    result: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(budget, "docker_sampler", lambda _project: lambda: {"app": used})
+    assert budget.main(["--seconds", "0", *flags]) == result
+    out = capsys.readouterr().out
+    assert f"{used / 1e9:.2f} GB" in out
+    assert "limit of 6 GB" in out
+
+
+@pytest.mark.usefixtures("stack")
+def test_an_empty_measurement_fails(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(budget, "docker_sampler", lambda _project: dict)
+    assert budget.main(["--seconds", "0", "--check"]) == 1
+    assert "nothing was measured" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("stack")
+@pytest.mark.parametrize(("flags", "result"), [([], 0), (["--check"], 1)])
+def test_a_container_that_ended_is_named_and_fails_a_check(
+    flags: list[str],
+    result: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     found = [{"p-app-1": "app", "p-redis-1": "redis"}, {"p-app-1": "app"}]
     monkeypatch.setattr(budget, "find_services", lambda _project: found.pop(0))
-    assert budget.main(["--seconds", "0"]) == 0
+    assert budget.main(["--seconds", "0", *flags]) == result
     out, err = capsys.readouterr()
     assert "total" in out
     assert "started or ended in the measurement: p-redis-1" in err
