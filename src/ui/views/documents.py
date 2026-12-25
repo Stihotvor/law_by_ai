@@ -121,12 +121,13 @@ def _throttled() -> None:
 def _check_throttle(actor_id: str) -> None:
     """Gate every rerun of ``_page()`` before ``_load_sources``/``_fetch`` run.
 
-    A Redis outage fails closed with a fixed message, distinct from a throttle
-    rejection: neither lets the request reach the store.
+    A Redis outage or a malformed throttle setting (``ValueError`` from ``Settings``)
+    fails closed with a fixed message, distinct from a throttle rejection: neither
+    lets the request reach the store.
     """
     try:
         allowed = _search_limiter().hit(actor_id)
-    except RedisError as exc:
+    except (RedisError, ValueError) as exc:
         _log.error("documents search throttle unavailable: %s", type(exc).__name__)
         st.error(_SEARCH_UNAVAILABLE)
         st.stop()
