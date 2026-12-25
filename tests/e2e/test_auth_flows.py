@@ -39,6 +39,8 @@ def _home(page: Any) -> Any:
 def _logout(page: Any) -> None:
     page.get_by_role("button", name="Log out").click()
     wait_idle(page, _form(page))
+    # The next login must not find the revoked cookie and take it for its own.
+    wait_cookie_absent(page.context, COOKIE)
 
 
 def test_login_sets_cookie(page: Any, context: Any, admin_credentials: Creds) -> None:
