@@ -81,22 +81,6 @@ def test_each_of_several_filters_counts(
         expect(box).to_have_value(text)
 
 
-def test_admin_approves_one_row_and_rejects_another(
-    page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
-) -> None:
-    _open_documents(page, *admin_credentials)
-
-    _pick(page, "E2E approve me")
-    _review(page, "Approve", "Document approved.")
-    expect(page.get_by_text("Status: approved", exact=True)).to_be_visible(timeout=WAIT_MS)
-
-    _pick(page, "E2E reject me")
-    _review(page, "Reject", "Document rejected.")
-    expect(page.get_by_text("2 documents.")).to_be_visible(timeout=WAIT_MS)
-    page.get_by_label("Document", exact=True).click()
-    expect(page.get_by_role("option", name=re.compile("E2E reject me"))).to_have_count(0)
-
-
 def test_admin_must_read_a_text_that_changed_before_confirm(
     page: Any,
     admin_credentials: tuple[str, str],
@@ -128,3 +112,20 @@ def test_admin_must_read_a_text_that_changed_before_confirm(
 
     _review(page, "Approve", "Document approved.")
     expect(message).to_have_count(0)
+
+
+# Last: the seed cannot save a rejected address again.
+def test_admin_approves_one_row_and_rejects_another(
+    page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
+) -> None:
+    _open_documents(page, *admin_credentials)
+
+    _pick(page, "E2E approve me")
+    _review(page, "Approve", "Document approved.")
+    expect(page.get_by_text("Status: approved", exact=True)).to_be_visible(timeout=WAIT_MS)
+
+    _pick(page, "E2E reject me")
+    _review(page, "Reject", "Document rejected.")
+    expect(page.get_by_text("2 documents.")).to_be_visible(timeout=WAIT_MS)
+    page.get_by_label("Document", exact=True).click()
+    expect(page.get_by_role("option", name=re.compile("E2E reject me"))).to_have_count(0)
