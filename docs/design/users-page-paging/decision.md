@@ -62,3 +62,17 @@ Port `UserRepository`, `PostgreSQLStore` and `UserService`:
 | 300 users, literal `%` and `_`, other tenant | `tests/integration/test_store_users.py` |
 | Paging, search, clamp, pending action, no match, refused search text | `tests/unit/ui/test_users_page_paging.py` |
 | Page, search and pending action in the browser | `tests/e2e/test_users_page.py` |
+
+## Measured with 300 users
+
+Chromium against the Docker stack, one CPU for the browser. A click is "Deactivate" until the
+confirmation shows.
+
+| | Before | After |
+|---|---|---|
+| Page load | 3.8 to 4.1 s | 1.1 to 1.2 s |
+| Click (median) | 3.8 s | 0.7 s |
+| Buttons on the page | 1212 | 95 |
+
+A first run of the old page did not finish: one wait went over 100 seconds. The cause is not
+known, and it did not come back in the second run.
