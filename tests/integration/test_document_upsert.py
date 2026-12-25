@@ -1,0 +1,213 @@
+"""``PostgreSQLStore.upsert_document_by_source_url``: one row per tenant and URL.
+
+Marked ``integration``: needs a live PostgreSQL. Skipped if it is unreachable.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import pytest
+from sqlalchemy import Connection, create_engine, text
+
+from core.documents import SaveOutcome
+from core.security import ADMIN, RequestPrincipal, principal_context
+from core.source_url import normalize_source_url
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentDuplicateError,
+    StoreDocumentRejectedError,
+    _owned_row_by_url,
+)
+
+pytestmark = pytest.mark.integration
+
+OLD = "2026-01-01T00:00:00+00:00"
+NEW = "2026-02-01T00:00:00+00:00"
+OwnerSql = Callable[..., list[Any]]
+
+
+@pytest.fixture
+def store(postgres_url: str) -> Iterator[PostgreSQLStore]:
+    plugin = PostgreSQLStore()
+    plugin.initialize()
+    yield plugin
+    plugin.close()
+
+
+@pytest.fixture
+def url(owner_sql: OwnerSql) -> Iterator[str]:
+    """Unique URL; every row and audit row under it is deleted afterwards."""
+    value = f"https://example.invalid/upsert/{uuid.uuid4().hex}"
+    yield value
+    for table in ("legal_document", "rejected_document"):
+        owner_sql("", f"DELETE FROM {table} WHERE starts_with(source_url, :u)", u=value)  # noqa: S608
+
+
+@pytest.fixture
+def rows(owner_sql: OwnerSql, url: str) -> Callable[[], list[Any]]:
+    """Return every row under the URL, over all tenants."""
+    return lambda: owner_sql(
+        "",
+        "SELECT id, tenant_id, content FROM legal_document "
+        "WHERE starts_with(source_url, :u) ORDER BY tenant_id NULLS FIRST",
+        u=url,
+    )
+
+
+def _doc(url: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "title": "T",
+        "content": "C",
+        "source": "test",
+        "source_url": url,
+        "last_updated": OLD,
+        **extra,
+    }
+
+
+def _approve(store: PostgreSQLStore, doc_id: str) -> None:
+    with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.approve(doc_id)
+
+
+def _read(store: PostgreSQLStore, doc_id: str, tenant: str | None = None) -> dict[str, Any]:
+    document = store.get_document(doc_id, tenant)
+    assert document is not None
+    return document
+
+
+@pytest.mark.parametrize("variant", ["", "/", "?utm_source=mail", "#art-1"])
+def test_second_save_of_one_url_updates_the_row(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]], variant: str
+) -> None:
+    first = store.upsert_document_by_source_url(_doc(url))
+    second = store.upsert_document_by_source_url(
+        _doc(url + variant, title="T2", content="dzieci", last_updated=NEW)
+    )
+
+    assert (first.outcome, second.outcome) == (SaveOutcome.NEW, SaveOutcome.UPDATED)
+    assert second.document_id == first.document_id
+    assert len(rows()) == 1
+    stored = _read(store, first.document_id)
+    assert (stored["title"], stored["content"]) == ("T2", "dzieci")
+    assert stored["last_updated"] == NEW
+    assert stored["source_url"] == url + variant
+    assert first.document_id in {d["id"] for d in store.search_documents("dziecko", limit=500)}
+
+
+def test_changed_text_needs_a_new_review(store: PostgreSQLStore, url: str) -> None:
+    doc_id = store.upsert_document_by_source_url(_doc(url)).document_id
+    _approve(store, doc_id)
+
+    store.upsert_document_by_source_url(_doc(url, last_updated=NEW))
+    assert _read(store, doc_id)["status"] == "approved"
+
+    store.upsert_document_by_source_url(_doc(url, content="C2"))
+    assert _read(store, doc_id)["status"] == "needs_review"
+
+
+def test_payload_id_status_and_tenant_are_not_used(store: PostgreSQLStore, url: str) -> None:
+    payload = _doc(url, id="chosen", status="approved", tenant_id="other")
+
+    doc_id = store.upsert_document_by_source_url(payload, "up-a").document_id
+    again = store.upsert_document_by_source_url(payload, "up-a")
+
+    assert doc_id != "chosen"
+    assert again.document_id == doc_id
+    stored = _read(store, doc_id, "up-a")
+    assert (stored["status"], stored["tenant_id"]) == ("needs_review", "up-a")
+
+
+def test_each_tenant_has_its_own_row(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]]
+) -> None:
+    """The strict tenant rule: a save never changes a shared or a foreign row."""
+    owners = (None, "up-a", "up-b")
+    ids = [
+        store.upsert_document_by_source_url(_doc(url, content=str(t)), t).document_id
+        for t in owners
+    ]
+    store.upsert_document_by_source_url(_doc(url, content="changed"), "up-a")
+
+    assert [tuple(r) for r in rows()] == [
+        (ids[0], None, "None"),
+        (ids[1], "up-a", "changed"),
+        (ids[2], "up-b", "up-b"),
+    ]
+
+
+def test_rejected_url_writes_nothing(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]]
+) -> None:
+    doc_id = store.upsert_document_by_source_url(_doc(url)).document_id
+    with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.reject(doc_id)
+
+    with pytest.raises(StoreDocumentRejectedError):
+        store.upsert_document_by_source_url(_doc(url + "/"))
+
+    assert rows() == []
+
+
+@pytest.mark.parametrize("empty", ["", "  "])
+def test_empty_url_is_refused(store: PostgreSQLStore, empty: str) -> None:
+    with pytest.raises(ValueError, match="source_url"):
+        store.upsert_document_by_source_url(_doc(empty))
+
+
+def test_save_and_update_refuse_the_url_of_another_row(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]]
+) -> None:
+    store.save_document(_doc(url))
+    other = store.save_document(_doc(url + "/other"))
+    duplicate = _doc(url + "/")
+
+    with pytest.raises(StoreDocumentDuplicateError) as saved:
+        store.save_document(duplicate)
+    with pytest.raises(StoreDocumentDuplicateError) as updated:
+        store.update_document(other, {"source_url": url})
+
+    assert "id" not in duplicate
+    assert len(rows()) == 2
+    for caught in (saved, updated):
+        assert url not in str(caught.value)
+        assert caught.value.__suppress_context__
+
+
+def test_concurrent_saves_of_one_url_make_one_row(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]]
+) -> None:
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = list(
+            pool.map(
+                lambda n: store.upsert_document_by_source_url(_doc(url, content=f"v{n}")),
+                range(20),
+            )
+        )
+
+    assert len(rows()) == 1
+    assert len({r.document_id for r in results}) == 1
+    assert [r.outcome for r in results].count(SaveOutcome.NEW) == 1
+
+
+def _plan(conn: Connection, sql: str) -> str:
+    conn.execute(text("SET LOCAL enable_seqscan = off"))
+    # On an almost empty table, bitmap scans on the tenant indexes can cost the same.
+    conn.execute(text("SET LOCAL enable_bitmapscan = off"))
+    return "\n".join(row[0] for row in conn.execute(text(f"EXPLAIN {sql}")))
+
+
+def test_lookup_uses_the_unique_index(postgres_url: str, url: str) -> None:
+    engine = create_engine(postgres_url, future=True)
+    try:
+        statement = _owned_row_by_url(normalize_source_url(url), "up-a").compile(
+            engine, compile_kwargs={"literal_binds": True}
+        )
+        with engine.begin() as conn:
+            assert "uq_legal_document_source_url_norm_tenant" in _plan(conn, str(statement))
+    finally:
+        engine.dispose()

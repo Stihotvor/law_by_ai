@@ -45,12 +45,14 @@ LARGE_SIZE = 5_000_000
 INSERT_OLD = text(
     "INSERT INTO legal_document "
     "(id, title, content, source, source_url, last_updated, is_processed) "
-    "VALUES (:id, :title, :content, 'test', 'https://example.invalid/', now(), false)"
+    "VALUES (:id, :title, :content, 'test', 'https://example.invalid/' || CAST(:id AS varchar), "
+    "now(), false)"
 )
 INSERT_MANY = text(
-    "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
-    "is_processed, tenant_id, search_vector) "
-    "SELECT 'plan-' || n, 't', repeat('c ', 200), 'test', 'https://example.invalid/', "
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, tenant_id, search_vector) "
+    "SELECT 'plan-' || n, 't', repeat('c ', 200), 'test', 'https://example.invalid/' || n, "
+    "'https://example.invalid/' || n, "
     "now(), false, :t, "
     "to_tsvector('simple', 'word' || n) FROM generate_series(1, 3000) AS n"
 )
@@ -67,12 +69,13 @@ def _alembic_config(url: str, output: io.StringIO | None = None) -> Config:
 
 
 def _document(**overrides: Any) -> dict[str, Any]:
+    doc_id = f"fts-{uuid.uuid4().hex}"
     base = {
-        "id": f"fts-{uuid.uuid4().hex}",
+        "id": doc_id,
         "title": "Kodeks",
         "content": "dzieci",
         "source": "test",
-        "source_url": "https://example.invalid/fts",
+        "source_url": f"https://example.invalid/fts/{doc_id}",
     }
     return {**base, **overrides}
 
@@ -551,8 +554,9 @@ def test_qa_029_search_statement_timeout(
         owner_sql(
             TENANT,
             "INSERT INTO legal_document (id, title, content, source, source_url, "
-            "last_updated, is_processed, tenant_id, search_vector) "
-            "VALUES (:p, 't', 'dziecko', 'test', 'https://example.invalid/', now(), "
+            "source_url_norm, last_updated, is_processed, tenant_id, search_vector) "
+            "VALUES (:p, 't', 'dziecko', 'test', 'https://x.invalid/' || CAST(:p AS varchar), "
+            "'https://x.invalid/' || CAST(:p AS varchar), now(), "
             "false, :t, to_tsvector('simple', 'dziecko'))",
             p=prefix,
             t=TENANT,

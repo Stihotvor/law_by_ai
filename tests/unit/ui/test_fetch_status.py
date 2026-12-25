@@ -72,6 +72,22 @@ def test_result_text_saved() -> None:
     assert result_text(payload) == ("Saved. Document id: d1. Source: http://s/1.", False)
 
 
+def test_result_text_updated() -> None:
+    payload = {"status": "updated", "document_id": "d1", "source_url": "http://s/1"}
+    assert result_text(payload) == (
+        "Updated the document that was saved before. Document id: d1. Source: http://s/1.",
+        False,
+    )
+
+
+def test_result_text_updated_with_title() -> None:
+    payload = {"status": "updated", "document_id": "d1", "source_url": "u", "title": "Ustawa"}
+    assert result_text(payload) == (
+        "Updated the document that was saved before: Ustawa. Document id: d1. Source: u.",
+        False,
+    )
+
+
 def test_result_text_saved_with_title() -> None:
     payload = {"status": "saved", "document_id": "d1", "source_url": "u", "title": "Ustawa"}
     assert result_text(payload) == ("Saved: Ustawa. Document id: d1. Source: u.", False)
