@@ -30,4 +30,4 @@ seconds or less per question on 4-6 GB RAM.
 
 `search_corpus.py` reads the list of acts (`data/eval/sources.md`), the 60 questions
 (`data/eval/queries.jsonl`, the same 20 in Polish, English and Ukrainian) and computes recall@5.
-The texts are not in the repository yet: the owner approves the list first.
+The texts are in `data/eval/corpus/`, from `scripts/fetch_eval_corpus.py`.
