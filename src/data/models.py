@@ -73,6 +73,12 @@ class LegalDocument(Base):
         ),
         CheckConstraint(f"area IN ({_AREA_SQL_VALUES})", name=conv("ck_legal_document_area")),
         Index("ix_legal_document_search_vector", "search_vector", postgresql_using="gin"),
+        # Finds the approved copies of one law by its ELI id.
+        Index(
+            "ix_legal_document_eli",
+            text("(metadata ->> 'eli')"),
+            postgresql_where=text("status = 'approved'"),
+        ),
         Index(
             "ix_legal_document_tenant_status_updated",
             "tenant_id",
@@ -198,6 +204,26 @@ class DocumentLinkRow(Base):
     target_law: Mapped[str | None] = mapped_column(String(32))
     reason: Mapped[str | None] = mapped_column(String(32))
     quote: Mapped[str] = mapped_column(String(300))
+
+
+class GraphSyncRow(Base):
+    """A document whose graph data is out of date (queue of the graph sync).
+
+    A trigger on ``legal_document`` writes it. There is no foreign key: the row must
+    outlive a deleted document. ``version`` grows with each change of the document.
+    """
+
+    __tablename__ = "graph_sync"
+    __table_args__ = (PrimaryKeyConstraint("document_id", name=conv("pk_graph_sync")),)
+
+    document_id: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(BigInteger, server_default=text("1"))
+    queued_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("now()")
+    )
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(128))
 
 
 class DocumentReviewAudit(Base):

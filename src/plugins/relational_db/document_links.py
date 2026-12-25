@@ -1,8 +1,8 @@
 """PostgreSQL store of the links between laws (ADR-0014, ADR-0019).
 
 It serves background jobs and works on documents of all tenants, so a user request must
-never reach it. Row level security stays on: two database functions tell the ids and the
-tenants of the laws, and every read of text and every write runs as the tenant of the
+never reach it. Row level security stays on: database functions tell the ids, the
+tenants and the link keys, and every read of text and every write runs as the tenant of the
 document. The engine needs :func:`plugins.relational_db.postgres.apply_tenant_rls`.
 """
 
@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from sqlalchemy import Engine, delete, insert, select, text
 from sqlalchemy.orm import Session
 
-from core.document_links import DocumentLink, LawDocument
+from core.document_links import DocumentLink, IncomingLink, LawDocument
 from core.law_keys import is_law_key, law_of
 from core.security import tenant_context
 from data.models import DocumentLinkRow, DocumentStatus, LegalDocument
@@ -22,9 +22,14 @@ __all__ = ["PostgresDocumentLinkStore"]
 
 # Rows of one INSERT: keeps the statement far below the limit of 65,535 parameters.
 _INSERT_ROWS = 1000
-# SECURITY DEFINER functions: ids and tenants only (migration c1d7a4e93b60).
+# SECURITY DEFINER functions: ids, tenants and link keys only, no text.
 _CURRENT_LAWS = text("SELECT id, eli FROM public.current_law_ids()")
 _LAW_TENANT = text("SELECT tenant_id FROM public.law_document_tenant(:id)")
+_COPIES = text("SELECT public.law_copy_ids(:tenant, :law)")
+_LINKS_INTO = text(
+    "SELECT tenant_id, document_id, source_key, relationship, target_key "
+    "FROM public.links_into_law(:law, :tenant)"
+)
 _ELI = LegalDocument.metadata_["eli"].astext
 
 
@@ -63,6 +68,37 @@ class PostgresDocumentLinkStore:
         if row is None or not is_law_key(row[0]):
             return None
         return LawDocument(document_id, tenant_id, row[0], row[1], row[2])
+
+    def current_law(self, tenant_id: str | None, law_key: str) -> LawDocument | None:
+        """The newest approved copy of a law in one tenant (``None`` is shared), if any."""
+        with Session(self._engine) as session:
+            ids = session.execute(_COPIES, {"tenant": tenant_id, "law": law_key}).scalars().all()
+        return self._read(tenant_id, ids[0]) if ids else None
+
+    def clear_other_links(self, law: LawDocument) -> None:
+        """Delete the links of the other copies of *law*, so that only one copy has links."""
+        params = {"tenant": law.tenant_id, "law": law.law_key}
+        with (
+            tenant_context(law.tenant_id),
+            Session(self._engine) as session,
+            session.begin(),
+        ):
+            ids = session.execute(_COPIES, params).scalars().all()
+            session.execute(
+                delete(DocumentLinkRow)
+                .where(DocumentLinkRow.document_id.in_([i for i in ids if i != law.id]))
+                .execution_options(synchronize_session=False)
+            )
+
+    def links_into(self, tenant_id: str | None, law_key: str) -> list[IncomingLink]:
+        """Links to a law or its articles, of approved laws.
+
+        A shared law can be the target of every tenant. A law of a tenant can be the target
+        of the documents of this tenant only.
+        """
+        with Session(self._engine) as session:
+            rows = session.execute(_LINKS_INTO, {"tenant": tenant_id, "law": law_key})
+            return [IncomingLink(*row) for row in rows]
 
     def replace_links(self, law: LawDocument, links: Sequence[DocumentLink]) -> bool:
         """Replace all links of a document, as its tenant, in one transaction.

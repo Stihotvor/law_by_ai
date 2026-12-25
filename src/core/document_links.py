@@ -21,6 +21,17 @@ class DocumentLink:
 
 
 @dataclass(frozen=True)
+class IncomingLink:
+    """A stored link seen from its target: whose document it comes from, without the text."""
+
+    tenant_id: str | None
+    document_id: str
+    source_key: str
+    relationship: str
+    target_key: str
+
+
+@dataclass(frozen=True)
 class LawDocument:
     """An approved document that is a law: it has an ELI id. ``tenant_id=None`` is shared."""
 

@@ -194,6 +194,33 @@ docker inspect -f '{{.State.OOMKilled}}' <container>
 
 `true` means an out-of-memory kill. Increase the limit of that service.
 
+## Graph of laws
+
+The graph in Memgraph is a copy. PostgreSQL holds the source. Each approve, reject, delete
+or edit of a law puts the document in the table `graph_sync`, in the same transaction. The
+worker reads the table each minute and updates the graph. So a rejected law can stay in the
+graph for about a minute, or longer when many documents wait.
+
+See what waits, and why it failed:
+
+```bash
+$COMPOSE exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM graph_sync ORDER BY attempts DESC LIMIT 20"'
+```
+
+- `last_error` is `GraphStoreError`: Memgraph did not answer. Check `$COMPOSE ps` and the
+  log of `memgraph`. The worker tries again each minute. You do not have to do anything else.
+- Another error with rising `attempts`: this document cannot be synced. The other documents
+  are not blocked. The worker log has a line `graph sync failed: document=...`.
+
+Build the graph again from PostgreSQL, for example after the volume of Memgraph was lost:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_graph
+```
+
+The command only puts all laws in the queue. It is safe to run twice. The graph stays
+readable, and is complete when `graph_sync` is empty.
+
 ## Change a password
 
 A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing database. Do one of these:
