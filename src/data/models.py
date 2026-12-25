@@ -213,7 +213,7 @@ class LegalDocumentVersion(Base):
     """One version of a document (ADR-0007). The text is the commit ``commit_id`` in Git.
 
     Append-only: ``lawbyai_app`` has SELECT and INSERT. The rows go when the document goes.
-    No ``tenant_id`` and no RLS: a reader must join ``legal_document`` and apply its rule.
+    There is no ``tenant_id``: row level security gives a version the rule of its document.
     """
 
     __tablename__ = "document_version"
