@@ -188,6 +188,8 @@ def test_migration_round_trip(app_url: str, owner_url: str) -> None:
     cfg = _alembic_config()
     try:
         command.upgrade(cfg, "head")
+        # The downgrade guard stops on audit rows that other tests left in this database.
+        _run(owner_url, "TRUNCATE document_review_audit")
         command.downgrade(cfg, PREVIOUS_REVISION)
         assert _privileges(app_url) == {"UPDATE": True, "DELETE": True, "TRUNCATE": False}
         command.upgrade(cfg, "head")
@@ -231,6 +233,8 @@ def test_existing_rows_survive_upgrade(app_url: str, owner_url: str) -> None:
     urls = [f"https://example.invalid/kept/{tag}/{n}" for n in range(5)]
     try:
         command.upgrade(cfg, "head")
+        # The downgrade guard stops on audit rows that other tests left in this database.
+        _run(owner_url, "TRUNCATE document_review_audit")
         command.downgrade(cfg, PREVIOUS_REVISION)
         for n, url in enumerate(urls):
             _run(owner_url, INSERT_OLD_ROW, doc=f"kept-{tag[:8]}-{n}", url=url)

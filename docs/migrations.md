@@ -275,6 +275,26 @@ downgrade again. Row level security is forced, so the owner sees no rows
 without `app.current_tenant`. Use the same single-transaction method as for
 the admin audit table above.
 
+## Checklist progress table
+
+Revision `d4c8a1e97f36` adds the table `procedure_progress`, with forced row
+level security, and the function `purge_expired_progress`. The upgrade needs the
+roles `lawbyai_app` and `lawbyai_auth`, as the answer tables do. The foreign keys
+take a short lock on `users`, `tenants` and `procedure`. `lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while the table holds
+rows. Use the same method as for the answer tables.
+
+## Audit action for erased user data
+
+Revision `c7e2b95a4d18` lets `admin_action_audit.action` also hold `erase_user_data`.
+It replaces the CHECK, which takes a short ACCESS EXCLUSIVE lock on the table.
+`lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while an audit row uses the
+new name. These rows are the proof of an erasure, so export them first, with the method
+for the admin audit table above.
+
 ## Search vector of documents
 
 Revision `f3b8c1d52a47` adds `legal_document.search_vector` and its GIN index,
@@ -300,6 +320,32 @@ rows.
 A later change of the reduction rules in `core.polish_text` needs a new
 migration that fills the column again.
 
+## Links between laws
+
+Revision `c1d7a4e93b60` adds `document_link`: the links that the extraction finds in the
+text of approved laws. The rows are derived data and go with their document. The downgrade
+drops the table. `lawbyai_app` can read, insert and delete rows, not update them. Forced row
+level security gives a link the rule of its document. The functions `current_law_ids` and
+`law_document_tenant` belong to `lawbyai_auth` and return ids only. The revision follows
+`c7e2b95a4d18`.
+
+## Queue of the graph sync
+
+Revision `d2e8b5f0a471` follows `c1d7a4e93b60`. It adds the table `graph_sync`, three
+triggers on `legal_document` that fill it, and the index `ix_legal_document_eli`. It queues
+the approved laws that exist, so the worker builds the graph after the upgrade.
+
+It also adds the functions `law_copy_ids` and `links_into_law`, owned by `lawbyai_auth`. This
+role gets `SELECT` on `document_link` and may write `graph_sync`, because the approve and
+reject functions run as this role and fire the triggers.
+
+The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time, it fails and
+changes nothing.
+
+The downgrade drops the queue. Changes that wait in it do not reach the graph. After the
+next upgrade run `rebuild_graph` (see `docs/operations.md`): it also removes data of
+documents that were deleted in the meantime.
+
 ## Facet columns and the tenant index
 
 Revision `d4f1a7c2e8b5` adds `legal_document.doc_type`, `jurisdiction` and `area`.
@@ -313,10 +359,77 @@ incomplete index and builds a new one.
 
 Revision `a2c5e81f7d36` builds an index on `(tenant_id, source)` in the same way.
 
+## Document lookups for the indexer
+
+Revision `b61e0d7f4a25` adds the functions `document_ids_after` and `document_tenants` and
+lets the app role update the three facet columns of `chunk`. It needs the role
+`lawbyai_auth`. It changes no rows, and the downgrade has no guard.
+
+## Row level security on chunks
+
+Revision `f2c9a7d41e60` adds row level security to `chunk`, with the rule of the parent
+document. It is forced, so it binds `lawbyai_owner` too: a later migration that must reach the
+chunks of every tenant has to lift it first. Stop `app` and `celery-worker` before the upgrade.
+
+## Review audit and row level security on documents
+
+Revision `c9d4b72e15a8` adds `document_review_audit`, the functions
+`approve_document`, `reject_document` and `search_document_ids`, and row level
+security on `legal_document`. Stop `app` and `celery-worker` before the upgrade:
+an old process does not set the tenant that it passes as an argument, and its
+writes then fail.
+
+Row level security does not bind `lawbyai_owner` on `legal_document`, so a later
+migration can fill a column for every tenant.
+
+Documents that were approved before the upgrade have no audit row.
+
+The downgrade stops while the audit table holds rows. Row level security is forced
+on that table, so purge it with the same single-transaction method as the admin audit
+table above.
+
+## Procedure aliases and Polish text
+
+Revision `a4c7e2d95b18` adds `procedure.aliases` and `procedure_step.text_pl`. It follows
+revision `f2c9a7d41e60`. No grant changes and no row changes.
+
+After the upgrade the aliases are empty, and the assistant matches no procedure. The
+`init` service loads the seed files after the migration, which fills the aliases of the
+starter procedures. A procedure that an admin uploaded needs a new upload with
+`schema_version: 2` and `aliases`.
+
+Before the upgrade, take a `pg_dump` of `procedure`, `procedure_step` and
+`procedure_revision`, and test the restore in a scratch database.
+
+Rollback order. Code from before this revision cannot read a stored version 2 row:
+
+1. With the new code still running, import the version 1 YAML of each procedure again.
+   At a later revision with approvals, approve each draft too.
+2. Run the downgrade. It drops both columns and keeps all rows. The history keeps the
+   version 2 content.
+3. Start the old code.
+
+## Draft and approval of procedure revisions
+
+Revision `c9e1f4a7d230` adds `state`, `approved_by` and `approved_at` to
+`procedure_revision` and makes `procedure.revision` nullable. It follows revision
+`a4c7e2d95b18`. Every existing revision becomes `approved`, with no approver on record, so
+readers see the same procedures as before.
+
+`lawbyai_app` gets UPDATE on the three new columns only. A trigger refuses to change them
+after the approval.
+
+Stop the old code before the upgrade. It writes revisions without a state. They become
+drafts, but the old code shows them as current.
+
+Rollback: the downgrade stops while a draft exists. Approve each draft, or delete it as
+`lawbyai_owner`, with its `procedure` row if that has no approved revision. Then run the
+downgrade again. It drops who approved a revision and when.
+
 ## One row per source URL
 
 Revision `d3f18a7c4b20` adds `legal_document.source_url_norm` and the unique index
-`uq_legal_document_source_url_norm_tenant`. It follows revision `a2c5e81f7d36`.
+`uq_legal_document_source_url_norm_tenant`. It follows revision `c9e1f4a7d230`.
 **It removes rows from `legal_document`.** Make a backup before you run it on data
 that you cannot fetch again.
 
@@ -324,8 +437,13 @@ Which rows go: rows with the same tenant and the same normalized URL are one gro
 Shared rows (no tenant) are a group of their own. The row with the newest
 `last_updated` stays and does not change. If two are equal, the highest `id` stays.
 Every other row of the group moves to the table `legal_document_duplicate`. Rows
-with an empty URL are never merged. The chunks of a removed row go too: they are
-derived data, and the document processor can make them again.
+with an empty URL are never merged.
+
+The data derived from a removed row goes too. Its chunks and links are deleted with it.
+The graph sync removes it from the graph within minutes of the next worker start. Its
+vectors stay in Qdrant until the task `backfill_document_vectors` runs, each night or
+when you start it by hand. The search does not show them, because it reads each document
+from PostgreSQL.
 
 An older row can be `approved` while the newest one is `needs_review`. The approval
 then moves to the archive with the older row, and an admin reviews the newest text.
@@ -345,7 +463,8 @@ SELECT id, kept_document_id, status, last_updated, source_url
 FROM public.legal_document_duplicate ORDER BY kept_document_id;
 ```
 
-The downgrade puts every archived row back with its old id and drops the archive.
+The downgrade puts every archived row back with its old id and drops the archive. The
+rows come back as not processed, and `backfill_document_vectors` indexes them again.
 Do not drop the archive by hand while you may still need the downgrade.
 
 Stop `app` and `celery-worker` before the upgrade, as for the search vector. An

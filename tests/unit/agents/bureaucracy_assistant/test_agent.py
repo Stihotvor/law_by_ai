@@ -36,7 +36,7 @@ def _step(key: str, url: str = GOOD_URL) -> Step:
 
 
 def _procedure(*steps: Step) -> Procedure:
-    return Procedure(schema_version=1, slug="pesel", title="Get a PESEL", steps=steps)
+    return Procedure(schema_version=2, slug="pesel", title="Get a PESEL", steps=steps)
 
 
 class FakeRetriever:
@@ -255,3 +255,22 @@ def test_max_question_length_matches_answer_store() -> None:
     from core import answers
 
     assert agent_module.MAX_QUESTION_LENGTH == answers.MAX_QUESTION_LENGTH
+
+
+@pytest.mark.parametrize(
+    ("question", "language", "texts"),
+    [
+        ("jak dostać PESEL", "pl", ["Tekst polski", "Text of b"]),
+        ("how do I get a PESEL", "en", ["Text of a", "Text of b"]),
+    ],
+)
+def test_polish_question_gets_polish_text_with_english_fallback(
+    question: str, language: str, texts: list[str]
+) -> None:
+    steps = (_step("a").model_copy(update={"text_pl": "Tekst polski"}), _step("b"))
+    result = _build(steps=steps)[0].answer(question)
+    assert isinstance(result, Checklist)
+    assert result.language == language
+    assert [s.text for s in result.steps] == texts
+    # The saved citation quotes what the user saw.
+    assert [c.quote for c in result.answer.citations] == texts

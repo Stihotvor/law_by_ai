@@ -28,7 +28,15 @@ from sqlalchemy.sql.elements import conv
 
 from data.models import Base
 
-__all__ = ["AdminActionAudit", "AnswerRow", "CitationRow", "FailedTaskRow", "Tenant", "User"]
+__all__ = [
+    "AdminActionAudit",
+    "AnswerRow",
+    "CitationRow",
+    "FailedTaskRow",
+    "ProgressRow",
+    "Tenant",
+    "User",
+]
 
 
 class Tenant(Base):
@@ -184,6 +192,55 @@ class CitationRow(Base):
     document_id: Mapped[str | None] = mapped_column(String(64))
 
 
+class ProgressRow(Base):
+    """One ticked step of a procedure (migration ``d4c8a1e97f36``). Rows never change.
+
+    Forced tenant RLS. ``lawbyai_app`` has SELECT, INSERT and DELETE; the retention purge
+    runs in ``public.purge_expired_progress``. No key to ``procedure_step``: an import
+    replaces the steps, and the ticks must stay.
+    """
+
+    __tablename__ = "procedure_progress"
+    __table_args__ = (
+        PrimaryKeyConstraint(
+            "tenant_id",
+            "user_id",
+            "procedure_id",
+            "step_key",
+            name=conv("procedure_progress_pkey"),
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id"], ["tenants.id"], name=conv("procedure_progress_tenant_fk")
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "user_id"],
+            ["users.tenant_id", "users.id"],
+            name=conv("procedure_progress_user_fk"),
+        ),
+        ForeignKeyConstraint(
+            ["procedure_id"],
+            ["procedure.id"],
+            name=conv("procedure_progress_procedure_fk"),
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "step_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'",
+            name=conv("ck_procedure_progress_step_key"),
+        ),
+        CheckConstraint("revision >= 1", name=conv("ck_procedure_progress_revision")),
+        Index("ix_procedure_progress_confirmed_at", "confirmed_at"),
+    )
+
+    tenant_id: Mapped[str] = mapped_column(String(64))
+    user_id: Mapped[str] = mapped_column(String(64))
+    procedure_id: Mapped[int] = mapped_column(BigInteger)
+    step_key: Mapped[str] = mapped_column(String(64))
+    revision: Mapped[int] = mapped_column(Integer)
+    confirmed_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("now()")
+    )
+
+
 class FailedTaskRow(Base):
     """A failed Celery task (migration ``b7d2e4f9a613``). Forced tenant RLS.
 
@@ -196,7 +253,10 @@ class FailedTaskRow(Base):
         PrimaryKeyConstraint("id", name=conv("failed_tasks_pkey")),
         UniqueConstraint("task_id", name=conv("uq_failed_tasks_task_id")),
         ForeignKeyConstraint(["tenant_id"], ["tenants.id"], name=conv("failed_tasks_tenant_fk")),
-        CheckConstraint("task_name IN ('fetch_document')", name=conv("ck_failed_tasks_task_name")),
+        CheckConstraint(
+            "task_name IN ('fetch_document', 'index_document')",
+            name=conv("ck_failed_tasks_task_name"),
+        ),
         CheckConstraint(
             "jsonb_typeof(args) = 'object' AND octet_length(args::text) <= 4096",
             name=conv("ck_failed_tasks_args"),

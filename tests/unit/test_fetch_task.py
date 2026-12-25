@@ -30,6 +30,9 @@ URL = "https://api.sejm.gov.pl/eli/acts/DU/2024/1/text.html"
 FETCHED_AT = datetime(2026, 1, 2, tzinfo=UTC)
 
 
+SAVED = {"status": "saved", "document_id": "doc-1", "source_url": URL, "title": "Act 1"}
+
+
 def _fetched(tenant_id: str | None = None) -> FetchedDocument:
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
     meta = DocumentMeta(ref=ref, title="Act 1", doc_type="Ustawa", extra={"k": "v"})
@@ -54,6 +57,14 @@ def eager() -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def reset_store(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fetch, "_store", None)
+
+
+@pytest.fixture(autouse=True)
+def queued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Ids for which the task queued an index run; no broker is needed."""
+    ids: list[str] = []
+    monkeypatch.setattr(fetch, "queue_document_index", lambda doc, tenant: ids.append(doc))
+    return ids
 
 
 @pytest.fixture
@@ -89,19 +100,26 @@ def test_task_is_registered() -> None:
 def test_eager_call_saves_one_document(store: MagicMock, agent: MagicMock) -> None:
     result = _run()
 
-    assert result == {"status": "saved", "document_id": "doc-1", "source_url": URL}
+    assert result == SAVED
     store.upsert_document_by_source_url.assert_called_once()
     document = store.upsert_document_by_source_url.call_args.args[0]
     assert document["source_url"] == URL
 
 
-@pytest.mark.parametrize("outcome", [SaveOutcome.UPDATED, SaveOutcome.UNCHANGED])
+@pytest.mark.parametrize(
+    ("outcome", "indexed"), [(SaveOutcome.UPDATED, ["doc-1"]), (SaveOutcome.UNCHANGED, [])]
+)
 def test_known_url_reports_what_happened(
-    store: MagicMock, agent: MagicMock, outcome: SaveOutcome
+    store: MagicMock,
+    agent: MagicMock,
+    queued: list[str],
+    outcome: SaveOutcome,
+    indexed: list[str],
 ) -> None:
     store.upsert_document_by_source_url.return_value = SavedDocument("doc-1", outcome)
 
-    assert _run() == {"status": outcome.value, "document_id": "doc-1", "source_url": URL}
+    assert _run() == {**SAVED, "status": outcome.value}
+    assert queued == indexed
 
 
 def test_saved_document_fields(store: MagicMock, agent: MagicMock) -> None:
@@ -212,7 +230,7 @@ def test_close_error_keeps_saved_result(
     with caplog.at_level(logging.WARNING, logger="tasks.fetch"):
         result = _run()
 
-    assert result == {"status": "saved", "document_id": "doc-1", "source_url": URL}
+    assert result == SAVED
     store.upsert_document_by_source_url.assert_called_once()
     assert "fetch agent close failed" in caplog.text
 
@@ -272,3 +290,49 @@ def test_store_rejection_at_save_gives_skipped(store: MagicMock, agent: MagicMoc
 
     assert _run() == {"status": "skipped", "source_url": URL}
     agent.close.assert_called_once()
+
+
+def test_saved_document_is_queued_for_the_index(
+    store: MagicMock, agent: MagicMock, queued: list[str]
+) -> None:
+    _run()
+    assert queued == ["doc-1"]
+
+
+@pytest.mark.parametrize(("header", "expected"), [("t-1", "t-1"), (None, None), (7, None)])
+def test_index_message_carries_the_tenant_of_the_fetch(
+    monkeypatch: pytest.MonkeyPatch, header: object, expected: str | None
+) -> None:
+    queue = MagicMock()
+    monkeypatch.setattr(fetch, "queue_document_index", queue)
+    task: Any = fetch.fetch_document
+    task.push_request(headers={"tenant_id": header})
+    try:
+        fetch._queue_index("doc-1")
+    finally:
+        task.pop_request()
+    queue.assert_called_once_with("doc-1", expected)
+
+
+def test_rejected_document_is_not_queued_for_the_index(
+    store: MagicMock, agent: MagicMock, queued: list[str]
+) -> None:
+    agent.fetch_document.side_effect = DocumentRejectedError(URL)
+    _run()
+    assert queued == []
+
+
+def test_a_queue_error_does_not_fail_the_fetch(
+    store: MagicMock,
+    agent: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(
+        fetch, "queue_document_index", MagicMock(side_effect=ConnectionError("redis://:pw@h"))
+    )
+    with caplog.at_level(logging.WARNING, logger=fetch.__name__):
+        result = _run()
+    assert result["status"] == "saved"
+    assert "index not queued for doc-1: ConnectionError" in caplog.text
+    assert "pw" not in caplog.text

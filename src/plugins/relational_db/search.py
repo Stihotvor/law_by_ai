@@ -10,17 +10,16 @@ from __future__ import annotations
 from functools import reduce
 from typing import Any
 
-from sqlalchemy import SQLColumnExpression, Text, bindparam, func, literal, literal_column
+from sqlalchemy import SQLColumnExpression, Text, bindparam, func, literal, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY, TSVECTOR
 from sqlalchemy.sql import ColumnElement
 
 from core.polish_text import index_terms
 
 # PostgreSQL gives these operators equal precedence. These values make SQLAlchemy
-# put parentheses around an OR group inside AND, and around both on the right of @@.
+# put parentheses around an OR group inside AND.
 _OR_PRECEDENCE = 5
 _AND_PRECEDENCE = 6
-_MATCH_PRECEDENCE = 7
 
 
 def search_vector(title_terms: str, content_terms: str) -> ColumnElement[Any]:
@@ -56,6 +55,14 @@ def _form_query(form: str) -> ColumnElement[Any]:
     return func.plainto_tsquery(literal_column("'simple'"), value, type_=TSQUERY)
 
 
+def any_word_query(groups: list[tuple[str, ...]]) -> ColumnElement[Any]:
+    """Return the ``tsquery`` that matches any form of any word."""
+    return reduce(
+        lambda left, right: left.op("||", _OR_PRECEDENCE, return_type=TSQUERY)(right),
+        (_form_query(form) for forms in groups for form in forms),
+    )
+
+
 def ts_query(groups: list[tuple[str, ...]]) -> ColumnElement[Any]:
     """Return the ``tsquery``: forms of one word joined with OR, words with AND."""
     any_of = (
@@ -70,6 +77,10 @@ def ts_query(groups: list[tuple[str, ...]]) -> ColumnElement[Any]:
     )
 
 
-def matches(vector: SQLColumnExpression[Any], query: ColumnElement[Any]) -> ColumnElement[bool]:
-    """Return ``vector @@ query``."""
-    return vector.op("@@", _MATCH_PRECEDENCE, is_comparison=True)(query)
+def matches(id_column: SQLColumnExpression[Any], query: ColumnElement[Any]) -> ColumnElement[bool]:
+    """Rows whose vector matches *query*, found by the GIN index.
+
+    ``search_document_ids`` applies the read rule of the current tenant setting. A plain
+    ``search_vector @@ query`` cannot use the index under row level security.
+    """
+    return id_column.in_(select(func.public.search_document_ids(query)))

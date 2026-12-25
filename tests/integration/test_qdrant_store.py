@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
+from factories.vectors import drop_vectors
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import UnexpectedResponse
 
@@ -49,7 +50,7 @@ def collection(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     cfg = Settings()
     client = QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key or None)
     try:
-        client.delete_collection(name)
+        drop_vectors(client, name)
     finally:
         client.close()
 
