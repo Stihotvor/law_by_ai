@@ -48,7 +48,8 @@ def service_health() -> dict[str, bool]:
     """Return the state of each long-running service, by its Compose name."""
     settings = get_settings()
     state = {name: value == "up" for name, value in health().items() if name != "status"}
-    state["s3"] = _answers(f"http://{settings.minio_endpoint}/healthz")
+    scheme = "https" if settings.minio_secure else "http"
+    state["s3"] = _answers(f"{scheme}://{settings.minio_endpoint}/healthz")
     if settings.app_health_url:
         state["app"] = _answers(settings.app_health_url)
     state["celery-worker"] = True  # this process answers

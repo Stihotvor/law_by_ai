@@ -43,6 +43,8 @@ MIN_TIMEOUT_ELAPSED = 2.0
 # on a busy machine that alone takes several seconds.
 MAX_TIMEOUT_ELAPSED = 5.0
 CONNECT_POLL_SECONDS = 0.05
+# The test sees the session a little after it opens, so the measured wait can be this much short.
+CONNECT_SLACK = 0.5
 # Nothing listens here, so a connection attempt fails at once.
 UNREACHABLE_URL = "postgresql+psycopg://nobody:nopass@127.0.0.1:1/nodb"
 BAD_REVISION = "0000deadbeef"
@@ -220,8 +222,8 @@ def test_offline_sql_ignores_held_lock(scratch: ScratchDb) -> None:
     assert "CREATE TABLE" in output, output
 
 
-def _wait_connected(conn: Connection, proc: subprocess.Popen[str]) -> None:
-    """Return once *proc* has a session in the database of *conn*, or has ended."""
+def _wait_connected(conn: Connection, proc: subprocess.Popen[str]) -> bool:
+    """Return True once *proc* has a session in the database of *conn*, False if none was seen."""
     others = text(
         "SELECT count(*) FROM pg_stat_activity"
         " WHERE datname = current_database() AND backend_type = 'client backend'"
@@ -230,8 +232,9 @@ def _wait_connected(conn: Connection, proc: subprocess.Popen[str]) -> None:
     stop = time.monotonic() + WAIT_SECONDS
     while proc.poll() is None and time.monotonic() < stop:
         if conn.execute(others).scalar_one():
-            return
+            return True
         time.sleep(CONNECT_POLL_SECONDS)
+    return False
 
 
 def _timed_upgrade_while_held(url: str) -> tuple[int, str, float, float, int]:
@@ -249,10 +252,11 @@ def _timed_upgrade_while_held(url: str) -> tuple[int, str, float, float, int]:
                 started = time.monotonic()
                 proc = _start_upgrade(url, extra_env={TIMEOUT_ENV: SHORT_TIMEOUT})
                 try:
-                    _wait_connected(holder, proc)
+                    seen = _wait_connected(holder, proc)
                     connected = time.monotonic()
                     code, output = _finish(proc)
                     ended = time.monotonic()
+                    assert seen, f"saw no session of the upgrade: {output}"
                 finally:
                     _kill([proc])
             finally:
@@ -274,7 +278,7 @@ def test_upgrade_times_out_while_lock_held(scratch: ScratchDb) -> None:
 
     assert code != 0, output
     assert total >= MIN_TIMEOUT_ELAPSED, (total, output)
-    assert waited <= MAX_TIMEOUT_ELAPSED, (waited, output)
+    assert MIN_TIMEOUT_ELAPSED - CONNECT_SLACK <= waited <= MAX_TIMEOUT_ELAPSED, (waited, output)
     assert f"0x{LOCK_KEY:X}" in output, output
     assert f"held by backend pid {holder_pid}" in output, output
     assert _rows(scratch.owner_url, version_sql) == before

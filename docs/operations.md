@@ -83,11 +83,13 @@ $COMPOSE up -d
 ## Telemetry
 
 The app and the worker send traces and health metrics to the `alloy` service. Alloy writes
-them to its own log. Nothing leaves the host.
+them to its own log. With the address below, nothing leaves the host.
 
 - Turn it on: set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` in `docker/.env`, then `$COMPOSE up -d`.
-- Turn it off: leave the value empty, then `$COMPOSE stop alloy`.
+- Turn it off: leave the value empty, then `$COMPOSE up -d --no-deps app celery-worker`, then `$COMPOSE stop alloy`. The app and the worker read the value only when they start.
 - Read the health of each service (1 is healthy): `$COMPOSE logs --since 1m alloy`, metric `service.health`.
+- The app and the worker send to whatever address you set. With an address outside the host, the traces and the health data leave the host. Before an upgrade, check that an old value still points to `alloy`.
+- Alloy accepts data from each service in the Compose network without a password, so its log is no proof of who wrote a line.
 
 ## Develop
 
