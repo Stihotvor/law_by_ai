@@ -5,6 +5,7 @@ Marked ``integration``: needs a live PostgreSQL. Skipped if it is unreachable.
 
 from __future__ import annotations
 
+import random
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +19,7 @@ from core.security import ADMIN, RequestPrincipal, principal_context
 from core.source_url import normalize_source_url
 from plugins.relational_db import postgres
 from plugins.relational_db.postgres import (
+    MAX_SOURCE_URL_CHARS,
     PostgreSQLStore,
     StoreDocumentDuplicateError,
     StoreDocumentRejectedError,
@@ -68,6 +70,15 @@ def _doc(url: str, **extra: Any) -> dict[str, Any]:
         "last_updated": OLD,
         **extra,
     }
+
+
+def _long(url: str, separator: str = "/") -> str:
+    """*url* filled to the limit with random CJK letters: 3 bytes each, hard to compress."""
+    letters = random.Random(url)  # noqa: S311
+    start = url + separator
+    return start + "".join(
+        chr(letters.randint(0x4E00, 0x9FFF)) for _ in range(MAX_SOURCE_URL_CHARS - len(start))
+    )
 
 
 def _approve(store: PostgreSQLStore, doc_id: str) -> None:
@@ -227,6 +238,40 @@ def test_concurrent_saves_of_one_url_make_one_row(
     assert len(rows()) == 1
     assert len({r.document_id for r in results}) == 1
     assert [r.outcome for r in results].count(SaveOutcome.NEW) == 1
+
+
+def test_long_non_latin_url_has_one_row_per_tenant(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]]
+) -> None:
+    long_url = _long(url)
+
+    outcomes = [
+        store.upsert_document_by_source_url(_doc(long_url, content=content), tenant).outcome
+        for tenant in (None, "up-a")
+        for content in ("C", "C", "C2")
+    ]
+
+    assert outcomes == [SaveOutcome.NEW, SaveOutcome.UNCHANGED, SaveOutcome.UPDATED] * 2
+    assert [row.tenant_id for row in rows()] == [None, "up-a"]
+    with pytest.raises(StoreDocumentDuplicateError):
+        store.save_document(_doc(long_url), "up-a")
+
+
+@pytest.mark.parametrize("separator", ["/", "#"])
+def test_long_non_latin_url_can_be_rejected(
+    store: PostgreSQLStore, url: str, rows: Callable[[], list[Any]], separator: str
+) -> None:
+    """With ``#`` only the raw URL is long: the fragment is not in the normalized URL."""
+    long_url = _long(url, separator)
+    doc_id = store.save_document(_doc(long_url))
+
+    with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.reject(doc_id)
+
+    assert store.is_rejected(long_url)
+    assert rows() == []
+    with pytest.raises(StoreDocumentRejectedError):
+        store.upsert_document_by_source_url(_doc(long_url))
 
 
 def _plan(conn: Connection, sql: str) -> str:

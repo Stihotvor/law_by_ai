@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     Select,
+    and_,
     create_engine,
     delete,
     event,
@@ -125,11 +126,13 @@ POOL_TIMEOUT_SECONDS = 30
 # First key of the two-int advisory lock on a source URL. It must differ from
 # MIGRATION_LOCK_KEY (migrations/env.py) so a URL lock never meets the migration lock.
 URL_LOCK_NAMESPACE = 0x75726C6B
-# Unique index of data.models.LegalDocument: one row per tenant and normalized URL.
+# Unique index of data.models.LegalDocument: one row per tenant and normalized URL (by its MD5).
 SOURCE_URL_INDEX = "uq_legal_document_source_url_norm_tenant"
 # Tries of a save by source URL. A second try finds the row that won the first one;
 # a third covers a delete in between.
 UPSERT_ATTEMPTS = 3
+# Longest source URL in characters. It must match the column legal_document.source_url.
+MAX_SOURCE_URL_CHARS = 1024
 
 
 class StoreDocumentNotFoundError(KeyError):
@@ -264,10 +267,28 @@ def _commit(session: Session, document_id: str) -> None:
         session.commit()
 
 
+def _check_url_length(document: dict[str, Any]) -> None:
+    """Raise ``ValueError`` for a payload URL that the column cannot hold; never names the URL."""
+    url = document.get("source_url")
+    if isinstance(url, str) and len(url) > MAX_SOURCE_URL_CHARS:
+        raise ValueError(f"source_url is longer than {MAX_SOURCE_URL_CHARS} characters")
+
+
+def _has_url(norm: str) -> ColumnElement[bool]:
+    """Match a normalized URL: the hash finds the row in ``SOURCE_URL_INDEX``.
+
+    The URL itself is compared too, because two URLs can have one MD5.
+    """
+    return and_(
+        func.md5(LegalDocument.source_url_norm) == func.md5(norm),
+        LegalDocument.source_url_norm == norm,
+    )
+
+
 def _unchanged_id_stmt(norm: str, tenant: str | None, digest: str) -> Select[str]:
     """Id of the row *tenant* owns for a normalized URL, only when its text has this hash."""
     return select(LegalDocument.id).where(
-        LegalDocument.source_url_norm == norm,
+        _has_url(norm),
         _owned_by(tenant),
         LegalDocument.content_hash == digest,
     )
@@ -275,11 +296,7 @@ def _unchanged_id_stmt(norm: str, tenant: str | None, digest: str) -> Select[str
 
 def _owned_row_by_url(norm: str, tenant: str | None) -> Select[LegalDocument]:
     """``SELECT ... FOR UPDATE`` of the row *tenant* owns for a normalized URL (NULL-safe)."""
-    return (
-        select(LegalDocument)
-        .where(LegalDocument.source_url_norm == norm, _owned_by(tenant))
-        .with_for_update()
-    )
+    return select(LegalDocument).where(_has_url(norm), _owned_by(tenant)).with_for_update()
 
 
 def _new_document(doc_id: str, document: dict[str, Any], tenant: str | None) -> LegalDocument:
@@ -647,10 +664,12 @@ class PostgreSQLStore(UserStoreMixin):
         :class:`StoreDocumentRejectedError`; nothing is written and ``id`` is not
         written back. A URL that another row of the same tenant has raises
         :class:`StoreDocumentDuplicateError`; use :meth:`upsert_document_by_source_url`
-        to write by URL. Dropped key names (never values) are logged as one warning.
+        to write by URL. A URL of more than ``MAX_SOURCE_URL_CHARS`` raises ``ValueError``
+        before any database access. Dropped key names (never values) are logged as one warning.
         Guard limit: a caller with no tenant can write every shared row; caller RBAC
         (``admin``) is the only guard. Row level security allows this too.
         """
+        _check_url_length(document)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         doc_id = document.get("id") or str(uuid.uuid4())
@@ -694,9 +713,10 @@ class PostgreSQLStore(UserStoreMixin):
         If the stored text has no version yet, it is recorded first.
 
         Lock order as in :meth:`save_document`. Raises :class:`StoreDocumentRejectedError`
-        for a rejected URL, ``ValueError`` for an empty one and ``VersionStoreError`` when
-        the repository fails; nothing is written to the database then.
+        for a rejected URL, ``ValueError`` for an empty or too long one and
+        ``VersionStoreError`` when the repository fails; nothing is written to the database then.
         """
+        _check_url_length(document)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         norm = normalize_source_url(document["source_url"])
@@ -959,8 +979,10 @@ class PostgreSQLStore(UserStoreMixin):
         is checked after the row lock and the advisory lock on its normalised form. A rejected URL
         raises :class:`StoreDocumentRejectedError` and nothing is written. A same-URL row
         that was saved before the reject therefore cannot be updated. A new URL that another
-        row of the tenant has raises :class:`StoreDocumentDuplicateError`.
+        row of the tenant has raises :class:`StoreDocumentDuplicateError`. A too long URL
+        raises ``ValueError``, as in :meth:`save_document`.
         """
+        _check_url_length(document)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         terms = payload_terms(document)

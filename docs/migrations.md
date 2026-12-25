@@ -491,3 +491,22 @@ of the old image saves a changed text without a version, and that text can be lo
 
 The downgrade drops the table, and the version numbers and times are lost. The texts
 stay in the Git volume. After a new upgrade, the numbers start at 1 again.
+
+## Source URL indexes with no size limit
+
+Revision `b3e9d5a17c62` follows revision `f28b6d0e1a42`. It changes indexes only, no rows.
+A long URL in a non-Latin script did not fit in the old ones, so the document could not be
+saved or rejected.
+
+The unique index `uq_legal_document_source_url_norm_tenant` keeps its name and its rule.
+Its key is now `md5(source_url_norm)`. Plain SQL that looks for a URL must compare the hash
+too, or it does not use the index:
+
+```sql
+SELECT id FROM public.legal_document
+WHERE md5(source_url_norm) = md5('https://example.org/a')
+  AND source_url_norm = 'https://example.org/a';
+```
+
+The downgrade fails and changes nothing while a stored URL is too large for the old
+indexes. The error names the index. Delete or shorten that URL first.
