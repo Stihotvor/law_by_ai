@@ -454,12 +454,13 @@ def _show_paging(total: int) -> None:
     previous = st.button("Previous", key="users_prev", disabled=page == 0)
     following = st.button("Next", key="users_next", disabled=page >= last)
     if previous or following:
-        st.session_state[PAGE_KEY] = page + (1 if following else -1)
+        # A second click can arrive after the button is disabled.
+        st.session_state[PAGE_KEY] = min(max(page + (1 if following else -1), 0), last)
         st.rerun()
 
 
 def _show_users(page: UserPage, own_id: str) -> None:
-    if not page.rows:
+    if page.total == 0:
         st.text(_NO_USERS)
         return
     pages = _last_page(page.total) + 1

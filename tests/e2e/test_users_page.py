@@ -324,7 +324,7 @@ def test_pending_action_survives_a_page_and_a_search_change(
     wait_idle(page, question)
 
     _search(page, "e2e-user-")
-    wait_idle(page, page.get_by_text(re.compile(r"^Page 1 of [2-9]\d*\.")))
+    wait_idle(page, page.get_by_text(re.compile(r"^Page 1 of (?:[2-9]|[1-9]\d+)\.")))
     page.get_by_role("button", name="Next", exact=True).click()
     wait_idle(page, page.get_by_text(re.compile(r"^Page 2 of ")))
     expect(question).to_be_visible()

@@ -136,6 +136,26 @@ def test_search_shows_only_matches_and_starts_at_the_first_page(service: PagedSe
     assert _press(at, "deactivate_u-125").text_input(key=SEARCH_BOX).value == "  user12  "
 
 
+def test_search_box_keeps_the_applied_search_after_another_page(service: PagedService) -> None:
+    """Streamlit drops the state of a widget that is not drawn on another page."""
+    at = _search(_page(), "user12")
+    fresh = AppTest.from_file(PAGE)
+    for key in ("user", "users_search", "users_page", "users_list_owner"):
+        fresh.session_state[key] = at.session_state[key]
+    fresh = fresh.run()
+    assert fresh.text_input(key=SEARCH_BOX).value == "user12"
+    assert _emails(fresh) == _expected(120, 130)
+
+
+def test_page_without_rows_keeps_the_paging_when_users_exist(service: PagedService) -> None:
+    """The list got shorter between the count and the second read."""
+    del service.users[:]
+    service.total = 25
+    at = _page()
+    assert "No users match." not in _texts(at)
+    assert not at.button(key="users_next").disabled
+
+
 def test_search_without_a_match_says_so(service: PagedService) -> None:
     at = _search(_page(), "nobody")
     assert _emails(at) == []
