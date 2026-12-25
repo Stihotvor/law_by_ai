@@ -274,3 +274,136 @@ rows. It reports the row count. Export the rows, erase them, then run the
 downgrade again. Row level security is forced, so the owner sees no rows
 without `app.current_tenant`. Use the same single-transaction method as for
 the admin audit table above.
+
+## Checklist progress table
+
+Revision `d4c8a1e97f36` adds the table `procedure_progress`, with forced row
+level security, and the function `purge_expired_progress`. The upgrade needs the
+roles `lawbyai_app` and `lawbyai_auth`, as the answer tables do. The foreign keys
+take a short lock on `users`, `tenants` and `procedure`. `lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while the table holds
+rows. Use the same method as for the answer tables.
+
+## Audit action for erased user data
+
+Revision `c7e2b95a4d18` lets `admin_action_audit.action` also hold `erase_user_data`.
+It replaces the CHECK, which takes a short ACCESS EXCLUSIVE lock on the table.
+`lock_timeout` is 5 s.
+
+Downgrade guard. The downgrade stops, and changes nothing, while an audit row uses the
+new name. These rows are the proof of an erasure, so export them first, with the method
+for the admin audit table above.
+
+## Search vector of documents
+
+Revision `f3b8c1d52a47` adds `legal_document.search_vector` and its GIN index,
+and fills the column for existing rows. It follows revision `21c909dd73e4`.
+
+Upgrade order:
+
+1. Stop `app`, `celery-worker` and any running `seed-demo` job. The table stays
+   locked until the end of the upgrade, and an old process can write a row with no
+   vector or leave an old one.
+2. Run the upgrade.
+3. Start the new `app` and `celery-worker`.
+
+The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time,
+it fails and changes nothing.
+
+Plain SQL does not maintain the vector. An inserted row has none, and an update of
+the text leaves the old one.
+
+Offline mode (`--sql`) emits the column and the index. It does not fill existing
+rows.
+
+A later change of the reduction rules in `core.polish_text` needs a new
+migration that fills the column again.
+
+## Links between laws
+
+Revision `c1d7a4e93b60` adds `document_link`: the links that the extraction finds in the
+text of approved laws. The rows are derived data and go with their document. The downgrade
+drops the table. `lawbyai_app` can read, insert and delete rows, not update them. Forced row
+level security gives a link the rule of its document. The functions `current_law_ids` and
+`law_document_tenant` belong to `lawbyai_auth` and return ids only. The revision follows
+`c7e2b95a4d18`.
+
+## Queue of the graph sync
+
+Revision `d2e8b5f0a471` follows `c1d7a4e93b60`. It adds the table `graph_sync`, three
+triggers on `legal_document` that fill it, and the index `ix_legal_document_eli`. It queues
+the approved laws that exist, so the worker builds the graph after the upgrade.
+
+It also adds the functions `law_copy_ids` and `links_into_law`, owned by `lawbyai_auth`. This
+role gets `SELECT` on `document_link` and may write `graph_sync`, because the approve and
+reject functions run as this role and fire the triggers.
+
+The upgrade sets `lock_timeout` to 5 s. If it cannot get the lock in that time, it fails and
+changes nothing.
+
+The downgrade drops the queue. Changes that wait in it do not reach the graph. After the
+next upgrade run `rebuild_graph` (see `docs/operations.md`): it also removes data of
+documents that were deleted in the meantime.
+
+## Facet columns and the tenant index
+
+Revision `d4f1a7c2e8b5` adds `legal_document.doc_type`, `jurisdiction` and `area`.
+Existing rows keep NULL. The downgrade drops the columns and their values.
+
+Revision `e7b39c60d1f4` builds an index on `(tenant_id, status, last_updated DESC,
+id DESC)` with `CONCURRENTLY`, so writes continue. The build cannot run in a
+transaction. The run therefore commits the revisions before it first. If the build
+fails, the database stays at `d4f1a7c2e8b5`. Run the upgrade again: it drops the
+incomplete index and builds a new one.
+
+Revision `a2c5e81f7d36` builds an index on `(tenant_id, source)` in the same way.
+
+## Document lookups for the indexer
+
+Revision `b61e0d7f4a25` adds the functions `document_ids_after` and `document_tenants` and
+lets the app role update the three facet columns of `chunk`. It needs the role
+`lawbyai_auth`. It changes no rows, and the downgrade has no guard.
+
+## Row level security on chunks
+
+Revision `f2c9a7d41e60` adds row level security to `chunk`, with the rule of the parent
+document. It is forced, so it binds `lawbyai_owner` too: a later migration that must reach the
+chunks of every tenant has to lift it first. Stop `app` and `celery-worker` before the upgrade.
+
+## Review audit and row level security on documents
+
+Revision `c9d4b72e15a8` adds `document_review_audit`, the functions
+`approve_document`, `reject_document` and `search_document_ids`, and row level
+security on `legal_document`. Stop `app` and `celery-worker` before the upgrade:
+an old process does not set the tenant that it passes as an argument, and its
+writes then fail.
+
+Row level security does not bind `lawbyai_owner` on `legal_document`, so a later
+migration can fill a column for every tenant.
+
+Documents that were approved before the upgrade have no audit row.
+
+The downgrade stops while the audit table holds rows. Row level security is forced
+on that table, so purge it with the same single-transaction method as the admin audit
+table above.
+
+## Procedure aliases and Polish text
+
+Revision `a4c7e2d95b18` adds `procedure.aliases` and `procedure_step.text_pl`. It follows
+revision `f2c9a7d41e60`. No grant changes and no row changes.
+
+After the upgrade the aliases are empty, and the assistant matches no procedure. The
+`init` service loads the seed files after the migration, which fills the aliases of the
+starter procedures. A procedure that an admin uploaded needs a new upload with
+`schema_version: 2` and `aliases`.
+
+Before the upgrade, take a `pg_dump` of `procedure`, `procedure_step` and
+`procedure_revision`, and test the restore in a scratch database.
+
+Rollback order. Code from before this revision cannot read a stored version 2 row:
+
+1. With the new code still running, import the version 1 YAML of each procedure again.
+2. Run the downgrade. It drops both columns and keeps all rows. The history keeps the
+   version 2 content.
+3. Start the old code.

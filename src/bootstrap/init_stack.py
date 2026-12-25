@@ -75,6 +75,16 @@ class InitSettings(Protocol):
         ...
 
     @property
+    def qdrant_api_key(self) -> str:
+        """Return the Qdrant API key."""
+        ...
+
+    @property
+    def memgraph_password(self) -> str:
+        """Return the Memgraph password."""
+        ...
+
+    @property
     def postgres_owner_password(self) -> str:
         """Return the ``lawbyai_owner`` password."""
         ...
@@ -208,6 +218,8 @@ def validate_config(s: InitSettings) -> list[str]:
         "LAWBYAI_APP_PASSWORD": s.postgres_app_password,
         "MINIO_SECRET_KEY": s.minio_secret_key,
         "REDIS_PASSWORD": s.redis_password,
+        "QDRANT_API_KEY": s.qdrant_api_key,
+        "MEMGRAPH_PASSWORD": s.memgraph_password,
     }
     problems = [f"{name} is empty" for name, value in required.items() if not value]
     if "@" not in s.init_admin_email:

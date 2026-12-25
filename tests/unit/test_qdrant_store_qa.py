@@ -32,8 +32,11 @@ def _settings(url: str = "http://localhost:6333", key: str = "") -> Any:
     return SimpleNamespace(
         qdrant_url=url,
         qdrant_api_key=key,
+        qdrant_allow_http_key=False,
         qdrant_collection="col",
         qdrant_vector_size=SIZE,
+        embedding_model="model-a",
+        embedding_document_prefix="text: ",
         qdrant_timeout=10.0,
     )
 

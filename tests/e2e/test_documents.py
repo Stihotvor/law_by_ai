@@ -22,7 +22,7 @@ def _open_documents(page: Any, email: str, password: str) -> None:
     page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
-    page.get_by_label("Search", exact=True).fill("E2E")
+    page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
     page.get_by_role("button", name="Apply", exact=True).click()
     expect(page.get_by_text("3 documents.")).to_be_visible(timeout=WAIT_MS)
 
@@ -40,6 +40,8 @@ def _pick(page: Any, title: str) -> None:
         except PlaywrightTimeoutError:
             continue
     option.click()
+    # The title is in the table too, so look at the details only.
+    wait_idle(page, page.get_by_test_id("stText").filter(has_text=title))
     expect(page.get_by_text("Source: e2e-source")).to_be_visible(timeout=WAIT_MS)
 
 
@@ -60,6 +62,21 @@ def test_user_sees_rows_no_review_buttons_and_new_tab_link(
     expect(link).to_have_attribute("target", "_blank", timeout=WAIT_MS)
     expect(page.get_by_role("button", name="Approve", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
+
+
+def test_each_of_several_filters_counts(
+    page: Any, make_user: Callable[[str], tuple[str, str]], seeded_documents: tuple[str, ...]
+) -> None:
+    """Every second filter was lost: the box went back to the text before it."""
+    _open_documents(page, *make_user("user"))
+    box = page.get_by_role("textbox", name="Search", exact=True)
+    apply = page.get_by_role("button", name="Apply", exact=True)
+
+    for text, total in (("E2E link", 1), ("E2E", 3), ("E2E reject", 1)):
+        box.fill(text)
+        apply.click()
+        expect(page.get_by_text(f"{total} documents.")).to_be_visible(timeout=WAIT_MS)
+        expect(box).to_have_value(text)
 
 
 def test_admin_approves_one_row_and_rejects_another(

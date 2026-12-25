@@ -2,6 +2,7 @@
 
 import re
 import tomllib
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PACKAGES = (
     "core",
-    "core/plugins",
     "core/security",
     "core/observability",
     "plugins",
@@ -69,6 +69,17 @@ def test_dockerignore_keeps_local_secret_files_out_of_context():
     for entry in (".env", "docker/.env", ".claude"):
         assert entry in lines
     assert not any(line.strip() in ("*.env*", ".env*", "*.example") for line in lines)
+
+
+def test_dockerignore_excludes_env_files_in_every_folder():
+    """Check that .env is ignored at any depth, never re-included, and .env.example is kept."""
+    lines = [line.strip() for line in (ROOT / ".dockerignore").read_text().splitlines()]
+    patterns = [line for line in lines if line and not line.startswith("#")]
+    assert "**/.env" in patterns
+    # A later "!" pattern could put an ignored file back into the context.
+    assert not any(pattern.startswith("!") for pattern in patterns)
+    last_parts = [pattern.rstrip("/").split("/")[-1] for pattern in patterns]
+    assert not any(fnmatchcase(".env.example", part) for part in last_parts)
 
 
 def test_dockerfile_has_runtime_and_test_targets():

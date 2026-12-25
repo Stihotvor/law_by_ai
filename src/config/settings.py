@@ -28,8 +28,7 @@ Variable                          Purpose                             Default
 ``REDIS_DB``                      Redis database number               ``0``
 ``CELERY_BROKER_URL``             Celery broker URL                   ``REDIS_URL``
 ``CELERY_RESULT_BACKEND_URL``     Celery result backend URL           ``REDIS_URL``
-``APP_PORT``                      Streamlit port                      ``8501``
-``APP_NAME``                      Application name                    ``law-by-ai``
+``APP_PORT``                      Streamlit port (Compose only)       ``8501``
 ``LLM_BASE_URL``                  OpenAI-compatible LLM/SLM base URL  ``http://localhost:11434/v1``
 ``LLM_API_KEY``                   LLM API key (empty for local)       ``(empty)``
 ``LLM_MODEL``                     default model (all agents unless    ``(empty)``
@@ -42,18 +41,32 @@ Variable                          Purpose                             Default
 ``LLM_TIMEOUT``                   seconds per LLM request             ``60.0``
 ``LLM_TIMEOUT_<AGENT>``           per-agent timeout override          ``(LLM_TIMEOUT)``
                                   (``llm_agent_timeout``)
-``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:11434/v1``
+``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:1234/v1``
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
-``EMBEDDING_MODEL``               embedding model name                ``nomic-embed-text``
+``EMBEDDING_MODEL``               embedding model name                EmbeddingGemma 2
+``EMBEDDING_QUERY_PREFIX``        text before a query (empty: none)   task prefix of the model
+``EMBEDDING_DOCUMENT_PREFIX``     text before a document              title prefix of the model
+                                  (empty: none)
+``EMBEDDING_BATCH_SIZE``          texts per embedding request         ``32``
+                                  (1 to 512)
+``EMBEDDING_TIMEOUT``             seconds per embedding request       ``60``
 ``RERANK_MODEL_NAME``             local rerank model name             *(empty)*
 ``RERANK_MODEL_PATH``             local rerank model path             *(empty)*
 ``QDRANT_URL``                    Qdrant URL                          ``http://localhost:6333``
 ``QDRANT_API_KEY``                Qdrant API key                      *(empty)*
+``QDRANT_ALLOW_HTTP_KEY``         send the key over plain http        ``false``
 ``QDRANT_COLLECTION``             Qdrant collection name              ``legal_documents``
-``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``1024``
+``QDRANT_VECTOR_SIZE``            Qdrant vector size (>= 1)           ``768``
 ``QDRANT_TIMEOUT``                Qdrant request timeout (s, > 0)     ``10``
+``MEMGRAPH_URL``                  Memgraph Bolt URL                   ``bolt://localhost:7687``
+``MEMGRAPH_USER``                 Memgraph user                       *(empty)*
+``MEMGRAPH_PASSWORD``             Memgraph password                   *(empty)*
+``MEMGRAPH_TIMEOUT``              seconds per Memgraph call (> 0)     ``10``
+``MEMGRAPH_ALLOW_PLAINTEXT``      send the password over plain bolt   ``false``
 ``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
+``SEARCH_MIN_SIMILARITY``        lowest cosine of a vector match     ``0.3``
+``SEARCH_EMBEDDING_TIMEOUT``     seconds to embed one search query   ``5.0``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
 ``OCR_ENABLED``                   send documents to the OCR provider  ``false``
@@ -99,12 +112,22 @@ Variable                          Purpose                             Default
                                   the window
 ``USER_CREATE_WINDOW_SECONDS``    seconds in which user-create        ``3600``
                                   attempts are counted
+``ASK_QUESTIONS_MAX``             questions per user on the Ask page  ``20``
+                                  in the window
+``ASK_QUESTIONS_WINDOW_SECONDS``  seconds in which the questions of   ``3600``
+                                  a user are counted
 ``POSTGRES_POOL_SIZE``            app DB pool size (min 1)            ``3``
 ``POSTGRES_MAX_OVERFLOW``         app DB pool overflow (min 0)        ``2``
 ``WORKER_POSTGRES_POOL_SIZE``     worker DB pool size (min 1)         ``1``
 ``WORKER_POSTGRES_MAX_OVERFLOW``  worker DB pool overflow (min 0)     ``1``
 ``MIGRATION_LOCK_TIMEOUT_S``      seconds to wait for the migration   ``300``
                                   lock
+``DOCUMENTS_SEARCH_THROTTLE_MAX_HITS``  Documents-search attempts per  ``30``
+                                  actor in the window
+``DOCUMENTS_SEARCH_THROTTLE_WINDOW_S``  seconds in which Documents-    ``10``
+                                  search attempts are counted
+``DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS``  ms before a Documents list  ``300``
+                                  query is canceled
 ================================  ==================================  =============================
 
 Usage::
@@ -388,17 +411,6 @@ class Settings:
         """Celery result backend; falls back to ``REDIS_URL``."""
         return os.getenv("CELERY_RESULT_BACKEND_URL", self.redis_url)
 
-    # --- Application ----------------------------------------------------------
-    @property
-    def app_name(self) -> str:
-        """Return the application name."""
-        return os.getenv("APP_NAME", "law-by-ai")
-
-    @property
-    def app_port(self) -> int:
-        """Streamlit port (used by the docker-compose ``app`` service)."""
-        return int(os.getenv("APP_PORT", "8501"))
-
     # --- LLM / embeddings (ADR-0014) -----------------------------------------
     @property
     def llm_base_url(self) -> str:
@@ -489,7 +501,7 @@ class Settings:
     @property
     def embedding_base_url(self) -> str:
         """Base URL of the embedding provider (may differ from the LLM)."""
-        return os.getenv("EMBEDDING_BASE_URL", "http://localhost:11434/v1")
+        return os.getenv("EMBEDDING_BASE_URL", "http://localhost:1234/v1")
 
     @property
     def embedding_api_key(self) -> str:
@@ -498,8 +510,36 @@ class Settings:
 
     @property
     def embedding_model(self) -> str:
-        """Embedding model name (eval-selected, ADR-0009)."""
-        return os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
+        """Embedding model name (``EMBEDDING_MODEL``).
+
+        The default is the choice of the owner, EmbeddingGemma 2, with the id of LM Studio.
+        No evaluation has measured it. Set ``QDRANT_VECTOR_SIZE`` and the two prefixes
+        together with the model.
+        """
+        return os.getenv("EMBEDDING_MODEL", "text-embedding-embeddinggemma-2")
+
+    @property
+    def embedding_query_prefix(self) -> str:
+        """Text that the model needs before a query (``EMBEDDING_QUERY_PREFIX``; empty: none)."""
+        return os.getenv("EMBEDDING_QUERY_PREFIX", "task: search result | query: ")
+
+    @property
+    def embedding_document_prefix(self) -> str:
+        """Text that the model needs before a document (``EMBEDDING_DOCUMENT_PREFIX``)."""
+        return os.getenv("EMBEDDING_DOCUMENT_PREFIX", "title: none | text: ")
+
+    @property
+    def embedding_batch_size(self) -> int:
+        """Texts in one embedding request (``EMBEDDING_BATCH_SIZE``, 1 to 512)."""
+        value = _int_at_least("EMBEDDING_BATCH_SIZE", 32, 1)
+        if value > 512:
+            raise ValueError(f"EMBEDDING_BATCH_SIZE must be at most 512, got {value}")
+        return value
+
+    @property
+    def embedding_timeout(self) -> float:
+        """Total seconds for one embedding request (``EMBEDDING_TIMEOUT``, above 0)."""
+        return positive_float("EMBEDDING_TIMEOUT", os.getenv("EMBEDDING_TIMEOUT", ""), 60.0)
 
     # --- Local rerank model ----------------------------------------------------
     @property
@@ -524,6 +564,12 @@ class Settings:
         return os.getenv("QDRANT_API_KEY") or ""
 
     @property
+    def qdrant_allow_http_key(self) -> bool:
+        """Whether the Qdrant key may cross plain http (private network only)."""
+        value = os.getenv("QDRANT_ALLOW_HTTP_KEY", "false")
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+
+    @property
     def qdrant_collection(self) -> str:
         """Qdrant collection that holds legal documents."""
         return os.getenv("QDRANT_COLLECTION") or "legal_documents"
@@ -531,17 +577,63 @@ class Settings:
     @property
     def qdrant_vector_size(self) -> int:
         """Qdrant vector size (``QDRANT_VECTOR_SIZE``, at least 1)."""
-        return _int_at_least("QDRANT_VECTOR_SIZE", 1024, 1)
+        return _int_at_least("QDRANT_VECTOR_SIZE", 768, 1)
 
     @property
     def qdrant_timeout(self) -> float:
         """Qdrant request timeout in seconds (``QDRANT_TIMEOUT``, above 0)."""
         return _positive("QDRANT_TIMEOUT", "10", float)
 
+    # --- Memgraph ----------------------------------------------------------
+    @property
+    def memgraph_url(self) -> str:
+        """Memgraph Bolt URL (plain string, the store checks it)."""
+        return os.getenv("MEMGRAPH_URL") or "bolt://localhost:7687"
+
+    @property
+    def memgraph_user(self) -> str:
+        """Memgraph user (empty when unset)."""
+        return os.getenv("MEMGRAPH_USER") or ""
+
+    @property
+    def memgraph_password(self) -> str:
+        """Memgraph password (secret, env only, empty when unset)."""
+        return os.getenv("MEMGRAPH_PASSWORD") or ""
+
+    @property
+    def memgraph_timeout(self) -> float:
+        """Deadline of one Memgraph call in seconds (``MEMGRAPH_TIMEOUT``, above 0)."""
+        return _positive("MEMGRAPH_TIMEOUT", "10", float)
+
+    @property
+    def memgraph_allow_plaintext(self) -> bool:
+        """Whether the password may cross plain bolt (private network only)."""
+        value = os.getenv("MEMGRAPH_ALLOW_PLAINTEXT", "false")
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+
     @property
     def min_confidence(self) -> float:
         """Minimum answer confidence (``MIN_CONFIDENCE``, floor to 1.0)."""
         return _float_in_range("MIN_CONFIDENCE", 0.5, MIN_CONFIDENCE_FLOOR, 1.0)
+
+    # --- Document search --------------------------------------------------------
+    @property
+    def search_min_similarity(self) -> float:
+        """Lowest cosine of a vector match (``SEARCH_MIN_SIMILARITY``, 0.0 to 1.0).
+
+        The default is a start value. It depends on the embedding model and has not been
+        evaluated.
+        """
+        return _float_in_range("SEARCH_MIN_SIMILARITY", 0.3, 0.0, 1.0)
+
+    @property
+    def search_embedding_timeout(self) -> float:
+        """Total seconds to embed one query (``SEARCH_EMBEDDING_TIMEOUT``, above 0).
+
+        After it the search goes on with full-text search only.
+        """
+        name = "SEARCH_EMBEDDING_TIMEOUT"
+        return positive_float(name, os.getenv(name, ""), 5.0)
 
     # --- Observability (OpenTelemetry) ---------------------------------------
     @property
@@ -557,8 +649,16 @@ class Settings:
     # --- OCR ---------------------------------------------------------------
     @property
     def ocr_enabled(self) -> bool:
-        """Whether document content may be sent to the OCR provider."""
+        """Whether scans are read with OCR (``OCR_PROVIDER`` picks the engine)."""
         return os.getenv("OCR_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+    @property
+    def ocr_provider(self) -> str:
+        """OCR engine: ``tesseract`` (local, default) or ``mistral`` (cloud API)."""
+        value = (os.getenv("OCR_PROVIDER") or "tesseract").strip().lower()
+        if value not in {"tesseract", "mistral"}:
+            raise ValueError("OCR_PROVIDER must be 'tesseract' or 'mistral'")
+        return value
 
     @property
     def mistral_api_key(self) -> str:
@@ -577,12 +677,12 @@ class Settings:
 
     @property
     def ocr_timeout(self) -> float:
-        """Total timeout in seconds for one OCR request."""
+        """Total timeout in seconds for the OCR of one document."""
         return _positive("OCR_TIMEOUT", "120.0", float)
 
     @property
     def ocr_max_bytes(self) -> int:
-        """Maximum size in bytes of one OCR input before base64."""
+        """Maximum size in bytes of one OCR input (before base64)."""
         return _positive("OCR_MAX_BYTES", "20971520", int)
 
     # --- Document fetch ------------------------------------------------------
@@ -701,7 +801,7 @@ class Settings:
     # --- Answer retention --------------------------------------------------------
     @property
     def answer_retention_days(self) -> int:
-        """Days a stored answer is kept (30 to 3650); the purge deletes older ones."""
+        """Days an answer or an idle checklist is kept (30 to 3650); then the purge deletes it."""
         raw = os.getenv("ANSWER_RETENTION_DAYS", "")
         if raw == "":
             return 90
@@ -733,12 +833,13 @@ class Settings:
     # --- Login throttle ----------------------------------------------------------
     @property
     def login_max_failures(self) -> int:
-        """Failed logins (per email and per session) that lock further attempts."""
+        """Failed logins (per email and per session), or own-password attempts of an admin,
+        that lock further attempts."""
         return _positive("LOGIN_MAX_FAILURES", "5", int)
 
     @property
     def login_window_seconds(self) -> int:
-        """Seconds in which failed logins are counted."""
+        """Seconds in which failed logins and own-password attempts are counted."""
         return _positive("LOGIN_WINDOW_SECONDS", "900", int)
 
     @property
@@ -756,6 +857,33 @@ class Settings:
     def user_create_window_seconds(self) -> int:
         """Seconds in which the user-create attempts of an admin are counted."""
         return _positive("USER_CREATE_WINDOW_SECONDS", "3600", int)
+
+    # --- Ask page question limit --------------------------------------------------
+    @property
+    def ask_questions_max(self) -> int:
+        """Questions per user allowed on the Ask page in the window."""
+        return _positive("ASK_QUESTIONS_MAX", "20", int)
+
+    @property
+    def ask_questions_window_seconds(self) -> int:
+        """Seconds in which the questions of a user are counted."""
+        return _positive("ASK_QUESTIONS_WINDOW_SECONDS", "3600", int)
+
+    # --- Documents search throttle and statement timeout (issue #333) -----------
+    @property
+    def documents_search_throttle_max_hits(self) -> int:
+        """Documents-search requests per actor allowed in the window."""
+        return _positive("DOCUMENTS_SEARCH_THROTTLE_MAX_HITS", "30", int)
+
+    @property
+    def documents_search_throttle_window_s(self) -> int:
+        """Seconds in which the Documents-search attempts of an actor are counted."""
+        return _positive("DOCUMENTS_SEARCH_THROTTLE_WINDOW_S", "10", int)
+
+    @property
+    def documents_search_statement_timeout_ms(self) -> int:
+        """Milliseconds a Documents list query may run before PostgreSQL cancels it."""
+        return _positive("DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS", "300", int)
 
 
 @lru_cache(maxsize=1)

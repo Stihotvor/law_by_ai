@@ -291,6 +291,15 @@ def test_saved_text_shows_document_id() -> None:
     assert at.session_state["fetch_poll_stopped"] is True
 
 
+def test_saved_text_shows_the_title_as_plain_text() -> None:
+    at = _status_page(10)
+    with _async_result("SUCCESS", {**SAVED, "title": "**Ustawa** [x](https://evil.example)"}):
+        at.run()
+    shown = [str(t.value) for t in at.text]
+    assert any("Saved: **Ustawa** [x](https://evil.example)." in text for text in shown)
+    assert all("Ustawa" not in str(m.value) for m in at.markdown)
+
+
 def test_saved_text_missing_fields() -> None:
     at = _status_page(10)
     with _async_result("SUCCESS", {"status": "saved"}):
@@ -574,3 +583,26 @@ def test_outage_crossing_120_seconds_stops_polling() -> None:
         at.run()
     assert [e.value for e in at.error] == ["Task status is not available. Try again later."]
     assert at.session_state["fetch_poll_stopped"] is True
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.sejm.gov.pl/eli/acts/DU/2024/1",
+        "https://eli.gov.pl/eli/DU/2024/1/ogl",
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20240000001",
+    ],
+)
+def test_pasted_url_queues_the_document_id(
+    send_task: MagicMock, pending: MagicMock, url: str
+) -> None:
+    at = _submit(_page("admin"), f" {url} ")
+    send_task.assert_called_once_with(FETCH_DOCUMENT, args=["sejm_eli", EID])
+    assert at.session_state["fetch_external_id"] == EID
+
+
+def test_url_of_a_foreign_host_is_invalid_and_queues_nothing(send_task: MagicMock) -> None:
+    at = _submit(_page("admin"), "https://evil.example/eli/acts/DU/2024/1")
+    assert [e.value for e in at.error] == ["Invalid document id for this source."]
+    send_task.assert_not_called()
+    assert "evil.example" not in _screen(at)

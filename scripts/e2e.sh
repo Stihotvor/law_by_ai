@@ -17,7 +17,7 @@ if ! flock -n 9; then
   echo "Another scripts/e2e.sh run is active on this host. Wait for it to end, then run again." >&2
   exit 6
 fi
-for v in POSTGRES_PASSWORD LAWBYAI_OWNER_PASSWORD LAWBYAI_APP_PASSWORD REDIS_PASSWORD MINIO_SECRET_KEY INIT_ADMIN_PASSWORD AUTH_COOKIE_KEY; do
+for v in POSTGRES_PASSWORD LAWBYAI_OWNER_PASSWORD LAWBYAI_APP_PASSWORD REDIS_PASSWORD MINIO_SECRET_KEY INIT_ADMIN_PASSWORD AUTH_COOKIE_KEY QDRANT_API_KEY MEMGRAPH_PASSWORD; do
   export "$v=$(openssl rand -hex 24)"
 done
 export E2E_UID="$(id -u)" E2E_GID="$(id -g)"
@@ -40,9 +40,9 @@ images="law-by-ai:e2e law-by-ai-e2e-app law-by-ai-e2e-init"
 old_ids=$(for i in $images; do docker image inspect -f '{{.Id}}' "$i" 2>/dev/null; done)
 if ! dc build e2e app init; then
   rc=3
-elif ! dc up -d --wait app; then
+elif ! dc up -d --wait app celery-worker; then
   rc=4
-  dc logs app >&2
+  dc logs app celery-worker >&2
 else
   dc run --rm e2e
   rc=$?

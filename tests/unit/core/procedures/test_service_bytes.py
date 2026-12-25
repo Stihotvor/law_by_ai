@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime
 
 import pytest
+from fakes.procedures import RepositoryStub
 
 from core.procedures import (
     MAX_YAML_BYTES,
@@ -31,7 +32,7 @@ steps:
 """
 
 
-class FakeRepository:
+class FakeRepository(RepositoryStub):
     """Port double that records every call."""
 
     def __init__(self) -> None:

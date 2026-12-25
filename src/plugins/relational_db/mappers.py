@@ -27,20 +27,29 @@ _EDITABLE: dict[str, str] = {
     "source_url": "source_url",
     "is_processed": "is_processed",
     "metadata": "metadata_",
+    "doc_type": "doc_type",
+    "jurisdiction": "jurisdiction",
 }
+# Editable columns where a blank value means "not known", so no facet has an empty name.
+_FACET_TEXT = frozenset({"doc_type", "jurisdiction"})
+
+
+def facet_text(value: Any) -> Any:
+    """Strip a facet value; blank becomes ``None``. A non-string is left to the database."""
+    return value.strip() or None if isinstance(value, str) else value
 
 
 def apply_update(row: LegalDocument, document: dict[str, Any]) -> list[str]:
     """Copy allowlisted ``document`` fields into a loaded row, in the caller's session.
 
-    Returns the sorted names of the dropped keys (``status``, ``tenant_id``,
-    unknown keys); ``id`` is ignored and not reported. ``document`` is not changed.
+    Returns the sorted names of the dropped keys (``status``, ``area``,
+    ``tenant_id``, unknown keys); ``id`` is ignored and not reported. ``document`` is not changed.
     """
     dropped: list[str] = []
     for key, value in document.items():
         attr = _EDITABLE.get(key)
         if attr is not None:
-            setattr(row, attr, value)
+            setattr(row, attr, facet_text(value) if key in _FACET_TEXT else value)
         elif key == "last_updated":
             row.last_updated = parse_dt(value)
         elif key != "id":
@@ -60,6 +69,9 @@ def doc_to_dict(row: LegalDocument) -> dict[str, Any]:
         "is_processed": row.is_processed,
         "tenant_id": row.tenant_id,
         "status": row.status,
+        "doc_type": row.doc_type,
+        "jurisdiction": row.jurisdiction,
+        "area": row.area,
     }
 
 

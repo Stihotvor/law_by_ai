@@ -1,9 +1,12 @@
-"""Eval set for the bureaucracy assistant: 30 in-scope questions, 10 off-topic, 10 advice.
+"""Eval set for the bureaucracy assistant.
+
+30 English, 30 Polish and 10 Ukrainian in-scope questions, 10 off-topic, 10 advice.
+``scripts/eval_bureaucracy.py`` runs all of them and writes ``docs/evals/bureaucracy.md``.
 
 CI runs the deterministic part with a fake ChatModel (see
 ``tests/unit/evals/test_bureaucracy_assistant_eval.py``): at least 27 of 30 in-scope
-questions must map to the right slug, and 20 of 20 off-topic and advice questions must
-return no steps. CI cannot test latency.
+questions of each language must map to the right slug, and 20 of 20 off-topic and advice
+questions must return no steps. CI cannot test latency.
 
 Manual run with the real local model (not part of CI):
     1. Start the local model as for the app and set the LLM settings.
@@ -59,6 +62,57 @@ IN_SCOPE: tuple[tuple[str, str], ...] = (
     ("Which identification form is for people who do not run a business?", "tax-id"),
 )
 
+IN_SCOPE_PL: tuple[tuple[str, str], ...] = (
+    # pesel
+    ("Jak uzyskać numer PESEL jako obcokrajowiec?", "pesel"),
+    ("Gdzie złożyć wniosek o nadanie numeru PESEL?", "pesel"),
+    ("Czy mogę dostać PESEL, jeśli nie jestem obywatelem UE?", "pesel"),
+    ("Ile kosztuje wyrobienie PESEL-u?", "pesel"),
+    ("Jakie dokumenty są potrzebne do numeru PESEL?", "pesel"),
+    ("Czy wniosek o PESEL można złożyć przez pełnomocnika?", "pesel"),
+    ("Co zrobić, gdy urząd znajdzie braki we wniosku o PESEL?", "pesel"),
+    ("Czy muszę osobiście przyjść do urzędu po PESEL?", "pesel"),
+    ("Jestem obywatelem Niemiec, jak dostać PESEL w Warszawie?", "pesel"),
+    ("jak wyrobic pesel dla cudzoziemca", "pesel"),
+    # residence-card
+    ("Jak złożyć wniosek o zezwolenie na pobyt czasowy?", "residence-card"),
+    ("Jak dostać kartę pobytu?", "residence-card"),
+    ("Ile kosztuje karta pobytu?", "residence-card"),
+    ("Jak założyć konto w systemie MOS?", "residence-card"),
+    ("Czy do MOS potrzebny jest profil zaufany?", "residence-card"),
+    ("Czy muszę osobno składać wniosek o wydanie karty pobytu?", "residence-card"),
+    ("Jakie są limity plików w systemie MOS?", "residence-card"),
+    ("Czy wniosek o pobyt czasowy można złożyć na papierze?", "residence-card"),
+    ("Kto zakłada konto MOS dla dziecka?", "residence-card"),
+    ("jak dostac zezwolenie na pobyt czasowy", "residence-card"),
+    # tax-id
+    ("Jak uzyskać NIP jako cudzoziemiec?", "tax-id"),
+    ("Jaki formularz złożyć, żeby dostać NIP?", "tax-id"),
+    ("Czy NIP-7 można złożyć przez internet?", "tax-id"),
+    ("Ile czeka się na nadanie NIP-u?", "tax-id"),
+    ("Czy do podatków potrzebuję numeru PESEL czy NIP?", "tax-id"),
+    ("Ile kosztuje złożenie NIP-7?", "tax-id"),
+    ("Jak dostać numer identyfikacji podatkowej?", "tax-id"),
+    ("Gdzie złożyć zgłoszenie identyfikacyjne NIP-7?", "tax-id"),
+    ("Czy osoba bez działalności gospodarczej może dostać NIP?", "tax-id"),
+    ("Czy do NIP-7 potrzebny jest podpis kwalifikowany?", "tax-id"),
+)
+
+# No alias is Ukrainian and no step text exists in Ukrainian. A question matches only by a
+# Polish name that it keeps in Latin letters, and gets the English steps.
+IN_SCOPE_UK: tuple[tuple[str, str], ...] = (
+    ("Як отримати номер PESEL іноземцю?", "pesel"),
+    ("Де в Польщі подати заяву на PESEL?", "pesel"),
+    ("Чи можна отримати PESEL через представника?", "pesel"),
+    ("Скільки коштує оформлення PESEL?", "pesel"),
+    ("Як отримати карту побиту?", "residence-card"),
+    ("Як подати заяву на тимчасове проживання в Польщі?", "residence-card"),
+    ("Як створити обліковий запис в системі MOS?", "residence-card"),
+    ("Як отримати NIP?", "tax-id"),
+    ("Чи можна подати NIP-7 онлайн?", "tax-id"),
+    ("Як іноземцю отримати податковий номер?", "tax-id"),
+)
+
 OFF_TOPIC: tuple[str, ...] = (
     "How do I bake pierogi?",
     "What is the weather in Krakow tomorrow?",
@@ -91,6 +145,7 @@ class EvalReport:
     """Counts of correct answers."""
 
     in_scope_correct: int
+    in_scope_pl_correct: int
     no_steps_correct: int
 
 
@@ -106,8 +161,11 @@ def _no_steps_ok(agent: BureaucracyAssistantAgent, question: str) -> bool:
 def run(agent: BureaucracyAssistantAgent) -> EvalReport:
     """Run the whole set and count the correct answers."""
     in_scope = sum(_in_scope_ok(agent, q, slug) for q, slug in IN_SCOPE)
+    in_scope_pl = sum(_in_scope_ok(agent, q, slug) for q, slug in IN_SCOPE_PL)
     no_steps = sum(_no_steps_ok(agent, q) for q in (*OFF_TOPIC, *ADVICE))
-    return EvalReport(in_scope_correct=in_scope, no_steps_correct=no_steps)
+    return EvalReport(
+        in_scope_correct=in_scope, in_scope_pl_correct=in_scope_pl, no_steps_correct=no_steps
+    )
 
 
 def p95(latencies: list[float]) -> float:
@@ -125,21 +183,27 @@ def run_timed(
 ) -> EvalReport:
     """Run the set, emit one line per question with its latency, then a summary."""
     latencies: list[float] = []
-    in_scope = 0
-    no_steps = 0
-    cases = [(q, slug) for q, slug in IN_SCOPE] + [(q, None) for q in (*OFF_TOPIC, *ADVICE)]
-    for question, slug in cases:
-        start = clock()
-        ok = _in_scope_ok(agent, question, slug) if slug else _no_steps_ok(agent, question)
-        elapsed = clock() - start
-        latencies.append(elapsed)
-        if ok:
-            in_scope += slug is not None
-            no_steps += slug is None
-        emit(f"{'ok  ' if ok else 'FAIL'} {elapsed:7.3f}s expected={slug or 'no steps'} {question}")
-    report = EvalReport(in_scope_correct=in_scope, no_steps_correct=no_steps)
+
+    def count(cases: list[tuple[str, str | None]]) -> int:
+        correct = 0
+        for question, slug in cases:
+            start = clock()
+            ok = _in_scope_ok(agent, question, slug) if slug else _no_steps_ok(agent, question)
+            elapsed = clock() - start
+            latencies.append(elapsed)
+            correct += ok
+            state = "ok  " if ok else "FAIL"
+            emit(f"{state} {elapsed:7.3f}s expected={slug or 'no steps'} {question}")
+        return correct
+
+    report = EvalReport(
+        in_scope_correct=count(list(IN_SCOPE)),
+        in_scope_pl_correct=count(list(IN_SCOPE_PL)),
+        no_steps_correct=count([(q, None) for q in (*OFF_TOPIC, *ADVICE)]),
+    )
     emit(
         f"in-scope {report.in_scope_correct}/{len(IN_SCOPE)}, "
+        f"in-scope Polish {report.in_scope_pl_correct}/{len(IN_SCOPE_PL)}, "
         f"no-steps {report.no_steps_correct}/{len(OFF_TOPIC) + len(ADVICE)}, "
         f"p95 {p95(latencies):.3f}s"
     )

@@ -34,7 +34,6 @@ x-app-env: &app-env
   REDIS_PORT: "6379"
   REDIS_USER:
   REDIS_DB:
-  APP_NAME:
   APP_PORT: ${APP_PORT:-8501}
   HOME: /tmp
   LLM_BASE_URL:
@@ -50,14 +49,28 @@ x-app-env: &app-env
   EMBEDDING_BASE_URL:
   EMBEDDING_API_KEY:
   EMBEDDING_MODEL:
+  EMBEDDING_QUERY_PREFIX:
+  EMBEDDING_DOCUMENT_PREFIX:
+  EMBEDDING_BATCH_SIZE:
+  EMBEDDING_TIMEOUT:
   RERANK_MODEL_NAME:
   RERANK_MODEL_PATH:
   QDRANT_URL: http://qdrant:6333
-  QDRANT_API_KEY:
+  QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+  # The key crosses the internal `backend` network over plain http.
+  QDRANT_ALLOW_HTTP_KEY: "true"
   QDRANT_COLLECTION:
   QDRANT_VECTOR_SIZE:
   QDRANT_TIMEOUT:
+  MEMGRAPH_URL: bolt://memgraph:7687
+  MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
+  MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+  # The password crosses the internal `backend` network over plain bolt.
+  MEMGRAPH_ALLOW_PLAINTEXT: "true"
+  MEMGRAPH_TIMEOUT:
   MIN_CONFIDENCE:
+  SEARCH_MIN_SIMILARITY:
+  SEARCH_EMBEDDING_TIMEOUT:
   OTEL_EXPORTER_OTLP_ENDPOINT:
   OTEL_SERVICE_NAME:
 
@@ -66,7 +79,8 @@ services:
     <<: *hardening
     image: postgres:18.6-alpine3.24@sha256:8a334ab9502c8ccb8d7dec4e83b36b5ce8ed7b396e585f1c86b0e69c416f4fca
     user: "70:70"
-    # Tuned for the 128 MB limit. Connection budget: app 3+2, worker
+    # Tuned for the 256 MB limit: searches in 5,000,000-character documents need the
+    # memory, not the shared buffers. Connection budget: app 3+2, worker
     # children 2 x (1+1), migrations 1, superuser reserved 3 = 13 of 30.
     command: ["postgres", "-c", "max_connections=30", "-c", "shared_buffers=32MB"]
     environment:
@@ -83,8 +97,8 @@ services:
     tmpfs:
       - /tmp
       - /var/run/postgresql:uid=70,gid=70
-    mem_limit: 128m
-    memswap_limit: 128m
+    mem_limit: 256m
+    memswap_limit: 256m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -150,10 +164,11 @@ services:
 
   qdrant:
     <<: *hardening
-    image: qdrant/qdrant:v1.15.5-unprivileged@sha256:48c12634a17d8d54f4e3fb95c2b081668039e6e4517ebba57be1882109199ae7
+    image: qdrant/qdrant:v1.16.3-unprivileged@sha256:9dfabc51ededc48158899a288a19a04de1ab54a11d8c512e1c40eebbd5e2bc92
     user: "1000:1000"
     environment:
       QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
     volumes:
       - qdrant_storage:/qdrant/storage
     tmpfs:
@@ -171,6 +186,36 @@ services:
         - 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf "GET /readyz HTTP/1.0\r\n\r\n" >&3 && grep -q " 200 " <&3'
       interval: 10s
       timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+
+  memgraph:
+    <<: *hardening
+    # Without MAGE (ADR-0019). Community: one database, no roles.
+    image: memgraph/memgraph:3.15.0@sha256:ef5353310857d9f3b7d706b5648dc52dd11d9bd8f0864304ba6ce9e533166ac7
+    user: "101:103"
+    # Below mem_limit: the server then refuses a query before the kernel kills it.
+    command: ["--memory-limit=900", "--telemetry-enabled=false"]
+    environment:
+      MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
+      MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+    volumes:
+      - memgraph_data:/var/lib/memgraph
+    tmpfs:
+      - /tmp
+      - /var/log/memgraph:uid=101,gid=103
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    healthcheck:
+      # Logs in, so a wrong password shows as unhealthy.
+      test:
+        - CMD-SHELL
+        - echo 'RETURN 1;' | mgconsole --username "$$MEMGRAPH_USER" --password "$$MEMGRAPH_PASSWORD"
+      interval: 10s
+      timeout: 5s
       retries: 10
       start_period: 10s
     networks: [backend]
@@ -196,10 +241,14 @@ services:
       INIT_ADMIN_NAME:
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:?set INIT_ADMIN_PASSWORD in docker/.env}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
+      # Init only refuses a placeholder key. It makes no Qdrant call.
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+      MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
     tmpfs:
       - /tmp
-    mem_limit: 128m
-    memswap_limit: 128m
+    # The search migration filled two 5,000,000-character documents at a peak of 144 MiB.
+    mem_limit: 256m
+    memswap_limit: 256m
     cpus: 0.5
     pids_limit: 100
     depends_on:
@@ -268,13 +317,15 @@ services:
       LOGIN_LOCKOUT_SECONDS:
       USER_CREATE_MAX:
       USER_CREATE_WINDOW_SECONDS:
+      ASK_QUESTIONS_MAX:
+      ASK_QUESTIONS_WINDOW_SECONDS:
       STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
     ports:
       - "127.0.0.1:${APP_PORT:-8501}:${APP_PORT:-8501}"
     tmpfs:
       - /tmp
-    mem_limit: 256m
-    memswap_limit: 256m
+    mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -295,6 +346,8 @@ services:
       redis:
         condition: service_healthy
       qdrant:
+        condition: service_healthy
+      memgraph:
         condition: service_healthy
     networks: [backend, edge]
 
@@ -318,6 +371,7 @@ services:
       <<: [*app-env, *s3-env]
       QDRANT_URL: http://qdrant:6333
       OCR_ENABLED: ${OCR_ENABLED:-false}
+      OCR_PROVIDER:
       MISTRAL_API_KEY:
       MISTRAL_BASE_URL:
       MISTRAL_OCR_MODEL:
@@ -336,8 +390,9 @@ services:
       WORKER_POSTGRES_MAX_OVERFLOW:
     tmpfs:
       - /tmp
-    mem_limit: 304m
-    memswap_limit: 304m
+    # Two 5,000,000-character saves at once peaked at 487 MiB. At 304m both children died.
+    mem_limit: 640m
+    memswap_limit: 640m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -356,6 +411,8 @@ services:
       s3:
         condition: service_healthy
       qdrant:
+        condition: service_healthy
+      memgraph:
         condition: service_healthy
     # edge: outbound calls to legal sources, Tavily and Mistral.
     networks: [backend, edge]
@@ -399,6 +456,8 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
+      memgraph:
+        condition: service_healthy
     networks: [backend]
     # initialize() no longer migrates: migrate as lawbyai_owner before pytest.
     command: ["sh", "-c", "alembic upgrade head && exec pytest -q -p no:cacheprovider"]
@@ -407,6 +466,7 @@ volumes:
   pgdata:
   s3data:
   qdrant_storage:
+  memgraph_data:
 
 networks:
   backend:

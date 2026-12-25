@@ -25,6 +25,11 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
 
+# Local OCR: Tesseract with Polish, and pdftoppm (poppler-utils) to render scanned PDFs.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        poppler-utils tesseract-ocr tesseract-ocr-pol \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser
 
 WORKDIR /app
@@ -43,6 +48,8 @@ COPY --from=builder --chown=appuser:appuser /app/alembic.ini /app/alembic.ini
 COPY --from=builder --chown=appuser:appuser /app/migrations /app/migrations
 COPY --from=builder --chown=appuser:appuser /app/data/procedures /app/data/procedures
 COPY --from=builder --chown=appuser:appuser /app/.streamlit /app/.streamlit
+# Licence notice of Morfeusz 2 and its dictionary data.
+COPY --from=builder --chown=appuser:appuser /app/THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md
 
 USER appuser
 EXPOSE 8501

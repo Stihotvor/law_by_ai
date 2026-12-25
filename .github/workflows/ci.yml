@@ -75,8 +75,11 @@ jobs:
         run: uv sync --locked --extra dev
       - name: Check mutation target
         run: |
-          for d in src/agents/fetch tests/unit/agents/fetch src/agents/bureaucracy_assistant tests/unit/agents/bureaucracy_assistant; do
-            if [ ! -d "$d" ]; then
+          for d in src/agents/fetch tests/unit/agents/fetch \
+            src/agents/bureaucracy_assistant tests/unit/agents/bureaucracy_assistant \
+            src/core/documents.py tests/unit/core/test_documents.py \
+            src/core/answers.py tests/unit/core/test_answers.py; do
+            if [ ! -e "$d" ]; then
               echo "::error::Mutation target $d is missing; the gate must not pass vacuously."
               exit 1
             fi
@@ -129,7 +132,12 @@ jobs:
       - name: Bandit security scan
         run: uv run bandit -r src/ scripts/ -c pyproject.toml
       - name: pip-audit dependency vulnerabilities
-        run: uv run pip-audit
+        # CVE-2026-137940 (pillow <= 13.0.0, transitive via captcha -> streamlit-authenticator):
+        # no patched release exists yet (upstream fix python-pillow/Pillow#10641 is merged but
+        # unreleased). It needs ImageMath divide/modulo on an untrusted mode-I TIFF, which this
+        # repo never does (pillow here only draws login CAPTCHA images). Remove this ignore once
+        # a pillow release fixes it.
+        run: uv run pip-audit --ignore-vuln CVE-2026-137940
 
   # The whole Docker suite runs in parallel: one xdist worker and one database per worker.
   integration-test:

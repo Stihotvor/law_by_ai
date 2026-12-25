@@ -1,30 +1,71 @@
 """Browser check of the Users page against the Docker stack."""
 
+import re
 from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
 import pytest
+from playwright.sync_api import expect
 
+from config.settings import Settings
+from core.citations import NoReliableAnswer
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security import tenant_context
 
 from .helpers import WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
+COOKIE = Settings().auth_cookie_name
+
 MakeUser = Callable[[str], tuple[str, str]]
 Creds = tuple[str, str]
 NARROW = {"width": 768, "height": 800}
-CLIPPED_JS = (
-    "el => { const t = el.querySelector('p') ?? el; return t.scrollWidth > t.clientWidth; }"
-)
+CLIPPED_JS = """el => {
+  const t = el.querySelector('p') ?? el;
+  if (t.scrollWidth > t.clientWidth) return true;
+  const walker = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    for (const m of n.textContent.matchAll(/\\S+/g)) {
+      const r = document.createRange();
+      r.setStart(n, m.index);
+      r.setEnd(n, m.index + m[0].length);
+      const tops = new Set([...r.getClientRects()].map(c => Math.round(c.top)));
+      if (tops.size > 1) return true;
+    }
+  }
+  return false;
+}"""
 REASON = "email must hold one @"
 WIDE = {"width": 1280, "height": 800}
+# The rerun after a direct load comes about 0.4 s after the page is ready; 2 s leaves margin.
+STABLE_MS = 2000
+# Reads the main block width on every frame; resolves when it holds, rejects after the limit.
+STABLE_WIDTH_JS = """([stableMs, limitMs]) => new Promise((resolve, reject) => {
+  const start = performance.now();
+  let width = null;
+  let since = start;
+  const check = () => {
+    const now = performance.now();
+    const el = document.querySelector('[data-testid="stMainBlockContainer"]');
+    const current = el ? el.getBoundingClientRect().width : null;
+    if (current !== width) {
+      width = current;
+      since = now;
+    }
+    if (width !== null && now - since >= stableMs) return resolve(width);
+    if (now - start > limitMs) return reject(new Error('main block width does not settle'));
+    requestAnimationFrame(check);
+  };
+  check();
+})"""
 RESET_DONE = "Password reset. The user must log in again with the new password."
 
 
 def _open_users(page: Any, creds: Creds) -> None:
     login(page, *creds)
+    page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/users")
     wait_idle(page, page.get_by_role("heading", name="Users", exact=True))
 
@@ -38,24 +79,58 @@ def _deactivate_button(row: Any) -> Any:
     return row.get_by_role("button", name="Deactivate", exact=True)
 
 
+def _form(page: Any, button: str) -> Any:
+    """The form that holds the submit button *button* (create form or confirm panel)."""
+    submit = page.get_by_role("button", name=button, exact=True)
+    return page.locator('[data-testid="stForm"]').filter(has=submit)
+
+
+def _confirm(page: Any, own_password: str) -> None:
+    """Type the acting admin's own password in the open panel and press Confirm."""
+    form = _form(page, "Confirm")
+    form.get_by_label("Your password", exact=True).fill(own_password)
+    form.get_by_role("button", name="Confirm", exact=True).click()
+
+
 def _clipped(button: Any) -> bool:
     return bool(button.evaluate(CLIPPED_JS))
 
 
-def _check_label(page: Any, email: str) -> None:
-    button = _deactivate_button(_row(page, email))
-    button.wait_for(state="visible")
-    assert not _clipped(button)
+HEADERS = ("Email", "Name", "Role", "Status")
+
+
+def _check_labels(page: Any, emails: tuple[str, ...]) -> None:
+    """No header and no visible button of the given rows is clipped."""
+    header = page.locator('[data-testid="stHorizontalBlock"]').filter(has_text="Status").first
+    for title in HEADERS:
+        cell = header.locator("p").filter(has_text=re.compile(rf"^\s*{title}\s*$")).first
+        cell.wait_for(state="visible")
+        assert not _clipped(cell), title
+    for email in emails:
+        buttons = _row(page, email).get_by_role("button")
+        buttons.first.wait_for(state="visible")
+        for i in range(buttons.count()):
+            assert not _clipped(buttons.nth(i)), (email, i)
 
 
 def test_users_page_label_own_row_and_create_form(
-    page: Any, admin_credentials: Creds, make_user: MakeUser
+    page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
 ) -> None:
     other, _ = make_user("user")
+    other_admin, _ = make_user("admin")
+    inactive, _ = make_user("user")
+    with tenant_context(str(admin["tenant_id"])):
+        store.deactivate_user(
+            next(u["id"] for u in store.list_users() if u["email"] == inactive),
+            actor_id=admin["id"],
+        )
+    rows = (other, other_admin, inactive)
     _open_users(page, admin_credentials)
-    _check_label(page, other)
+    page.set_viewport_size(WIDE)
+    _check_labels(page, rows)
     page.set_viewport_size(NARROW)
-    _check_label(page, other)
+    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
+    _check_labels(page, rows)
 
     own = _row(page, admin_credentials[0])
     assert _deactivate_button(own).count() == 0
@@ -66,18 +141,33 @@ def test_users_page_label_own_row_and_create_form(
     email.fill("abc")
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text(REASON))
-    assert page.get_by_label("Email", exact=True).input_value() == "abc"
-    assert page.get_by_label("Password", exact=True).input_value() == ""
-    assert page.get_by_label("Name", exact=True).input_value() == "E2E Name"
+    expect(page.get_by_label("Email", exact=True)).to_have_value("abc")
+    expect(page.get_by_label("Password", exact=True)).to_have_value("")
+    expect(page.get_by_label("Name", exact=True)).to_have_value("E2E Name")
 
     new_email = f"e2e-new-{uuid4().hex[:8]}@example.com"
     page.get_by_label("Email", exact=True).fill(new_email)
     page.get_by_label("Name", exact=True).fill("E2E New")
     page.get_by_label("Password", exact=True).fill(f"pw-{uuid4().hex}")
+    page.get_by_label("Your password", exact=True).fill(admin_credentials[1])
     page.get_by_role("button", name="Create user", exact=True).click()
     wait_idle(page, page.get_by_text("User created."))
-    for label in ("Email", "Name", "Password"):
-        assert page.get_by_label(label, exact=True).input_value() == ""
+    for label in ("Email", "Name", "Password", "Your password"):
+        expect(page.get_by_label(label, exact=True)).to_have_value("")
+
+
+def _stable_main_width(page: Any) -> float:
+    """Return the width once it holds for STABLE_MS: a rerun after the load can still change it."""
+    return float(page.evaluate(STABLE_WIDTH_JS, [STABLE_MS, WAIT_MS]))
+
+
+def test_sidebar_navigation_resets_layout(page: Any, admin_credentials: Creds) -> None:
+    page.set_viewport_size(WIDE)
+    _open_users(page, admin_credentials)
+    assert _stable_main_width(page) > 900
+    page.get_by_role("link", name="Home", exact=True).click()
+    wait_idle(page, page.get_by_role("heading", name="Law by AI"))
+    assert _stable_main_width(page) < 800
 
 
 def test_users_page_activate_and_role_change(
@@ -92,19 +182,47 @@ def test_users_page_activate_and_role_change(
     other, _ = make_user("user")
     _open_users(page, admin_credentials)
     _row(page, inactive).get_by_role("button", name="Activate", exact=True).click()
+    wait_idle(page, page.get_by_text(f"Activate {inactive}?"))
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text("User activated."))
 
     _row(page, other).get_by_role("button", name="Make admin", exact=True).click()
     wait_idle(page, page.get_by_text(f"Make {other} an admin?"))
-    page.get_by_role("button", name="Confirm", exact=True).click()
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text("Role changed."))
 
 
-def _try_login(browser: Any, args: dict[str, Any], email: str, password: str) -> bool:
+def test_wrong_own_password_blocks_the_action(
+    page: Any, admin_credentials: Creds, make_user: MakeUser
+) -> None:
+    """The user stays active, the panel stays open, and the right password then works."""
+    other, _ = make_user("user")
+    _open_users(page, admin_credentials)
+    _deactivate_button(_row(page, other)).click()
+    wait_idle(page, page.get_by_text(f"Deactivate {other}?"))
+    _confirm(page, f"wrong-{uuid4().hex}")
+    wait_idle(page, page.get_by_text("Your password is wrong. Nothing was changed."))
+    expect(_row(page, other).get_by_text("active", exact=True)).to_be_visible()
+    own = _form(page, "Confirm").get_by_label("Your password", exact=True)
+    expect(own).to_have_value("")
+
+    _confirm(page, admin_credentials[1])
+    wait_idle(page, page.get_by_text("User deactivated."))
+    expect(_row(page, other).get_by_text("inactive", exact=True)).to_be_visible()
+
+
+def _try_login(
+    browser: Any,
+    args: dict[str, Any],
+    email: str,
+    password: str,
+    track_404: Callable[[Any], None],
+) -> bool:
     """Log in on a fresh browser context; True when the home heading shows."""
     context = browser.new_context(**args)
     try:
         page = context.new_page()
+        track_404(page)
         page.goto("/")
         page.get_by_label("Email", exact=True).fill(email)
         page.get_by_label("Password", exact=True).fill(password)
@@ -123,6 +241,7 @@ def test_reset_password_flow(
     browser_context_args: dict[str, Any],
     admin_credentials: Creds,
     make_user: MakeUser,
+    fail_on_unexpected_404: Callable[[Any], None],
 ) -> None:
     other, old_password = make_user("user")
     _open_users(page, admin_credentials)
@@ -130,6 +249,7 @@ def test_reset_password_flow(
     button.wait_for(state="visible")
     assert not _clipped(button)
     page.set_viewport_size(NARROW)
+    _stable_main_width(page)  # the sidebar slides away for about 0.3 s
     assert not _clipped(button)
     page.set_viewport_size(WIDE)
 
@@ -137,13 +257,34 @@ def test_reset_password_flow(
     wait_idle(page, page.get_by_text(f"Set a new password for {other}."))
     new_password = f"pw-{uuid4().hex}"
     page.get_by_label("New password", exact=True).fill(new_password)
-    page.get_by_role("button", name="Confirm", exact=True).click()
+    _confirm(page, admin_credentials[1])
     wait_idle(page, page.get_by_text(RESET_DONE))
-    assert page.get_by_label("New password", exact=True).count() == 0
+    # The field leaves the page shortly after the success text shows.
+    page.get_by_label("New password", exact=True).wait_for(state="detached", timeout=WAIT_MS)
 
     _row(page, other).get_by_role("button", name="Reset password", exact=True).click()
     wait_idle(page, page.get_by_label("New password", exact=True))
-    assert page.get_by_label("New password", exact=True).input_value() == ""
+    expect(page.get_by_label("New password", exact=True)).to_have_value("")
 
-    assert _try_login(browser, browser_context_args, other, new_password)
-    assert not _try_login(browser, browser_context_args, other, old_password)
+    assert _try_login(browser, browser_context_args, other, new_password, fail_on_unexpected_404)
+    assert not _try_login(
+        browser, browser_context_args, other, old_password, fail_on_unexpected_404
+    )
+
+
+def test_admin_erases_the_data_of_a_user(
+    page: Any, admin_credentials: Creds, make_user: MakeUser, store: Any, admin: Any
+) -> None:
+    other, _ = make_user("user")
+    answer = NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
+    with tenant_context(str(admin["tenant_id"])):
+        other_id = next(u["id"] for u in store.list_users() if u["email"] == other)
+        store.answer_store().save(other_id, "a question", answer)
+    _open_users(page, admin_credentials)
+    _row(page, other).get_by_role("button", name="Erase data", exact=True).click()
+    question = f"Erase all questions, answers and ticked steps of {other}? You cannot undo this."
+    wait_idle(page, page.get_by_text(question))
+    _confirm(page, admin_credentials[1])
+    wait_idle(page, page.get_by_text("Stored data erased."))
+    with tenant_context(str(admin["tenant_id"])):
+        assert store.answer_store().list_for_user(other_id) == []

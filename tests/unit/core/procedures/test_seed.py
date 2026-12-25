@@ -13,6 +13,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from fakes.procedures import RepositoryStub
 from procedure_owner_cases import CALLER, CASES, OwnerCase
 
 from core.procedures import (
@@ -57,7 +58,7 @@ def _yaml(slug: str, url: str = "https://example.gov.pl/form") -> str:
     return head + STEP.format(url=url)
 
 
-class FakeRepository:
+class FakeRepository(RepositoryStub):
     """In-memory port double: records saves and keeps revisions per slug (newest first)."""
 
     def __init__(self) -> None:

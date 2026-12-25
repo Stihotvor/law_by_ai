@@ -27,6 +27,29 @@ chmod 600 docker/.env
 docker compose -f docker/docker-compose.yml up -d --build
 ```
 
+Qdrant requires `QDRANT_API_KEY`. Compose sends it over plain http on the internal
+`backend` network, and sets `QDRANT_ALLOW_HTTP_KEY=true` to allow this. An existing
+`docker/.env` needs the new key before the next Compose command. Qdrant upgrades one
+minor version at a time, so upgrade an older volume through 1.15 first.
+
+Memgraph requires `MEMGRAPH_USER` and `MEMGRAPH_PASSWORD`. An existing `docker/.env`
+needs both before the next Compose command. The server makes the user on the first
+start of its volume only. A new password in `.env` does not change it. To rotate it,
+run this first, then change `.env` and recreate the containers:
+
+```bash
+docker compose -f docker/docker-compose.yml exec memgraph mgconsole --username lawbyai --password '<old>'
+# at the prompt: SET PASSWORD FOR lawbyai TO '<new>';
+```
+
+Memgraph has `mem_limit: 1g` and `--memory-limit=900`. That holds about 60,000 laws
+with 10 articles each. A "Memory limit exceeded" error means that the graph is larger:
+raise both values and keep the server limit at least 124 MiB below the container limit.
+See `docs/design/memgraph-limit/report.md`.
+
+Memgraph may warn that `vm.max_map_count` is too low. It is a host setting:
+`sudo sysctl -w vm.max_map_count=524288`.
+
 Run the test suite against live postgres and redis (builds the `test` target,
 starts only postgres and redis):
 
@@ -44,8 +67,8 @@ The demo runs in its own Compose project, `law-by-ai-demo`. It has its own datab
 volume, so it holds no leftovers from the test suite and it never touches your dev data.
 
 1. Set the secrets in `docker/.env`. Replace every `change-me` value. The init service
-   stops with exit code 2 when `INIT_ADMIN_PASSWORD`, `MINIO_SECRET_KEY` or
-   `REDIS_PASSWORD` still starts with `change-me`. Set `INIT_ADMIN_EMAIL` too.
+   stops with exit code 2 when `INIT_ADMIN_PASSWORD`, `MINIO_SECRET_KEY`,
+   `REDIS_PASSWORD`, `QDRANT_API_KEY` or `MEMGRAPH_PASSWORD` still starts with `change-me`. Set `INIT_ADMIN_EMAIL` too.
    Add `DEMO_USER_PASSWORD` with a password of at least 12 characters and at most 72
    bytes. The seed gives it to the demo user. The script prints nothing secret. The
    value is a container variable, so `docker inspect` and `docker compose config` show
@@ -58,7 +81,7 @@ volume, so it holds no leftovers from the test suite and it never touches your d
 
 3. Seed the demo data. This runs `scripts/seed_db.py` (3 procedures) and
    `scripts/seed_demo.py` (the demo user and 8 shared documents: 4 approved, 4 in
-   `needs_review`, one with an https source link).
+   `needs_review`). The source links are examples and open no real page.
 
    ```bash
    docker compose -p law-by-ai-demo --profile demo -f docker/docker-compose.yml run --rm seed-demo

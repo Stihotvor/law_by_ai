@@ -21,10 +21,12 @@ from core.procedures import (
     MAX_YAML_BYTES,
     ImportResult,
     Procedure,
+    ProcedureNotFoundError,
     ProcedureService,
     ProcedureStoreError,
     ProcedureSummary,
     ProcedureValidationError,
+    RevisionDetail,
     RevisionInfo,
 )
 from core.procedures.parse import parse_procedure_yaml
@@ -365,6 +367,9 @@ class SavingRepository(InMemoryProcedureRepository):
         super().__init__(items, **kw)
         self.revisions: dict[str, int] = dict.fromkeys(self.items, 1)
         self.history_calls = 0
+        self.listed = 1
+        self.content_calls: list[tuple[str, int]] = []
+        self.content_error: Exception | None = None
         self.flags: list[bool] = []
 
     def save(
@@ -379,7 +384,23 @@ class SavingRepository(InMemoryProcedureRepository):
 
     def list_revisions(self, slug: str, limit: int) -> list[RevisionInfo]:
         self.history_calls += 1
-        return [RevisionInfo(revision=1, actor="admin@x.com", created_at=WHEN)]
+        return [
+            RevisionInfo(revision=number, actor="admin@x.com", created_at=WHEN)
+            for number in range(self.listed, 0, -1)
+        ]
+
+    def get_revision(self, slug: str, revision: int) -> RevisionDetail | None:
+        """Every revision holds the current content, with the title "Title <revision>"."""
+        self.content_calls.append((slug, revision))
+        if self.content_error is not None:
+            raise self.content_error
+        title = f"Title {min(revision, 2)} <b>"
+        return RevisionDetail(
+            revision=revision,
+            actor="admin@x.com",
+            created_at=WHEN,
+            procedure=self.items[slug].model_copy(update={"title": title}),
+        )
 
 
 def _seed() -> dict[str, Procedure]:
@@ -542,3 +563,80 @@ def test_same_title_gets_distinct_labels(repo: SavingRepository) -> None:
     labels = [str(o) for o in at.selectbox[0].options]
     assert len(set(labels)) == len(labels)
     assert any(label.endswith("(pesel-2)") for label in labels)
+
+
+# --- view and diff of old revisions ---------------------------------------------
+
+
+def _choose(at: AppTest, label: str, revision: int) -> AppTest:
+    return next(s for s in at.selectbox if s.label == label).set_value(revision).run()
+
+
+def _labels(at: AppTest) -> list[str]:
+    return [s.label for s in at.selectbox]
+
+
+def test_history_reads_no_content_until_a_revision_is_chosen(repo: SavingRepository) -> None:
+    repo.listed = 3
+    at = _page("admin")
+    assert _labels(at) == ["Procedure", "Show revision", "Compare revision", "With revision"]
+    assert repo.content_calls == []
+    assert len(at.code) == 0
+
+
+def test_admin_views_the_content_of_an_old_revision(repo: SavingRepository) -> None:
+    """Scenario: an admin views an old revision."""
+    repo.listed = 3
+    at = _choose(_page("admin"), "Show revision", 1)
+    assert not at.exception
+    assert [c.language for c in at.code] == ["yaml"]
+    assert "title: Title 1 <b>" in at.code[0].value
+    assert repo.items["pesel"].steps[0].text in at.code[0].value
+    assert repo.content_calls == [("pesel", 1)]
+
+
+def test_admin_compares_two_revisions(repo: SavingRepository) -> None:
+    """Scenario: an admin compares two revisions."""
+    repo.listed = 3
+    at = _choose(_choose(_page("admin"), "Compare revision", 1), "With revision", 3)
+    assert [c.language for c in at.code] == ["diff"]
+    diff = at.code[0].value
+    assert "-title: Title 1 <b>" in diff
+    assert "+title: Title 2 <b>" in diff
+    assert not any("Title 1" in str(m.value) for m in at.markdown)
+
+
+def test_equal_content_and_the_same_revision_show_a_note(repo: SavingRepository) -> None:
+    repo.listed = 3
+    at = _choose(_choose(_page("admin"), "Compare revision", 2), "With revision", 3)
+    assert "The two revisions have the same content." in [c.value for c in at.caption]
+    at = _choose(at, "With revision", 2)
+    assert "Choose two different revisions." in [c.value for c in at.caption]
+    assert len(at.code) == 0
+
+
+def test_one_revision_offers_no_diff(repo: SavingRepository) -> None:
+    assert _labels(_page("admin")) == ["Procedure", "Show revision"]
+
+
+def test_user_gets_no_revision_controls(repo: SavingRepository) -> None:
+    repo.listed = 3
+    assert _labels(_page("user")) == ["Procedure"]
+    assert repo.content_calls == []
+
+
+@pytest.mark.parametrize(
+    ("error", "shown"),
+    [
+        (ProcedureStoreError("secret_sql"), "Could not load the revision."),
+        (ProcedureNotFoundError(), "Could not load the revision."),
+        (PrincipalRequiredError("secret_sql"), SIGN_IN),
+    ],
+)
+def test_revision_failure_shows_a_fixed_text(
+    repo: SavingRepository, error: Exception, shown: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    repo.content_error = error
+    at = _choose(_page("admin"), "Show revision", 1)
+    assert [e.value for e in at.error] == [shown]
+    assert "secret_sql" not in _all_text(at) + caplog.text

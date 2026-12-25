@@ -30,6 +30,7 @@ class Spy:
 
     calls: list[tuple[list[Any], dict[str, Any]]] = field(default_factory=list)
     users_runs: int = 0
+    layouts: list[str] = field(default_factory=list)
 
     def visible(self) -> list[str]:
         return [p.title for p in self.calls[-1][0] if p.visibility == "visible"]
@@ -43,10 +44,16 @@ def spy(login_env: LoginEnv) -> Iterator[Spy]:
     spy = Spy()
     real_nav = st.navigation
     real_admin = auth.require_admin
+    real_config = st.set_page_config
 
     def navigation(pages: list[Any], **kwargs: Any) -> Any:
         spy.calls.append((pages, kwargs))
         return real_nav(pages, **kwargs)
+
+    def set_page_config(**kwargs: Any) -> None:
+        if kwargs.get("layout") is not None:
+            spy.layouts.append(kwargs["layout"])
+        real_config(**kwargs)
 
     def require_admin() -> None:
         # The first statement of the Users module body.
@@ -57,6 +64,7 @@ def spy(login_env: LoginEnv) -> Iterator[Spy]:
     users_stub.return_value.list_users.return_value = []
     with (
         patch("streamlit.navigation", navigation),
+        patch("streamlit.set_page_config", set_page_config),
         patch.object(auth, "require_admin", require_admin),
         patch("core.users.UserService", users_stub),
         patch("ui.components.health_status._cached_health", lambda: {"status": "ok"}),
@@ -94,7 +102,7 @@ def test_anonymous_sees_login_only(spy: Spy, home_link: MagicMock) -> None:
 def test_user_menu(spy: Spy) -> None:
     at = _signed_in(USER)
     assert not at.exception
-    assert spy.visible() == ["Home", "Procedures", "Ask", "Documents"]
+    assert spy.visible() == ["Home", "Search", "Procedures", "Ask", "Documents"]
     assert spy.hidden() == ["Fetch a document", "Failed tasks", "Users"]
     assert spy.calls[0][1]["position"] == "sidebar"
 
@@ -104,6 +112,7 @@ def test_admin_menu(spy: Spy) -> None:
     assert not at.exception
     assert spy.visible() == [
         "Home",
+        "Search",
         "Procedures",
         "Ask",
         "Documents",
@@ -120,6 +129,7 @@ def test_unknown_or_missing_role(spy: Spy, role: str | None) -> None:
     assert not at.exception
     assert spy.visible() == ["Home"]
     assert spy.hidden() == [
+        "Search",
         "Procedures",
         "Ask",
         "Documents",
@@ -183,3 +193,30 @@ def test_logout_then_another_role_gets_home(spy: Spy) -> None:
     assert not at.exception
     assert _titles(at) == [HOME]
     assert at.warning == []
+
+
+@pytest.mark.parametrize(
+    ("user", "path", "layout"),
+    [
+        (ADMIN, "users", "wide"),
+        (ADMIN, None, "centered"),
+        (ADMIN, "procedures", "centered"),
+        (ADMIN, "ask", "centered"),
+        (ADMIN, "documents", "centered"),
+        (ADMIN, "fetch", "centered"),
+        (ADMIN, "failed-tasks", "centered"),
+        (USER, "users", "centered"),
+    ],
+)
+def test_layout_is_set_once_per_run(
+    spy: Spy, home_link: MagicMock, user: dict[str, Any], path: str | None, layout: str
+) -> None:
+    """Two layout calls in one run race in the browser: the first value can win."""
+    _signed_in(user, path)
+    assert spy.layouts == [layout]
+
+
+def test_login_form_on_the_users_url_is_centered(spy: Spy) -> None:
+    at = _open("users").run()
+    assert login_form_shown(at)
+    assert spy.layouts == ["centered"]

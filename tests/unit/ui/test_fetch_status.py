@@ -72,6 +72,17 @@ def test_result_text_saved() -> None:
     assert result_text(payload) == ("Saved. Document id: d1. Source: http://s/1.", False)
 
 
+def test_result_text_saved_with_title() -> None:
+    payload = {"status": "saved", "document_id": "d1", "source_url": "u", "title": "Ustawa"}
+    assert result_text(payload) == ("Saved: Ustawa. Document id: d1. Source: u.", False)
+
+
+@pytest.mark.parametrize("title", [None, "", 7])
+def test_result_text_saved_without_usable_title(title: object) -> None:
+    payload = {"status": "saved", "document_id": "d1", "source_url": "u", "title": title}
+    assert result_text(payload) == ("Saved. Document id: d1. Source: u.", False)
+
+
 def test_result_text_skipped() -> None:
     assert result_text({"status": "skipped"}) == (
         "An admin rejected this document before. It was not fetched again.",

@@ -39,8 +39,8 @@ def _reject_as_admin(store: PostgreSQLStore, document_id: str) -> None:
 
 
 def _read_row(document_id: str) -> tuple[str, datetime] | None:
-    """Read status and last_updated with a fresh engine (a new session)."""
-    engine = create_engine(get_settings().postgres_url, future=True)
+    """Read status and last_updated as the owner, which row level security does not bind."""
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         row = conn.execute(
             text("SELECT status, last_updated FROM legal_document WHERE id = :id"),

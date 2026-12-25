@@ -7,6 +7,7 @@
     { "name": "tests", "tool": "pytest", "module": "pytest_cov",
       "cmd": ["pytest", "-m", "not integration", "-q", "--cov", "--cov-branch"] },
     { "name": "lock", "tool": "uv", "cmd": ["uv", "lock", "--check"] },
-    { "name": "audit", "tool": "pip-audit", "network": true, "cmd": ["pip-audit"] }
+    { "name": "audit", "tool": "pip-audit", "network": true,
+      "cmd": ["pip-audit", "--ignore-vuln", "CVE-2026-137940"] }
   ]
 }

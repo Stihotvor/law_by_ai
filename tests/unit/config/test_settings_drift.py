@@ -27,6 +27,8 @@ NEW_KEYS = [
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_SERVICE_NAME",
     "MIN_CONFIDENCE",
+    "SEARCH_MIN_SIMILARITY",
+    "SEARCH_EMBEDDING_TIMEOUT",
     "RERANK_MODEL_NAME",
     "RERANK_MODEL_PATH",
 ]
@@ -92,11 +94,14 @@ def test_env_example_has_no_old_rerank_model_key() -> None:
 
 
 def test_env_example_defaults_match_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    """QA-041. Each full-settings key in the env example has the Settings() default."""
+    """QA-041. Each full-settings key in the env example has the Settings() default.
+
+    ``QDRANT_API_KEY`` is a secret: the example holds a ``change-me`` placeholder.
+    """
     _isolate_env(monkeypatch, NEW_KEYS)
     settings = Settings()
     text = ENV_EXAMPLE.read_text()
-    for key in NEW_KEYS:
+    for key in (k for k in NEW_KEYS if k != "QDRANT_API_KEY"):
         match = re.search(rf"^{key}=(.*)$", text, re.MULTILINE)
         assert match, key
         assert match.group(1) == str(getattr(settings, key.lower())), key

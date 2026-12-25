@@ -10,19 +10,22 @@ from datetime import date
 
 from core.security import require_admin_principal
 
-from .errors import ProcedureValidationError
+from .errors import ProcedureNotFoundError, ProcedureValidationError
 from .models import (
     KEBAB_PATTERN,
+    MAX_SLUG_CHARS,
     MAX_STEP_KEY_CHARS,
     MAX_STEP_TEXT_CHARS,
     MAX_STEPS,
     ImportResult,
     Procedure,
     ProcedureSummary,
+    RevisionDetail,
     RevisionInfo,
 )
 from .parse import DEFAULT_SOURCE, MAX_YAML_BYTES, parse_procedure_yaml
 from .ports import ProcedureRepository
+from .render import revision_diff
 
 _SLUG = re.compile(KEBAB_PATTERN)
 MAX_REVISIONS = 100
@@ -30,6 +33,10 @@ MAX_REVISIONS = 100
 
 def check_caps(procedure: Procedure, source: str) -> None:
     """Refuse a procedure that could not be saved as an answer. Reasons never hold step text."""
+    if len(procedure.slug) > MAX_SLUG_CHARS:
+        raise ProcedureValidationError(
+            source, None, f"slug is too long: over {MAX_SLUG_CHARS} characters"
+        )
     if len(procedure.steps) > MAX_STEPS:
         raise ProcedureValidationError(source, None, f"too many steps: over {MAX_STEPS}")
     for step in procedure.steps:
@@ -37,10 +44,13 @@ def check_caps(procedure: Procedure, source: str) -> None:
             raise ProcedureValidationError(
                 source, step.key, f"step key is too long: over {MAX_STEP_KEY_CHARS} characters"
             )
-        if len(step.text) > MAX_STEP_TEXT_CHARS:
-            raise ProcedureValidationError(
-                source, step.key, f"step text is too long: over {MAX_STEP_TEXT_CHARS} characters"
-            )
+        for name, value in (("text", step.text), ("text_pl", step.text_pl or "")):
+            if len(value) > MAX_STEP_TEXT_CHARS:
+                raise ProcedureValidationError(
+                    source,
+                    step.key,
+                    f"step {name} is too long: over {MAX_STEP_TEXT_CHARS} characters",
+                )
 
 
 class ProcedureService:
@@ -100,6 +110,31 @@ class ProcedureService:
         if not _SLUG.fullmatch(slug):
             return []
         return self._repository.list_revisions(slug, MAX_REVISIONS)
+
+    def get_revision(self, slug: str, revision: int) -> RevisionDetail:
+        """Return one revision with its content (admin only).
+
+        Raises:
+            PrincipalRequiredError: no admin principal (nothing is read).
+            ProcedureNotFoundError: unknown or malformed *slug*, or unknown *revision*.
+            ProcedureStoreError: the store failed.
+        """
+        require_admin_principal()
+        found = self._repository.get_revision(slug, revision) if _SLUG.fullmatch(slug) else None
+        if found is None:
+            raise ProcedureNotFoundError
+        return found
+
+    def diff_revisions(self, slug: str, old: int, new: int) -> str:
+        """Return a unified text diff from *old* to *new*; empty when the content is equal.
+
+        Raises the errors of ``get_revision``, and ``ValueError`` when *old* equals *new*
+        (a programming error).
+        """
+        require_admin_principal()
+        if old == new:
+            raise ValueError("the two revisions must be different")
+        return revision_diff(self.get_revision(slug, old), self.get_revision(slug, new))
 
     def get_procedure(self, slug: str) -> Procedure | None:
         """Return the procedure, or ``None`` if not found or *slug* is malformed."""

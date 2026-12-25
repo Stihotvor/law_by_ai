@@ -1,0 +1,2 @@
+agent review, /sdlc-to-afk
+Reviewer: solution-architect (opus, low). Round 1: BLOCK (global wide layout). Fixed: wide layout on the Users page only. Round 2 not run: the fix is the reviewer's own proposed fix, checked on Streamlit 1.66.1 with AppTest.

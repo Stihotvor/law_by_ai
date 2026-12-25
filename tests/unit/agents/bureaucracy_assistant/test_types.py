@@ -63,6 +63,7 @@ def test_checklist_carries_language_and_runner_up() -> None:
             confidence=0.9,
             notice="n",
         ),
+        revision=3,
         runner_up="residence-card",
     )
     assert checklist.language == "pl"

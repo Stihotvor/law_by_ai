@@ -34,8 +34,19 @@ def reset_limiter() -> FakeLimiter:
 
 
 @pytest.fixture
-def service(repo: FakeRepo, limiter: FakeLimiter, reset_limiter: FakeLimiter) -> UserService:
-    return UserService(repo, limiter, reset_limiter)
+def step_up_limiter() -> FakeLimiter:
+    """Separate limiter for the step-up password attempts."""
+    return FakeLimiter()
+
+
+@pytest.fixture
+def service(
+    repo: FakeRepo,
+    limiter: FakeLimiter,
+    reset_limiter: FakeLimiter,
+    step_up_limiter: FakeLimiter,
+) -> UserService:
+    return UserService(repo, limiter, reset_limiter, step_up_limiter)
 
 
 @pytest.fixture

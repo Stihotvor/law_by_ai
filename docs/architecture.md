@@ -14,8 +14,7 @@ status: draft
 
 Law by AI is a self-hosted, multi-tenant platform for legal document ingestion,
 processing, retrieval, and analysis. PostgreSQL is a **direct, hardcoded
-integration** (ADR-0014); the protocol-based plugin system is **deprecated** and
-each backend will become a direct dependency.
+integration** (ADR-0014). Each backend is, or will be, a direct integration.
 
 All services run under Docker-Compose and communicate over the internal network.
 
@@ -28,7 +27,7 @@ All services run under Docker-Compose and communicate over the internal network.
 ## Architecture Principles
 
 1. **Direct integrations** — PostgreSQL (and later each store/model) is a
-   hardcoded dependency, not a swappable plugin. (ADR-0014)
+   hardcoded dependency. (ADR-0014)
 2. **Single provider per concern** — one relational store, one graph store, one
    vector store; avoid multi-backend abstractions a one-person project cannot
    maintain.
@@ -57,6 +56,7 @@ classDiagram
         +save_document()
         +get_document()
         +search_documents()
+        +facet_counts()
         +get_recent_changes()
         +delete_document()
         +update_document()
@@ -71,76 +71,62 @@ classDiagram
 **MVP note**: shared document storage; per-tenant notes/states/chats isolated
 via RLS (`tenant_id`). (ADR-0003)
 
-### Deprecated plugin scaffolding
+### Document search
 
-The remaining six plugin types (`VectorDB`, `GraphDB`, `KnowledgeSource`,
-`Embedding`, `LLM`, `Reranking`) are **deprecated** per ADR-0014. Their
-protocols, `PluginManager`, and `config/plugins.yaml` stay in the tree for
-now but are phased out as each backend becomes a direct integration.
-`config/plugins.yaml` has **no** active registrations.
+`search_documents` is a Polish full-text search.
 
-```mermaid
-classDiagram
-    class VectorDBPlugin {
-        <<protocol>>
-        +upsert_embeddings()
-        +search_embeddings()
-        +delete_embeddings()
-        +create_collection()
-        +delete_collection()
-    }
-    class GraphDBPlugin {
-        <<protocol>>
-        +add_node()
-        +add_edge()
-        +get_related_nodes()
-        +get_node()
-        +delete_node()
-        +delete_edge()
-        +get_all_nodes()
-        +get_all_edges()
-    }
-    class KnowledgeSourcePlugin {
-        <<protocol>>
-        +fetch()
-        +validate_config()
-        +list_sources()
-    }
-    class EmbeddingPlugin {
-        <<protocol>>
-        +generate_embeddings()
-        +get_model_info()
-        +get_embedding_dimension()
-    }
-    class LLMPlugin {
-        <<protocol>>
-        +generate_response()
-        +step_back_prompt()
-        +generate_rag_query()
-        +traverse_graph()
-    }
-    class RerankingPlugin {
-        <<protocol>>
-        +rerank()
-    }
-```
+- **Base forms**: Morfeusz 2 (`core/polish_text.py`) reduces each word of a
+  document and of a query to its base forms, so "dzieci" finds "dziecko".
+- **Index**: the store writes the forms to `legal_document.search_vector`
+  (title weight A, content weight D). The column has a GIN index. The function
+  `search_document_ids` reads it, because PostgreSQL does not use this index
+  under row-level security. A title and a
+  content share 900,000 bytes of terms. The store does not index the words after
+  that, so a search for them can miss the document.
+- **Match**: the search reads the first 1,000 characters of a query and at most
+  32 distinct words. Each of these words must be present, in any of its base forms.
+- **Ranking**: `ts_rank`, reduced for long documents, then the newest
+  `last_updated`, then `id`.
+- **Tenant rule**: a tenant gets its own and shared documents. A caller with no
+  tenant gets shared documents only. The filter applies before the limit.
+- **Filters**: `DocumentFilters` (`core/documents.py`) filters by area of law,
+  jurisdiction, document type, review status and `last_updated`, joined with AND.
+  `facet_counts` counts the matching documents for each area, jurisdiction and
+  document type. An admin sets the area at approve. The fetch task saves the
+  document type. Nothing sets the jurisdiction yet.
 
-Future direction (ADR-0014): each of these becomes a **direct integration**:
+Known limits:
 
-- **Graph**: Neo4j **AuraDB Free** (cloud-managed). (ADR-0002)
-- **Vector**: Qdrant.
-- **Knowledge sources**: web/git/filesystem ETL modules.
-- **Embedding**: a dedicated embedding provider (may differ from the LLM provider).
-- **LLM/SLM**: OpenAI-compatible endpoints; **each agent may use its own model**.
-- **Reranking**: local model (ADR-0014).
+- There is no arm64 Linux install, because `morfeusz2` has no build for it.
+- Plain SQL does not maintain the vector. An inserted row has none, so the search
+  does not find it. An update of the text leaves the old vector.
+- Stop words are not removed, so a word such as "na" must be in the document.
+- Ranking is coarse for very long documents.
+- The filter on the Documents page is a substring match.
 
-### PluginManager (`core/plugins/manager.py`) — deprecated
+### Hybrid search
 
-- **YAML registration** — plugin classes listed in `config/plugins.yaml` and
-  loaded via `importlib`. (ADR-0001, superseded)
-- **Type routing** — `get_plugin(type)` returns the correct initialized plugin.
-- **Lifecycle** — `initialize()` → use → `close()` for clean shutdown.
-- **Singleton** — global `plugin_manager` instance.
+`HybridSearch` (`core/search/hybrid.py`) joins the full-text ranking and the vector ranking
+of Qdrant by rank. It returns approved documents only, one hit per document, with a quote and
+a provisional score. PostgreSQL checks each candidate again, so an old vector cannot show a
+document that the user may not read. When one source is down, the other one answers and the
+result names the missing one. There is no rerank step yet.
+
+`CitedAnswerService` (`core/search/cited_answers.py`) turns the hits into an answer with
+quotes, or into a refusal, and saves it for the user. No language model writes text here.
+
+## Direct integrations (ADR-0014)
+
+- **Graph** (built): **Memgraph Community**, self-hosted. (ADR-0019)
+- **Vector** (built): Qdrant.
+- **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
+  and filesystem ETL modules are planned.
+- **Embedding** (built): a client for OpenAI-compatible endpoints
+  (`src/core/embeddings.py`). It may differ from the LLM provider. The model waits
+  for an evaluation.
+- **LLM/SLM** (built): a client for OpenAI-compatible endpoints
+  (`src/core/llm/`); **each agent may use its own model**.
+- **Reranking** (planned): local model (ADR-0014).
 
 ---
 
@@ -161,7 +147,7 @@ graph TB
     subgraph Stores
         PG[(PostgreSQL)]
         VDB[(Qdrant)]
-        GDB[(Neo4j AuraDB)]
+        GDB[(Memgraph)]
         EMB[Embedding Models]
         OCR[OCR Models]
     end
@@ -215,7 +201,7 @@ graph TB
 ### 2. Agents Layer
 
 Each agent is a Python class that consumes the direct integrations
-(`PostgreSQLStore` today; later Qdrant, Neo4j, LLM/embedding clients). Agents
+(`PostgreSQLStore` today; later Qdrant, Memgraph, LLM/embedding clients). Agents
 are invoked by Celery tasks (async) or directly from the UI (synchronous).
 
 ```mermaid
@@ -258,17 +244,17 @@ classDiagram
     DocumentFetcherAgent --> PostgreSQLStore
     DocumentProcessorAgent --> PostgreSQLStore
     DocumentProcessorAgent --> Qdrant
-    DocumentProcessorAgent --> Neo4j
+    DocumentProcessorAgent --> Memgraph
     DocumentProcessorAgent --> Embeddings
     LegalResearchAgent --> Qdrant
-    LegalResearchAgent --> Neo4j
+    LegalResearchAgent --> Memgraph
     LegalResearchAgent --> Embeddings
     ChangeTrackerAgent --> PostgreSQLStore
-    ChangeTrackerAgent --> Neo4j
-    KnowledgeGraphAgent --> Neo4j
+    ChangeTrackerAgent --> Memgraph
+    KnowledgeGraphAgent --> Memgraph
     KnowledgeGraphAgent --> PostgreSQLStore
     AnalysisAgent --> Qdrant
-    AnalysisAgent --> Neo4j
+    AnalysisAgent --> Memgraph
     AnalysisAgent --> Embeddings
     BureaucracyAssistantAgent --> PostgreSQLStore
     BureaucracyAssistantAgent --> Qdrant
@@ -314,16 +300,30 @@ classDiagram
 - **Multi-tenant**: one shared collection. Every point has a `tenant` payload key.
   A read returns own and shared points (`*shared*`). A write needs a tenant or
   the explicit shared marker.
-- **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014;
-  VectorDBPlugin deprecated). Compose service `qdrant` on the backend network.
+- **Integration**: built. `QdrantStore` in `src/storage/qdrant.py` (ADR-0014).
+- **Alias**: `QDRANT_COLLECTION` is an alias. `rebuild_document_vectors` fills the collection of
+  another embedding model and then moves the alias (see "Change the embedding model" in
+  `docs/operations.md`).
+  Compose service `qdrant` on the backend network.
 
-### 6. Neo4j AuraDB (cloud-managed)
+### 6. Memgraph
 
 - **Role**: Graph store for cross-reference tracking.
 - **Data**: Law articles and their relationships (amends, refers-to, depends-on,
-  cited-by).
-- **Hosting**: Neo4j **AuraDB Free** tier. (ADR-0002)
-- **Integration**: direct client (ADR-0014; GraphDBPlugin deprecated).
+  cited-by). It is derived data: PostgreSQL stays the source of truth. A trigger
+  on `legal_document` queues each change, and a job each minute brings the graph
+  up to date. `rebuild_graph` builds it again from PostgreSQL
+  (`docs/design/graph-removal-rebuild/`).
+- **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
+  a set memory limit. (ADR-0019) Until 2026-12-24 the plan was Neo4j AuraDB
+  Free, cloud-managed (ADR-0002, superseded).
+- **Multi-tenant**: one database. Every node and edge has a `tenant` property.
+  A read returns own and shared data.
+- **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
+  ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
+  service `memgraph` on the backend network. `KnowledgeGraphAgent`
+  (`src/agents/knowledge_graph/`) reads it. `GraphSync` in the same package
+  writes it for the tasks in `src/tasks/graph.py`. No page calls the agent yet.
 
 ### 7. Embedding, Reranking & LLM
 
@@ -332,8 +332,8 @@ classDiagram
 - **Reranking** — local model (ADR-0014).
 - **LLM/SLM** — **OpenAI-compatible endpoints**; each agent may use its own
   model (ADR-0014).
-- **OCR** — model chosen by **evaluation on Polish documents**; runs inside
-  `DocumentFetcherAgent` under the RAM budget.
+- **OCR** — local Tesseract, chosen by **evaluation on Polish documents**; runs
+  inside `DocumentFetcherAgent` under the RAM budget. Mistral is an option (ADR-0016).
 
 ---
 
@@ -410,10 +410,10 @@ Source (PDF / DOCX / HTML / Web / Git)
      │       │
      ▼       ▼
   Embedding   Graph
-  (direct)   (Neo4j)
+  (direct)   (Memgraph)
      │           │
      ▼           ▼
-   Qdrant     Neo4j      PostgreSQL
+   Qdrant    Memgraph    PostgreSQL
   (vectors)  (graph)    (chunks)
 ```
 
@@ -421,7 +421,7 @@ Source (PDF / DOCX / HTML / Web / Git)
 2. **DocumentFetcherAgent** runs OCR if needed, wraps the result in a
    `LegalDocument` model, and persists it via `PostgreSQLStore`.
 3. **DocumentProcessorAgent** chunks the text, generates embeddings via the
-   embedding provider, stores vectors in Qdrant, and builds graph edges in Neo4j.
+   embedding provider, stores vectors in Qdrant, and builds graph edges in Memgraph.
 
 ### Search & Q&A
 
@@ -447,7 +447,7 @@ PostgreSQL  Qdrant
        │
        ▼
 ┌──────────────────┐
-│ Graph-Guided     │  Neo4j AuraDB traversal
+│ Graph-Guided     │  Memgraph traversal
 │ Multi-Hop        │
 └──────┬───────────┘
        │
@@ -469,18 +469,6 @@ citations with confidence scores, and precision evaluation. (ADR-0008 / ADR-0009
 law_by_ai/
 ├── core/
 │   ├── __init__.py
-│   ├── plugins/
-│   │   ├── __init__.py
-│   │   ├── protocols/       # DEPRECATED (ADR-0014): Plugin Protocols
-│   │   │   ├── vector_db.py        # VectorDBPlugin (deprecated)
-│   │   │   ├── graph_db.py         # GraphDBPlugin (deprecated)
-│   │   │   ├── knowledge_source.py # KnowledgeSourcePlugin (deprecated)
-│   │   │   ├── embedding.py        # EmbeddingPlugin (deprecated)
-│   │   │   ├── llm.py              # LLMPlugin (deprecated)
-│   │   │   ├── reranking.py        # RerankingPlugin (deprecated)
-│   │   │   └── types.py            # Shared type aliases (JsonDict)
-│   │   ├── manager.py       # PluginManager — deprecated (ADR-0014)
-│   │   └── exceptions.py    # Plugin-specific errors
 │   ├── security/
 │   │   ├── passwords.py     # bcrypt hashing (ADR-0013)
 │   │   ├── rbac.py          # Role checks (admin/user)
@@ -489,7 +477,7 @@ law_by_ai/
 │       ├── logging.py       # structlog JSON config (anonymized)
 │       ├── metrics.py       # OTel metrics
 │       └── tracing.py       # OTel traces
-├── plugins/                 # Direct integrations + deprecated plugin impls
+├── plugins/                 # Direct integrations
 │   └── relational_db/
 │       └── postgres.py      # PostgreSQLStore (direct, ADR-0014)
 ├── agents/
@@ -497,7 +485,7 @@ law_by_ai/
 │   ├── document_processor.py
 │   ├── legal_research.py
 │   ├── change_tracker.py
-│   ├── knowledge_graph.py
+│   ├── knowledge_graph/     # laws, articles and links (built)
 │   ├── analysis.py
 │   └── bureaucracy_assistant.py
 ├── tasks/                   # Celery task definitions
@@ -517,8 +505,6 @@ law_by_ai/
 │   └── components/
 ├── config/
 │   ├── settings.py          # Environment-based configuration
-│   ├── plugins.py           # DEPRECATED plugin facade (ADR-0014)
-│   ├── plugins.yaml         # DEPRECATED registry — no active entries
 │   └── .env.example
 ├── migrations/              # Alembic migrations
 │   ├── env.py
@@ -527,15 +513,13 @@ law_by_ai/
 │   └── models.py            # LegalDocument, DocumentChunk, GraphNode,
 │                            # AnalysisResult, FailedTask, Note/Chat
 ├── evals/                   # Model & retrieval evaluations
-│   ├── embedding_evals.py   # Polish embedding model comparison
-│   ├── ocr_evals.py         # Polish OCR model comparison
-│   └── hybrid_search_evals.py  # precision/recall on legal queries
+│   └── bureaucracy_assistant.py  # bureaucracy assistant eval
 ├── docker/
 │   ├── Dockerfile
 │   └── docker-compose.yml   # services + healthchecks
 ├── tests/
-│   ├── conftest.py          # global pytest config + pytest_plugins
-│   ├── fixtures/            # shared pytest fixtures (auto-loaded)
+│   ├── conftest.py          # global pytest config
+│   ├── fixtures/            # shared test data
 │   ├── factories/           # fake classes + make_* builders
 │   ├── unit/                # unit tests, no external services
 │   │   ├── config/
@@ -562,10 +546,16 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   access is scoped by `tenant_id`.
 - **Per-tenant state** — notes, states, chats, and annotations are isolated
   per tenant.
-- **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`.
+- **PostgreSQL**: row-level security (RLS) keyed on `tenant_id`. On
+  `legal_document` a tenant reads its own and shared rows and writes only its
+  own. Code that reads this table must set the tenant (`tenant_context`), or it
+  sees shared rows only.
+- **Review**: approve and reject cross tenants. Two `SECURITY DEFINER` functions
+  do them and write `document_review_audit` (who, what, when).
 - **Qdrant**: one shared collection; every point has a `tenant` payload key.
   A read matches own and shared points, and the point id includes the tenant.
-- **Neo4j**: subgraph per tenant (label-based).
+- **Memgraph**: one database; every node and edge has a `tenant` property,
+  enforced in the application (ADR-0019).
 - Tenant context is threaded through agents and the data store via the
   `tenant_id` field and enforced by middleware.
 - **Leak tests** (ADR-0003): automated tests assert no cross-tenant read/write.
@@ -589,6 +579,26 @@ from the OS level. See the repo root `CONTRIBUTING.md` for setup.
   at most one batch. The task makes one call with a batch of 10000 rows. The
   next daily run continues if more rows are left.
 
+## Checklist progress table
+
+- `procedure_progress` holds one row per step that a user ticked on the Ask
+  page: the procedure, the step key, the procedure revision and the time.
+- It has forced row level security, as `answer`. `lawbyai_app` can read, insert
+  and delete rows. It cannot update them.
+- There is no foreign key to `procedure_step`, because each import replaces the
+  steps. A tick from an older revision stays, and the page marks it as
+  "Procedure changed".
+- **Retention**: the ticks of a user on one procedure expire together,
+  `ANSWER_RETENTION_DAYS` after the last tick. A daily Celery beat task calls the
+  SECURITY DEFINER function `purge_expired_progress`.
+
+## Erasure of stored user data
+
+- A user erases their own answers and ticks on the Ask page. A tenant admin erases
+  them for any user of the tenant on the Users page. The account stays.
+- One transaction deletes the rows and appends an `erase_user_data` row without
+  content to `admin_action_audit`.
+
 ---
 
 ## Data Model (Conceptual)
@@ -602,11 +612,12 @@ Tenant
   │     │     ├── text
   │     │     ├── embedding (→ Qdrant)
   │     │     └── position (page, offset)
-  │     └── GraphNode (→ Neo4j)
+  │     └── GraphNode (→ Memgraph)
   │            ├── article_id
   │            └── relationships: amends, refers-to, depends-on, cited-by
   ├── Answer                           [per-tenant, per-user, purged after retention]
   │     └── Citation[] (law, article, paragraph, confidence, source_url)
+  ├── ProcedureProgress                [per-tenant, per-user, purged after retention]
   ├── Note / Chat / State              [per-tenant]
   ├── FailedTask                       [re-run registry]
   └── Query / Session log
@@ -623,11 +634,11 @@ Tenant
 | **Task queue**   | Celery + Redis                                                   |
 | **Relational DB**| PostgreSQL — direct integration + Alembic migrations (ADR-0014)  |
 | **Vector store** | Qdrant                                                           |
-| **Graph store**  | Neo4j **AuraDB Free** (cloud) (ADR-0002)                         |
+| **Graph store**  | Memgraph Community, self-hosted (ADR-0019)                       |
 | **Embeddings**   | Dedicated embedding provider (eval-selected, ADR-0009)           |
 | **Reranking**    | Local model (ADR-0014)                                           |
 | **LLM/SLM**      | OpenAI-compatible endpoints; per-agent models (ADR-0014)         |
-| **OCR**          | Tesseract/EasyOCR (eval-selected, ADR-0009)                      |
+| **OCR**          | Local Tesseract (eval-selected), Mistral optional (ADR-0016)     |
 | **Observability**| structlog JSON + OTel → Grafana Alloy → Grafana Cloud (ADR-0005) |
 | **Health checks**| Docker healthchecks per service                                  |
 | **Deployment**   | Docker-Compose                                                   |
@@ -644,7 +655,7 @@ scope stays.
 ```mermaid
 flowchart LR
     P1[Phase 1<br/>Minimal Example] --> P2[Phase 2<br/>Foundation]
-    P2 --> P3[Phase 3<br/>Core Plugins]
+    P2 --> P3[Phase 3<br/>Core Integrations]
     P3 --> P4[Phase 4<br/>ETL & Embedding]
     P4 --> P5[Phase 5<br/>Agents]
     P5 --> P6[Phase 6<br/>Tasks & UI]
@@ -658,10 +669,7 @@ flowchart LR
 
 1. **PostgreSQL schema** — managed by Alembic migrations; see
    [Migrations](migrations.md).
-2. **Plugin → direct integration** — each deprecated plugin type (VectorDB,
-   GraphDB, LLM, Embedding, Reranking, KnowledgeSource) is replaced by a direct
-   client as its integration lands. (ADR-0014)
-3. **Manual → Automated legal updates**: Celery Beat schedule replaces manual
+2. **Manual → Automated legal updates**: Celery Beat schedule replaces manual
    triggers.
 
 ---
@@ -674,8 +682,8 @@ Records. See the [ADR index](adr/index.md) for full records.
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-0001](adr/0001-plugin-architecture.md) | Protocol-based plugins with YAML registration | Superseded by ADR-0014 |
-| [ADR-0002](adr/0002-graph-database.md) | Neo4j AuraDB Free as the graph database | Proposed |
-| [ADR-0003](adr/0003-multi-tenancy.md) | Shared document storage, per-tenant state | Proposed |
+| [ADR-0002](adr/0002-graph-database.md) | Neo4j AuraDB Free as the graph database | Superseded by ADR-0019 |
+| [ADR-0003](adr/0003-multi-tenancy.md) | Shared document storage, per-tenant state | Accepted |
 | [ADR-0004](adr/0004-auth-rbac.md) | JWT auth + RBAC (admin/user) — JWT superseded by ADR-0013, RBAC retained | Superseded | 2026-07-31 |
 | [ADR-0005](adr/0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Proposed |
 | [ADR-0006](adr/0006-celery-reliability.md) | Celery retries + in-DB failed-task registry + re-run | Proposed |
@@ -687,6 +695,7 @@ Records. See the [ADR index](adr/index.md) for full records.
 | [ADR-0012](adr/0012-license-contribution-model.md) | MIT license + contribution model (DCO, invite-only) | Proposed |
 | [ADR-0013](adr/0013-streamlit-authenticator.md) | streamlit-authenticator for the core app (JWT replaced) | Accepted |
 | [ADR-0014](adr/0014-hardcoded-postgresql.md) | Hardcoded PostgreSQL; plugin system deprecated | Accepted |
+| [ADR-0019](adr/0019-memgraph-graph-database.md) | Self-hosted Memgraph Community as the graph database | Accepted |
 
 ---
 

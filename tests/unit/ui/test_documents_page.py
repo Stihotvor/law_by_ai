@@ -16,6 +16,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
 from core.documents import DocumentPage, DocumentSummary
@@ -27,6 +28,8 @@ WHEN = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
 _RUN_TIMEOUT = 30
 UNREADABLE = "Documents cannot be read now."
 BAD_QUERY = "Search text is not valid."
+THROTTLED = "Too many searches in a short time. Try again later."
+SEARCH_UNAVAILABLE = "Search unavailable. Try again later."
 SECRET = "secret-sql http://internal"  # noqa: S105
 
 
@@ -61,11 +64,28 @@ class FakeStore:
         return [kw for name, kw in self.calls if name == "list"]
 
 
+class FakeThrottle:
+    """Stand-in for ``ActorThrottle``: ``hit()`` returns/raises what *env* holds."""
+
+    def __init__(self, env: Env, *args: Any, **kwargs: Any) -> None:
+        self._env = env
+        self.build_args = args
+
+    def hit(self, actor_id: str) -> bool:
+        self._env.throttle_hits.append(actor_id)
+        if self._env.throttle_error is not None:
+            raise self._env.throttle_error
+        return self._env.throttle_allowed
+
+
 @dataclass
 class Env:
     store: FakeStore
     tenant: str | None = "tenant-a"
     links: list[Any] = field(default_factory=list)
+    throttle_allowed: bool = True
+    throttle_error: Exception | None = None
+    throttle_hits: list[str] = field(default_factory=list)
 
 
 @pytest.fixture
@@ -73,8 +93,10 @@ def env() -> Iterator[Env]:
     state = Env(FakeStore())
     with (
         patch("ui.components.auth._store", lambda: state.store),
+        patch("ui.components.auth._redis_client", lambda: object()),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
+        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: FakeThrottle(state)),
     ):
         yield state
 
@@ -167,6 +189,21 @@ def test_filter_apply_passes_stripped_values_and_resets_page(env: Env) -> None:
     assert at.session_state["documents_pending"] is None
 
 
+def test_filter_fields_keep_their_identity_after_apply(env: Env) -> None:
+    """A new widget id makes the browser drop the next value that the user enters."""
+    at = _page()
+
+    def ids() -> list[str]:
+        return [at.text_input[0].id, at.selectbox[0].id, at.selectbox[1].id]
+
+    before = ids()
+    at.text_input[0].input("pesel")
+    at.selectbox[0].set_value("src-a")
+    at.selectbox[1].select("Approved")
+    _apply(at)
+    assert ids() == before
+
+
 def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
     at = _page()
     at.text_input[0].input("   ")
@@ -187,6 +224,20 @@ def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> Non
     assert at.selectbox[0].options[0] == "All"
     assert at.selectbox[0].value is None
     assert env.store.list_calls()[-1]["source"] is None
+
+
+def test_filter_source_that_goes_and_returns_stays_off(env: Env) -> None:
+    """The box shows All after the source is gone, so the list must not filter by it later."""
+    at = _page()
+    at.selectbox[0].set_value("src-a")
+    _apply(at)
+    assert env.store.list_calls()[-1]["source"] == "src-a"
+    before = env.store.sources
+    for sources in ([s for s in before if s != "src-a"], before):
+        env.store.sources = sources
+        at.run()
+        assert not at.exception
+        assert env.store.list_calls()[-1]["source"] == at.selectbox[0].value
 
 
 def test_filter_source_named_all_is_passed_and_unfiltered_is_none(env: Env) -> None:
@@ -297,6 +348,105 @@ def test_error_value_error_shows_search_text_not_valid(env: Env) -> None:
     assert [e.value for e in at.error] == [BAD_QUERY]
 
 
+def test_error_timed_out_logs_distinct_line_and_shows_unreadable(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    from plugins.relational_db.postgres import StoreQueryTimedOutError
+
+    env.store.list_error = StoreQueryTimedOutError("documents list query canceled")
+    with caplog.at_level(logging.DEBUG):
+        at = _page()
+    assert [e.value for e in at.error] == [UNREADABLE]
+    assert "documents list timed out: StoreQueryTimedOutError" in caplog.text
+    assert "documents list failed:" not in caplog.text
+
+
+# --- T1 (#333): throttle at _page() entry, before _load_sources/_fetch ---------------
+
+
+def test_normal_search_passes_throttle_and_reaches_both_store_calls(env: Env) -> None:
+    at = _page()
+    assert not at.exception
+    assert env.throttle_hits == ["u1"]
+    assert [n for n, _ in env.store.calls] == ["sources", "list"]
+
+
+def test_over_limit_actor_rejected_before_either_store_call(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    env.throttle_allowed = False
+    with caplog.at_level(logging.WARNING):
+        at = _page()
+    assert [e.value for e in at.error] == [THROTTLED]
+    assert env.store.calls == []
+    assert "documents list throttled" in caplog.text
+
+
+def test_over_limit_blocks_paging_rerun(env: Env) -> None:
+    env.store.total = 100
+    at = _page()
+    calls_before = len(env.store.list_calls())
+    env.throttle_allowed = False
+    _button(at, "documents_next").click()
+    at.run()
+    assert [e.value for e in at.error] == [THROTTLED]
+    assert len(env.store.list_calls()) == calls_before
+
+
+def test_over_limit_blocks_search_submit_rerun(env: Env) -> None:
+    at = _page()
+    calls_before = len(env.store.list_calls())
+    env.throttle_allowed = False
+    at.text_input[0].input("pesel")
+    _apply(at)
+    assert [e.value for e in at.error] == [THROTTLED]
+    assert len(env.store.list_calls()) == calls_before
+
+
+def test_over_limit_blocks_approve_reject_confirm_cancel_reruns(renv: Env) -> None:
+    for key, pending in (
+        ("documents_approve", None),
+        ("documents_reject", None),
+        ("documents_confirm", {"action": "reject", "id": "id1"}),
+        ("documents_cancel", {"action": "reject", "id": "id1"}),
+    ):
+        renv.throttle_allowed = True
+        at = _open("admin", pending)
+        renv.throttle_allowed = False
+        _button(at, key).click()
+        at.run()
+        assert [e.value for e in at.error] == [THROTTLED]
+        assert _store_calls(renv) == []
+
+
+def test_within_limit_paging_and_review_actions_all_succeed(renv: Env) -> None:
+    at = _open("admin")
+    assert not at.exception
+    _button(at, "documents_approve").click()
+    at.run()
+    assert not at.exception
+    assert "Approve this document?" in _texts(at)
+    _button(at, "documents_confirm").click()
+    at.run()
+    assert not at.exception
+    assert [s.value for s in at.success] == ["Document approved."]
+    assert "approve" in _store_calls(renv)
+
+
+def test_redis_error_from_throttle_fails_closed(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    env.throttle_error = RedisConnectionError("valkey down at 10.0.0.1")
+    with caplog.at_level(logging.ERROR):
+        at = _page()
+    assert [e.value for e in at.error] == [SEARCH_UNAVAILABLE]
+    assert env.store.calls == []
+    assert "valkey" not in _all_text(at)
+    assert "documents search throttle unavailable: ConnectionError" in caplog.text
+
+
+def _all_text(at: AppTest) -> str:
+    return " ".join(_texts(at)) + " ".join(e.value for e in at.error)
+
+
 def test_tenant_missing_shows_no_access_and_no_store_call(env: Env) -> None:
     env.tenant = None
     at = _page()
@@ -356,8 +506,9 @@ class ReviewStore(FakeStore):
             return None
         return self.doc
 
-    def approve(self, document_id: str) -> None:
+    def approve(self, document_id: str, area: str | None = None) -> None:
         self.order.append("approve")
+        self.area = area
         if self.write_error is not None:
             raise self.write_error
 
@@ -374,8 +525,10 @@ def renv() -> Iterator[Env]:
     state = Env(ReviewStore())
     with (
         patch("ui.components.auth._store", lambda: state.store),
+        patch("ui.components.auth._redis_client", lambda: object()),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("streamlit.page_link", lambda *a, **k: state.links.append((a, k))),
+        patch("core.security.actor_throttle.ActorThrottle", lambda *a, **k: FakeThrottle(state)),
     ):
         yield state
 
@@ -436,6 +589,20 @@ def test_detail_without_metadata_shows_no_json_block(
     at = _open("user")
     assert len(at.code) == 0
     assert "body" in _texts(at)
+
+
+@pytest.mark.parametrize(
+    ("metadata", "line"),
+    [
+        ({"origin": "scan"}, "Text origin: Scan (read by OCR)"),
+        ({"origin": "<b>x</b>"}, None),
+        (None, None),
+    ],
+)
+def test_detail_shows_the_text_origin(renv: Env, metadata: Any, line: str | None) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "metadata": metadata}
+    found = [t for t in _texts(_open("user")) if t.startswith("Text origin")]
+    assert found == ([line] if line else [])
 
 
 def test_detail_missing_document_shows_not_found(renv: Env) -> None:
@@ -529,6 +696,43 @@ def test_approve_click_asks_then_confirm_recheck_before_write(renv: Env) -> None
     assert at.session_state["documents_pending"] is None
     at.run()
     assert len(at.success) == 0
+
+
+@pytest.mark.parametrize("area", [None, "taxes"])
+def test_approve_passes_the_chosen_area(renv: Env, area: str | None) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    box = at.selectbox(key="documents_area")
+    assert box.options == ["Not set", "Family", "Child care", "Taxes", "Anti-discrimination"]
+    assert box.value is None
+    if area is not None:
+        box.set_value(area)
+    _click(at, "documents_confirm")
+    assert _store_calls(renv) == ["approve"]
+    assert _rs(renv).area == area
+
+
+def test_area_choice_is_not_kept_for_the_next_approve(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_approve")
+    at.selectbox(key="documents_area").set_value("taxes")
+    _click(at, "documents_cancel")
+    _click(at, "documents_approve")
+    assert at.selectbox(key="documents_area").value is None
+
+
+def test_reject_does_not_ask_for_an_area(renv: Env) -> None:
+    at = _open("admin")
+    _click(at, "documents_reject")
+    assert "documents_area" not in [box.key for box in at.selectbox]
+
+
+def test_detail_shows_document_type_and_area_when_set(renv: Env) -> None:
+    assert not [t for t in _texts(_open("user")) if t.startswith(("Document type", "Area"))]
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "doc_type": "Ustawa", "area": "child_care"}
+    texts = _texts(_open("user"))
+    assert "Document type: Ustawa" in texts
+    assert "Area of law: Child care" in texts
 
 
 def test_reject_confirm_removes_row_and_flashes_once(renv: Env) -> None:
@@ -634,5 +838,5 @@ def test_confirm_itself_refuses_a_non_admin() -> None:
     namespace: dict[str, Any] = {"__name__": "documents_under_test"}
     exec(compile(source, PAGE, "exec"), namespace)  # noqa: S102
     store = ReviewStore()
-    namespace["_confirm"](store, {"id": "u1", "role": "user"}, "reject", "id1")
+    namespace["_confirm"](store, {"id": "u1", "role": "user"}, "reject", "id1", None)
     assert store.order == []

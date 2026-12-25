@@ -34,7 +34,12 @@ from core.security import (
     tenant_context,
 )
 from core.security.actor_throttle import ActorThrottle
-from core.users.errors import UserCreateRefusedError, UserCreateThrottledError
+from core.users.errors import (
+    StepUpFailedError,
+    StepUpThrottledError,
+    UserCreateRefusedError,
+    UserCreateThrottledError,
+)
 from core.users.service import UserService
 from plugins.relational_db.postgres import PostgreSQLStore
 from ui.components import auth
@@ -92,14 +97,14 @@ def store(
 
 @pytest.fixture
 def service(store: PostgreSQLStore) -> UserService:
-    return UserService(store, _OpenLimiter(), FakeLimiter())
+    return UserService(store, _OpenLimiter(), FakeLimiter(), FakeLimiter())
 
 
 @pytest.fixture
 def limited(store: PostgreSQLStore, redis_client: CreateKeys) -> UserService:
     """Service with the real create limit (``CREATE_MAX`` per ``CREATE_WINDOW``) on Redis."""
     limiter = ActorThrottle(redis_client.client, CREATE_MAX, CREATE_WINDOW, "user:create:")
-    return UserService(store, limiter, FakeLimiter())
+    return UserService(store, limiter, FakeLimiter(), FakeLimiter())
 
 
 def _email(prefix: str) -> str:
@@ -174,7 +179,9 @@ def test_created_user_logs_in(store: PostgreSQLStore, service: UserService) -> N
     email = _email("carol")
 
     with _as(admin_email, "admin"):
-        record = service.create_user(email, NEW_PLAIN, "user", "Carol Nowak")
+        record = service.create_user(
+            email, NEW_PLAIN, "user", "Carol Nowak", admin_password=SEED_PLAIN
+        )
 
     user = auth.authenticate(email, NEW_PLAIN)
     assert user is not None
@@ -189,13 +196,13 @@ def test_deactivated_user_is_refused(store: PostgreSQLStore, service: UserServic
     _, admin_email = _seed(store, TENANT_A, "admin")
     email = _email("bob")
     with _as(admin_email, "admin"):
-        record = service.create_user(email, NEW_PLAIN, "user", "Bob")
+        record = service.create_user(email, NEW_PLAIN, "user", "Bob", admin_password=SEED_PLAIN)
     logged_in = _login(email, NEW_PLAIN)
     assert f"hello user {TENANT_A}" in _text(logged_in)
     claimed = _cookie_version()
 
     with _as(admin_email, "admin"):
-        assert service.deactivate_user(record["id"]) is True
+        assert service.deactivate_user(record["id"], admin_password=SEED_PLAIN) is True
 
     assert auth.authenticate(email, NEW_PLAIN) is None
     row = store.get_login_user(email)
@@ -215,7 +222,7 @@ def test_role_outside_valid_roles_is_refused(
     email = _email("escalate")
 
     with _as(admin_email, "admin"), pytest.raises(UserCreateRefusedError):
-        service.create_user(email, NEW_PLAIN, "superadmin", "Escalate")
+        service.create_user(email, NEW_PLAIN, "superadmin", "Escalate", admin_password=SEED_PLAIN)
 
     for tenant in (TENANT_A, TENANT_B):
         assert count_email(owner_sql, tenant, email) == 0
@@ -224,10 +231,16 @@ def test_role_outside_valid_roles_is_refused(
 
 def _attempts(service: UserService, admin_id: str, own_email: str) -> list[Callable[[], Any]]:
     return [
-        lambda: service.create_user(_email("zed"), NEW_PLAIN, "user", "Zed"),
-        lambda: service.create_user(own_email, NEW_PLAIN, "admin", "Self Promote"),
-        lambda: service.create_user(_email("adm"), NEW_PLAIN, "admin", "New Admin"),
-        lambda: service.deactivate_user(admin_id),
+        lambda: service.create_user(
+            _email("zed"), NEW_PLAIN, "user", "Zed", admin_password=SEED_PLAIN
+        ),
+        lambda: service.create_user(
+            own_email, NEW_PLAIN, "admin", "Self Promote", admin_password=SEED_PLAIN
+        ),
+        lambda: service.create_user(
+            _email("adm"), NEW_PLAIN, "admin", "New Admin", admin_password=SEED_PLAIN
+        ),
+        lambda: service.deactivate_user(admin_id, admin_password=SEED_PLAIN),
     ]
 
 
@@ -264,9 +277,9 @@ def test_duplicate_email_same_error_in_any_tenant(
 
     with _as(admin_email, "admin"):
         with pytest.raises(UserCreateRefusedError) as own:
-            service.create_user(own_email, NEW_PLAIN, "user", "Dup")
+            service.create_user(own_email, NEW_PLAIN, "user", "Dup", admin_password=SEED_PLAIN)
         with pytest.raises(UserCreateRefusedError) as foreign:
-            service.create_user(foreign_email, NEW_PLAIN, "user", "Dup")
+            service.create_user(foreign_email, NEW_PLAIN, "user", "Dup", admin_password=SEED_PLAIN)
 
     assert str(own.value) == str(foreign.value)
     assert _rows(owner_sql, TENANT_A) == before_a
@@ -288,10 +301,14 @@ def test_each_action_under_one_second(
 
     with _as(admin_email, "admin"):
         record, create_s = _timed(
-            lambda: service.create_user(_email("fast"), NEW_PLAIN, "user", "Fast")
+            lambda: service.create_user(
+                _email("fast"), NEW_PLAIN, "user", "Fast", admin_password=SEED_PLAIN
+            )
         )
         listed, list_s = _timed(service.list_users)
-        changed, deactivate_s = _timed(lambda: service.deactivate_user(record["id"]))
+        changed, deactivate_s = _timed(
+            lambda: service.deactivate_user(record["id"], admin_password=SEED_PLAIN)
+        )
 
     assert record["id"] in {r["id"] for r in listed}
     assert changed is True
@@ -301,17 +318,18 @@ def test_each_action_under_one_second(
 
 
 class _DeactivatesActorBeforeWrite:
-    """Repo wrapper: the acting admin is deactivated right after the service check."""
+    """Repo wrapper: the acting admin is deactivated right after the step-up check."""
 
     def __init__(self, store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
         self._store, self._owner_sql = store, owner_sql
 
     def find_active_admin(self, email: str) -> Any:
-        found = self._store.find_active_admin(email)
-        if found is not None:
-            self._owner_sql(
-                TENANT_A, "UPDATE users SET is_active = false WHERE id = :i", i=found["id"]
-            )
+        return self._store.find_active_admin(email)
+
+    def admin_password_hash(self, user_id: str) -> str | None:
+        found = self._store.admin_password_hash(user_id)
+        assert found is not None
+        self._owner_sql(TENANT_A, "UPDATE users SET is_active = false WHERE id = :i", i=user_id)
         return found
 
     def insert_user(
@@ -336,6 +354,12 @@ class _DeactivatesActorBeforeWrite:
     def reset_password(self, user_id: str, password_hash: str, *, actor_id: str) -> bool:
         return self._store.reset_password(user_id, password_hash, actor_id=actor_id)
 
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        return self._store.erase_user_data(user_id, actor_id=actor_id)
+
+    def erase_own_data(self, *, email: str) -> bool:
+        return self._store.erase_own_data(email=email)
+
 
 def test_actor_deactivated_between_check_and_write_is_refused(
     store: PostgreSQLStore, owner_sql: OwnerSql
@@ -344,17 +368,17 @@ def test_actor_deactivated_between_check_and_write_is_refused(
     admin_id, admin_email = _seed(store, TENANT_A, "admin")
     user_id, _ = _seed(store, TENANT_A, "user")
     service = UserService(
-        _DeactivatesActorBeforeWrite(store, owner_sql), _OpenLimiter(), FakeLimiter()
+        _DeactivatesActorBeforeWrite(store, owner_sql), _OpenLimiter(), FakeLimiter(), FakeLimiter()
     )
     email = _email("late")
 
     with _as(admin_email, "admin"), pytest.raises(PrincipalRequiredError):
-        service.create_user(email, NEW_PLAIN, "user", "Late")
+        service.create_user(email, NEW_PLAIN, "user", "Late", admin_password=SEED_PLAIN)
     assert count_email(owner_sql, TENANT_A, email) == 0
 
     owner_sql(TENANT_A, "UPDATE users SET is_active = true WHERE id = :i", i=admin_id)
     with _as(admin_email, "admin"), pytest.raises(PrincipalRequiredError):
-        service.deactivate_user(user_id)
+        service.deactivate_user(user_id, admin_password=SEED_PLAIN)
     rows = owner_sql(TENANT_A, "SELECT is_active FROM users WHERE id = :i", i=user_id)
     assert rows[0][0] is True
 
@@ -383,11 +407,11 @@ def test_create_limit_refuses_third_attempt(
     caplog.set_level(logging.INFO)
 
     with _as(admin_email, "admin"):
-        limited.create_user(emails[0], NEW_PLAIN, "user", "First")
+        limited.create_user(emails[0], NEW_PLAIN, "user", "First", admin_password=SEED_PLAIN)
         with pytest.raises(UserCreateRefusedError):
-            limited.create_user(taken, NEW_PLAIN, "user", "Dup")
+            limited.create_user(taken, NEW_PLAIN, "user", "Dup", admin_password=SEED_PLAIN)
         with pytest.raises(UserCreateThrottledError):
-            limited.create_user(emails[1], NEW_PLAIN, "user", "Third")
+            limited.create_user(emails[1], NEW_PLAIN, "user", "Third", admin_password=SEED_PLAIN)
 
     assert _count(owner_sql, TENANT_A) == before + 1
     assert count_email(owner_sql, TENANT_A, emails[1]) == 0
@@ -411,12 +435,14 @@ def test_create_limit_is_per_admin(
 
     with _as(first_email, "admin"):
         for name in ("one", "two"):
-            limited.create_user(_email(name), NEW_PLAIN, "user", name)
+            limited.create_user(_email(name), NEW_PLAIN, "user", name, admin_password=SEED_PLAIN)
         with pytest.raises(UserCreateThrottledError):
-            limited.create_user(_email("three"), NEW_PLAIN, "user", "three")
+            limited.create_user(
+                _email("three"), NEW_PLAIN, "user", "three", admin_password=SEED_PLAIN
+            )
     email = _email("other")
     with _as(second_email, "admin"):
-        limited.create_user(email, NEW_PLAIN, "user", "Other")
+        limited.create_user(email, NEW_PLAIN, "user", "Other", admin_password=SEED_PLAIN)
 
     assert count_email(owner_sql, TENANT_A, email) == 1
 
@@ -434,13 +460,13 @@ def test_reset_throttle_real_redis(
     reset_key = f"user:reset:{admin_id}"
     redis_client.client.delete(reset_key)
     reset = ActorThrottle(redis_client.client, CREATE_MAX, CREATE_WINDOW, "user:reset:")
-    svc = UserService(store, _OpenLimiter(), reset)
+    svc = UserService(store, _OpenLimiter(), reset, FakeLimiter())
     try:
         with _as(admin_email, "admin"):
             for _ in range(CREATE_MAX):
-                svc.reset_password(user_id, NEW_PLAIN)
+                svc.reset_password(user_id, NEW_PLAIN, admin_password=SEED_PLAIN)
             with pytest.raises(UserCreateThrottledError):
-                svc.reset_password(user_id, NEW_PLAIN)
+                svc.reset_password(user_id, NEW_PLAIN, admin_password=SEED_PLAIN)
         assert int(cast("bytes", redis_client.client.get(reset_key))) == CREATE_MAX + 1
         assert redis_client.client.get(create_key) is None
     finally:
@@ -453,7 +479,7 @@ def test_reset_then_login(store: PostgreSQLStore, service: UserService) -> None:
     user_id, email = _seed(store, TENANT_A, "user")
 
     with _as(admin_email, "admin"):
-        service.reset_password(user_id, NEW_PLAIN)
+        service.reset_password(user_id, NEW_PLAIN, admin_password=SEED_PLAIN)
 
     assert "hello" not in _text(_login(email, SEED_PLAIN))
     assert f"hello user {TENANT_A}" in _text(_login(email, NEW_PLAIN))
@@ -466,6 +492,78 @@ def test_reset_ends_old_cookie(store: PostgreSQLStore, service: UserService) -> 
     assert f"hello user {TENANT_A}" in _text(_login(email, SEED_PLAIN))
 
     with _as(admin_email, "admin"):
-        service.reset_password(user_id, NEW_PLAIN)
+        service.reset_password(user_id, NEW_PLAIN, admin_password=SEED_PLAIN)
 
     assert "hello" not in _text(_reload())
+
+
+# --- step-up: the acting admin's own password (real hash and real Redis) --------
+
+
+@pytest.fixture
+def stepped(store: PostgreSQLStore, redis_client: CreateKeys) -> UserService:
+    """Service with the real step-up limit (``CREATE_MAX`` wrong passwords) on Redis."""
+    step_up = ActorThrottle(redis_client.client, CREATE_MAX, CREATE_WINDOW, "user:stepup:")
+    return UserService(store, _OpenLimiter(), FakeLimiter(), step_up)
+
+
+def test_wrong_own_password_changes_nothing(
+    store: PostgreSQLStore, stepped: UserService, redis_client: CreateKeys, owner_sql: OwnerSql
+) -> None:
+    """Every action is refused, then the limit refuses the right password too."""
+    admin_id, admin_email = _seed(store, TENANT_A, "admin")
+    user_id, _ = _seed(store, TENANT_A, "user")
+    key = f"user:stepup:{admin_id}"
+    before = _rows(owner_sql, TENANT_A)
+    wrong: dict[str, Any] = {"admin_password": "not-the-password"}
+    calls: list[Callable[[], object]] = [
+        lambda: stepped.create_user(_email("su"), NEW_PLAIN, "user", "S", **wrong),
+        lambda: stepped.deactivate_user(user_id, **wrong),
+        lambda: stepped.activate_user(user_id, **wrong),
+        lambda: stepped.set_role(user_id, "admin", **wrong),
+        lambda: stepped.reset_password(user_id, NEW_PLAIN, **wrong),
+    ]
+    try:
+        with _as(admin_email, "admin"):
+            for call in calls:
+                redis_client.client.delete(key)
+                with pytest.raises(StepUpFailedError):
+                    call()
+            with pytest.raises(StepUpFailedError):
+                calls[1]()
+            with pytest.raises(StepUpThrottledError):
+                stepped.deactivate_user(user_id, admin_password=SEED_PLAIN)
+        assert _rows(owner_sql, TENANT_A) == before
+        assert 0 < cast("int", redis_client.client.ttl(key)) <= CREATE_WINDOW
+    finally:
+        redis_client.client.delete(key)
+
+
+def test_right_own_password_clears_the_count(
+    store: PostgreSQLStore, stepped: UserService, redis_client: CreateKeys
+) -> None:
+    admin_id, admin_email = _seed(store, TENANT_A, "admin")
+    user_id, _ = _seed(store, TENANT_A, "user")
+    key = f"user:stepup:{admin_id}"
+    redis_client.client.delete(key)
+    with _as(admin_email, "admin"):
+        with pytest.raises(StepUpFailedError):
+            stepped.deactivate_user(user_id, admin_password="not-the-password")  # noqa: S106
+        assert stepped.deactivate_user(user_id, admin_password=SEED_PLAIN) is True
+    assert redis_client.client.get(key) is None
+
+
+def test_admin_password_hash_is_scoped(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
+    """Only an active admin of the current tenant has a hash here."""
+    admin_id, _ = _seed(store, TENANT_A, "admin")
+    user_id, _ = _seed(store, TENANT_A, "user")
+    foreign_id, _ = _seed(store, TENANT_B, "admin")
+    gone_id, _ = _seed(store, TENANT_A, "admin")
+    owner_sql(TENANT_A, "UPDATE users SET is_active = false WHERE id = :i", i=gone_id)
+
+    with tenant_context(TENANT_A):
+        assert (store.admin_password_hash(admin_id) or "").startswith("$2")
+        for other in (user_id, foreign_id, gone_id):
+            assert store.admin_password_hash(other) is None
+    with tenant_context(None):
+        assert store.admin_password_hash(admin_id) is None

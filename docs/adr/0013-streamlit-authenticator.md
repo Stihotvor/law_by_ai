@@ -55,7 +55,7 @@ from the user row in PostgreSQL on every rerun, not from a JWT claim.
     `AUTH_COOKIE_KEY` must be a strong secret in production.
 - **Multi-tenant**: unchanged — RLS policies key on the session-scoped
   `app.current_tenant` setting; users/tenants tables are RLS-protected
-  (ADR-0003). Cross-tenant leak tests are not built yet.
+  (ADR-0003). Automated leak tests cover the tenant-owned PostgreSQL tables.
 - **RBAC**: unchanged — `admin`/`user` roles still gate UI operations.
 
 ## Amendment (2026-11): login reads one user from the database

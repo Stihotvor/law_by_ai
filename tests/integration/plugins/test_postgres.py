@@ -32,7 +32,7 @@ def plugin(tmp_path):
     # TRUNCATE needs the owner: lawbyai_app has DML grants only.
     engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE legal_document"))
+        conn.execute(text("TRUNCATE legal_document CASCADE"))
     engine.dispose()
     yield p
     p.close()
@@ -103,7 +103,7 @@ def make_document() -> Callable:
     return _factory
 
 
-def test_search_ilike_matches_title_and_content(plugin, make_document: Callable):
+def test_search_matches_title_and_content(plugin, make_document: Callable):
     plugin.save_document(make_document(title="Kodeks cywilny", content="artykuły"))
     plugin.save_document(make_document(title="Inny akt", content="Kodeks karny"))
     plugin.save_document(make_document(title="Janusz", content="Nie dotyczy"))

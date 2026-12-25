@@ -4,8 +4,14 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
+from fakes.procedures import RepositoryStub
 
-from core.answers import MAX_CITATIONS, MAX_DOCUMENT_ID_LENGTH, MAX_QUOTE_LENGTH
+from core.answers import (
+    MAX_CITATIONS,
+    MAX_DOCUMENT_ID_LENGTH,
+    MAX_PROCEDURE_SLUG_LENGTH,
+    MAX_QUOTE_LENGTH,
+)
 from core.citations import Answer, ScoredHit, decide
 from core.procedures import (
     ImportResult,
@@ -17,6 +23,7 @@ from core.procedures import (
     ProcedureValidationError,
 )
 from core.procedures.models import (
+    MAX_SLUG_CHARS,
     MAX_STEP_KEY_CHARS,
     MAX_STEP_TEXT_CHARS,
     MAX_STEPS,
@@ -43,7 +50,7 @@ def _yaml(slug: str = "pesel", url: str = "https://example.gov.pl/form") -> str:
     )
 
 
-class FakeRepository:
+class FakeRepository(RepositoryStub):
     """In-memory port double that records every call."""
 
     def __init__(self, *, changed: bool = True, error: Exception | None = None) -> None:
@@ -304,6 +311,19 @@ def test_import_accepts_4000_text_chars_and_refuses_4001() -> None:
     assert "aaaa" not in str(info.value)
 
 
+def test_import_accepts_4000_text_pl_chars_and_refuses_4001() -> None:
+    """A Polish text is saved as a citation quote too, so it has the same cap."""
+    repo = FakeRepository()
+    base = _steps_yaml(["one"]).replace("schema_version: 1", "schema_version: 2")
+    _import(repo, base + f"    text_pl: {'a' * 4000}\n")
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, base + f"    text_pl: {'a' * 4001}\n")
+    assert info.value.reason == "step text_pl is too long: over 4000 characters"
+    assert info.value.step_key == "one"
+    assert "aaaa" not in str(info.value)
+
+
 def test_import_accepts_64_key_chars_and_refuses_65() -> None:
     repo = FakeRepository()
     _import(repo, _steps_yaml(["a" * 64]))
@@ -312,6 +332,16 @@ def test_import_accepts_64_key_chars_and_refuses_65() -> None:
         _import(repo, _steps_yaml(["a" * 65]))
     assert info.value.reason == "step key is too long: over 64 characters"
     assert info.value.step_key == "a" * 65
+
+
+def test_import_accepts_128_slug_chars_and_refuses_129() -> None:
+    repo = FakeRepository()
+    _import(repo, _yaml(slug="a" * 128))
+    assert len(repo.saved) == 1
+    with pytest.raises(ProcedureValidationError) as info:
+        _import(repo, _yaml(slug="a" * 129))
+    assert info.value.reason == "slug is too long: over 128 characters"
+    assert info.value.step_key is None
 
 
 def test_refusal_stores_nothing() -> None:
@@ -340,6 +370,7 @@ def test_import_caps_equal_answer_caps() -> None:
     assert MAX_STEPS == MAX_CITATIONS
     assert MAX_STEP_TEXT_CHARS == MAX_QUOTE_LENGTH
     assert MAX_STEP_KEY_CHARS == MAX_DOCUMENT_ID_LENGTH
+    assert MAX_SLUG_CHARS == MAX_PROCEDURE_SLUG_LENGTH
 
 
 @pytest.mark.parametrize("path", SEEDS, ids=lambda path: path.name)
