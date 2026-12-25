@@ -14,7 +14,7 @@ from sqlalchemy.exc import ProgrammingError
 pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BEFORE, REVISION = "d4c8a1e97f36", "b61e0d7f4a25"
+BEFORE, REVISION = "c7e2b95a4d18", "b61e0d7f4a25"
 FUNCTIONS_SQL = text(
     "SELECT p.proname, r.rolname, p.prosecdef, p.proconfig, "
     "has_function_privilege('lawbyai_app', p.oid, 'EXECUTE'), "
