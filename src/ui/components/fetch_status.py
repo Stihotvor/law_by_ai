@@ -60,5 +60,8 @@ def result_text(payload: Mapping[str, object]) -> tuple[str, bool]:
     if status == "saved":
         document_id = _field(payload, "document_id")
         source_url = _field(payload, "source_url")
-        return f"Saved. Document id: {document_id}. Source: {source_url}.", False
+        # Results queued before the title was added have none.
+        title = payload.get("title")
+        saved = f"Saved: {title}." if isinstance(title, str) and title else "Saved."
+        return f"{saved} Document id: {document_id}. Source: {source_url}.", False
     return "Fetch finished.", False
