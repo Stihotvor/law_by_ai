@@ -5,8 +5,8 @@ analysis, knowledge graph, changes, bureaucracy assistant). No public API;
 clients interact with the app directly.
 
 - `app.py` — Streamlit entry point
-- `pages/` — one page per feature
+- `views/` — one view per feature
 - `components/` — reusable custom components
 
-All pages are behind JWT auth; RBAC limits data management to `admin`
-(ADR-0004).
+All pages are behind the login (streamlit-authenticator cookie); RBAC limits data management to `admin`
+(ADR-0013).

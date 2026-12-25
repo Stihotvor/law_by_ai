@@ -3,7 +3,6 @@
 import importlib
 import inspect
 import logging
-import re
 import threading
 from types import TracebackType
 from typing import Any, ClassVar, Protocol, Self, cast
@@ -14,6 +13,7 @@ from agents.fetch.contracts import (
     DocumentPage,
     DocumentRef,
     FetchedDocument,
+    ParsedText,
 )
 from agents.fetch.errors import (
     DocumentRejectedError,
@@ -23,16 +23,17 @@ from agents.fetch.errors import (
     UnknownSourceError,
 )
 from agents.fetch.formats.base import FormatError, charset_of, find_parser
+from agents.fetch.formats.image import ImageParser
 from agents.fetch.formats.pdf import NoTextLayerError, PdfParser
 from agents.fetch.formats.text import finish_ocr_text
 from agents.fetch.ocr.errors import OcrError
 from agents.fetch.ocr.manager import get_ocr_manager
 from agents.fetch.registry import UnknownNameError
 from agents.fetch.sources.base import SOURCES, LegalSource
-from agents.fetch.strategies.base import STRATEGIES, FetchStrategy
+from agents.fetch.strategies.base import STRATEGIES, FetchStrategy, RefBuilder
+from core.security.tenant import validate_tenant_id
 
 _log = logging.getLogger(__name__)
-_TENANT_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 PARSE_ERRORS = (FormatError, OcrError)
 
@@ -41,11 +42,14 @@ for _package in ("agents.fetch.sources", "agents.fetch.strategies", "agents.fetc
 
 
 class RejectionChecker(Protocol):
+    """Port: the implementation normalizes the URL before matching it."""
+
     def is_rejected(self, source_url: str) -> bool: ...
 
 
 class NeverRejected:
-    # TODO: replace with the store-backed checker when rejected-document tracking exists.
+    # Default for callers that wire no store. PostgreSQLStore matches RejectionChecker,
+    # so pass a store instance as ``rejection=`` to block rejected documents.
     def is_rejected(self, source_url: str) -> bool:
         return False
 
@@ -58,8 +62,10 @@ def _check_source(source: str, ref: DocumentRef) -> None:
 def _check_tenant(tenant_id: object) -> None:
     if tenant_id is None:
         return
-    if not isinstance(tenant_id, str) or not _TENANT_RE.fullmatch(tenant_id):
-        raise InvalidTenantError("tenant_id must match [A-Za-z0-9_-]{1,64}")
+    try:
+        validate_tenant_id(tenant_id)
+    except ValueError as exc:
+        raise InvalidTenantError(str(exc)) from None
 
 
 def _build(strategy_cls: type[FetchStrategy], source_cls: type[LegalSource]) -> FetchStrategy:
@@ -129,6 +135,13 @@ class DocumentFetcherAgent:
                 strategy = self._strategies[source] = _build(strategy_cls, source_cls)
         return source_cls(strategy)
 
+    def make_ref(self, source: str, external_id: str) -> DocumentRef:
+        """Build the canonical ref for *external_id*; raise InvalidReferenceError on a bad id."""
+        strategy = self._resolve(source).strategy
+        if not isinstance(strategy, RefBuilder):
+            raise NotImplementedError("source does not support fetch by id")
+        return strategy.make_ref(source, external_id)
+
     def list_documents(self, source: str, flt: DocumentFilter) -> DocumentPage:
         return self._resolve(source).list_documents(flt)
 
@@ -148,15 +161,23 @@ class DocumentFetcherAgent:
         return result.model_copy(update={"tenant_id": tenant_id})
 
     def parse(self, doc_bytes: bytes, name: str, mime: str | None = None) -> str:
-        """Turn raw bytes into plain text. Raises FormatError subclasses or OcrError (PARSE_ERRORS).
+        """Return the text of :meth:`parse_document`."""
+        return self.parse_document(doc_bytes, name, mime).text
+
+    def parse_document(self, doc_bytes: bytes, name: str, mime: str | None = None) -> ParsedText:
+        """Turn raw bytes into plain text and say if OCR read it.
+
+        Raises FormatError subclasses or OcrError (PARSE_ERRORS).
 
         UnsupportedFormatError: no parser matches the name or MIME type.
         TextLimitError: extracted text is over the character cap.
         """
         parser = find_parser(name, mime)
         try:
-            return parser.parse(doc_bytes, charset=charset_of(mime))
+            text = parser.parse(doc_bytes, charset=charset_of(mime))
         except NoTextLayerError:
             if not isinstance(parser, PdfParser):
                 raise
-            return finish_ocr_text(get_ocr_manager().read_pdf(doc_bytes))
+            text = finish_ocr_text(get_ocr_manager().read_pdf(doc_bytes))
+            return ParsedText(text=text, origin="scan")
+        return ParsedText(text=text, origin="scan" if isinstance(parser, ImageParser) else "text")

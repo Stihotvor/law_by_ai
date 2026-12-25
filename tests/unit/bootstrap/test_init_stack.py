@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import urllib3
-from factories.bootstrap import STRONG, FakeBucket, FakeSettings, FakeStore, integrity_error
+from factories.bootstrap import STRONG, FakeBucket, FakeSettings, integrity_error
 from minio import Minio
 from minio.error import S3Error, ServerError
 from sqlalchemy import create_engine, text
@@ -18,7 +18,9 @@ from bootstrap import init_stack
 from bootstrap.init_stack import db_revision, run, validate_config
 from core.security import ADMIN, USER
 
-STEPS = ("schema", "bucket", "tenant", "admin")
+from .fakes import SeedStore as FakeStore
+
+STEPS = ("schema", "bucket", "tenant", "admin", "procedures")
 
 
 def pg_down() -> OperationalError:
@@ -40,7 +42,12 @@ def go(
     """Run the init program with fakes and no real sleeps."""
     sleep = (sleeps if sleeps is not None else []).append
     return run(
-        settings or FakeSettings(), store, client, revision=store.current_revision, sleep=sleep
+        settings or FakeSettings(),
+        store,
+        client,
+        revision=store.current_revision,
+        upgrade=store.upgrade,
+        sleep=sleep,
     )
 
 
@@ -64,7 +71,9 @@ def test_second_run_is_a_noop(caplog: pytest.LogCaptureFixture) -> None:
     client.calls.clear()
     caplog.clear()
     assert go(store, client) == 0
-    assert caplog.messages == [f"step={step} result=exists" for step in STEPS]
+    expected = [f"step={step} result=exists" for step in STEPS]
+    expected.insert(-1, "step=procedures skipped=0")
+    assert caplog.messages == expected
     assert "create_tenant" not in store.calls
     assert "create_user" not in store.calls
     assert client.calls == ["bucket_exists"]
@@ -85,6 +94,8 @@ def test_valid_config_has_no_problems() -> None:
         ("postgres_password", "change-me-postgres"),
         ("minio_secret_key", "Change-Me-s3-secret"),
         ("redis_password", "change-me-redis"),
+        ("qdrant_api_key", "change-me-qdrant-api-key"),
+        ("memgraph_password", "change-me-memgraph-password"),
         ("minio_access_key", ""),
         ("minio_secret_key", ""),
         ("minio_endpoint", ""),
@@ -157,11 +168,11 @@ def test_retry_recovers_after_short_gap() -> None:
 @pytest.mark.parametrize(
     ("store", "client", "sleeps"),
     [
-        (FakeStore(errors={"initialize": [pg_down()]}), FakeBucket(), [1.0]),
+        (FakeStore(errors={"upgrade": [pg_down()]}), FakeBucket(), [1.0]),
         (FakeStore(), FakeBucket(make_errors=[ServerError("busy", 503)] * 2), [1.0, 2.0]),
         (FakeStore(errors={"list_tenants": [pg_down()]}), FakeBucket(), [1.0]),
         (FakeStore(errors={"create_tenant": [pg_down()] * 3}), FakeBucket(), [1.0, 2.0, 4.0]),
-        (FakeStore(errors={"get_user_by_email": [pg_down()]}), FakeBucket(), [1.0]),
+        (FakeStore(errors={"get_login_user": [pg_down()]}), FakeBucket(), [1.0]),
         (FakeStore(errors={"create_user": [pg_down()]}), FakeBucket(), [1.0]),
     ],
 )

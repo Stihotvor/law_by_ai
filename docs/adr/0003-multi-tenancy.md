@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ADR-0003: Shared document storage, per-tenant state
@@ -21,13 +21,36 @@ private. Fully duplicating documents per tenant wastes the 4–6 GB RAM budget.
 - **Per-tenant state is isolated**: notes, chats, states, and annotations are
   keyed by `tenant_id` and never shared.
 - **Enforcement**:
-  - PostgreSQL — row-level security (RLS) on tenant-owned tables; documents
-    are read-only shared rows.
-  - Qdrant — partitions/collections scoped by tenant for embeddings of
-    tenant-private content; shared docs use a shared partition.
-  - Neo4j — subgraph per tenant.
+  - PostgreSQL — forced row-level security (RLS) on tenant-owned tables.
+    `legal_document` has RLS too, enabled but not forced. A row with no tenant
+    is shared, and every tenant can read it. A row with a tenant is private to
+    that tenant. `PostgreSQLStore` and the database both enforce this.
+  - Qdrant — one shared collection; every point has a `tenant` payload key,
+    and a read returns own and shared points.
+  - Memgraph — every node and edge has a `tenant` property, and only
+    `MemgraphStore` enforces it (ADR-0019; see Amendments).
 - **Automated leak tests** assert no tenant can read or write another tenant's
   state.
+
+## Amendment: graph database is Memgraph
+
+Changed on 2026-12-24 (ADR-0019). The enforcement list read "Neo4j — subgraph
+per tenant (planned, not built)". The subgraph per tenant stays. The engine is
+now Memgraph Community, where the application enforces the isolation.
+
+## Amendment: tenant property in the graph
+
+Changed on 2026-12-24, when `MemgraphStore` was built. The enforcement list read
+"Memgraph — subgraph per tenant, enforced in the application (ADR-0019; planned,
+not built)". One database holds all tenants. A read returns own and shared data,
+as in Qdrant.
+
+## Amendment: row-level security on `legal_document`
+
+Changed on 2026-12-24, with the review audit. The enforcement list read
+"`legal_document` has no RLS" and "only `PostgreSQLStore` enforces this". The
+read and write rules did not change. The owner role is exempt, because its
+migrations must reach every row.
 
 ## Consequences
 

@@ -3,6 +3,7 @@ import time
 
 import pytest
 
+from agents.fetch import text_limits
 from agents.fetch.formats.base import BinaryContentError, FormatError, TextLimitError
 from agents.fetch.formats.text import HtmlParser, PlainTextParser
 
@@ -160,14 +161,14 @@ def test_html_bare_cr_is_line_break() -> None:
 
 
 def test_txt_over_limit_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("agents.fetch.formats.base.MAX_TEXT_CHARS", 10)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 10)
     assert txt(b"a" * 10) == "a" * 10
     with pytest.raises(TextLimitError):
         txt(b"a" * 11)
 
 
 def test_html_over_limit_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("agents.fetch.formats.base.MAX_TEXT_CHARS", 13)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 13)
     assert html("<p>aaaaa</p><p>bbbbb</p>") == "aaaaa\nbbbbb"
     with pytest.raises(TextLimitError):
         html("<p>aaaaaa</p><p>bbbbb</p>")
@@ -194,7 +195,7 @@ def test_binary_png_header_raises() -> None:
 
 
 def test_html_repeated_blocks_stay_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("agents.fetch.formats.base.MAX_TEXT_CHARS", 100)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 100)
     assert html("<p>" * 100_000) == ""
     assert html("a" + "<p>" * 100_000 + "b") == "a\nb"
 
@@ -229,9 +230,7 @@ def test_nul_error_message_exact() -> None:
 
 
 def test_size_error_message_exact(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agents.fetch.formats import base as base_module
-
-    monkeypatch.setattr(base_module, "MAX_TEXT_CHARS", 3)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 3)
     with pytest.raises(TextLimitError) as info:
         txt(b"abcd")
     assert str(info.value) == "text exceeds 3 characters"

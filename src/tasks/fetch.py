@@ -1,0 +1,166 @@
+"""Celery task: fetch one document by its source id, parse it and save it to the store.
+
+A new source URL gives the ``saved`` status. A URL that the tenant has already
+updates that row and gives the ``updated`` status. If the text is the same as in
+that row, the task saves nothing and gives the ``unchanged`` status. Each new text is
+also stored as a version (ADR-0007).
+
+The fetcher builds the canonical document URL from the source and the id.
+An id the source does not accept gives the ``invalid`` status.
+A source that cannot build a ref from an id gives the ``unsupported`` status;
+the task then fetches and saves nothing.
+
+This module wires the fetcher to the store; ``agents.fetch`` never imports the store.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from celery.signals import worker_process_shutdown
+
+from agents.fetch.contracts import DocumentRef, FetchedDocument, ParsedText
+from agents.fetch.document_fetcher import DocumentFetcherAgent, RejectionChecker
+from agents.fetch.errors import (
+    DocumentRejectedError,
+    FetchTransportError,
+    InvalidReferenceError,
+    RedirectNotAllowedError,
+)
+from config.settings import get_settings
+from core.documents import SaveOutcome
+from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
+from storage.git_versions import GitVersionRepository
+from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index, request_tenant
+
+_log = logging.getLogger(__name__)
+
+MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
+RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
+# Task result status for each save outcome.
+_STATUS = {
+    SaveOutcome.NEW: "saved",
+    SaveOutcome.UPDATED: "updated",
+    SaveOutcome.UNCHANGED: "unchanged",
+}
+
+
+_store: PostgreSQLStore | None = None
+
+
+def _make_store() -> PostgreSQLStore:
+    """Return this worker process's store, built on first call."""
+    # One store per worker process. Workers never migrate: the init service runs
+    # `alembic upgrade head`, and the store only checks the schema head.
+    # The worker pool (WORKER_POSTGRES_*) is resolved here, before initialize();
+    # a bad value raises ValueError.
+    # A failed build leaves _store as None, so the next task tries again.
+    # Call only inside a task: never at import time or in the parent (pre-fork) process.
+    global _store
+    if _store is None:
+        settings = get_settings()
+        _store = PostgreSQLStore(
+            pool=settings.worker_pool_config(),
+            version_repository=GitVersionRepository(settings.document_versions_path),
+        )
+    return _store
+
+
+@worker_process_shutdown.connect
+def _close_store(**_: object) -> None:
+    """Close this worker process's store at child exit; build nothing if there is none."""
+    global _store
+    if _store is None:
+        return
+    try:
+        _store.close()
+    except Exception:
+        _log.warning("store close failed", exc_info=True)
+    finally:
+        _store = None
+
+
+def _make_agent(rejection: RejectionChecker) -> DocumentFetcherAgent:
+    """Build a fetcher agent that checks *rejection* before each fetch."""
+    return DocumentFetcherAgent(rejection=rejection)
+
+
+def _close_quietly(agent: DocumentFetcherAgent) -> None:
+    """Close *agent*; log a close error as a warning instead of raising it."""
+    try:
+        agent.close()
+    except Exception:
+        _log.warning("fetch agent close failed", exc_info=True)
+
+
+def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText) -> dict[str, Any]:
+    """Build the dict that ``PostgreSQLStore.upsert_document_by_source_url`` stores."""
+    metadata = fetched.meta.extra
+    if parsed.origin == "scan":
+        metadata = {**metadata, "origin": "scan"}  # tells the reviewer that OCR read the text
+    return {
+        "title": fetched.meta.title,
+        "content": parsed.text,
+        "source": ref.source,
+        "source_url": ref.url,
+        "last_updated": fetched.fetched_at,
+        "metadata": metadata,
+        "is_processed": False,
+        "doc_type": fetched.meta.doc_type,
+    }
+
+
+def _queue_index(document_id: str) -> None:
+    """Queue the indexing; a queue error is logged, because the document is saved.
+
+    The message carries the tenant that asked for the fetch, so its admins see a failure.
+    The document stays pending (``is_processed`` is false) and the daily backfill takes it.
+    """
+    try:
+        task: Any = fetch_document
+        tenant = request_tenant(task.request)
+        queue_document_index(document_id, tenant if isinstance(tenant, str) else None)
+    except Exception as exc:
+        _log.warning("index not queued for %s: %s", document_id, type(exc).__name__)
+
+
+@app.task(
+    name=FETCH_DOCUMENT,
+    autoretry_for=(FetchTransportError,),
+    dont_autoretry_for=(RedirectNotAllowedError,),
+    retry_backoff=True,
+    retry_backoff_max=RETRY_BACKOFF_MAX,
+    retry_jitter=True,
+    max_retries=MAX_RETRIES,
+)
+def fetch_document(source: str, external_id: str, tenant_id: str | None = None) -> dict[str, str]:
+    """Fetch *external_id* from *source* and save it; skip it if an admin rejected it."""
+    store = _make_store()
+    agent = _make_agent(store)
+    try:
+        try:
+            ref = agent.make_ref(source, external_id)
+        except InvalidReferenceError:
+            return {"status": "invalid", "external_id": external_id}
+        except NotImplementedError:
+            return {"status": "unsupported", "external_id": external_id}
+        try:
+            fetched = agent.fetch_document(source, ref, tenant_id=tenant_id)
+        except DocumentRejectedError:
+            return {"status": "skipped", "source_url": ref.url}
+        parsed = agent.parse_document(fetched.content, ref.url, fetched.content_type)
+    finally:
+        _close_quietly(agent)
+    try:
+        saved = store.upsert_document_by_source_url(_to_document(ref, fetched, parsed), tenant_id)
+    except StoreDocumentRejectedError:
+        return {"status": "skipped", "source_url": ref.url}
+    if saved.outcome is not SaveOutcome.UNCHANGED:
+        _queue_index(saved.document_id)
+    return {
+        "status": _STATUS[saved.outcome],
+        "document_id": saved.document_id,
+        "source_url": ref.url,
+        "title": fetched.meta.title,
+    }

@@ -15,7 +15,7 @@ from pypdf.generic import (
     NameObject,
 )
 
-from agents.fetch.formats import base as base_module
+from agents.fetch import text_limits
 from agents.fetch.formats import pdf as pdf_module
 from agents.fetch.formats.base import FormatError, TextLimitError, find_parser, parse_bytes
 from agents.fetch.formats.pdf import (
@@ -158,7 +158,7 @@ def test_page_limit_checked_before_extraction(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_text_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(base_module, "MAX_TEXT_CHARS", 10)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 10)
     with pytest.raises(TextLimitError) as info:
         PdfParser().parse(_pdf(["x" * 20]))
     assert str(info.value) == "pdf text is too large"
@@ -166,7 +166,7 @@ def test_text_limit(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_text_limit_is_cumulative(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(base_module, "MAX_TEXT_CHARS", 10)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 10)
     with pytest.raises(TextLimitError):
         PdfParser().parse(_pdf(["x" * 6, "y" * 6]))
 

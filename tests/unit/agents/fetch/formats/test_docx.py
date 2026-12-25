@@ -14,7 +14,7 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.text.paragraph import Paragraph
 
-from agents.fetch.formats import base as base_module
+from agents.fetch import text_limits
 from agents.fetch.formats import docx as docx_module
 from agents.fetch.formats.base import TextLimitError, UnsupportedFormatError, find_parser
 from agents.fetch.formats.docx import (
@@ -279,7 +279,7 @@ def test_nesting_at_limit_passes() -> None:
 
 
 def test_text_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(base_module, "MAX_TEXT_CHARS", 10)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 10)
     with pytest.raises(TextLimitError) as info:
         _parse(_simple("x" * 20))
     assert str(info.value) == "docx text is too large"
@@ -287,7 +287,7 @@ def test_text_limit(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_text_limit_is_cumulative(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(base_module, "MAX_TEXT_CHARS", 10)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 10)
     with pytest.raises(TextLimitError):
         _parse(_simple("x" * 6, "y" * 6))
 

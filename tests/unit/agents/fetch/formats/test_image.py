@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import agents.fetch.document_fetcher
-from agents.fetch.formats import base
+from agents.fetch import text_limits
 from agents.fetch.formats import image as image_mod
 from agents.fetch.formats._safety import CorruptDocumentError
 from agents.fetch.formats.base import FORMATS, TextLimitError, find_parser
@@ -107,7 +107,7 @@ def test_finish_ocr_text_cleans_control_chars_and_nul() -> None:
 
 
 def test_finish_ocr_text_caps_length(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(base, "MAX_TEXT_CHARS", 5)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 5)
     assert finish_ocr_text("12345") == "12345"
     with pytest.raises(TextLimitError) as info:
         finish_ocr_text("123456")

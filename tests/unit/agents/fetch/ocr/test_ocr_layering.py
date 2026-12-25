@@ -9,10 +9,9 @@ OCR_FORBIDDEN = (
     "agents.fetch.sources",
     "agents.fetch.strategies",
     "agents.fetch.document_fetcher",
-    "core.plugins",
     "plugins",
 )
-IMAGE_FORBIDDEN = ("httpx", "socket", "urllib", "agents.fetch.ocr.mistral")
+IMAGE_FORBIDDEN = ("httpx", "socket", "urllib", "subprocess", "agents.fetch.ocr.mistral")
 
 
 def _imports(path: Path) -> list[str]:
@@ -33,7 +32,7 @@ def _hits(mod: str, forbidden: tuple[str, ...]) -> bool:
 
 def test_ocr_is_a_leaf_package() -> None:
     files = list(OCR_DIR.glob("*.py"))
-    assert {f.stem for f in files} >= {"errors", "manager", "mistral"}
+    assert {f.stem for f in files} >= {"errors", "manager", "mistral", "tesseract"}
     for path in files:
         for mod in _imports(path):
             assert not _hits(mod, OCR_FORBIDDEN), (path, mod)

@@ -7,8 +7,9 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 import agents.fetch.document_fetcher as df
+from agents.fetch import text_limits
+from agents.fetch.contracts import ParsedText
 from agents.fetch.document_fetcher import PARSE_ERRORS, DocumentFetcherAgent
-from agents.fetch.formats import base
 from agents.fetch.formats import image as image_mod
 from agents.fetch.formats._safety import (
     CorruptDocumentError,
@@ -143,6 +144,24 @@ def test_scanned_pdf_ocr_text_is_capped(monkeypatch: pytest.MonkeyPatch) -> None
     fake = Fake()
     monkeypatch.setattr(fake, "ocr_pdf", lambda data: "x" * 6)
     _use(monkeypatch, OcrManager(fake))
-    monkeypatch.setattr(base, "MAX_TEXT_CHARS", 5)
+    monkeypatch.setattr(text_limits, "MAX_TEXT_CHARS", 5)
     with pytest.raises(TextLimitError):
         DocumentFetcherAgent().parse(_blank_pdf(), "a.pdf")
+
+
+def test_origin_tells_ocr_text_from_a_text_layer(monkeypatch: pytest.MonkeyPatch) -> None:
+    manager = OcrManager(Fake())
+    _use(monkeypatch, manager)
+    monkeypatch.setattr(image_mod, "get_ocr_manager", MagicMock(return_value=manager))
+    agent = DocumentFetcherAgent()
+    assert agent.parse_document(_blank_pdf(), "a.pdf") == ParsedText(
+        text="scan text", origin="scan"
+    )
+    assert agent.parse_document(PNG, "a", "image/png") == ParsedText(
+        text="image text", origin="scan"
+    )
+    assert agent.parse_document(_text_pdf(), "a.pdf").origin == "text"
+    # The charset of the MIME type reaches the parser.
+    assert agent.parse_document(b"\xb1", "a.txt", "text/plain; charset=iso-8859-2") == ParsedText(
+        text="\u0105", origin="text"
+    )

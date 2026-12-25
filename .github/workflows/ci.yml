@@ -25,7 +25,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -45,13 +45,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Install dependencies
         run: uv sync --locked --extra dev
       - name: Run unit tests (no external services)
-        run: uv run pytest -m "not integration" -q --cov --cov-branch --cov-report=xml --cov-report=term-missing
+        run: uv run pytest -m "not integration" -n auto -q --cov --cov-branch --cov-report=xml --cov-report=term-missing
       - name: Coverage floor for src/agents
         run: uv run coverage report --include='src/agents/*' --fail-under=100
       - name: Coverage of changed lines
@@ -68,15 +68,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Install dependencies
         run: uv sync --locked --extra dev
       - name: Check mutation target
         run: |
-          for d in src/agents/fetch tests/unit/agents/fetch; do
-            if [ ! -d "$d" ]; then
+          for d in src/agents/fetch tests/unit/agents/fetch \
+            src/agents/bureaucracy_assistant tests/unit/agents/bureaucracy_assistant \
+            src/core/documents.py tests/unit/core/test_documents.py \
+            src/core/answers.py tests/unit/core/test_answers.py; do
+            if [ ! -e "$d" ]; then
               echo "::error::Mutation target $d is missing; the gate must not pass vacuously."
               exit 1
             fi
@@ -105,7 +108,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -121,7 +124,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.13"
       - name: Install dependencies
@@ -129,17 +132,29 @@ jobs:
       - name: Bandit security scan
         run: uv run bandit -r src/ scripts/ -c pyproject.toml
       - name: pip-audit dependency vulnerabilities
-        run: uv run pip-audit
+        # CVE-2026-137940 (pillow <= 13.0.0, transitive via captcha -> streamlit-authenticator):
+        # no patched release exists yet (upstream fix python-pillow/Pillow#10641 is merged but
+        # unreleased). It needs ImageMath divide/modulo on an untrusted mode-I TIFF, which this
+        # repo never does (pillow here only draws login CAPTCHA images). Remove this ignore once
+        # a pillow release fixes it.
+        run: uv run pip-audit --ignore-vuln CVE-2026-137940
 
+  # The whole Docker suite runs in parallel: one xdist worker and one database per worker.
   integration-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [lint, unit-test, typecheck, security]
+    env:
+      TEST_WORKERS: "4"
+      TEST_CPUS: "4"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Materialize .env from template
         run: cp docker/.env.example docker/.env
+      # init refuses `change-me` secrets, and the smoke worker needs init.
+      - name: Replace placeholder secrets
+        run: sed -i "s/=change-me.*/=$(openssl rand -hex 16)/" docker/.env
       - name: Validate compose config
         run: docker compose -f docker/docker-compose.yml config --quiet
       - name: Set up Docker Buildx
@@ -154,11 +169,63 @@ jobs:
           load: true
           cache-from: type=gha,scope=test
           cache-to: type=gha,scope=test,mode=max
-      # No `up --wait` here: prod stack boot is verified manually. `run --rm
-      # test` starts only postgres+redis and runs the full test suite against
-      # the live stack — never app/worker (keeps CI lean).
+      # `run --rm test` starts only postgres+redis and runs the full test suite
+      # against the live stack. The app is not started; prod stack boot is
+      # verified manually.
       - name: Run tests against live postgres/redis
-        run: docker compose --profile test -f docker/docker-compose.yml run --rm test
+        run: docker compose --profile test -f docker/docker-compose.yml -f docker/docker-compose.parallel.yml run --rm test
       - name: Tear down the stack
         if: always()
-        run: docker compose --profile test -f docker/docker-compose.yml down -v
+        run: docker compose --profile test -f docker/docker-compose.yml -f docker/docker-compose.parallel.yml down -v --remove-orphans
+
+  # Smoke: the worker (with a mocked Sejm API) consumes a queued fetch task.
+  # It runs next to the suite, so it does not add to the PR wait.
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [lint, unit-test, typecheck, security]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Materialize .env from template
+        run: cp docker/.env.example docker/.env
+      # init refuses `change-me` secrets, and the smoke worker needs init.
+      - name: Replace placeholder secrets
+        run: sed -i "s/=change-me.*/=$(openssl rand -hex 16)/" docker/.env
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build test image (reads the GHA layer cache, writes nothing)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: test
+          tags: law-by-ai:test
+          load: true
+          cache-from: type=gha,scope=test
+      # Tags match the Compose image names, so `up` does not rebuild them.
+      - name: Build runtime image (with GHA layer cache)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: runtime
+          tags: |
+            law-by-ai-smoke-init
+            law-by-ai-smoke-celery-worker
+            law-by-ai-smoke-app
+          load: true
+          cache-from: type=gha,scope=runtime
+          cache-to: type=gha,scope=runtime,mode=max
+      # The app and alloy are not part of the smoke test: the memory check counts them.
+      - name: Start the smoke worker and the rest of the stack
+        run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml up -d --wait celery-worker app alloy
+      # The smoke test is the load. The step fails when it fails, or when the memory is above 6 GB.
+      - name: Run the fetch smoke test and check the memory budget
+        run: >-
+          python3 scripts/measure_budget.py --check --project law-by-ai-smoke --
+          docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml
+          run --rm -e SMOKE_WORKER=1 test pytest -q -p no:cacheprovider tests/smoke
+      - name: Tear down the stack
+        if: always()
+        run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml down -v

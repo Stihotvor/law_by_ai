@@ -8,9 +8,11 @@ skipped if ``POSTGRES_URL`` (or its defaults) is unreachable.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 
 import pytest
+from factories.db_probe import can_connect
 
 from config.settings import get_settings
 from plugins.relational_db.postgres import PostgreSQLStore
@@ -23,14 +25,15 @@ pytestmark = [
 
 @pytest.fixture
 def plugin(tmp_path):
-    """Fresh store whose schema is brought up by migrations on initialize()."""
+    """Fresh store as the app role (schema at head); the owner empties legal_document."""
     from sqlalchemy import create_engine, text
 
     p = PostgreSQLStore()
     p.initialize()
-    engine = create_engine(get_settings().postgres_url, future=True)
+    # TRUNCATE needs the owner: lawbyai_app has DML grants only.
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE legal_document"))
+        conn.execute(text("TRUNCATE legal_document CASCADE"))
     engine.dispose()
     yield p
     p.close()
@@ -39,22 +42,8 @@ def plugin(tmp_path):
 @pytest.fixture
 def _postgres_available():
     """Skip the whole module if PostgreSQL is unreachable."""
-    if not _can_connect(get_settings().postgres_url):
+    if not can_connect(get_settings().postgres_url):
         pytest.skip("PostgreSQL unavailable", allow_module_level=True)
-
-
-def _can_connect(url: str) -> bool:
-    """Best-effort probe; never raises (tests skip instead)."""
-    from sqlalchemy import create_engine, text
-
-    try:
-        engine = create_engine(url, future=True)
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        engine.dispose()
-        return True
-    except Exception:
-        return False
 
 
 def test_store_initializes(tmp_path):
@@ -66,9 +55,9 @@ def test_store_initializes(tmp_path):
 
 def test_save_and_get_roundtrip(plugin, make_document: Callable):
     doc = make_document(title="Konstytucja RP", content="Krajowe źródło prawa.")
-    doc_id = plugin.save_document(doc)
+    doc_id = plugin.save_document(doc, tenant_id="tenant-7")
 
-    fetched = plugin.get_document(doc_id)
+    fetched = plugin.get_document(doc_id, tenant_id="tenant-7")
     assert fetched is not None
     assert fetched["id"] == doc_id
     assert fetched["title"] == "Konstytucja RP"
@@ -106,17 +95,16 @@ def make_document() -> Callable:
             "title": "Untitled",
             "content": "Body",
             "source": "test",
-            "source_url": "https://example.invalid/",
+            "source_url": f"https://example.invalid/{uuid.uuid4().hex}",
             "metadata": {"pages": 1, "language": "pl"},
             "is_processed": False,
-            "tenant_id": "tenant-7",
         }
         return {**base, **overrides}
 
     return _factory
 
 
-def test_search_ilike_matches_title_and_content(plugin, make_document: Callable):
+def test_search_matches_title_and_content(plugin, make_document: Callable):
     plugin.save_document(make_document(title="Kodeks cywilny", content="artykuły"))
     plugin.save_document(make_document(title="Inny akt", content="Kodeks karny"))
     plugin.save_document(make_document(title="Janusz", content="Nie dotyczy"))
@@ -171,7 +159,7 @@ def test_update_missing_raises_keyerror(plugin):
 
 
 def test_store_reinitializes_idempotently(plugin):
-    """initialize() runs migrations again without error (already at head)."""
+    """initialize() checks the head again without error (already at head)."""
     plugin.initialize()
     assert plugin._initialized is True
 

@@ -10,9 +10,10 @@ x-hardening: &hardening
   cap_drop: [ALL]
   read_only: true
 
+# Services connect as lawbyai_app. The bootstrap superuser (POSTGRES_USER,
+# POSTGRES_PASSWORD) goes to the postgres service and the test service only.
 x-db-env: &db-env
-  POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/.env}
+  LAWBYAI_APP_PASSWORD: ${LAWBYAI_APP_PASSWORD:?set LAWBYAI_APP_PASSWORD in docker/.env}
   POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in docker/.env}
   POSTGRES_HOST: postgres
   POSTGRES_PORT: "5432"
@@ -26,12 +27,13 @@ x-s3-env: &s3-env
 
 x-app-env: &app-env
   <<: *db-env
+  POSTGRES_POOL_SIZE:
+  POSTGRES_MAX_OVERFLOW:
   REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
   REDIS_HOST: redis
   REDIS_PORT: "6379"
   REDIS_USER:
   REDIS_DB:
-  APP_NAME:
   APP_PORT: ${APP_PORT:-8501}
   HOME: /tmp
   LLM_BASE_URL:
@@ -47,26 +49,56 @@ x-app-env: &app-env
   EMBEDDING_BASE_URL:
   EMBEDDING_API_KEY:
   EMBEDDING_MODEL:
-  RERANK_BASE_URL:
-  RERANK_API_KEY:
-  RERANK_MODEL:
+  EMBEDDING_QUERY_PREFIX:
+  EMBEDDING_DOCUMENT_PREFIX:
+  EMBEDDING_BATCH_SIZE:
+  EMBEDDING_TIMEOUT:
+  RERANK_MODEL_NAME:
+  RERANK_MODEL_PATH:
+  QDRANT_URL: http://qdrant:6333
+  QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+  # The key crosses the internal `backend` network over plain http.
+  QDRANT_ALLOW_HTTP_KEY: "true"
+  QDRANT_COLLECTION:
+  QDRANT_VECTOR_SIZE:
+  QDRANT_TIMEOUT:
+  MEMGRAPH_URL: bolt://memgraph:7687
+  MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
+  MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+  # The password crosses the internal `backend` network over plain bolt.
+  MEMGRAPH_ALLOW_PLAINTEXT: "true"
+  MEMGRAPH_TIMEOUT:
+  MIN_CONFIDENCE:
+  SEARCH_MIN_SIMILARITY:
+  SEARCH_EMBEDDING_TIMEOUT:
+  OTEL_EXPORTER_OTLP_ENDPOINT:
+  OTEL_SERVICE_NAME:
 
 services:
   postgres:
     <<: *hardening
     image: postgres:18.6-alpine3.24@sha256:8a334ab9502c8ccb8d7dec4e83b36b5ce8ed7b396e585f1c86b0e69c416f4fca
     user: "70:70"
+    # Tuned for the 256 MB limit: searches in 5,000,000-character documents need the
+    # memory, not the shared buffers. Connection budget: app 3+2, worker
+    # children 2 x (1+1), migrations 1, superuser reserved 3 = 13 of 30.
+    command: ["postgres", "-c", "max_connections=30", "-c", "shared_buffers=32MB"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/.env}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in docker/.env}
+      # Login passwords for the roles that docker/initdb/00-roles.sh creates.
+      LAWBYAI_OWNER_PASSWORD: ${LAWBYAI_OWNER_PASSWORD:?set LAWBYAI_OWNER_PASSWORD in docker/.env}
+      LAWBYAI_APP_PASSWORD: ${LAWBYAI_APP_PASSWORD:?set LAWBYAI_APP_PASSWORD in docker/.env}
     volumes:
       - pgdata:/var/lib/postgresql
+      # Runs once, on an empty volume only. The entrypoint sources the script.
+      - ./initdb:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /tmp
       - /var/run/postgresql:uid=70,gid=70
-    mem_limit: 128m
-    memswap_limit: 128m
+    mem_limit: 256m
+    memswap_limit: 256m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -103,7 +135,7 @@ services:
 
   s3:
     <<: *hardening
-    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     # UID 1000 owns /data in the image. The default entrypoint fails without capabilities.
     user: "1000:1000"
     entrypoint: ["/usr/bin/weed"]
@@ -130,6 +162,64 @@ services:
       start_period: 20s
     networks: [backend]
 
+  qdrant:
+    <<: *hardening
+    image: qdrant/qdrant:v1.16.3-unprivileged@sha256:9dfabc51ededc48158899a288a19a04de1ab54a11d8c512e1c40eebbd5e2bc92
+    user: "1000:1000"
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    tmpfs:
+      - /tmp
+      - /qdrant/snapshots:uid=1000,gid=1000,mode=0700
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1.0
+    pids_limit: 200
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf "GET /readyz HTTP/1.0\r\n\r\n" >&3 && grep -q " 200 " <&3'
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+
+  memgraph:
+    <<: *hardening
+    # Without MAGE (ADR-0019). Community: one database, no roles.
+    image: memgraph/memgraph:3.15.0@sha256:ef5353310857d9f3b7d706b5648dc52dd11d9bd8f0864304ba6ce9e533166ac7
+    user: "101:103"
+    # Below mem_limit: the server then refuses a query before the kernel kills it.
+    command: ["--memory-limit=900", "--telemetry-enabled=false"]
+    environment:
+      MEMGRAPH_USER: ${MEMGRAPH_USER:?set MEMGRAPH_USER in docker/.env}
+      MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+    volumes:
+      - memgraph_data:/var/lib/memgraph
+    tmpfs:
+      - /tmp
+      - /var/log/memgraph:uid=101,gid=103
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    healthcheck:
+      # Logs in, so a wrong password shows as unhealthy.
+      test:
+        - CMD-SHELL
+        - echo 'RETURN 1;' | mgconsole --username "$$MEMGRAPH_USER" --password "$$MEMGRAPH_PASSWORD"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+
   init:
     <<: *hardening
     restart: "no"
@@ -138,15 +228,58 @@ services:
       dockerfile: docker/Dockerfile
       target: runtime
     user: "10001:10001"
-    command: ["python", "-m", "bootstrap"]
+    # Migrate as lawbyai_owner (migrations/env.py uses the owner URL), then run
+    # the bootstrap with the app URL.
+    command: ["sh", "-c", "alembic upgrade head && exec python -m bootstrap"]
     environment:
       <<: [*db-env, *s3-env]
+      LAWBYAI_OWNER_PASSWORD: ${LAWBYAI_OWNER_PASSWORD:?set LAWBYAI_OWNER_PASSWORD in docker/.env}
       HOME: /tmp
       INIT_TENANT_ID:
       INIT_TENANT_NAME:
       INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:?set INIT_ADMIN_EMAIL in docker/.env}
       INIT_ADMIN_NAME:
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:?set INIT_ADMIN_PASSWORD in docker/.env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
+      # Init only refuses a placeholder key. It makes no Qdrant call.
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in docker/.env}
+      MEMGRAPH_PASSWORD: ${MEMGRAPH_PASSWORD:?set MEMGRAPH_PASSWORD in docker/.env}
+    tmpfs:
+      - /tmp
+    # The search migration filled two 5,000,000-character documents at a peak of 144 MiB.
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    networks: [backend]
+
+  # Demo data: procedures, one regular user and shared documents. Start it by hand
+  # (`run --rm seed-demo`); it is in a profile, so `up` never runs it.
+  seed-demo:
+    <<: *hardening
+    profiles: ["demo"]
+    restart: "no"
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    user: "10001:10001"
+    command: ["sh", "-c", "python scripts/seed_db.py && exec python scripts/seed_demo.py"]
+    volumes:
+      - ../scripts:/app/scripts:ro
+    environment:
+      <<: *db-env
+      HOME: /tmp
+      DEMO_SEED: "1"
+      # Empty when unset: the script stops with a clear message. No `:?` here, because
+      # Compose would then fail every command, not only this service.
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+      INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:?set INIT_ADMIN_EMAIL in docker/.env}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/.env}
     tmpfs:
       - /tmp
@@ -155,10 +288,8 @@ services:
     cpus: 0.5
     pids_limit: 100
     depends_on:
-      postgres:
-        condition: service_healthy
-      s3:
-        condition: service_healthy
+      init:
+        condition: service_completed_successfully
     networks: [backend]
 
   app:
@@ -177,13 +308,31 @@ services:
       - --server.headless=true
     environment:
       <<: *app-env
+      QDRANT_URL: http://qdrant:6333
+      AUTH_COOKIE_KEY: ${AUTH_COOKIE_KEY:?set AUTH_COOKIE_KEY in docker/.env}
+      AUTH_COOKIE_NAME:
+      AUTH_COOKIE_EXPIRY_DAYS:
+      LOGIN_MAX_FAILURES:
+      LOGIN_WINDOW_SECONDS:
+      LOGIN_LOCKOUT_SECONDS:
+      USER_CREATE_MAX:
+      USER_CREATE_WINDOW_SECONDS:
+      DOCUMENTS_SEARCH_THROTTLE_MAX_HITS:
+      DOCUMENTS_SEARCH_THROTTLE_WINDOW_S:
+      DOCUMENTS_SEARCH_STATEMENT_TIMEOUT_MS:
+      ASK_QUESTIONS_MAX:
+      ASK_QUESTIONS_WINDOW_SECONDS:
       STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
+    volumes:
+      # The Changes page reads the document versions. Only the worker writes them.
+      - document_versions:/var/lib/law-by-ai/versions:ro
     ports:
       - "127.0.0.1:${APP_PORT:-8501}:${APP_PORT:-8501}"
     tmpfs:
       - /tmp
-    mem_limit: 256m
-    memswap_limit: 256m
+    mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -203,6 +352,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      memgraph:
+        condition: service_healthy
     networks: [backend, edge]
 
   celery-worker:
@@ -219,25 +372,44 @@ services:
       - worker
       - --loglevel=info
       - --concurrency=2
+      - --beat
+      - --schedule=/tmp/celerybeat-schedule
+      # KiB. A child that grew above this ends after its task, and a new one starts. A child
+      # that only had small documents stays below 270000, so it is kept.
+      - --max-memory-per-child=350000
     environment:
       <<: [*app-env, *s3-env]
+      QDRANT_URL: http://qdrant:6333
       OCR_ENABLED: ${OCR_ENABLED:-false}
+      OCR_PROVIDER:
       MISTRAL_API_KEY:
       MISTRAL_BASE_URL:
       MISTRAL_OCR_MODEL:
       OCR_TIMEOUT:
       OCR_MAX_BYTES:
+      ANSWER_RETENTION_DAYS:
+      FAILED_TASK_RETENTION_DAYS:
       FETCH_HTTP_TIMEOUT:
       FETCH_TOTAL_TIMEOUT:
       FETCH_MAX_BYTES:
+      # The worker exports the health of the app too.
+      APP_HEALTH_URL: http://app:${APP_PORT:-8501}/_stcore/health
       TAVILY_API_KEY:
       TAVILY_TIMEOUT:
       TAVILY_MAX_PAGES:
       SEJM_MIN_INTERVAL:
+      WORKER_POSTGRES_POOL_SIZE:
+      WORKER_POSTGRES_MAX_OVERFLOW:
+      DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
+    volumes:
+      # Git repository of the document versions (ADR-0007). Back it up with pgdata.
+      - document_versions:/var/lib/law-by-ai/versions
     tmpfs:
       - /tmp
-    mem_limit: 304m
-    memswap_limit: 304m
+    # Two 5,000,000-character documents, saved and indexed at once, peaked at 798 MiB.
+    # At 640m children died. See "Check health and resources" in docs/operations.md.
+    mem_limit: 896m
+    memswap_limit: 896m
     cpus: 1.0
     pids_limit: 200
     healthcheck:
@@ -255,8 +427,41 @@ services:
         condition: service_healthy
       s3:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      memgraph:
+        condition: service_healthy
     # edge: outbound calls to legal sources, Tavily and Mistral.
     networks: [backend, edge]
+
+  # Local telemetry collector (ADR-0005). Nothing depends on it: without it, the app and
+  # the worker run and drop their telemetry.
+  alloy:
+    <<: *hardening
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    user: "473:473"
+    # The debug exporter is an experimental component. Usage reports to Grafana are off.
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/tmp/alloy
+      - --stability.level=experimental
+      - --disable-reporting
+    environment:
+      GOMEMLIMIT: 128MiB
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    # The debug exporter writes each metric and trace to the container log, so it rotates.
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    tmpfs:
+      - /tmp
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    pids_limit: 100
+    networks: [backend]
 
   # Test runner. Only `--profile test` builds or starts it.
   test:
@@ -272,8 +477,21 @@ services:
     user: "10001:10001"
     env_file: .env
     environment:
-      POSTGRES_HOST: postgres
-      REDIS_HOST: redis
+      # Same database and broker settings as the app services (shell overrides
+      # included). Empty URLs fall back to the POSTGRES_* and REDIS_* values.
+      <<: *app-env
+      QDRANT_URL: http://qdrant:6333
+      POSTGRES_URL: ""
+      POSTGRES_OWNER_URL: ""
+      REDIS_URL: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+      LAWBYAI_OWNER_PASSWORD: ${LAWBYAI_OWNER_PASSWORD:?set LAWBYAI_OWNER_PASSWORD in docker/.env}
+      # Test-only scratch database fixture: CREATE and DROP DATABASE.
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in docker/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/.env}
+    # Drop Celery URLs from docker/.env: settings then build the broker URL from
+    # REDIS_* (URL-quoted), the same way as for the worker.
+    entrypoint: ["env", "-u", "CELERY_BROKER_URL", "-u", "CELERY_RESULT_BACKEND_URL"]
     mem_limit: 1g
     memswap_limit: 1g
     cpus: 1.0
@@ -283,12 +501,20 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      memgraph:
+        condition: service_healthy
     networks: [backend]
-    command: ["pytest", "-q", "-p", "no:cacheprovider"]
+    # initialize() no longer migrates: migrate as lawbyai_owner before pytest.
+    command: ["sh", "-c", "alembic upgrade head && exec pytest -q -p no:cacheprovider"]
 
 volumes:
   pgdata:
   s3data:
+  qdrant_storage:
+  memgraph_data:
+  document_versions:
 
 networks:
   backend:

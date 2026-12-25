@@ -5,28 +5,19 @@ from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import ClassVar, Protocol, TypeGuard, runtime_checkable
 
-from agents.fetch.errors import FetchError
+from agents.fetch.errors import FetchError as FetchError
 from agents.fetch.registry import Registry
+from agents.fetch.text_limits import MAX_TEXT_CHARS as MAX_TEXT_CHARS
+from agents.fetch.text_limits import BinaryContentError as BinaryContentError
+from agents.fetch.text_limits import FormatError as FormatError
+from agents.fetch.text_limits import TextLimitError as TextLimitError
 
-MAX_TEXT_CHARS = 5_000_000
 _SHOWN_CHARS = 64
 _CHARSET_RE = re.compile(r'charset\s*=\s*"?([A-Za-z0-9._:-]+)"?', re.I)
 
 
-class FormatError(FetchError):
-    """Base class for format errors."""
-
-
 class UnsupportedFormatError(FormatError):
     """No parser matches the file name or MIME type."""
-
-
-class BinaryContentError(FormatError):
-    """The data decodes to text containing NUL, so it is binary."""
-
-
-class TextLimitError(FormatError):
-    """A text or structural limit (size, pages, entries, ratio, depth) was exceeded."""
 
 
 @runtime_checkable

@@ -1,0 +1,6 @@
+[server]
+maxUploadSize = 1
+
+[client]
+toolbarMode = "viewer"
+showErrorDetails = "none"

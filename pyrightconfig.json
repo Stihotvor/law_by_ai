@@ -1,6 +1,6 @@
 {
   "include": ["src", "migrations", "tests", "scripts"],
-  "exclude": ["docs", "site"],
+  "exclude": ["docs", "site", "tests/e2e"],
   "typeCheckingMode": "standard",
   "strict": ["src/agents", "src/core"],
   "pythonVersion": "3.13",

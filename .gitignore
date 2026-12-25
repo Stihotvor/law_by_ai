@@ -20,3 +20,28 @@ htmlcov/
 *.log
 coverage.xml
 mutants/
+test-results/
+/var/
+
+# Personal and tool config at the repo root (the sandbox also mounts empty
+# placeholders for these paths). Keep the tracked quality gate file.
+/.bash*
+/.z*
+/.profile
+/.gitconfig
+/.gitmodules
+/.ripgreprc
+/.mcp.json
+/.vscode
+/.idea
+/.claude/*
+!/.claude/quality-gates.json
+!/.claude/skills/
+!/.claude/agents/
+
+# SDLC tooling lock files
+docs/design/**/.status.lock
+
+# AFK logs and delivery reports stay local, never in the public repo
+docs/design/*/afk-log.md
+docs/design/*/afk-report.md
