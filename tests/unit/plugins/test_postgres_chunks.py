@@ -122,6 +122,14 @@ def test_exclusive_holds_a_positive_bigint_lock_per_document(
     assert lock.call_args.args[2] == chunks.LOCK_WAIT_SECONDS
 
 
+def test_sync_facets_copies_the_columns_of_the_document(session: MagicMock) -> None:
+    PostgresChunkStore(MagicMock()).sync_facets("d")
+    (sql,) = _sql(session)
+    assert sql.startswith("UPDATE chunk SET area=legal_document.area,")
+    assert "FROM legal_document WHERE chunk.document_id =" in sql
+    assert "legal_document.id = chunk.document_id" in sql
+
+
 def test_state_of_a_document(session: MagicMock) -> None:
     row = ("approved", "taxes", None, None)
     session.execute.return_value.one_or_none.return_value = row
