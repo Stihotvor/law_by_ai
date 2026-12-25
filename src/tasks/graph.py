@@ -21,6 +21,7 @@ from agents.knowledge_graph.sync import GraphSync
 from config.settings import get_settings
 from plugins.relational_db.document_links import PostgresDocumentLinkStore
 from plugins.relational_db.graph_sync import PostgresGraphSyncQueue
+from plugins.relational_db.postgres import apply_tenant_rls
 from storage.advisory_lock import AdvisoryLockTimeout, advisory_lock
 from storage.memgraph import GraphStoreError, MemgraphStore
 from tasks.celery_app import REBUILD_GRAPH, SYNC_GRAPH, app
@@ -39,7 +40,9 @@ GRAPH_TIMEOUT_S = 120.0
 
 def _make_engine() -> Engine:
     """A small engine for one run: one connection holds the lock, one works."""
-    return create_engine(get_settings().postgres_url, future=True, pool_size=2, max_overflow=0)
+    engine = create_engine(get_settings().postgres_url, future=True, pool_size=2, max_overflow=0)
+    apply_tenant_rls(engine)
+    return engine
 
 
 def _drain(engine: Engine, clock: Callable[[], float] = time.monotonic) -> dict[str, int]:

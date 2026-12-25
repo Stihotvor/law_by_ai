@@ -4,13 +4,15 @@ No database and no model. The page script runs in-process by AppTest, so the hel
 ``_answer_store`` and ``_build_agent`` are faked one level down: ``get_store`` (their
 only source of the stores) and the classes ``_build_agent`` constructs. ``llms`` holds one
 entry per ``LLMClient`` built, so an empty list proves ``_build_agent`` did not run.
+The real ``ActorThrottle`` counts in ``FakeRedis``, one instance per test.
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +21,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from fakes.valkey import FakeRedis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import SQLAlchemyError
 from streamlit.testing.v1 import AppTest
 
@@ -28,11 +32,15 @@ from agents.bureaucracy_assistant import (
     QuestionTooLongError,
     Step,
 )
-from core.answers import AnswerStoreError, ProcedureRef, StoredAnswer
+from core.answers import MAX_QUESTION_LENGTH, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.procedures import Procedure
+from core.progress import Progress, ProgressStoreError, StepTick
 from core.security import PrincipalRequiredError
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
+from ui.components.checklist import CHANGED, OUTDATED
+from ui.components.checklist import NOT_SAVED as TICK_NOT_SAVED
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
@@ -44,6 +52,10 @@ BLANK = "Enter a question."
 TOO_LONG = "The question is too long."
 UNAVAILABLE = "The assistant is not available. Try again later."
 WIRING = "Procedures cannot be read now."
+THROTTLED = "Too many questions in a short time. Try again later."
+LIMIT_DOWN = "Questions are not available now. Try again later."
+QUOTA = 20
+WINDOW = 3600
 NOT_SAVED = "History not saved."
 HISTORY_ERROR = "History cannot be read now."
 NO_HISTORY = "No answers yet."
@@ -103,6 +115,39 @@ class FakeAnswerStore:
         return self.entries[:limit]
 
 
+class FakeProgressStore:
+    """In-memory ``ProgressStore``. ``revision`` is the current revision of every procedure."""
+
+    def __init__(self) -> None:
+        self.ticks: dict[str, Progress] = {}
+        self.revision = 3
+        self.writes: list[tuple[str, ...]] = []
+        self.write_error: Exception | None = None
+
+    def list_for_user(self, user_id: str) -> Progress:
+        progress = self.ticks.get(user_id, {})
+        return {slug: dict(steps) for slug, steps in progress.items() if steps}
+
+    def confirm(self, user_id: str, slug: str, step_key: str, revision: int) -> bool:
+        self.writes.append(("confirm", user_id, slug, step_key))
+        if self.write_error is not None:
+            raise self.write_error
+        if revision != self.revision:
+            return False
+        self.put(user_id, slug, step_key, revision)
+        return True
+
+    def withdraw(self, user_id: str, slug: str, step_key: str) -> None:
+        self.writes.append(("withdraw", user_id, slug, step_key))
+        if self.write_error is not None:
+            raise self.write_error
+        self.ticks.get(user_id, {}).get(slug, {}).pop(step_key, None)
+
+    def put(self, user_id: str, slug: str, step_key: str, revision: int = 3) -> None:
+        steps = self.ticks.setdefault(user_id, {}).setdefault(slug, {})
+        steps[step_key] = StepTick(revision, WHEN)
+
+
 class FakeAgent:
     """Fake agent: records questions, returns ``result`` or raises ``error``."""
 
@@ -141,6 +186,13 @@ class FakeStore:
         self.answer_store_error: Exception | None = None
         self.repo_error: Exception | None = None
         self.answer_store_calls = 0
+        self.progress = FakeProgressStore()
+        self.progress_error: Exception | None = None
+
+    def progress_store(self) -> FakeProgressStore:
+        if self.progress_error is not None:
+            raise self.progress_error
+        return self.progress
 
     def answer_store(self) -> FakeAnswerStore:
         self.answer_store_calls += 1
@@ -162,6 +214,13 @@ class Env:
     llms: list[FakeLLM] = field(default_factory=list)
     tenant: str | None = "tenant-a"
     page_links: list[Any] = field(default_factory=list)
+    procedures: dict[str, Procedure] = field(default_factory=dict)
+    redis: FakeRedis = field(default_factory=FakeRedis)
+    settings: SimpleNamespace = field(
+        default_factory=lambda: SimpleNamespace(
+            min_confidence=0.5, ask_questions_max=QUOTA, ask_questions_window_seconds=WINDOW
+        )
+    )
 
 
 def _fake_current_user() -> dict[str, Any] | None:
@@ -184,9 +243,13 @@ def env() -> Iterator[Env]:
     with (
         patch("ui.components.auth.get_current_user", _fake_current_user),
         patch("ui.components.auth.get_store", lambda: state.store),
+        patch("ui.components.auth.get_redis", lambda: state.redis),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
-        patch("config.settings.get_settings", lambda: SimpleNamespace(min_confidence=0.5)),
-        patch("core.procedures.ProcedureService", lambda repo: object()),
+        patch("config.settings.get_settings", lambda: state.settings),
+        patch(
+            "core.procedures.ProcedureService",
+            lambda repo: SimpleNamespace(get_procedure=state.procedures.get),
+        ),
         patch(
             "agents.bureaucracy_assistant.lexical_retriever.LexicalRetriever", lambda s: object()
         ),
@@ -200,17 +263,21 @@ def env() -> Iterator[Env]:
         yield state
 
 
-def _page(*, signed_in: bool = True) -> AppTest:
+def _page(*, signed_in: bool = True, user_id: str = USER_ID) -> AppTest:
     at = AppTest.from_file(PAGE)
     if signed_in:
-        at.session_state["user"] = {"id": USER_ID, "role": "user", "email": "u@x.com"}
+        at.session_state["user"] = {"id": user_id, "role": "user", "email": "u@x.com"}
     at.run()
     assert not at.exception
     return at
 
 
-def _ask(question: str = QUESTION) -> AppTest:
-    at = _page()
+def _ask(question: str = QUESTION, *, user_id: str = USER_ID) -> AppTest:
+    return _ask_again(_page(user_id=user_id), question)
+
+
+def _ask_again(at: AppTest, question: str = QUESTION) -> AppTest:
+    """Submit *question* in the same browser session."""
     at.text_area[0].input(question)
     at.button[0].click()
     at.run()
@@ -231,6 +298,11 @@ def _errors(at: AppTest) -> list[str]:
     return [e.value for e in at.error]
 
 
+def _legal_notices(at: AppTest) -> int:
+    """Banners with the "not legal advice" text: one above the form, one per live result."""
+    return [i.value for i in at.info].count(NOT_LEGAL_ADVICE_NOTICE)
+
+
 # --- answer, refusal ------------------------------------------------------------
 
 
@@ -244,7 +316,7 @@ def test_answer_shows_checklist_confidence_source_and_notice(env: Env) -> None:
     assert "Verify with the office: Ask at the desk" in texts
     assert "[Source](https://example.org/a)" in [m.value for m in at.markdown]
     assert "Source: http://example.org/b" in texts
-    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert _legal_notices(at) == 2
     assert env.agent.questions == [QUESTION]
     assert len(env.answers.saved) == 1
     assert env.answers.procedures == [ProcedureRef("pesel", 3)]
@@ -260,7 +332,7 @@ def test_refusal_shows_message_hint_and_no_sources_and_saves_one_row(env: Env) -
     assert "Closest one" not in texts
     assert "Closest two" not in texts
     assert all("[Source]" not in m.value for m in at.markdown)
-    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert _legal_notices(at) == 2
     assert env.answers.saved == [(USER_ID, "should I sue my employer", env.agent.result)]
     assert env.answers.procedures == [None]
 
@@ -281,6 +353,33 @@ def test_draft_notice_shows(env: Env) -> None:
     assert [t.value for t in at.title] == ["Ask"]
 
 
+def test_legal_notice_shows_before_the_first_answer(env: Env) -> None:
+    at = _page()
+    assert _texts(at) == [NO_HISTORY]
+    assert _legal_notices(at) == 1
+
+
+def test_legal_notice_shows_above_the_question_box(env: Env) -> None:
+    kinds = [e.type for e in _page().main]
+    notice = max(i for i, kind in enumerate(kinds) if kind == "info")
+    assert notice < kinds.index("form")
+
+
+def test_legal_notice_stays_above_the_form_after_an_answer(env: Env) -> None:
+    at = _ask()
+    assert _legal_notices(at) == 2
+    env.agent.result = _refusal()
+    _ask_again(at)
+    assert _legal_notices(at) == 2
+    at.run()  # a plain rerun drops a live refusal and keeps the page notice
+    assert _legal_notices(at) == 1
+
+
+@pytest.mark.parametrize("question", ["", "   "])
+def test_legal_notice_stays_after_a_blank_question(env: Env, question: str) -> None:
+    assert _legal_notices(_ask(question)) == 1
+
+
 def test_markup_in_question_and_title_shows_as_text(env: Env) -> None:
     question = "<b>PESEL</b> [x](http://evil) how?"
     env.agent.result = _checklist("**bold** <script>x</script>")
@@ -291,6 +390,101 @@ def test_markup_in_question_and_title_shows_as_text(env: Env) -> None:
     assert texts.count(question) == 1  # the history entry; the result does not echo it
     assert all(question not in m.value for m in at.markdown)
     assert all("<script>" not in e.label and "evil" not in e.label for e in at.expander)
+
+
+# --- quota per user ---------------------------------------------------------------
+
+
+def _use_quota(env: Env, count: int, user_id: str = USER_ID) -> None:
+    env.redis.values[f"ask:question:{user_id}"] = count
+
+
+def test_question_box_has_the_length_cap(env: Env) -> None:
+    assert _page().text_area[0].proto.max_chars == MAX_QUESTION_LENGTH
+
+
+def test_quota_counts_each_question_and_starts_one_window(env: Env) -> None:
+    at = _ask()
+    _ask_again(at)
+    key = f"ask:question:{USER_ID}"
+    assert env.redis.values == {key: 2}
+    assert 0 < env.redis.ttl[key] - time.time() <= WINDOW
+
+
+def test_last_question_of_the_quota_is_answered(env: Env) -> None:
+    _use_quota(env, QUOTA - 1)
+    at = _ask()
+    assert _errors(at) == []
+    assert env.agent.questions == [QUESTION]
+
+
+def test_over_the_quota_shows_the_message_and_calls_no_agent_and_no_store(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    at = _page()
+    _use_quota(env, QUOTA)
+    stores, lists = env.store.answer_store_calls, len(env.answers.lists)
+    with caplog.at_level(logging.INFO):
+        _ask_again(at)
+    assert _errors(at) == [THROTTLED]
+    assert env.llms == []
+    assert env.agent.questions == []
+    assert env.answers.saved == []
+    assert (env.store.answer_store_calls, len(env.answers.lists)) == (stores, lists)
+    assert "ask question throttled" in caplog.text
+    assert QUESTION not in caplog.text
+
+
+def test_quota_is_per_user_and_not_per_session(env: Env) -> None:
+    env.settings.ask_questions_max = 2
+    first, second = _page(), _page()
+    assert _errors(_ask_again(first)) == []
+    assert _errors(_ask_again(second)) == []
+    assert _errors(_ask_again(second)) == [THROTTLED]
+    assert _errors(_ask_again(first)) == [THROTTLED]
+    assert _errors(_ask(user_id="another-user")) == []
+    assert len(env.agent.questions) == 3
+
+
+def test_page_and_history_work_after_a_refused_question(env: Env) -> None:
+    env.answers.entries = [_stored("Old question", _answer())]
+    _use_quota(env, QUOTA)
+    at = _ask()
+    at.run()
+    assert _errors(at) == []
+    assert "Old question" in _texts(at)
+
+
+@pytest.mark.parametrize("question", ["", "   "])
+def test_blank_question_and_plain_rerun_do_not_count(env: Env, question: str) -> None:
+    at = _ask(question)
+    at.run()
+    assert env.redis.values == {}
+
+
+def test_failed_agent_call_counts(env: Env) -> None:
+    env.agent.error = BureaucracyAssistantError()
+    _ask()
+    assert env.redis.values == {f"ask:question:{USER_ID}": 1}
+
+
+def test_redis_error_fails_closed(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    env.redis.error = RedisConnectionError(SECRET)
+    with caplog.at_level(logging.INFO):
+        at = _ask()
+    assert _errors(at) == [LIMIT_DOWN]
+    assert env.llms == []
+    assert env.agent.questions == []
+    assert env.answers.saved == []
+    assert len(env.answers.lists) == 1  # the first run only
+    assert "ask quota unavailable: ConnectionError" in caplog.text
+    assert SECRET not in caplog.text
+
+
+def test_bad_limit_setting_fails_closed(env: Env) -> None:
+    del env.settings.ask_questions_max
+    assert _errors(_ask()) == [LIMIT_DOWN]
+    assert env.agent.questions == []
 
 
 # --- blank question, plain rerun ------------------------------------------------
@@ -478,7 +672,7 @@ def test_save_error_keeps_checklist_and_adds_history_not_saved(
         at = _ask()
     assert _errors(at) == [NOT_SAVED]
     assert "PESEL for non-EU citizens" in _texts(at)
-    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert _legal_notices(at) == 2
     assert type(error).__name__ in caplog.text
     if isinstance(error, AnswerStoreError):
         assert "save" in caplog.text
@@ -540,7 +734,7 @@ def test_qa_004_live_refusal_zero_sources(env: Env) -> None:
     texts = _texts(at)
     assert "No reliable answer." in texts
     assert HINT in texts
-    assert NOT_LEGAL_ADVICE_NOTICE in [i.value for i in at.info]
+    assert _legal_notices(at) == 2
     assert all("[Source]" not in m.value for m in at.markdown)
 
 
@@ -575,7 +769,7 @@ def test_qa_010_repeated_refusal_submission(env: Env) -> None:
     texts = _texts(at)
     assert texts.count("No reliable answer.") == 1
     assert texts.count(HINT) == 1
-    assert [i.value for i in at.info].count(NOT_LEGAL_ADVICE_NOTICE) == 1
+    assert _legal_notices(at) == 2
     assert _errors(at) == []
     assert all("[Source]" not in m.value for m in at.markdown)
     assert len(env.answers.saved) == 2
@@ -587,3 +781,183 @@ def test_qa_012_history_refusal_and_answer_together(env: Env) -> None:
     links = [m.value for m in at.markdown if "[Source]" in m.value]
     assert len(links) == 1
     assert "rq" not in _texts(at)
+
+
+# --- saved checklist progress -----------------------------------------------------
+
+NO_PROGRESS = "Saved ticks cannot be read now."
+SAVED = "Saved checklists"
+
+
+def _boxes(at: AppTest) -> list[bool]:
+    return [bool(box.value) for box in at.checkbox]
+
+
+def _tick(at: AppTest, index: int, value: bool = True) -> AppTest:
+    box = at.checkbox[index]
+    (box.check() if value else box.uncheck()).run()
+    assert not at.exception
+    return at
+
+
+def _procedure(revision: int = 3, *keys: str) -> Procedure:
+    step = {
+        "text": "Stored step",
+        "source_url": "https://example.org/a",
+        "last_checked": "2026-01-02",
+        "verify_with_office": "Call",
+    }
+    steps = [{"key": key, **step} for key in keys or ("k1", "k2")]
+    data = {"schema_version": 1, "slug": "pesel", "title": "**Title**", "steps": steps}
+    return Procedure.model_validate({**data, "revision": revision})
+
+
+def test_checklist_has_one_open_box_and_the_check_date_per_step(env: Env) -> None:
+    at = _ask()
+    assert [box.label for box in at.checkbox] == ["Step 1 done", "Step 2 done"]
+    assert _boxes(at) == [False, False]
+    assert _texts(at).count("Last checked: 2026-01-02") == 2
+    assert env.store.progress.writes == []
+    assert SAVED not in [s.value for s in at.subheader]
+
+
+def test_tick_is_saved_and_the_checklist_stays(env: Env) -> None:
+    at = _tick(_ask(), 1)
+    assert env.store.progress.writes == [("confirm", USER_ID, "pesel", "k2")]
+    assert _boxes(at) == [False, True]
+    assert "Go to the office" in _texts(at)
+    assert "Ticked on 2026-01-02" in _texts(at)
+    assert _errors(at) == []
+    assert len(env.agent.questions) == 1  # no second agent call, no second answer row
+    assert len(env.answers.saved) == 1
+    assert env.redis.values == {f"ask:question:{USER_ID}": 1}
+
+
+def test_untick_and_tick_again(env: Env) -> None:
+    at = _tick(_tick(_tick(_ask(), 0), 0, False), 0)
+    assert [w[0] for w in env.store.progress.writes] == ["confirm", "withdraw", "confirm"]
+    assert _boxes(at) == [True, False]
+    at.run()  # no late write from an old widget state
+    assert len(env.store.progress.writes) == 3
+
+
+def test_new_session_shows_the_ticks_under_saved_checklists(env: Env) -> None:
+    _tick(_ask(), 0)
+    env.procedures["pesel"] = _procedure()
+    at = _page()
+    assert [s.value for s in at.subheader] == [SAVED]
+    assert "Checklist pesel" in [e.label for e in at.expander]
+    assert "1 of 2 steps ticked" in _texts(at)
+    assert "**Title**" in _texts(at)
+    assert _boxes(at) == [True, False]
+    _tick(at, 1)
+    assert "2 of 2 steps ticked" in _texts(at)
+
+
+def test_the_checklist_on_the_screen_is_not_repeated_as_saved(env: Env) -> None:
+    env.procedures["pesel"] = _procedure()
+    at = _tick(_ask(), 0)
+    assert len(at.checkbox) == 2
+    assert list(at.subheader) == []
+
+
+def test_tick_of_an_older_revision_shows_procedure_changed(env: Env) -> None:
+    env.store.progress.put(USER_ID, "pesel", "k1", revision=2)
+    env.store.progress.put(USER_ID, "pesel", "gone", revision=2)
+    env.procedures["pesel"] = _procedure()
+    at = _page()
+    assert _boxes(at) == [True, False]
+    assert _texts(at).count(CHANGED) == 1
+    assert "1 of 2 steps ticked" in _texts(at)
+    _tick(_tick(at, 0, False), 0)
+    assert CHANGED not in _texts(at)
+
+
+def test_tick_of_a_step_shown_from_an_old_revision_is_refused(env: Env) -> None:
+    at = _ask()
+    env.store.progress.revision = 4
+    _tick(at, 0)
+    assert _errors(at) == [OUTDATED]
+    assert list(at.checkbox) == []
+    at.run()
+    assert _errors(at) == []
+
+
+def test_a_change_in_another_session_is_shown_and_not_undone(env: Env) -> None:
+    at = _ask()
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    at.run()
+    assert _boxes(at) == [True, False]
+    env.store.progress.withdraw(USER_ID, "pesel", "k1")
+    env.store.progress.writes.clear()
+    at.run()
+    assert _boxes(at) == [False, False]
+    assert env.store.progress.writes == []
+
+
+@pytest.mark.parametrize("error", [ProgressStoreError("confirm", "08006"), ValueError(SECRET)])
+def test_failed_tick_shows_a_message_and_the_stored_state(
+    env: Env, error: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    at = _ask()
+    env.store.progress.write_error = error
+    with caplog.at_level(logging.INFO):
+        _tick(at, 0)
+    assert _errors(at) == [TICK_NOT_SAVED]
+    assert _boxes(at) == [False, False]
+    at.run()  # the failed click is not tried again
+    assert len(env.store.progress.writes) == 1
+    assert SECRET not in caplog.text
+
+
+def test_no_tenant_on_tick_shows_no_access_view(env: Env) -> None:
+    at = _ask()
+    env.store.progress.write_error = PrincipalRequiredError()
+    _tick(at, 0)
+    assert [w.value for w in at.warning] == [NO_ACCESS_MESSAGE]
+
+
+def test_unreadable_ticks_keep_the_checklist_without_boxes(env: Env) -> None:
+    env.store.progress_error = RuntimeError(SECRET)
+    at = _ask()
+    assert _errors(at) == [NO_PROGRESS]
+    assert "Go to the office" in _texts(at)
+    assert list(at.checkbox) == []
+    assert len(env.answers.saved) == 1
+
+
+def test_checklist_without_a_revision_has_no_boxes(env: Env) -> None:
+    assert isinstance(env.agent.result, Checklist)
+    env.agent.result = replace(env.agent.result, revision=None)
+    assert list(_ask().checkbox) == []
+
+
+def test_unreadable_procedure_keeps_the_page(env: Env) -> None:
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    env.store.repo_error = RuntimeError(SECRET)
+    at = _page()
+    assert _errors(at) == [WIRING]
+    assert NO_HISTORY in _texts(at)
+
+
+def test_removed_procedure_is_skipped(env: Env) -> None:
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    at = _page()
+    assert list(at.checkbox) == []
+    assert _errors(at) == []
+
+
+def test_next_user_of_the_browser_session_sees_no_checklist_and_no_tick(env: Env) -> None:
+    at = _tick(_ask(), 0)
+    at.session_state["user"] = {"id": "another-user", "role": "user", "email": "o@x.com"}
+    at.run()
+    assert list(at.checkbox) == []
+    assert "Go to the office" not in _texts(at)
+
+
+def test_a_refusal_removes_the_old_checklist(env: Env) -> None:
+    at = _ask()
+    env.agent.result = _refusal()
+    _ask_again(at)
+    at.run()
+    assert "Go to the office" not in _texts(at)

@@ -10,6 +10,7 @@ PURGE_EXPIRED_ANSWERS = "purge_expired_answers"
 PURGE_EXPIRED_FAILED_TASKS = "purge_expired_failed_tasks"
 SYNC_GRAPH = "sync_graph"
 REBUILD_GRAPH = "rebuild_graph"
+PURGE_EXPIRED_PROGRESS = "purge_expired_progress"
 
 app = Celery(
     "law_by_ai",
@@ -18,7 +19,8 @@ app = Celery(
     include=["tasks.fetch", "tasks.purge", "tasks.failures", "tasks.graph"],
 )
 
-# Two daily purges, and the graph sync each minute; the worker runs beat (``celery worker --beat``).
+# Three daily purges, and the graph sync each minute; the worker runs beat
+# (``celery worker --beat``).
 app.conf.beat_schedule = {
     "purge-expired-answers": {
         "task": PURGE_EXPIRED_ANSWERS,
@@ -33,5 +35,9 @@ app.conf.beat_schedule = {
         "schedule": crontab(),
         # A run that waited longer than this is replaced by the next one.
         "options": {"expires": 50},
+    },
+    "purge-expired-progress": {
+        "task": PURGE_EXPIRED_PROGRESS,
+        "schedule": crontab(hour=3, minute=20),
     },
 }

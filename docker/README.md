@@ -42,6 +42,11 @@ docker compose -f docker/docker-compose.yml exec memgraph mgconsole --username l
 # at the prompt: SET PASSWORD FOR lawbyai TO '<new>';
 ```
 
+Memgraph has `mem_limit: 1g` and `--memory-limit=900`. That holds about 60,000 laws
+with 10 articles each. A "Memory limit exceeded" error means that the graph is larger:
+raise both values and keep the server limit at least 124 MiB below the container limit.
+See `docs/design/memgraph-limit/report.md`.
+
 Memgraph may warn that `vm.max_map_count` is too low. It is a host setting:
 `sudo sysctl -w vm.max_map_count=524288`.
 

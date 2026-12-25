@@ -69,17 +69,45 @@ calls them too. The graph does not use it. It is there for stores without a trig
 ## Data model
 
 `graph_sync(document_id, version, queued_at, attempts, last_attempt_at, last_error)`. No
-foreign key: the row must outlive the document. No `tenant_id` and no RLS, like
-`legal_document`. Only the worker reads it. `ix_legal_document_eli` finds the copies of a law.
+foreign key: the row must outlive the document. No `tenant_id` and no RLS: it holds document
+ids and no text. Only the worker reads it. `ix_legal_document_eli` finds the copies of a law.
 
 Memgraph gets an index on `document_id` for nodes. Edges have none: with 2,000,000 edges it
 took about 300 MiB, and a removal that reads all edges took 0.9 to 1.6 s. Removals are rare.
 
+## Tenants
+
+`legal_document` and `document_link` have row level security, and the job works on the laws
+of all tenants as the normal role `lawbyai_app`. There is no admin setting that opens the
+tables. `SECURITY DEFINER` functions, owned by `lawbyai_auth`, return only these columns:
+
+| Function | Returns |
+|---|---|
+| `current_law_ids()` | document id and ELI id |
+| `law_document_tenant(id)` | tenant |
+| `law_copy_ids(tenant, law)` | document ids of the approved copies of a law |
+| `links_into_law(law, tenant)` | tenant, document id, source key, link type, target key |
+
+The job reads a text, and writes links, as the tenant of the document. `lawbyai_app` can call
+the functions, so app code can learn which tenant has which law, but no title, text or quote.
+The approve and reject functions run as `lawbyai_auth`. The trigger runs as the same role, so
+this role can write `graph_sync`.
+
+**What the graph holds of a tenant:** for each approved law, the ELI id, the article keys, the
+document id, the tenant id and the link types. No title, no text, no quote, no user.
+
+**How reads keep tenants apart:** every node and edge has a `tenant`. Every read of
+`MemgraphStore` for a request matches nodes and edges of its own tenant and shared ones only,
+also on each step of a path. A read with no tenant gets shared data only. No edge joins two
+tenants. So private laws are synced too, not only the shared ones. An integration test checks
+this with two tenants and a shared law. `keys_of_document` and `document_ids` read all tenants
+and are for the job only.
+
 ## Limits
 
 - A rejected law can be read from the graph until the next run ends.
-- If `legal_document` gets RLS, these cross-tenant reads need their own path, for example a
-  `SECURITY DEFINER` function.
+- Memgraph Community cannot separate tenants itself. The filter of `MemgraphStore` is the only
+  guard of the graph reads. A program with the Memgraph password reads all tenants.
 - A law that very many laws cite writes all these edges again when it changes.
 
 ## QA

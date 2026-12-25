@@ -280,6 +280,45 @@ def test_tenant_copy_takes_over_and_gives_back_its_own_links(
     assert snapshot() == before
 
 
+def test_the_job_syncs_all_tenants_as_the_app_role_and_reads_keep_them_apart(
+    corpus: Corpus,
+) -> None:
+    engine = graph_tasks._make_engine()
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT current_user")).scalar_one() == "lawbyai_app"
+    finally:
+        engine.dispose()
+    shared = corpus.add(2, CITED)
+    ids = {"A": corpus.add(1, CITING, tenant="A"), "B": corpus.add(3, CITING, tenant="B")}
+    assert drain() == {"synced": 3, "failed": 0}
+
+    with MemgraphStore() as graph:
+
+        def sources(tenant: str | None) -> set[str]:
+            """Laws of the corpus from which *tenant* can walk to the shared law."""
+            found = set()
+            for number in (1, 2, 3):
+                keys = {
+                    node.key
+                    for node in graph.dependencies(corpus.key(number), "CITES", tenant_id=tenant)
+                }
+                if corpus.key(2) in keys:
+                    found.add(corpus.key(number))
+            return found
+
+        assert sources(None) == set()
+        assert sources("A") == {corpus.key(1)}
+        assert sources("B") == {corpus.key(3)}
+        # The approve and the reject of a tenant document reach the graph too.
+        with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+            corpus.store.reject(ids["A"])
+        drain()
+        assert sources("A") == set()
+        assert sources("B") == {corpus.key(3)}
+        assert graph.document_ids() & {shared, *ids.values()} == {shared, ids["B"]}
+
+
 def test_a_document_that_fails_does_not_block_the_others(
     corpus: Corpus, snapshot: Snapshot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -330,7 +369,7 @@ def test_migration_queues_existing_laws_and_goes_down() -> None:
         mp.setenv("POSTGRES_OWNER_URL", db.owner_url)
         engine = create_engine(db.owner_url)
         try:
-            command.upgrade(cfg, "c1d7a4e93b60")
+            command.upgrade(cfg, "d2e8b5f0a471-1")
             with engine.begin() as conn:
                 for name, status, eli in (
                     ("law", "approved", "DU/2024/1"),
@@ -352,7 +391,7 @@ def test_migration_queues_existing_laws_and_goes_down() -> None:
                 assert list(conn.scalars(text(queued))) == ["law"]
                 conn.execute(text("DELETE FROM legal_document WHERE id = 'no-eli'"))
                 assert list(conn.scalars(text(queued))) == ["law", "no-eli"]
-            command.downgrade(cfg, "c1d7a4e93b60")
+            command.downgrade(cfg, "d2e8b5f0a471-1")
             assert not inspect(engine).has_table("graph_sync")
             with engine.begin() as conn:  # no trigger is left behind
                 conn.execute(text("DELETE FROM legal_document"))

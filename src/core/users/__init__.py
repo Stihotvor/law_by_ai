@@ -8,11 +8,19 @@ from .errors import (
     SelfDeactivationError,
     SelfPasswordResetError,
     SelfRoleChangeError,
+    StepUpFailedError,
+    StepUpThrottledError,
     UserCreateRefusedError,
     UserCreateThrottledError,
     UserNotFoundError,
 )
-from .ports import CreateRateLimiter, ResetRateLimiter, UserRecord, UserRepository
+from .ports import (
+    CreateRateLimiter,
+    ResetRateLimiter,
+    StepUpLimiter,
+    UserRecord,
+    UserRepository,
+)
 from .rules import (
     MAX_EMAIL_CHARS,
     MAX_NAME_CHARS,
@@ -32,6 +40,9 @@ __all__ = [
     "SelfDeactivationError",
     "SelfPasswordResetError",
     "SelfRoleChangeError",
+    "StepUpFailedError",
+    "StepUpLimiter",
+    "StepUpThrottledError",
     "UserCreateRefusedError",
     "UserCreateThrottledError",
     "UserNotFoundError",

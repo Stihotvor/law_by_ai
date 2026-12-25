@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from agents.knowledge_graph.extraction import extract_links
-from core.document_links import DocumentLink, LawDocument
+from core.document_links import DocumentLink, IncomingLink, LawDocument
 from core.law_keys import article_key, is_law_key, law_of
 from storage.memgraph import (
     SHARED,
@@ -37,7 +37,7 @@ class LawSource(Protocol):
         """The document that stands for the law in this tenant, or ``None``."""
         ...
 
-    def replace_links(self, document_id: str, links: list[DocumentLink]) -> bool:
+    def replace_links(self, law: LawDocument, links: list[DocumentLink]) -> bool:
         """Store the links of a document; ``False`` when it is gone."""
         ...
 
@@ -45,10 +45,8 @@ class LawSource(Protocol):
         """Delete the links of the older copies of *law*."""
         ...
 
-    def links_into(
-        self, tenant_id: str | None, law_key: str
-    ) -> list[tuple[str | None, str, DocumentLink]]:
-        """Links that can end at this law: tenant and id of their document, and the link."""
+    def links_into(self, tenant_id: str | None, law_key: str) -> list[IncomingLink]:
+        """Links that can end at this law."""
         ...
 
 
@@ -67,9 +65,7 @@ class GraphSync:
             if is_law_key(key.partition("#")[0])
         }
         document = self._source.read_law(document_id)
-        if document is None:
-            self._source.replace_links(document_id, [])
-        else:
+        if document is not None:
             laws.add((document.tenant_id, document.law_key))
         for tenant, key in sorted(laws, key=lambda law: (law[0] or "", law[1])):
             self._publish(tenant, key)
@@ -87,7 +83,7 @@ class GraphSync:
         if law is not None:
             found = extract_links(law_key, law.content)
             self._source.clear_other_links(law)
-            if self._source.replace_links(law.id, found.rows()):
+            if self._source.replace_links(law, found.rows()):
                 articles = [article_key(law_key, number) for number in found.articles]
                 graph = LawGraph(
                     document_id=law.id,
@@ -98,14 +94,11 @@ class GraphSync:
                     ),
                 )
         incoming = [
-            (SHARED if owner is None else owner, document_id, edge)
-            for owner, document_id, link in self._source.links_into(tenant, law_key)
-            if (edge := _edge(link)) is not None
+            (
+                SHARED if link.tenant_id is None else link.tenant_id,
+                link.document_id,
+                Edge(link.source_key, Relationship(link.relationship), link.target_key),
+            )
+            for link in self._source.links_into(tenant, law_key)
         ]
         self._graph.replace_law(law_key, graph, incoming, tenant_id=tenant or SHARED)
-
-
-def _edge(link: DocumentLink) -> Edge | None:
-    if link.target_key is None:
-        return None
-    return Edge(link.source_key, Relationship(link.relationship), link.target_key)

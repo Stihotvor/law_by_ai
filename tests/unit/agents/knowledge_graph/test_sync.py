@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from agents.knowledge_graph.sync import GraphSync
-from core.document_links import DocumentLink, LawDocument
+from core.document_links import DocumentLink, IncomingLink, LawDocument
 from storage.memgraph import SHARED, SHARED_VALUE, Edge, LawGraph, MemgraphStore, Node, Relationship
 
 KEY = "DU/2024/2"
@@ -38,7 +38,7 @@ class FakeSource:
         self.gone = gone
         self.links: dict[str, list[DocumentLink]] = {}
         self.cleared: list[str] = []
-        self.incoming: list[tuple[str | None, str, DocumentLink]] = []
+        self.incoming: list[IncomingLink] = []
 
     def read_law(self, document_id: str) -> LawDocument | None:
         return next((law for law in self.laws if law.id == document_id), None)
@@ -48,16 +48,14 @@ class FakeSource:
             (law for law in self.laws if (law.tenant_id, law.law_key) == (tenant_id, law_key)), None
         )
 
-    def replace_links(self, document_id: str, links: list[DocumentLink]) -> bool:
-        self.links[document_id] = links
+    def replace_links(self, law: LawDocument, links: list[DocumentLink]) -> bool:
+        self.links[law.id] = links
         return not self.gone
 
     def clear_other_links(self, law: LawDocument) -> None:
         self.cleared.append(law.id)
 
-    def links_into(
-        self, tenant_id: str | None, law_key: str
-    ) -> list[tuple[str | None, str, DocumentLink]]:
+    def links_into(self, tenant_id: str | None, law_key: str) -> list[IncomingLink]:
         return self.incoming
 
 
@@ -68,9 +66,8 @@ def _law(document_id: str, tenant: str | None = None, key: str = KEY) -> LawDocu
 def test_approved_law_is_published_with_the_links_into_it() -> None:
     source, graph = FakeSource(_law("d")), FakeGraph()
     source.incoming = [
-        (None, "x", DocumentLink("DU/2024/9", "CITES", KEY, None, "q")),
-        ("A", "y", DocumentLink("DU/2024/8", "AMENDS", f"{KEY}#art-1", None, "q")),
-        ("A", "y", DocumentLink("DU/2024/8", "CITES", None, "no_year", "q")),
+        IncomingLink(None, "x", "DU/2024/9", "CITES", KEY),
+        IncomingLink("A", "y", "DU/2024/8", "AMENDS", f"{KEY}#art-1"),
     ]
     GraphSync(source, graph).sync("d")
     article = f"{KEY}#art-1"
@@ -105,7 +102,7 @@ def test_missing_document_is_removed_and_its_laws_are_published_again() -> None:
     published = [(key, law and law.document_id, tenant) for key, law, _, tenant in graph.replaced]
     # The other copy takes over; the law with no copy left goes away.
     assert published == [(OLD_KEY, None, SHARED), (KEY, "other", "A")]
-    assert source.links["d"] == []
+    assert "d" not in source.links
     assert graph.removed == ["d"]
 
 

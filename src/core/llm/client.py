@@ -6,92 +6,22 @@ that could hold the request URL, the key or the messages.
 
 import json
 import time
-from contextvars import ContextVar
 from types import TracebackType
 from typing import Self, cast
 
-import httpcore
 import httpx
 
 from config.settings import Settings
+from core.http_deadline import HTTPX_PHASES
+from core.http_deadline import call_deadline as _deadline
+from core.http_deadline import deadline_transport as _deadline_transport
 from core.llm.config import resolve
 from core.llm.errors import LLMError, LLMTimeoutError
 
 __all__ = ["LLMClient"]
 
 _MAX_RESPONSE_BYTES = 1024 * 1024
-# httpx applies its timeout per phase (connect, write, pool, each read).
-_HTTPX_PHASES = 4
 _now = time.monotonic
-_WRITE_SLICE = 4096
-# Deadline of the call in progress in this thread, read by every socket operation.
-_deadline: ContextVar[float | None] = ContextVar("llm_deadline", default=None)
-
-
-def _clip(timeout: float | None) -> float | None:
-    """Shrink a socket timeout to the time left before the call deadline."""
-    deadline = _deadline.get()
-    if deadline is None:
-        return timeout
-    left = deadline - _now()
-    if left <= 0:
-        raise httpcore.ReadTimeout("deadline passed")
-    return left if timeout is None else min(timeout, left)
-
-
-class _DeadlineStream(httpcore.NetworkStream):
-    """Socket stream whose reads and writes end at the call deadline.
-
-    httpx applies its timeout to each socket read, so a server that sends the
-    headers one byte at a time is not stopped. Here each read gets only the time left.
-    """
-
-    def __init__(self, stream: httpcore.NetworkStream) -> None:
-        self._stream = stream
-
-    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
-        return self._stream.read(max_bytes, _clip(timeout))
-
-    def write(self, buffer: bytes, timeout: float | None = None) -> None:
-        # httpcore reuses one timeout for every partial send, so a peer that reads
-        # slowly could hold a large body past the deadline. Small slices re-clip often.
-        for start in range(0, len(buffer), _WRITE_SLICE):
-            self._stream.write(buffer[start : start + _WRITE_SLICE], _clip(timeout))
-
-    def close(self) -> None:
-        self._stream.close()
-
-    def start_tls(
-        self, ssl_context: object, server_hostname: str | None = None, timeout: float | None = None
-    ) -> httpcore.NetworkStream:
-        stream = self._stream.start_tls(ssl_context, server_hostname, _clip(timeout))  # type: ignore[arg-type]
-        return _DeadlineStream(stream)
-
-    def get_extra_info(self, info: str) -> object:
-        return self._stream.get_extra_info(info)
-
-
-class _DeadlineBackend(httpcore.SyncBackend):
-    def connect_tcp(
-        self,
-        host: str,
-        port: int,
-        timeout: float | None = None,
-        local_address: str | None = None,
-        socket_options: object = None,
-    ) -> httpcore.NetworkStream:
-        stream = super().connect_tcp(host, port, _clip(timeout), local_address, socket_options)  # type: ignore[arg-type]
-        return _DeadlineStream(stream)
-
-
-def _deadline_transport() -> httpx.HTTPTransport:
-    transport = httpx.HTTPTransport(trust_env=False)
-    # httpx takes no network backend argument, so the pool is rebuilt with one.
-    transport._pool = httpcore.ConnectionPool(  # pyright: ignore[reportPrivateUsage]
-        ssl_context=httpx.create_ssl_context(trust_env=False),
-        network_backend=_DeadlineBackend(),
-    )
-    return transport
 
 
 def _check_deadline(deadline: float) -> None:
@@ -250,7 +180,7 @@ class LLMClient:
                 url,
                 json=body,
                 headers=headers,
-                timeout=httpx.Timeout(timeout / _HTTPX_PHASES),
+                timeout=httpx.Timeout(timeout / HTTPX_PHASES),
             ) as response:
                 _check_status(response)
                 _check_encoding(response)

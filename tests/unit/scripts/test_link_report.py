@@ -9,7 +9,7 @@ from types import ModuleType
 
 import pytest
 
-from core.document_links import DocumentLink
+from core.document_links import DocumentLink, LawDocument
 
 ROOT = Path(__file__).resolve().parents[3]
 LAWS = ROOT / "tests" / "fixtures" / "laws"
@@ -61,7 +61,11 @@ def test_sample_has_no_judgement_and_the_report_no_precision(tmp_path: Path) -> 
 
 def test_links_of_each_document_are_saved(tmp_path: Path) -> None:
     saved: dict[str, list[DocumentLink]] = {}
-    results = tool.extract(tool.read_texts(LAWS), tmp_path, 5, 1, saved.__setitem__)
+
+    def save(law: LawDocument, links: list[DocumentLink]) -> None:
+        saved[law.id] = links
+
+    results = tool.extract(tool.read_texts(LAWS), tmp_path, 5, 1, save)
     assert list(saved) == ["DU_2024_400", "DU_2024_900"]
     assert list(saved.values()) == [found.rows() for found in results]
 

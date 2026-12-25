@@ -54,7 +54,7 @@ Reasons for an unresolved reference: `no_publication`, `no_year`, `unclear_act`
 | `Extraction.rows()` | none | `list[DocumentLink]`, links first | none |
 | `PostgresDocumentLinkStore.current_law_ids()` | none | ids of the documents that stand for a law | `SQLAlchemyError` |
 | `read_law(document_id)` | id | `LawDocument` or `None` | `SQLAlchemyError` |
-| `replace_links(document_id, links)` | id, links | `False` when the document is gone | `SQLAlchemyError` |
+| `replace_links(law, links)` | `LawDocument`, links | `False` when the document is gone | `SQLAlchemyError` |
 | `links_of(document_id)` | id | `list[DocumentLink]` | `SQLAlchemyError` |
 
 - The law key is `metadata.eli` of `legal_document`. The Sejm source writes it. A document
@@ -70,9 +70,22 @@ Reasons for an unresolved reference: `no_publication`, `no_year`, `unclear_act`
 reason, quote)`. A row has a target or a reason, never both. The foreign key deletes the
 rows with the document. `target_law` has an index: it finds every link into a law.
 
-The table has no `tenant_id` and no RLS, like `legal_document`. The quote holds text of
-the document. The store reads all tenants and serves background jobs only. No page and no
-request may use it.
+The quote holds text of the document, so the table has row level security. A link has the
+rule of its document: a tenant reads the links of its own and of the shared documents, and
+writes only its own.
+
+The store serves background jobs that work on the laws of all tenants. No page and no request
+may use it. It does not go around the policies. Two `SECURITY DEFINER` functions, owned by
+`lawbyai_auth`, tell it where to look, and it then reads and writes each document as the
+tenant of the document:
+
+| Function | Returns |
+|---|---|
+| `current_law_ids()` | id and ELI id of the document that stands for each law, of all tenants |
+| `law_document_tenant(id)` | the tenant of one approved law |
+
+So `lawbyai_app` can learn the ids and ELI ids of the laws of all tenants, but no title and
+no text.
 
 ## Precision
 

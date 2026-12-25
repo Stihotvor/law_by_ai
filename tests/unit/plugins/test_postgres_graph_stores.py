@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from core.document_links import DocumentLink, LawDocument
+from core.document_links import DocumentLink, IncomingLink, LawDocument
+from core.security import get_current_tenant
 from plugins.relational_db import document_links, graph_sync
 from plugins.relational_db.document_links import PostgresDocumentLinkStore
 from plugins.relational_db.graph_sync import PostgresGraphSyncQueue, QueueItem
@@ -25,8 +26,11 @@ class FakeSession:
 
     def __init__(self) -> None:
         self.rows: list[Any] = []
+        self.replies: list[list[Any]] = []  # used before ``rows``, one for each statement
+        self.tenants: list[str | None] = []
         self.sql: list[str] = []
         self.batches: list[Any] = []
+        self.found: list[Any] = []
 
     def __call__(self, _engine: object) -> FakeSession:
         return self
@@ -44,19 +48,24 @@ class FakeSession:
         compiled = stmt.compile(dialect=postgresql.dialect())
         self.sql.append(f"{' '.join(str(compiled).split())} | {compiled.params}")
         self.batches.append(params)
+        self.tenants.append(get_current_tenant())
+        self.found = self.replies.pop(0) if self.replies else self.rows
         return self
 
     def __iter__(self) -> Any:
-        return iter(self.rows)
+        return iter(self.found)
 
     def one_or_none(self) -> Any:
-        return self.rows[0] if self.rows else None
+        return self.found[0] if self.found else None
 
     def scalar_one(self) -> Any:
-        return self.rows[0]
+        return self.found[0]
 
-    def scalars(self) -> list[Any]:
-        return self.rows
+    def scalars(self) -> FakeSession:
+        return self
+
+    def all(self) -> list[Any]:
+        return self.found
 
 
 @pytest.fixture
@@ -79,39 +88,39 @@ def queue(session: FakeSession) -> PostgresGraphSyncQueue:
     return PostgresGraphSyncQueue(engine)
 
 
-def test_reads_take_approved_laws_only(
+def test_reads_run_as_the_tenant_of_the_document(
     links: PostgresDocumentLinkStore, session: FakeSession
 ) -> None:
     session.rows = [("b", KEY), ("a", KEY), ("x", "no id")]
     assert links.current_law_ids() == ["a", "b"]
-    session.rows = [("A", KEY, "u", "t")]
+    session.replies = [[("A",)], [(KEY, "u", "t")]]
     assert links.read_law("d") == LAW
-    session.rows = [("A", "no id", "u", "t")]
+    assert session.tenants[-2:] == [None, "A"]
+    assert "'approved'" in session.sql[-1]
+    session.replies = [[("A",)], [("no id", "u", "t")]]
     assert links.read_law("d") is None
-    session.rows = [("d", "u", "t")]
+    session.replies = [[("A",)], []]  # deleted between the two reads
+    assert links.read_law("d") is None
+    session.replies = [["d", "old"], [(KEY, "u", "t")]]
     assert links.current_law("A", KEY) == LAW
+    assert session.tenants[-1] == "A"
     session.rows = []
+    assert links.read_law("d") is None
     assert links.current_law("A", KEY) is None
-    assert all("'approved'" in sql for sql in session.sql)
 
 
-def test_links_of_a_tenant_reach_only_its_own_or_shared_laws(
-    links: PostgresDocumentLinkStore, session: FakeSession
-) -> None:
-    row = SimpleNamespace(
-        document_id="s",
-        source_key=LINK.source_key,
-        relationship=LINK.relationship,
-        target_key=KEY,
-        reason=None,
-        quote="q",
-    )
-    session.rows = [("A", row)]
-    assert links.links_into("A", KEY) == [("A", "s", LINK)]
-    assert "legal_document.tenant_id = " in session.sql[0]
-    links.links_into(None, KEY)
-    assert "legal_document.tenant_id = " not in session.sql[1]
-    session.rows = [row]
+def test_link_lists(links: PostgresDocumentLinkStore, session: FakeSession) -> None:
+    session.rows = [("A", "s", "DU/2024/1", "CITES", KEY)]
+    assert links.links_into("A", KEY) == [IncomingLink("A", "s", "DU/2024/1", "CITES", KEY)]
+    session.rows = [
+        SimpleNamespace(
+            source_key=LINK.source_key,
+            relationship=LINK.relationship,
+            target_key=KEY,
+            reason=None,
+            quote="q",
+        )
+    ]
     assert links.links_of("s") == [LINK]
 
 
@@ -119,23 +128,25 @@ def test_replace_locks_the_document_and_writes_in_parts(
     links: PostgresDocumentLinkStore, session: FakeSession
 ) -> None:
     session.rows = [("d",)]
-    assert links.replace_links("d", [LINK] * 1001)
+    assert links.replace_links(LAW, [LINK] * 1001)
+    assert set(session.tenants) == {"A"}
     assert "FOR UPDATE" in session.sql[0]
     assert session.sql[1].startswith("DELETE FROM document_link")
     assert [len(batch) for batch in session.batches[2:]] == [1000, 1]
     assert session.batches[2][0]["target_law"] == KEY
     session.rows, session.sql = [], []
-    assert not links.replace_links("d", [LINK])
+    assert not links.replace_links(LAW, [LINK])
     assert len(session.sql) == 1
 
 
 def test_clear_other_links_keeps_the_current_copy(
     links: PostgresDocumentLinkStore, session: FakeSession
 ) -> None:
+    session.rows = ["d", "old"]
     links.clear_other_links(LAW)
-    assert session.sql[0].startswith("DELETE FROM document_link")
-    assert "legal_document.id != " in session.sql[0]
-    assert "legal_document.tenant_id IS NOT DISTINCT FROM" in session.sql[0]
+    assert session.sql[1].startswith("DELETE FROM document_link")
+    assert "['old']" in session.sql[1]
+    assert set(session.tenants) == {"A"}
 
 
 def test_queue_removes_only_the_version_it_read(

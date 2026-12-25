@@ -201,7 +201,8 @@ Qdrant upgrades one minor version at a time. Upgrade a `qdrant_storage` volume f
 - Containers run as non-root users with all Linux capabilities dropped.
 - The S3 service runs as UID 1000. This UID owns `/data` in the image.
 - SeaweedFS telemetry is off (`-master.telemetry=false`). Keep it off.
-- OCR is off by default. When `OCR_ENABLED=true`, document content goes to the Mistral service.
+- OCR is off by default. With `OCR_ENABLED=true`, `OCR_PROVIDER=tesseract` (the default) reads scans inside the worker, and nothing leaves the host.
+- `OCR_PROVIDER=mistral` sends document content to the Mistral service. An install that used Mistral before `OCR_PROVIDER` existed must set it. Without it, the worker uses Tesseract.
 - All services use one S3 key pair with admin rights until a scoped key exists.
 - Keep `docker/.env` at mode 600. It holds every secret of the stack.
 

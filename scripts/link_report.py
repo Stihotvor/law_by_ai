@@ -29,6 +29,7 @@ from config.settings import get_settings
 from core.document_links import DocumentLink, LawDocument
 from core.law_keys import law_of
 from plugins.relational_db.document_links import PostgresDocumentLinkStore
+from plugins.relational_db.postgres import apply_tenant_rls
 
 COLUMNS = (
     "nr",
@@ -130,7 +131,7 @@ def extract(
     out: Path,
     size: int,
     seed: int,
-    save: Callable[[str, list[DocumentLink]], object] | None = None,
+    save: Callable[[LawDocument, list[DocumentLink]], object] | None = None,
 ) -> list[Extraction]:
     """Extract the links of all documents, pass them to *save*, and write both files."""
     results: list[Extraction] = []
@@ -138,7 +139,7 @@ def extract(
     for document in documents:
         found = extract_links(document.law_key, document.content)
         if save is not None:
-            save(document.id, found.rows())
+            save(document, found.rows())
         results.append(found)
         # Keep the id and the URL only: the text of all laws does not fit in memory.
         slim = LawDocument(document.id, None, document.law_key, document.source_url, "")
@@ -199,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         results = extract(read_texts(args.texts), args.out, args.size, args.seed)
     else:
         engine = create_engine(get_settings().postgres_url, pool_size=1, max_overflow=0)
+        apply_tenant_rls(engine)
         try:
             store = PostgresDocumentLinkStore(engine)
             results = extract(
