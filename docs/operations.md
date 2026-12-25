@@ -239,12 +239,12 @@ Measured limits:
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
 | `celery-worker` | 487 MiB | 640m | 1.0 | 200 | Two saves of a 5,000,000-character document at the same time. |
-| `app` | 54 MiB | 256m | 1.0 | 200 | Provisional. One browser session only. |
-| `postgres` | 58 MiB | 128m | 1.0 | 200 | Provisional. Light load only. |
+| `app` | 476 MiB | 512m | 1.0 | 200 | Worst case: eight browsers that each open a 5,000,000-character document about 19 times. Eight sessions that only search need about 250 MiB. The use levels off and is no leak, but the app gives little memory back. |
+| `postgres` | 183 MiB | 256m | 1.0 | 200 | Eight threads that search and read documents of 4.8 million characters, while the worker saves two more. With 128m the kernel killed a server process. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
 | `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-The `celery-worker` and `init` rows were measured on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1552 MiB, and with `qdrant` (384m) to 1936 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `app` and `postgres` rows were measured on 2026-12-25, the `celery-worker` and `init` rows on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1936 MiB, and with `qdrant` (384m) to 2320 MiB. With `memgraph` (1g) the sum is 3344 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 

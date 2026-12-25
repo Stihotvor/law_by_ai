@@ -82,7 +82,9 @@ def test_demo_documents_meet_the_demo_rules() -> None:
     docs = seed.DEMO_DOCUMENTS
     assert len(docs) == 8
     assert sum(not d.approved for d in docs) >= 3
-    assert sum(d.source_url.startswith("https://") for d in docs) == 1
+    assert len({d.source_url for d in docs}) == len(docs)
+    # A citation drops any other address, and the search then gives no answer.
+    assert all(d.source_url.startswith("https://example.com/demo/") for d in docs)
 
 
 def test_document_ids_are_fixed_and_unique() -> None:
@@ -112,9 +114,9 @@ def test_read_password_rejects_missing_or_bad_values(value: str | None) -> None:
         lambda d: [d[0], replace(d[1], slug=d[0].slug), *d[2:]],
         lambda d: [replace(d[0], source="Residence guide"), *d[1:]],
         lambda d: [replace(x, approved=True) for x in d],
-        lambda d: [replace(x, source_url="demo://x") for x in d],
+        lambda d: [replace(d[0], source_url="demo://x"), *d[1:]],
     ],
-    ids=["duplicate-slug", "no-demo-marker", "too-few-needs-review", "no-https-link"],
+    ids=["duplicate-slug", "no-demo-marker", "too-few-needs-review", "no-public-link"],
 )
 def test_check_documents_rejects_bad_sets(change: Any) -> None:
     with pytest.raises(seed.SeedError):

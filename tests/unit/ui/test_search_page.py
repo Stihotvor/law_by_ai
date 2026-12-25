@@ -137,6 +137,17 @@ def test_the_page_searches_only_after_a_submit(env: Env) -> None:
     assert [q for q, _ in env.searches] == ["wniosek"]
 
 
+def test_the_search_box_keeps_its_identity_after_a_submit(env: Env) -> None:
+    """A new widget id makes the browser drop the next text that the user types."""
+    at = _page()
+    before = at.text_input[0].id
+    _search(at, "alimony")
+    assert at.text_input[0].id == before
+    _search(at, "tax")
+    assert at.text_input[0].id == before
+    assert at.text_input[0].value == "tax"
+
+
 def test_hits_show_as_plain_text_with_a_link(env: Env) -> None:
     at = _search(_page(), "wniosek")
     texts = _texts(at)

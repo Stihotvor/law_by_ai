@@ -56,6 +56,33 @@ def test_user_searches_and_narrows_by_area(
     expect(taxes).to_be_visible(timeout=WAIT_MS)
 
 
+def test_each_of_several_searches_counts(
+    page: Any, make_user: Callable[[str], tuple[str, str]]
+) -> None:
+    """The second search in a row was lost: the box went back to the text before it."""
+    _open(page, make_user)
+    box = page.get_by_role("textbox", name="Search", exact=True)
+    family = page.get_by_text("E2E alimony act", exact=True)
+    taxes = page.get_by_text("E2E tax act", exact=True)
+
+    _search(page, "alimenty")
+    expect(family).to_be_visible(timeout=WAIT_MS)
+    expect(taxes).to_have_count(0)
+    _search(page, "ulga")
+    expect(taxes).to_be_visible(timeout=WAIT_MS)
+    expect(family).to_have_count(0)
+    expect(box).to_have_value("ulga")
+
+    box.fill("alimenty")
+    box.press("Enter")
+    expect(family).to_be_visible(timeout=WAIT_MS)
+    expect(taxes).to_have_count(0)
+    box.fill("helikopter")
+    box.press("Enter")
+    expect(page.get_by_text("No results.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(box).to_have_value("helikopter")
+
+
 def test_zero_hits_show_no_results(page: Any, make_user: Callable[[str], tuple[str, str]]) -> None:
     _open(page, make_user)
     _search(page, "helikopter")
