@@ -226,6 +226,20 @@ def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> Non
     assert env.store.list_calls()[-1]["source"] is None
 
 
+def test_filter_source_that_goes_and_returns_stays_off(env: Env) -> None:
+    """The box shows All after the source is gone, so the list must not filter by it later."""
+    at = _page()
+    at.selectbox[0].set_value("src-a")
+    _apply(at)
+    assert env.store.list_calls()[-1]["source"] == "src-a"
+    before = env.store.sources
+    for sources in ([s for s in before if s != "src-a"], before):
+        env.store.sources = sources
+        at.run()
+        assert not at.exception
+        assert env.store.list_calls()[-1]["source"] == at.selectbox[0].value
+
+
 def test_filter_source_named_all_is_passed_and_unfiltered_is_none(env: Env) -> None:
     env.store.sources = ["All", "Source: All", "src-a"]
     at = _page()

@@ -164,8 +164,10 @@ def _source_label(source: str | None) -> str:
 
 def _filter_form(sources: list[str]) -> None:
     source_options: list[str | None] = [None, *sources]
-    current = st.session_state[_SOURCE]
-    source_index = source_options.index(current) if current in sources else 0
+    if st.session_state[_SOURCE] not in sources:
+        # The box goes back to All, so the filter must not return with the source.
+        st.session_state[_SOURCE] = None
+    source_index = source_options.index(st.session_state[_SOURCE])
     status_options = list(_STATUS_LABELS)
     with st.form("documents_form"):
         query: Any = st.text_input(
