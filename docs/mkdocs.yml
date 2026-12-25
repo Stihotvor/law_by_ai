@@ -98,6 +98,7 @@ nav:
   - Architecture: architecture.md
   - Migrations: migrations.md
   - Operations: operations.md
+  - Memory budget: budget.md
   - Procedures page: procedures-page.md
   - Precision of law links: evals/law-links.md
   - ADRs:
