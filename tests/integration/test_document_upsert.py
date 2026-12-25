@@ -196,6 +196,8 @@ def test_concurrent_saves_of_one_url_make_one_row(
 
 def _plan(conn: Connection, sql: str) -> str:
     conn.execute(text("SET LOCAL enable_seqscan = off"))
+    # On an almost empty table, bitmap scans on the tenant indexes can cost the same.
+    conn.execute(text("SET LOCAL enable_bitmapscan = off"))
     return "\n".join(row[0] for row in conn.execute(text(f"EXPLAIN {sql}")))
 
 
