@@ -82,14 +82,20 @@ class OnnxScorer:
         files = sorted(folder.rglob("*.onnx"))
         if len(files) != 1 or not (folder / "tokenizer.json").is_file():
             raise RerankEvalError(f"{folder} must hold tokenizer.json and exactly one .onnx file")
-        self._tokenizer = tokenizers.Tokenizer.from_file(str(folder / "tokenizer.json"))
-        self._tokenizer.enable_truncation(MAX_TOKENS, strategy="only_second")
-        padding: Any = self._tokenizer.padding
-        if padding is None:
+        tokenizer: Any = tokenizers.Tokenizer.from_file(str(folder / "tokenizer.json"))
+        tokenizer.truncation = tokenizers.Truncation(MAX_TOKENS, strategy="only_second")
+        if tokenizer.padding is None:
             # The padding of XLM-RoBERTa, the base of both candidate models.
-            self._tokenizer.enable_padding(pad_id=1, pad_token="<pad>")  # noqa: S106
+            tokenizer.padding = tokenizers.Padding(pad_id=1, pad_token="<pad>")  # noqa: S106
         else:  # a fixed length in the file would make every pair as slow as the longest
-            self._tokenizer.enable_padding(**{**padding, "length": None})
+            pad = tokenizer.padding
+            tokenizer.padding = tokenizers.Padding(
+                direction=pad.direction,
+                pad_id=pad.pad_id,
+                pad_type_id=pad.pad_type_id,
+                pad_token=pad.pad_token,
+            )
+        self._tokenizer = tokenizer.compile()
         self._session = runtime.InferenceSession(str(files[0]), providers=["CPUExecutionProvider"])
         self._inputs = {item.name for item in self._session.get_inputs()}
 
