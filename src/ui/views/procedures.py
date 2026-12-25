@@ -45,6 +45,7 @@ _EMPTY = "No procedures yet."
 _SLUG_KEY = "procedure_slug"
 _FLASH_KEY = "procedures_flash"
 _APPROVED_KEY = "procedures_approved"
+_UPLOADED_KEY = "procedures_uploaded"
 
 _STORE_ERROR = "Procedure store error. Try again later."
 _HISTORY_ERROR = "Could not load the revision history."
@@ -137,14 +138,23 @@ def _show_history(slug: str) -> None:
         _show_diff(service, slug, revisions)
 
 
+def _show_other_history(slug: str) -> None:
+    """Show the history of a procedure that is not the selected one."""
+    st.caption(f"History of {slug}:")
+    _show_history(slug)
+
+
 def _choose_revision(label: str, slug: str, revisions: list[RevisionInfo]) -> int | None:
     """Select one listed revision. The key holds the slug, so another slug starts empty."""
     numbers = [r.revision for r in revisions]
     return st.selectbox(label, numbers, index=None, key=f"{label} {slug}")
 
 
-def _show_loaded(load: Callable[[], str], language: str) -> None:
-    """Show the text from *load* as code (never as markdown), or the fixed error text."""
+def _show_loaded(load: Callable[[], str], language: str) -> bool:
+    """Show the text from *load* as code (never as markdown), or the fixed error text.
+
+    Return False if the load failed.
+    """
     try:
         text = load()
     except PrincipalRequiredError:
@@ -153,11 +163,12 @@ def _show_loaded(load: Callable[[], str], language: str) -> None:
     except (ProcedureNotFoundError, *_STORE_ERRORS) as exc:
         _log.error("procedure revision failed: %s", type(exc).__name__)
         st.error(_REVISION_ERROR)
-        return
+        return False
     if text:
         st.code(text, language=language)
     else:
         st.caption(_NO_DIFFERENCE)
+    return True
 
 
 def _show_revision(service: ProcedureService, slug: str, revisions: list[RevisionInfo]) -> None:
@@ -180,8 +191,11 @@ def _show_diff(service: ProcedureService, slug: str, revisions: list[RevisionInf
     _show_loaded(lambda: service.diff_revisions(slug, old, new), "diff")
 
 
-def _show_drafts(service: ProcedureService) -> None:
-    """List the waiting drafts, show the chosen one and offer its approval."""
+def _show_drafts(service: ProcedureService, uploaded: str | None) -> None:
+    """List the waiting drafts, show the chosen one and offer its approval.
+
+    The history of *uploaded* is on the page already.
+    """
     st.subheader("Drafts")
     try:
         drafts = service.list_drafts()
@@ -211,18 +225,26 @@ def _show_drafts(service: ProcedureService) -> None:
     by_label = {f"{d.slug}, revision {d.revision}": d for d in drafts}
     chosen = st.selectbox("Review draft", list(by_label), index=None)
     if chosen is not None:
-        _review_draft(service, by_label[chosen])
+        draft = by_label[chosen]
+        # The reader list has no procedure with drafts only, so its history is here.
+        if draft.current_revision is None and draft.slug != uploaded:
+            _show_other_history(draft.slug)
+        _review_draft(service, draft)
 
 
 def _review_draft(service: ProcedureService, draft: PendingDraft) -> None:
     """Show what the approval publishes. A revision never changes, so this is exact."""
     slug, revision, current = draft.slug, draft.revision, draft.current_revision
-    _show_loaded(lambda: revision_yaml(service.get_revision(slug, revision)), "yaml")
+    shown = _show_loaded(lambda: revision_yaml(service.get_revision(slug, revision)), "yaml")
     if current is not None:
         st.caption(f"Changes from the current revision {current}:")
-        _show_loaded(lambda: service.diff_revisions(slug, current, revision), "diff")
-    # The key holds the draft, so a click never applies to another one.
-    if st.button("Approve draft", key=f"approve {slug} {revision}"):
+        shown &= _show_loaded(lambda: service.diff_revisions(slug, current, revision), "diff")
+    if not shown:
+        return
+    # The key holds all that the admin saw. If another draft took the number, or another revision
+    # became current, the click is lost and the page shows the new content first.
+    key = f"approve {slug} {revision} {draft.created_at.isoformat()} {current}"
+    if st.button("Approve draft", key=key):
         _approve(service, slug, revision)
 
 
@@ -267,6 +289,7 @@ def _upload_form() -> None:
         return
     # Rerun so the table and the detail show the new revision; the result is shown once.
     st.session_state[_FLASH_KEY] = result
+    st.session_state[_UPLOADED_KEY] = result.slug
     st.rerun()
 
 
@@ -347,9 +370,11 @@ def _reader(admin: bool) -> None:
         st.success(approved)
     if slug is not None:
         _show_history(slug)
-    if result is not None and result.slug != slug:
-        _show_history(result.slug)
-    _show_drafts(service)
+    # Kept after the message: a choice in the history reruns the page.
+    uploaded: str | None = st.session_state.get(_UPLOADED_KEY)
+    if uploaded is not None and uploaded != slug:
+        _show_other_history(uploaded)
+    _show_drafts(service, uploaded)
     _upload_form()
 
 

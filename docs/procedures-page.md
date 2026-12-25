@@ -77,7 +77,9 @@ The **Drafts** section lists the drafts that are newer than the approved revisio
 
 1. Choose the draft in **Review draft**. The page shows its YAML and the changes from the current revision.
 2. Check the text.
-3. Click **Approve draft**.
+3. Click **Approve draft**. The button is missing if the page could not load the YAML or the changes.
+
+If another admin approves a revision while you review, your click does not approve the draft. The page shows the new changes, and you can click again.
 
 Readers see the revision right away. Any admin can approve, also the admin who uploaded the draft. An approval is final. To correct a mistake, upload and approve a new file.
 
@@ -87,7 +89,7 @@ The files that come with the app are approved when they are installed. This is n
 
 ## Read the history
 
-The history lists the revisions of one procedure, newest first. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
+The history lists the revisions of one procedure, newest first. For a procedure that has drafts only, choose its draft in **Review draft** to see the history. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
 
 To see the content of a revision, choose it in **Show revision**. The page shows the YAML.
 

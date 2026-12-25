@@ -76,7 +76,8 @@ class FakeRepository(RepositoryStub):
         if self.error is not None:
             raise self.error
         self.saved.append((procedure, actor))
-        self.items[procedure.slug] = procedure
+        if approved:  # readers never get a draft
+            self.items[procedure.slug] = procedure
         return ImportResult(
             slug=procedure.slug,
             revision=len(self.saved),
@@ -255,7 +256,7 @@ def test_known_slug_returns_procedure() -> None:
     repo = FakeRepository()
     service = _service(repo)
     with principal_context(_admin()):
-        service.import_procedure(_yaml())
+        service.import_procedure(_yaml(), approved=True)
     found = service.get_procedure("pesel")
     assert found is not None
     assert found.slug == "pesel"
@@ -276,8 +277,8 @@ def test_list_is_sorted_by_slug() -> None:
     repo = FakeRepository()
     service = _service(repo)
     with principal_context(_admin()):
-        service.import_procedure(_yaml("tax-id"))
-        service.import_procedure(_yaml("pesel"))
+        service.import_procedure(_yaml("tax-id"), approved=True)
+        service.import_procedure(_yaml("pesel"), approved=True)
     assert [s.slug for s in service.list_procedures()] == ["pesel", "tax-id"]
 
 

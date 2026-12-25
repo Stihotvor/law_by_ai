@@ -382,11 +382,15 @@ NOTICE = (
 
 
 class SavingRepository(InMemoryProcedureRepository):
-    """In-memory repository whose `save` bumps the revision of a changed procedure."""
+    """In-memory repository whose `save` bumps the revision of a changed procedure.
+
+    ``items`` is what readers get. A draft goes to ``newest`` only.
+    """
 
     def __init__(self, items: dict[str, Procedure] | None = None, **kw: Any) -> None:
         super().__init__(items, **kw)
         self.revisions: dict[str, int] = dict.fromkeys(self.items, 1)
+        self.newest = dict(self.items)
         self.history_calls = 0
         self.listed = 1
         self.content_calls: list[tuple[str, int]] = []
@@ -406,8 +410,10 @@ class SavingRepository(InMemoryProcedureRepository):
         approved: bool = False,
     ) -> ImportResult:
         self.flags.append(only_if_owner)
-        changed = self.items.get(procedure.slug) != procedure
-        self.items[procedure.slug] = procedure
+        changed = self.newest.get(procedure.slug) != procedure
+        self.newest[procedure.slug] = procedure
+        if approved:
+            self.items[procedure.slug] = procedure
         rev = self.revisions.get(procedure.slug, 0) + (1 if changed else 0)
         self.revisions[procedure.slug] = rev
         return ImportResult(
@@ -456,7 +462,7 @@ class SavingRepository(InMemoryProcedureRepository):
             actor="admin@x.com",
             created_at=WHEN,
             state=RevisionState.APPROVED,
-            procedure=self.items[slug].model_copy(update={"title": title}),
+            procedure=self.newest[slug].model_copy(update={"title": title}),
         )
 
 
@@ -597,14 +603,17 @@ def test_qa_019_non_https_link_is_not_a_link(repo: SavingRepository) -> None:
     assert not any("<a " in str(m.value) for m in at.markdown)
 
 
-def test_upload_refreshes_the_table(repo: SavingRepository) -> None:
+def test_upload_keeps_the_approved_title_in_the_table(repo: SavingRepository) -> None:
     changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
     at = _page("admin")
     at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
     next(b for b in at.button if b.label == "Import").click()
     at.run()
     assert any("pesel: revision" in str(s.value) for s in at.success)
-    assert any("PESEL numbers" in t for t in at.dataframe[0].value["Title"].tolist())
+    assert repo.newest["pesel"].title.startswith("PESEL numbers")
+    titles = at.dataframe[0].value["Title"].tolist()
+    assert repo.items["pesel"].title in titles
+    assert not any("PESEL numbers" in title for title in titles)
 
 
 def test_uppercase_https_scheme_is_a_link(repo: SavingRepository) -> None:
@@ -712,8 +721,7 @@ def test_revision_failure_shows_a_fixed_text(
 @pytest.fixture
 def drafts(repo: SavingRepository) -> SavingRepository:
     """Two drafts: a change of "pesel" (current revision 1) and the new slug "new-one"."""
-    repo.items["new-one"] = repo.items["pesel"].model_copy(update={"slug": "new-one"})
-    repo.hide = frozenset({"new-one"})
+    repo.newest["new-one"] = repo.items["pesel"].model_copy(update={"slug": "new-one"})
     repo.drafts = [_draft("new-one", 1, None), _draft("pesel", 2, 1)]
     return repo
 
@@ -817,3 +825,58 @@ def test_failed_draft_list_shows_a_fixed_text(
     at = _page("admin")
     assert [e.value for e in at.error] == [shown]
     assert "secret_sql" not in _all_text(at) + caplog.text
+
+
+@pytest.mark.parametrize("failed", ["get_revision", "diff_revisions"])
+def test_no_approval_when_the_review_did_not_load(drafts: SavingRepository, failed: str) -> None:
+    with patch.object(ProcedureService, failed, side_effect=ProcedureStoreError("secret_sql")):
+        at = _review(_page("admin"), "pesel, revision 2")
+    assert "Could not load the revision." in [e.value for e in at.error]
+    assert not any(b.label == "Approve draft" for b in at.button)
+
+
+def test_an_empty_diff_can_be_approved(drafts: SavingRepository) -> None:
+    drafts.drafts = [_draft("pesel", 3, 2)]
+    at = _review(_page("admin"), "pesel, revision 3")
+    assert "The two revisions have the same content." in [c.value for c in at.caption]
+    assert _approve(at).success[0].value == "pesel: revision 3 approved"
+
+
+@pytest.mark.parametrize("change", ["another revision is current", "the number was reused"])
+def test_a_click_after_a_change_shows_the_new_content_first(
+    drafts: SavingRepository, change: str
+) -> None:
+    drafts.drafts = [_draft("pesel", 3, 1)]
+    at = _review(_page("admin"), "pesel, revision 3")
+    later = WHEN.replace(year=2027)
+    new = _draft("pesel", 3, 2) if "current" in change else _draft("pesel", 3, 1)
+    if "reused" in change:
+        new = new.model_copy(update={"created_at": later})
+    drafts.drafts = [new]
+    at = _approve(at)
+    assert drafts.approved == []
+    assert len(at.success) == 0
+    assert f"Changes from the current revision {new.current_revision}:" in [
+        c.value for c in at.caption
+    ]
+    assert _approve(at).success[0].value == "pesel: revision 3 approved"
+
+
+def test_history_of_a_procedure_with_drafts_only(drafts: SavingRepository) -> None:
+    drafts.listed = 2
+    at = _review(_page("admin"), "new-one, revision 1")
+    assert "History of new-one:" in [c.value for c in at.caption]
+    at = next(s for s in at.selectbox if s.key == "Show revision new-one").set_value(2).run()
+    assert not at.exception
+    assert len(at.code) == 2
+    assert "History of new-one:" in [c.value for c in at.caption]
+
+
+def test_history_of_an_upload_stays_after_the_message(drafts: SavingRepository) -> None:
+    """The draft of the upload is under review too: one history, so no duplicate widget."""
+    text = (DATA / "pesel.yaml").read_text("utf-8").replace("slug: pesel", "slug: new-one", 1)
+    at = _review(_upload(_page("admin"), text.encode()), "new-one, revision 1")
+    at = next(s for s in at.selectbox if s.key == "Show revision new-one").set_value(1).run()
+    assert not at.exception
+    assert len(at.success) == 0
+    assert [c.value for c in at.caption].count("History of new-one:") == 1

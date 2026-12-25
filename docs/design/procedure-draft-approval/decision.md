@@ -18,6 +18,10 @@ A wrong upload does not reach readers. An admin approves a draft before it is cu
   decides it. A second-admin rule is one more condition there. The refusal already has its own error and its
   own message on the page. The user docs and the tests that approve their own upload change with the rule. A
   tenant with one admin then needs a second one.
+- The page binds a click on "Approve draft" to what the admin saw: the draft, its upload time and the current
+  revision. If one of them changed, the click is lost and the page shows the new comparison. The page reads
+  them right before the approval, not in its transaction, so a change in that moment is not seen. The service
+  checks only the slug and the number.
 - The seed approves its own files at import (`approved_by` is `system:seed`). A new stack must have procedures.
   This is not the owner review of the text.
 
