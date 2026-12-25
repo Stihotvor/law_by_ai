@@ -4,11 +4,15 @@ The model comes from ``EMBEDDING_MODEL``. Its vectors must have ``QDRANT_VECTOR_
 numbers: that one setting is the dimension for the client and for the vector store, so
 the two cannot disagree. A model with another dimension gives an ``EmbeddingError``.
 
+Some models need a different text before a query and before a document. So there are two
+calls, ``embed_query`` and ``embed_documents``, and no call that leaves the choice open.
+
 No logging here: texts and the key must not leak. An error holds no text, key or URL.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import time
@@ -26,6 +30,7 @@ from core.search.errors import SearchSourceError
 
 __all__ = ["EmbeddingClient", "EmbeddingConfigError", "EmbeddingError", "EmbeddingTimeoutError"]
 
+_KEY_CHARS = 12  # of the hash of a vector space; enough to tell a few models apart
 # Response bytes allowed for one number (JSON text of a double, a comma and white space).
 _BYTES_PER_NUMBER = 32
 # Response bytes allowed for the rest of the reply (field names, usage).
@@ -102,13 +107,29 @@ def _parse(raw: bytes, count: int, dimension: int) -> list[list[float]]:
 
 @dataclass(frozen=True)
 class VectorSpace:
-    """An embedding model and the numbers in one of its vectors.
+    """What makes the vectors of documents comparable: model, vector size, document prefix.
 
     Vectors of two spaces must never be compared.
     """
 
     model: str
     size: int
+    document_prefix: str
+
+    @classmethod
+    def of(cls, settings: Settings) -> VectorSpace:
+        """Return the space that *settings* name."""
+        return cls(
+            settings.embedding_model,
+            settings.qdrant_vector_size,
+            settings.embedding_document_prefix,
+        )
+
+    @property
+    def key(self) -> str:
+        """Short hash of the model and the prefix, for names in the vector store."""
+        text = f"{self.model}\0{self.document_prefix}"
+        return hashlib.sha256(text.encode()).hexdigest()[:_KEY_CHARS]
 
 
 class EmbeddingClient:
@@ -125,11 +146,11 @@ class EmbeddingClient:
         """Read and check the settings; no network call.
 
         *timeout* replaces ``EMBEDDING_TIMEOUT``, for a caller that a person waits for.
-        *space* replaces the model and the vector size of the settings.
+        *space* replaces the model, the vector size and the document prefix of the settings.
         A custom *transport* must enforce its own deadline.
         """
         cfg = settings or get_settings()
-        space = space or VectorSpace(cfg.embedding_model, cfg.qdrant_vector_size)
+        space = space or VectorSpace.of(cfg)
         base_url, key = cfg.embedding_base_url, cfg.embedding_api_key
         if not is_http_base_url(base_url):
             raise EmbeddingConfigError("EMBEDDING_BASE_URL is missing or invalid")
@@ -145,6 +166,8 @@ class EmbeddingClient:
             ) from None
         self._url = f"{base_url.rstrip('/')}/embeddings"
         self._model = space.model
+        self._query_prefix = cfg.embedding_query_prefix
+        self._document_prefix = space.document_prefix
         self._dimension = space.size
         self._batch = cfg.embedding_batch_size
         self._timeout = cfg.embedding_timeout if timeout is None else timeout
@@ -180,18 +203,28 @@ class EmbeddingClient:
     ) -> None:
         self.close()
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """Return one vector for each text, in the same order.
+    def embed_query(self, query: str) -> list[float]:
+        """Return the vector of a search query; the errors are those of ``embed_documents``."""
+        (vector,) = self._embed([query], self._query_prefix)
+        return vector
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        """Return one vector for each document text, in the same order.
 
         One request holds at most ``EMBEDDING_BATCH_SIZE`` texts, and each request has its
         own deadline. An empty list makes no call. A blank text raises ``ValueError``.
         Raises ``EmbeddingTimeoutError`` or ``EmbeddingError``. There is no retry here.
         """
+        return self._embed(texts, self._document_prefix)
+
+    def _embed(self, texts: Sequence[str], prefix: str) -> list[list[float]]:
         if any(not text.strip() for text in texts):
             raise ValueError("a text to embed must not be blank")
         vectors: list[list[float]] = []
         for first in range(0, len(texts), self._batch):
-            vectors.extend(self._embed_batch(list(texts[first : first + self._batch])))
+            vectors.extend(
+                self._embed_batch([prefix + text for text in texts[first : first + self._batch]])
+            )
         return vectors
 
     def _embed_batch(self, texts: list[str]) -> list[list[float]]:

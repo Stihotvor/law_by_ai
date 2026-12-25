@@ -25,7 +25,7 @@ pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REVISION = "d1c7a5e09b34"
-PREVIOUS = "e7b39c60d1f4"
+PREVIOUS = "f3b8c1d52a47"
 
 
 @pytest.fixture

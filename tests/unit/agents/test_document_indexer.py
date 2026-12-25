@@ -32,6 +32,7 @@ class FakeDocuments:
         self.chunks: list[DocumentChunk] = []
         self.on_state: Callable[[], None] = lambda: None
         self.locked = False
+        self.synced = 0
 
     @contextmanager
     def exclusive(self, document_id: str) -> Iterator[None]:
@@ -48,6 +49,9 @@ class FakeDocuments:
     def state(self, document_id: str) -> DocumentState | None:
         self.on_state()
         return None if self.row is None else DocumentState(self.status, area="family")
+
+    def sync_facets(self, document_id: str) -> None:
+        self.synced += 1
 
     def replace(self, document_id: str, chunks: Sequence[DocumentChunk]) -> None:
         if self.row is None:
@@ -68,7 +72,7 @@ class FakeEmbedder:
         self.batches: list[int] = []
         self.fail_at: int | None = None
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         if self.fail_at == len(self.batches):
             raise ConnectionError("down")
         self.batches.append(len(texts))

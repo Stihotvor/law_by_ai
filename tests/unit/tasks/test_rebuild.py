@@ -12,7 +12,7 @@ from core.embeddings import VectorSpace
 from tasks import celery_app, rebuild
 from tasks.index import MAX_RETRIES, RETRIED_ERRORS
 
-START: list[Any] = ["model-b", 8]
+START: list[Any] = ["model-b", 8, "text: "]
 
 
 class Rig:
@@ -65,11 +65,11 @@ def rig(monkeypatch: pytest.MonkeyPatch) -> Rig:
 def test_the_alias_moves_after_a_pass_without_changes(rig: Rig) -> None:
     assert rig.step() == "building"
     rig.vectors.make_live.assert_not_called()
-    assert rig.sent == [["model-b", 8, "", 0, False]]
+    assert rig.sent == [["model-b", 8, "text: ", "", 0, False]]
 
     assert rig.step() == "switched"
     rig.vectors.make_live.assert_called_once_with()
-    assert rig.sent == [["model-b", 8, "", 0, True]]
+    assert rig.sent == [["model-b", 8, "text: ", "", 0, True]]
 
     rig.pending = {"a"}  # changed around the switch
     assert rig.step() == "done"
@@ -80,7 +80,7 @@ def test_the_alias_moves_after_a_pass_without_changes(rig: Rig) -> None:
 
 def test_the_clients_are_for_the_new_model(rig: Rig) -> None:
     rig.step()
-    space = VectorSpace("model-b", 8)
+    space = VectorSpace("model-b", 8, "text: ")
     rig.qdrant.assert_called_once_with(rebuild_for=space)
     rig.embedding.assert_called_once_with(space=space)
     rig.vectors.ensure_collection.assert_called_once_with()
@@ -96,10 +96,10 @@ def test_a_step_ends_after_its_time_and_the_next_one_goes_on(rig: Rig) -> None:
     rig.__dict__["copy"] = slow
     assert rig.step() == "building"
     assert rig.copied == ["a"]
-    assert rig.sent == [["model-b", 8, "a", 1, False]]
+    assert rig.sent == [["model-b", 8, "text: ", "a", 1, False]]
     rig.step()
     assert rig.copied == ["a", "b"]
-    assert rig.sent == [["model-b", 8, "b", 2, False]]
+    assert rig.sent == [["model-b", 8, "text: ", "b", 2, False]]
     # The end of the pass still knows that documents changed.
     assert rig.step() == "building"
     rig.vectors.make_live.assert_not_called()
@@ -112,12 +112,23 @@ def test_points_of_a_deleted_document_are_removed(rig: Rig) -> None:
 
 
 @pytest.mark.parametrize(
-    ("model", "size"),
-    [("", 8), (" ", 8), (None, 8), ("m", 0), ("m", 65536), ("m", "8"), ("m", True)],
+    ("model", "size", "prefix"),
+    [
+        ("", 8, ""),
+        (" ", 8, ""),
+        (None, 8, ""),
+        ("m", 0, ""),
+        ("m", 65536, ""),
+        ("m", "8", ""),
+        ("m", True, ""),
+        ("m", 8, None),
+    ],
 )
-def test_bad_arguments_are_refused_before_any_work(rig: Rig, model: Any, size: Any) -> None:
-    with pytest.raises(ValueError, match=r"model|vector_size"):
-        rebuild.rebuild_document_vectors(model, size)
+def test_bad_arguments_are_refused_before_any_work(
+    rig: Rig, model: Any, size: Any, prefix: Any
+) -> None:
+    with pytest.raises(ValueError, match=r"model|vector_size|document_prefix"):
+        rebuild.rebuild_document_vectors(model, size, prefix)
     rig.qdrant.assert_not_called()
 
 

@@ -22,7 +22,8 @@ from tasks.celery_app import app
 pytestmark = pytest.mark.integration
 
 SIZE = 64
-NEW = VectorSpace("other-model", SIZE)  # the same size: only the model tells them apart
+FIRST_PREFIX = "first: "
+NEW = VectorSpace("other-model", SIZE, "text: ")  # the same size: only the model tells them apart
 TEXT = "Rodzic składa wniosek o świadczenie na dziecko."
 Save = Callable[[str, str | None], str]
 
@@ -34,6 +35,7 @@ def server(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeE
         monkeypatch.setenv("QDRANT_COLLECTION", alias)
         monkeypatch.setenv("QDRANT_VECTOR_SIZE", str(SIZE))
         monkeypatch.setenv("EMBEDDING_MODEL", "first-model")
+        monkeypatch.setenv("EMBEDDING_DOCUMENT_PREFIX", FIRST_PREFIX)
         monkeypatch.setenv("EMBEDDING_BASE_URL", state.base_url)
         get_settings.cache_clear()
         fetch._close_store()
@@ -99,7 +101,7 @@ def _step(queue: list[list[Any]]) -> str:
 
 
 def _run(queue: list[list[Any]]) -> None:
-    rebuild.rebuild_document_vectors(NEW.model, NEW.size)
+    rebuild.rebuild_document_vectors(NEW.model, NEW.size, NEW.document_prefix)
     while queue:
         _step(queue)
 
@@ -107,6 +109,7 @@ def _run(queue: list[list[Any]]) -> None:
 def _use_new_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """The operator sets the new model and restarts the services."""
     monkeypatch.setenv("EMBEDDING_MODEL", NEW.model)
+    monkeypatch.setenv("EMBEDDING_DOCUMENT_PREFIX", NEW.document_prefix)
     get_settings.cache_clear()
     index._close_clients()
 
@@ -114,7 +117,7 @@ def _use_new_model(monkeypatch: pytest.MonkeyPatch) -> None:
 def _found(tenant: str | None = None) -> set[str]:
     settings = Settings()
     with QdrantStore(settings) as vectors, EmbeddingClient(settings) as embedder:
-        (vector,) = embedder.embed([TEXT])
+        vector = embedder.embed_query(TEXT)
         hits = vectors.search(vector, limit=100, tenant_id=tenant)
     return {str(hit.payload["document_id"]) for hit in hits}
 
@@ -124,7 +127,7 @@ def test_the_old_model_answers_until_the_switch_and_the_new_one_after_it(
 ) -> None:
     document_id = save(TEXT, None)
     index.index_document(document_id)
-    assert rebuild.rebuild_document_vectors(NEW.model, NEW.size) == "building"
+    assert rebuild.rebuild_document_vectors(NEW.model, NEW.size, NEW.document_prefix) == "building"
     assert _found() == {document_id}
 
     assert _step(queue) == "switched"
@@ -157,7 +160,7 @@ def test_changes_during_the_rebuild_are_not_lost(
     save: Save, queue: list[list[Any]], documents: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     kept, deleted = save(TEXT, None), save(TEXT, None)
-    rebuild.rebuild_document_vectors(NEW.model, NEW.size)
+    rebuild.rebuild_document_vectors(NEW.model, NEW.size, NEW.document_prefix)
     added = save(TEXT, None)
     fetch._make_store().delete_document(deleted)
     documents.remove(deleted)
@@ -181,7 +184,7 @@ def test_a_second_start_embeds_nothing_and_the_way_back_neither(
     _run(queue)
     calls = len(server.batches)
     _run(queue)
-    rebuild.rebuild_document_vectors("first-model", SIZE)
+    rebuild.rebuild_document_vectors("first-model", SIZE, FIRST_PREFIX)
     while queue:
         _step(queue)
     assert len(server.batches) == calls

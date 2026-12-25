@@ -43,7 +43,23 @@ the error is logged, and the backfill repairs the vectors.
   run with an old text could write over the vectors of a new text. The lock takes the second
   connection of the worker pool (size 1, overflow 1).
 - The point id depends on the tenant and the chunk id, so a repeat replaces points.
-- The calls of the document processor check no tenant. No user request reaches them.
+- The processor works on the documents of every tenant. No user request reaches its calls.
+
+## Tenants and row level security
+
+- Row level security hides a document of another tenant. A hidden document must not look
+  deleted, because the run would then remove its vectors.
+- Two `SECURITY DEFINER` functions see all documents: `document_ids_after` gives the ids for
+  the backfill, and `document_tenants` gives the tenant of a document. They return no text.
+- `PostgresChunkStore.exclusive` looks up the tenant and sets it for the whole run. So the
+  tenant of the caller or of the task header does not matter.
+- An approval can set the area. The run copies the area, the jurisdiction and the type to the
+  points and to the stored chunks. The app role may update only these three columns of `chunk`.
+- **`chunk` has no row level security.** Every read joins `legal_document`, whose policy then
+  applies. A test checks that another tenant gets no chunk. New code that reads `chunk` alone
+  would see the chunks of all tenants.
+- The app role can call the two functions, so app code can learn ids and tenant ids of all
+  documents. It cannot read their text this way.
 
 ## Not covered
 

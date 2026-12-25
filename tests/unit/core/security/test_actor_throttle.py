@@ -57,3 +57,14 @@ def test_redis_error_propagates() -> None:
     client.error = RedisConnectionError("down")
     with pytest.raises(RedisConnectionError):
         _throttle(client).hit(ACTOR)
+
+
+def test_reset_clears_only_the_count_of_the_actor() -> None:
+    client = FakeRedis()
+    t = _throttle(client)
+    for _ in range(MAX + 1):
+        t.hit(ACTOR)
+    t.hit("a-2")
+    t.reset(ACTOR)
+    assert client.values == {f"{PREFIX}a-2": 1}
+    assert t.hit(ACTOR) is True

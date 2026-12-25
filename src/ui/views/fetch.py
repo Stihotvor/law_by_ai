@@ -11,6 +11,7 @@ from kombu.exceptions import OperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from agents.fetch.errors import InvalidReferenceError
 from agents.fetch.sources import SOURCES
 from core.security.tenant import get_current_tenant
 from tasks.celery_app import FETCH_DOCUMENT, app
@@ -71,12 +72,17 @@ def _submit_form() -> bool:
     """Show the fetch form and queue the task on submit. True only when queuing failed."""
     with st.form("fetch"):
         source = st.selectbox("Source", SOURCES.names())
-        external_id = st.text_input("Document id (for example DU/2024/1)").strip()
+        entered = st.text_input("Document id or URL (for example DU/2024/1)").strip()
         submitted = st.form_submit_button("Fetch")
     if not submitted:
         return False
-    if not external_id:
+    if not entered:
         st.error("Enter a document id.")
+        return False
+    try:
+        external_id = SOURCES.get(source).to_external_id(entered)
+    except InvalidReferenceError:
+        st.error(result_text({"status": "invalid"})[0])
         return False
     return not _queue(source, external_id)
 

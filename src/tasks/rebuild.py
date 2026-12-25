@@ -28,12 +28,14 @@ STEP_SECONDS = 60  # a step starts no new document after this time
 _MAX_VECTOR_SIZE = 65535  # most numbers in one vector that Qdrant accepts
 
 
-def _check(model: object, size: object) -> VectorSpace:
+def _check(model: object, size: object, document_prefix: object) -> VectorSpace:
     if not (isinstance(model, str) and model.strip()):
         raise ValueError("model must not be empty")
     if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= _MAX_VECTOR_SIZE:
         raise ValueError(f"vector_size must be 1 to {_MAX_VECTOR_SIZE}")
-    return VectorSpace(model, size)
+    if not isinstance(document_prefix, str):
+        raise ValueError("document_prefix must be a text; an empty one means no prefix")
+    return VectorSpace(model, size, document_prefix)
 
 
 @app.task(
@@ -45,15 +47,21 @@ def _check(model: object, size: object) -> VectorSpace:
     max_retries=MAX_RETRIES,
 )
 def rebuild_document_vectors(
-    model: str, vector_size: int, after: str = "", changed: int = 0, switched: bool = False
+    model: str,
+    vector_size: int,
+    document_prefix: str,
+    after: str = "",
+    changed: int = 0,
+    switched: bool = False,
 ) -> str:
     """Work on the rebuild for one step; return ``building``, ``switched`` or ``done``.
 
-    Start it with *model* and *vector_size* only. The embedding server of the settings must
-    serve the new model. The other arguments carry the pass from step to step: the last
-    document id, the documents embedded in this pass, and whether the alias moved already.
+    Start it with *model*, *vector_size* and *document_prefix* only. The embedding server of
+    the settings must serve the new model. The other arguments carry the pass from step to
+    step: the last document id, the documents embedded in this pass, and whether the alias
+    moved already.
     """
-    space = _check(model, vector_size)
+    space = _check(model, vector_size, document_prefix)
     documents = fetch._make_store().chunk_store()
     with QdrantStore(rebuild_for=space) as vectors, EmbeddingClient(space=space) as embedder:
         if not after:
@@ -83,5 +91,5 @@ def rebuild_document_vectors(
 
 
 def _next_step(space: VectorSpace, after: str, changed: int, switched: bool) -> None:
-    args = [space.model, space.size, after, changed, switched]
+    args = [space.model, space.size, space.document_prefix, after, changed, switched]
     app.send_task(REBUILD_VECTORS, args=args, retry=False, ignore_result=True)

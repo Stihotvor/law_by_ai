@@ -113,14 +113,59 @@ $COMPOSE run --rm init
 
 It is safe to repeat. Init checks the state first and creates only what is missing.
 
+## Connect the embedding server
+
+The app talks to one OpenAI-compatible embedding server. The default model is EmbeddingGemma 2.
+**This is the choice of the owner, not the result of an evaluation.** How well it finds Polish,
+English and Ukrainian texts has not been measured. The project tests use a fake server only.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | LM Studio on the same computer. Not inside Docker, see below. |
+| `EMBEDDING_MODEL` | `text-embedding-embeddinggemma-2` | The id in LM Studio. On Hugging Face the model is `google/embeddinggemma-2`. |
+| `QDRANT_VECTOR_SIZE` | `768` | Numbers in one vector. |
+| `EMBEDDING_QUERY_PREFIX` | `"task: search result \| query: "` | The model needs it before a search query. |
+| `EMBEDDING_DOCUMENT_PREFIX` | `"title: none \| text: "` | The model needs it before a document text. |
+
+The last four values belong together. For another model change all of them. Set a prefix to an
+empty value when the model needs none.
+
+**Do not run the model with float16.** Its model card warns that float16 can give vectors that
+are not numbers (NaN) or are bad.
+
+### A server on the host
+
+`localhost` in `EMBEDDING_BASE_URL` means the container itself, not your computer. For a server
+on your computer, for example LM Studio on port 1234:
+
+1. Let the server accept connections from the network, not from `localhost` only. Check that
+   your firewall keeps other computers out.
+2. Set `EMBEDDING_BASE_URL=http://host.docker.internal:1234/v1` in `docker/.env`.
+3. On Linux without Docker Desktop, add this name to `app` and `celery-worker` in
+   `docker/docker-compose.override.yml`, and give that file to Compose with a second `-f`:
+
+   ```yaml
+   services:
+     app:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+     celery-worker:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+   ```
+
+4. Run `$COMPOSE up -d`.
+
+A server on another computer that needs a key must use `https`.
+
+To change the model or the document prefix later, see
+[Change the embedding model](#change-the-embedding-model). Never change only the settings.
+
 ## Index documents for search
 
 The worker indexes a document after a fetch saves it and after an admin approves it. It
 splits the text into chunks, gets their vectors from the embedding server and writes them
-to Qdrant. Set `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` and `QDRANT_VECTOR_SIZE` first. The
-size must be the number of values that the model returns.
+to Qdrant. Connect the embedding server first.
 
-Every night at 03:20 (UTC) the worker checks all documents again. It indexes each document
+Every night at 03:30 (UTC) the worker checks all documents again. It indexes each document
 that is still pending, for example after the embedding server was down. It also removes
 vectors of deleted documents. The Failed tasks page shows index runs that failed, with a
 Re-run button.
@@ -136,25 +181,27 @@ You can run it again at any time. A document that is complete is not embedded ag
 
 ## Change the embedding model
 
-`QDRANT_COLLECTION` is an alias. It points to a collection for one model and one vector size.
-Do not only change `EMBEDDING_MODEL`: the worker then reports that the collection is for
+`QDRANT_COLLECTION` is an alias. It points to a collection for one model, one vector
+size and one document prefix. Vectors of two models or prefixes cannot be compared, also when
+they have the same size. Do not only change `EMBEDDING_MODEL`: the worker then reports that the collection is for
 another model, and the search uses the text search only. Build the new vectors first. The
 search keeps the old ones until they are complete.
 
 1. Make the new model available on the server of `EMBEDDING_BASE_URL`. That server must serve
    both models during the rebuild.
-2. Start the rebuild with the name of the model and its vector size:
+2. Start the rebuild with the name of the model, its vector size and its document prefix (an empty text for
+   none):
 
    ```bash
    $COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
-     --args='["new-model", 768]'
+     --args='["new-model", 768, "title: none | text: "]'
    ```
 
 3. Wait for `vector alias moved to the new collection` in the log of `celery-worker`. The line
    names the old collection. If the rebuild stops with an error, repair the cause and start it
    again. It goes on where it stopped.
-4. Set `EMBEDDING_MODEL` and `QDRANT_VECTOR_SIZE` in `docker/.env` to the same two values and
-   run `$COMPOSE up -d`. Between steps 3 and 4 the search uses the text search only, and the
+4. Set `EMBEDDING_MODEL`, `QDRANT_VECTOR_SIZE` and `EMBEDDING_DOCUMENT_PREFIX` in `docker/.env`
+   to the same three values, and `EMBEDDING_QUERY_PREFIX` to the one of the new model. Then run `$COMPOSE up -d`. Between steps 3 and 4 the search uses the text search only, and the
    page shows a warning. The nightly check indexes documents that failed in this time.
 
 To go back, run the same steps with the old model. Its collection still exists, so only
@@ -223,7 +270,8 @@ Qdrant upgrades one minor version at a time. Upgrade a `qdrant_storage` volume f
 - Containers run as non-root users with all Linux capabilities dropped.
 - The S3 service runs as UID 1000. This UID owns `/data` in the image.
 - SeaweedFS telemetry is off (`-master.telemetry=false`). Keep it off.
-- OCR is off by default. When `OCR_ENABLED=true`, document content goes to the Mistral service.
+- OCR is off by default. With `OCR_ENABLED=true`, `OCR_PROVIDER=tesseract` (the default) reads scans inside the worker, and nothing leaves the host.
+- `OCR_PROVIDER=mistral` sends document content to the Mistral service. An install that used Mistral before `OCR_PROVIDER` existed must set it. Without it, the worker uses Tesseract.
 - All services use one S3 key pair with admin rights until a scoped key exists.
 - Keep `docker/.env` at mode 600. It holds every secret of the stack.
 

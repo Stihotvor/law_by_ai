@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from fakes.users import FakeLimiter
 from users_helpers import (
     HASH,
     SEED_PLAIN,
@@ -255,7 +256,7 @@ class _OpenLimiter:
 
 
 def _service(store: PostgreSQLStore) -> UserService:
-    return UserService(store, _OpenLimiter(), _OpenLimiter())
+    return UserService(store, _OpenLimiter(), _OpenLimiter(), FakeLimiter())
 
 
 def test_inactive_user_logs_in_only_after_activation(
@@ -273,11 +274,11 @@ def test_inactive_user_logs_in_only_after_activation(
 
     with patch.object(auth, "_store", lambda: store):
         with tenant_context(TENANT_A), principal_context(principal):
-            assert service.deactivate_user(user) is True
-            service.reset_password(user, new_password)
+            assert service.deactivate_user(user, admin_password=SEED_PLAIN) is True
+            service.reset_password(user, new_password, admin_password=SEED_PLAIN)
         first = auth.authenticate(email, new_password)
         with tenant_context(TENANT_A), principal_context(principal):
-            assert service.activate_user(user) is True
+            assert service.activate_user(user, admin_password=SEED_PLAIN) is True
         second = auth.authenticate(email, new_password)
         old = auth.authenticate(email, SEED_PLAIN)
 
@@ -299,12 +300,12 @@ def test_same_password_again_still_changes_hash(
     password = "OldPass-1234"  # noqa: S105 (test value)
     principal = RequestPrincipal(email=admin_email, role="admin")
     with tenant_context(TENANT_A), principal_context(principal):
-        service.reset_password(user, password)
+        service.reset_password(user, password, admin_password=SEED_PLAIN)
     hash_before, version_before, _, _ = _state(owner_sql, TENANT_A, user)
     rows_before = _audit_rows(owner_sql, TENANT_A)
 
     with tenant_context(TENANT_A), principal_context(principal):
-        service.reset_password(user, password)
+        service.reset_password(user, password, admin_password=SEED_PLAIN)
 
     hash_after, version_after, _, _ = _state(owner_sql, TENANT_A, user)
     assert hash_after != hash_before

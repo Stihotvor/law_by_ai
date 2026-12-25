@@ -7,7 +7,6 @@ another model, also when both have the same size.
 
 from __future__ import annotations
 
-import hashlib
 import math
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
@@ -68,9 +67,9 @@ _INDEXED_KEYS: Final = ("tenant", *_FACET_KEYS, _DOCUMENT_KEY)
 _HASH_KEY: Final = "content_hash"
 _RESERVED_KEYS: Final = ("tenant", "chunk_id")
 _MAX_LIMIT: Final = 100
-_MODEL_HASH_CHARS: Final = 12  # of the model name; enough to tell a few models apart
 _MISMATCH: Final = (
-    "qdrant ensure_collection failed: the collection is for another embedding model or size"
+    "qdrant ensure_collection failed: the collection is for another embedding model, document "
+    "prefix or vector size than the settings. It was not changed. See docs/operations.md"
 )
 _ERRORS: Final = (UnexpectedResponse, ResponseHandlingException, httpx.HTTPError)
 
@@ -169,12 +168,11 @@ class QdrantStore:
         """
         try:
             cfg = settings or get_settings()
-            space = rebuild_for or VectorSpace(cfg.embedding_model, cfg.qdrant_vector_size)
-            digest = hashlib.sha256(space.model.encode()).hexdigest()[:_MODEL_HASH_CHARS]
+            space = rebuild_for or VectorSpace.of(cfg)
             self._alias: str = cfg.qdrant_collection
-            self._own: str = f"{self._alias}--{digest}-{space.size}"
+            self._own: str = f"{self._alias}--{space.key}-{space.size}"
             self._collection: str = self._alias if rebuild_for is None else self._own
-            self._vector_name: str = f"model-{digest}"
+            self._vector_name: str = f"model-{space.key}"
             self._size: int = space.size
             private = cfg.qdrant_allow_http_key
             if not private:

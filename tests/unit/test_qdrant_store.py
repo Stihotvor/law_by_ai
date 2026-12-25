@@ -36,7 +36,8 @@ from storage.qdrant import (
 SIZE = 3
 FAKE_API_KEY = "fake-key-123"
 MODEL = "model-a"
-MODEL_HASH = hashlib.sha256(MODEL.encode()).hexdigest()[:12]
+PREFIX = "text: "
+MODEL_HASH = hashlib.sha256(f"{MODEL}\0{PREFIX}".encode()).hexdigest()[:12]
 VECTOR = f"model-{MODEL_HASH}"
 OWN = f"col--{MODEL_HASH}-{SIZE}"
 
@@ -147,6 +148,7 @@ def _settings(
         qdrant_collection="col",
         qdrant_vector_size=SIZE,
         embedding_model=MODEL,
+        embedding_document_prefix=PREFIX,
         qdrant_timeout=10.0,
     )
 
@@ -399,7 +401,8 @@ def test_ensure_collection_mismatch(store: QdrantStore, params: Any) -> None:
     with pytest.raises(VectorStoreError) as info:
         store.ensure_collection()
     assert str(info.value) == (
-        "qdrant ensure_collection failed: the collection is for another embedding model or size"
+        "qdrant ensure_collection failed: the collection is for another embedding model, document "
+        "prefix or vector size than the settings. It was not changed. See docs/operations.md"
     )
     assert "create_payload_index" not in fake(store).names()
 
@@ -570,7 +573,7 @@ def test_nearest_gives_document_and_position(store: QdrantStore) -> None:
 def target(monkeypatch: pytest.MonkeyPatch) -> QdrantStore:
     """The store of a rebuild for another model."""
     monkeypatch.setattr(q, "QdrantClient", FakeClient)
-    return QdrantStore(_settings(), rebuild_for=VectorSpace("model-b", SIZE + 1))
+    return QdrantStore(_settings(), rebuild_for=VectorSpace("model-b", SIZE + 1, ""))
 
 
 def test_reads_and_writes_go_through_the_alias_with_the_vector_of_the_model(

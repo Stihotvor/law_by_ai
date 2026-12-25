@@ -37,5 +37,5 @@ per process.
 
 ## Browser tests
 
-The e2e stack has a fake embedding server (`tests/fakes/embeddings.py`). It has no worker, so
-the test fixture indexes its three documents itself.
+The e2e stack has a fake embedding server (`tests/fakes/embeddings.py`). The test
+fixture indexes its three documents itself, so the test does not wait for the worker.

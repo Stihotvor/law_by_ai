@@ -26,7 +26,7 @@ from plugins.relational_db.postgres import PostgreSQLStore
 pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BEFORE, COLUMNS_REVISION, INDEX_REVISION = "f3b8c1d52a47", "d4f1a7c2e8b5", "e7b39c60d1f4"
+BEFORE, COLUMNS_REVISION, INDEX_REVISION = "d1c7a5e09b34", "d4f1a7c2e8b5", "e7b39c60d1f4"
 INDEX = "ix_legal_document_tenant_status_updated"
 COLUMNS = {"doc_type", "jurisdiction", "area"}
 

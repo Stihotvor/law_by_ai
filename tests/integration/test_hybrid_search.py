@@ -197,6 +197,31 @@ def test_a_tenant_sees_its_own_and_shared_documents_only(save: Save, search: Hyb
     assert _names(search.search(MARK)) == ["leave"]
 
 
+def test_no_quote_leaves_the_tenant_of_its_document(save: Save, store: PostgreSQLStore) -> None:
+    """``chunk`` has no row level security, so the reader must filter every read."""
+    document_id = save("alimony", TEXTS["alimony"], tenant="tenant-a")
+    reader = store.search_reader()
+    asked = ({document_id: 0}, {document_id: None}, {document_id: 999})
+    for tenant in ("tenant-b", None):
+        with tenant_context(tenant):
+            assert [reader.quotes(positions, "alimenty") for positions in asked] == [{}, {}, {}]
+    with tenant_context("tenant-a"):
+        assert all(reader.quotes(positions, "alimenty") for positions in asked)
+
+
+def test_an_area_from_the_approval_is_found_by_the_filter(
+    store: PostgreSQLStore, save: Save, search: HybridSearch
+) -> None:
+    document_id = save("alimony", TEXTS["alimony"], approve=False)
+    with principal_context(ADMIN_USER):
+        store.approve(document_id, "family")
+    # The vectors still hold no area until the queued run ends; the text search finds it.
+    found = search.search(f"{MARK} alimenty", filters=DocumentFilters(area="family"))
+    assert [(hit.document.document_id, hit.document.area) for hit in found.hits] == [
+        (document_id, "family")
+    ]
+
+
 def test_the_quote_is_the_chunk_that_fits(save: Save, search: HybridSearch) -> None:
     filler = "Przepis ogólny bez znaczenia dla sprawy. " * 60
     save("long", f"{filler}\n\n{TEXTS['alimony']}\n\n{filler}")
