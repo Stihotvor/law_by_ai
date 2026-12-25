@@ -21,7 +21,7 @@ The services of `docker/docker-compose.yml` peaked at **1.22 GB**. That is 4.78 
 - **CPU:** Intel Xeon at 2.10 GHz, 4 threads, a cloud machine. This is not the reference CPU (Intel Core i7-7700HQ).
 - **Load:** the 35 browser tests, seven test files at once. The test data is small. The worker of these tests runs without the scheduler (`--beat`), which is one process more in the real stack.
 - **Worker:** these numbers are from before its limit rose from 640 to 896 MiB and before it restarted large processes.
-- **How:** `docker stats` once a second. The total is the sum of the peaks, so it is an upper bound.
+- **How:** `docker stats` once a second. The total is the sum of the highest samples. A short peak between two samples is missed, so it is an estimate and no proof.
 
 ## What this means
 
