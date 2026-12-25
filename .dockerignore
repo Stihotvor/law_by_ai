@@ -25,3 +25,5 @@ docker/.env
 **/.env
 .claude
 test-results
+# Document versions of a local fetch (the default DOCUMENT_VERSIONS_PATH).
+var

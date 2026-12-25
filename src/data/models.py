@@ -209,6 +209,37 @@ class Chunk(Base):
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
 
 
+class LegalDocumentVersion(Base):
+    """One version of a document (ADR-0007). The text is the commit ``commit_id`` in Git.
+
+    Append-only: ``lawbyai_app`` has SELECT and INSERT. The rows go when the document goes.
+    There is no ``tenant_id``: row level security gives a version the rule of its document.
+    """
+
+    __tablename__ = "document_version"
+    __table_args__ = (
+        UniqueConstraint("document_id", "number", name=conv("uq_document_version_number")),
+        CheckConstraint("number >= 1", name=conv("ck_document_version_number_min")),
+        CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name=conv("ck_document_version_hash")),
+        CheckConstraint(
+            "commit_id ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'", name=conv("ck_document_version_commit")
+        ),
+        Index("ix_document_version_created_at", "created_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    document_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(
+            "legal_document.id", ondelete="CASCADE", name=conv("fk_document_version_document")
+        ),
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    commit_id: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+
+
 class RejectedDocument(Base):
     """Audit row for a rejected (deleted) document (issue #92).
 
