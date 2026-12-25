@@ -29,6 +29,9 @@ URL = "https://api.sejm.gov.pl/eli/acts/DU/2024/1/text.html"
 FETCHED_AT = datetime(2026, 1, 2, tzinfo=UTC)
 
 
+SAVED = {"status": "saved", "document_id": "doc-1", "source_url": URL, "title": "Act 1"}
+
+
 def _fetched(tenant_id: str | None = None) -> FetchedDocument:
     ref = DocumentRef(source=SOURCE, external_id=EID, url=URL)
     meta = DocumentMeta(ref=ref, title="Act 1", doc_type="Ustawa", extra={"k": "v"})
@@ -96,7 +99,7 @@ def test_task_is_registered() -> None:
 def test_eager_call_saves_one_document(store: MagicMock, agent: MagicMock) -> None:
     result = _run()
 
-    assert result == {"status": "saved", "document_id": "doc-1", "source_url": URL}
+    assert result == SAVED
     store.save_document.assert_called_once()
     document = store.save_document.call_args.args[0]
     assert document["source_url"] == URL
@@ -210,7 +213,7 @@ def test_close_error_keeps_saved_result(
     with caplog.at_level(logging.WARNING, logger="tasks.fetch"):
         result = _run()
 
-    assert result == {"status": "saved", "document_id": "doc-1", "source_url": URL}
+    assert result == SAVED
     store.save_document.assert_called_once()
     assert "fetch agent close failed" in caplog.text
 
