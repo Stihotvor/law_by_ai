@@ -503,3 +503,25 @@ shows an error and writes nothing. Start the new image after the upgrade.
 
 The downgrade brings back the function that approves by id only. An `app` of the new image cannot
 approve after it: stop that `app` first, and start the old image after the downgrade.
+
+## Source URL indexes with no size limit
+
+Revision `b3e9d5a17c62` follows revision `a9c3e7d15f62`. It changes indexes only, no rows.
+A long URL in a non-Latin script did not fit in the old ones, so the document could not be
+saved or rejected.
+
+The unique index `uq_legal_document_source_url_norm_tenant` keeps its name and its rule.
+Its key is now `md5(source_url_norm)`. Plain SQL that looks for a URL must compare the hash
+too, or it does not use the index:
+
+```sql
+SELECT id FROM public.legal_document
+WHERE md5(source_url_norm) = md5('https://example.org/a')
+  AND source_url_norm = 'https://example.org/a';
+```
+
+The downgrade fails and changes nothing while a stored URL is too large for the old
+indexes. The error names the index. Delete or shorten that URL first.
+
+An upgrade from a revision before `d3f18a7c4b20` builds the old index first. It fails there
+if such a URL is already stored. Delete or shorten that URL, then run the upgrade again.
