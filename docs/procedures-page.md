@@ -33,6 +33,21 @@ Other keys are not allowed. For working examples, see the seed files `data/proce
 
 ## Choose aliases
 
+The Ask page finds a procedure only by its aliases. A procedure that you upload or edit is not found there until its file has aliases. It still shows on the Procedures page. This is also true for a procedure that you uploaded before aliases existed.
+
+To add aliases, set `schema_version: 2`, add an `aliases` list to the file and upload it again:
+
+```yaml
+schema_version: 2
+slug: pesel
+title: PESEL number for a foreign national
+aliases:
+  - "PESEL number"
+  - "numer PESEL"
+```
+
+The `steps` list follows, as before.
+
 An alias matches when the question holds all of its words, in any order. Polish endings do not matter: `karta pobytu` also finds "kartę pobytu". Use the words that only this procedure has. A general alias, such as `application`, matches questions about other procedures.
 
 ## File size limits
