@@ -327,19 +327,22 @@ def remember_target(page: Any) -> None:
 
 
 def follow_target(pages: list[Any], current: Any) -> None:
-    """Pop the stored target and switch to it when it names another page of the list.
+    """Switch to the stored target when it names another page of the list; forget it on arrival.
+
+    The target stays until its page runs: a rerun from the browser can replace the switch,
+    and the next run then switches again.
 
     Call it before ``enter_session``: the switch ends the run, and a cookie component
     of that run would never reach the browser.
     """
-    target = st.session_state.pop(RETURN_PAGE_KEY, None)
+    target = st.session_state.get(RETURN_PAGE_KEY)
     if target is None:
         return
-    for page in pages:
-        if page.url_path == target:
-            if current.url_path != target:
+    if current.url_path != target:
+        for page in pages:
+            if page.url_path == target:
                 st.switch_page(page)
-            return
+    st.session_state.pop(RETURN_PAGE_KEY, None)
 
 
 def get_current_user() -> dict[str, Any] | None:

@@ -1,12 +1,14 @@
 # Decision: browser tests fail at random
 
 ## Causes
-Two causes are defects of the app. The others are races in the tests.
+Three causes are defects of the app. The others are races in the tests.
 
 | Failure | Cause | Fix |
 |---|---|---|
 | The login form stays after a correct login; a first submit has no effect | Every script run rendered the cookie library's read component. The browser answered about 0.4 s after the page load, and the answer started a second run. When that run cuts off the run that handles a submit, Streamlit drops the submit. | App: `src/ui/components/auth_cookie.py` renders a component only to write or delete the cookie. The app reads the cookie from the page request, so nobody used the answer. |
 | A page opened by URL shows the login form although the user is signed in | After a logout on a page other than Home, the next login redirects to Home. The redirect ended the run that wrote the cookie, so the browser never got it. | App: `src/ui/app.py` redirects first. The run after it writes the cookie. |
+| After a logout and a login the old page shows, not Home | The app forgot the target before the switch. A rerun from the browser that replaced the switch left the user on the old page. | App: `follow_target()` keeps the target until its page runs. |
+| The second import of a procedure reports "revision 1, unchanged" | Both uploads had the same file name, so the test clicked "Import" while the form still held the first file. | A new file name for each upload. |
 | Reload or a page by URL right after a login shows the login form | The tests did not wait for the cookie, which arrives after the page shows. `test_revocation` could pass without a cookie. | `login()` waits for the cookie. |
 | The option list of the Documents picker closes | Playwright scrolls and clicks at once. The scroll event comes after the click and closes the list. | `open_select()` scrolls first and waits for two frames. |
 | Two "Email" fields or two "Law by AI" headings | A rerun shows the old and the new copy of an element for a moment. | `submit_login()` waits for one copy and for the end of the run. |
@@ -30,7 +32,7 @@ The report behind this issue was an admin who ended on the login form after that
 | Call | Change |
 |---|---|
 | `CookieModel(name, key, expiry_days)` from `ui.components.auth` | Same arguments, `get_cookie`, `set_cookie` and `delete_cookie`. The token, options and component keys are the library's. The constructor renders nothing. |
-| `follow_target(pages, current)` | Same. `app.py` calls it before `enter_session`. It needs no tenant and no principal. |
+| `follow_target(pages, current)` | Same arguments. The target goes away on arrival, or when no page has it. `app.py` calls it before `enter_session`. It needs no tenant and no principal. |
 
 `auth_cookie.py` imports `_component_func` from `extra-streamlit-components`, a private name. The package is now a pinned direct dependency, and a unit test covers each call.
 
