@@ -33,7 +33,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from agents.document_processor import DocumentProcessorAgent
 from config.settings import Settings
 from core.chunks import DocumentChunk
 from core.embeddings import EmbeddingClient, EmbeddingConfigError, EmbeddingError, VectorSpace
@@ -47,6 +46,7 @@ from evals.search_corpus import (
     load_queries,
     load_sources,
     load_texts,
+    make_chunks,
     recall_by_language,
 )
 
@@ -74,16 +74,6 @@ class ModelResult:
     ram_mb: float
     chunks: int
     recall: dict[str, float]
-
-
-def make_chunks(texts: Mapping[str, str]) -> list[DocumentChunk]:
-    """Split the texts as the app does. ``document_id`` is the act."""
-    processor = DocumentProcessorAgent()
-    return [
-        chunk
-        for act, text in texts.items()
-        for chunk in processor.chunk({"id": act, "content": text, "source_url": act})
-    ]
 
 
 def _unit(vector: Sequence[float]) -> list[float]:
