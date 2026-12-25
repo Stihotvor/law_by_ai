@@ -5,8 +5,8 @@
 53 Polish acts in the areas of the charter. The search evals use them as documents, and
 `queries.jsonl` names the act that answers each question.
 
-- **Not checked yet.** The ids and titles were written from memory, because the official sites
-  were not reachable. Check each id against the Sejm ELI API before the approval.
+- **Checked on 2026-12-25 with the Sejm ELI API:** every id has the title in the table, every act
+  is in force, and every act has a consolidated text.
 - **Text to use.** The consolidated text (`tekst ujednolicony`) of each act, not the first
   published text: the first text of an old act is out of date.
 - **Licence note.** Acts and their official drafts are not subject to copyright (article 4 of
