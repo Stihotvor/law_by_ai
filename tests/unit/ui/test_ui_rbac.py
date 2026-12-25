@@ -17,6 +17,7 @@ from uuid import UUID
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from core.document_versions import ChangePage, DocumentChange
 from core.documents import DocumentPage, DocumentSummary
 from core.failed_tasks import FailedTask
 from core.security.rbac import PrivilegeEscalationError
@@ -43,6 +44,12 @@ class _DocStore:
     def answer_store(self) -> MagicMock:
         store = MagicMock()
         store.list_for_user.return_value = []
+        return store
+
+    def version_store(self) -> MagicMock:
+        store = MagicMock()
+        change = DocumentChange("id1", "T", "src-a", False, 1, WHEN)
+        store.list_changes.return_value = ChangePage((change,), False)
         return store
 
     def procedure_repository(self) -> object:
@@ -165,6 +172,12 @@ def test_ask_has_no_admin_only_widget() -> None:
         assert {str(b.key) for b in at.button} & every_write == set()
         assert len(at.text_area) == 1
     assert len(_run("ask", None).text_area) == 0
+
+
+def test_changes_has_no_write_widget() -> None:
+    for role in ("user", "admin"):
+        assert {str(b.key) for b in _run("changes", role).button} == {"changes_open_id1_1"}
+    assert len(_run("changes", None).button) == 0
 
 
 # --- admin_only -------------------------------------------------------------------

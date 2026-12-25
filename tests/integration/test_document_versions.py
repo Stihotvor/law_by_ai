@@ -75,6 +75,13 @@ def _save(
     return store.upsert_document_by_source_url(_doc(url, content, day), tenant).document_id
 
 
+def _save_at(
+    store: PostgreSQLStore, url: str, content: str, when: str, tenant: str | None = None
+) -> str:
+    document = _doc(url, content) | {"last_updated": when}
+    return store.upsert_document_by_source_url(document, tenant).document_id
+
+
 def test_each_new_text_is_a_version(
     store: PostgreSQLStore, versions: PostgresVersionStore, url: str
 ) -> None:
@@ -239,3 +246,50 @@ def test_downgrade_drops_the_table_and_upgrade_makes_it_again() -> None:
 def test_a_store_without_a_repository_has_no_version_reader(postgres_url: str) -> None:
     with pytest.raises(RuntimeError, match="version repository"):
         PostgreSQLStore().version_store()
+
+
+def test_changes_are_newest_first_with_paging(
+    store: PostgreSQLStore, versions: PostgresVersionStore, url: str
+) -> None:
+    # Dates after every other row of the shared database, so these are the newest.
+    first = _save_at(store, url + "/a", "one", "2999-01-01T00:00:00+00:00")
+    second = _save_at(store, url + "/b", "one", "2999-01-02T00:00:00+00:00")
+    _save_at(store, url + "/a", "two", "2999-01-03T00:00:00+00:00")
+
+    page = versions.list_changes(limit=2)
+    older = versions.list_changes(offset=2, limit=1)
+
+    assert [(c.document_id, c.number, c.is_new) for c in page.rows] == [
+        (first, 2, False),
+        (second, 1, True),
+    ]
+    assert page.has_more
+    assert [(c.document_id, c.number, c.is_new) for c in older.rows] == [(first, 1, True)]
+    change = page.rows[0]
+    assert (change.title, change.source, change.shared) == ("T", "test", True)
+
+
+def test_changes_show_own_and_shared_documents_only(
+    store: PostgreSQLStore, versions: PostgresVersionStore, url: str
+) -> None:
+    tenants = [f"t-{uuid.uuid4().hex[:8]}" for _ in range(2)]
+    own, foreign = (
+        _save_at(store, url, name, "2999-02-01T00:00:00+00:00", name) for name in tenants
+    )
+    shared = _save_at(store, url, "shared", "2999-02-01T00:00:00+00:00")
+
+    def seen(tenant: str | None) -> set[str]:
+        rows = versions.list_changes(limit=3, tenant_id=tenant).rows
+        return {c.document_id for c in rows} & {own, foreign, shared}
+
+    assert seen(tenants[0]) == {own, shared}
+    assert seen(tenants[1]) == {foreign, shared}
+    assert seen(None) == {shared}
+    by_id = {c.document_id: c for c in versions.list_changes(limit=3, tenant_id=tenants[0]).rows}
+    assert (by_id[own].shared, by_id[shared].shared) == (False, True)
+
+
+@pytest.mark.parametrize(("offset", "limit"), [(0, 0), (0, 51), (-1, 20)])
+def test_changes_refuse_a_bad_page(versions: PostgresVersionStore, offset: int, limit: int) -> None:
+    with pytest.raises(ValueError, match="out of range"):
+        versions.list_changes(offset=offset, limit=limit)

@@ -168,5 +168,10 @@ def check_list_args(
     _check_query(query)
     _check_source(source)
     _check_status(status)
+    check_page_args(offset, limit)
+
+
+def check_page_args(offset: int, limit: int) -> None:
+    """Raise ``ValueError`` (argument name only) when a page argument is out of range."""
     _check_int("offset", offset, 0, MAX_OFFSET)
     _check_int("limit", limit, 1, MAX_PAGE_SIZE)

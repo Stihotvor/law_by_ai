@@ -40,6 +40,31 @@ class DocumentDiff:
     truncated: bool
 
 
+@dataclass(frozen=True)
+class DocumentChange:
+    """One entry of the list of recent changes: a version and the document it belongs to."""
+
+    document_id: str
+    title: str
+    source: str
+    shared: bool
+    number: int
+    created_at: datetime
+
+    @property
+    def is_new(self) -> bool:
+        """True for the first version of a document, false for a later text."""
+        return self.number == 1
+
+
+@dataclass(frozen=True)
+class ChangePage:
+    """One page of changes, newest first, and whether older ones exist."""
+
+    rows: tuple[DocumentChange, ...]
+    has_more: bool
+
+
 class VersionRepository(Protocol):
     """Port: stores document texts and compares them. Errors are ``VersionStoreError``."""
 
