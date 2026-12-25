@@ -1,8 +1,10 @@
 """Tests for src/config/settings.py (issue #7)."""
 
 import os
+from pathlib import Path
 
 import pytest
+from dotenv import dotenv_values
 
 from config.settings import ROOT_DIR, Settings, get_settings, load_env, positive_float
 
@@ -42,9 +44,16 @@ _ENV_KEYS = (
     "QDRANT_API_KEY",
     "QDRANT_ALLOW_HTTP_KEY",
     "QDRANT_COLLECTION",
+    "QDRANT_VECTOR_SIZE",
+    "EMBEDDING_BASE_URL",
+    "EMBEDDING_MODEL",
+    "EMBEDDING_QUERY_PREFIX",
+    "EMBEDDING_DOCUMENT_PREFIX",
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_SERVICE_NAME",
     "MIN_CONFIDENCE",
+    "SEARCH_MIN_SIMILARITY",
+    "SEARCH_EMBEDDING_TIMEOUT",
     "RERANK_MODEL_NAME",
     "RERANK_MODEL_PATH",
     "WEB_MIN_INTERVAL",
@@ -294,6 +303,8 @@ _NEW_DEFAULTS: tuple[tuple[str, str, object], ...] = (
     ("OTEL_EXPORTER_OTLP_ENDPOINT", "otel_exporter_otlp_endpoint", ""),
     ("OTEL_SERVICE_NAME", "otel_service_name", "law-by-ai"),
     ("MIN_CONFIDENCE", "min_confidence", 0.5),
+    ("SEARCH_MIN_SIMILARITY", "search_min_similarity", 0.3),
+    ("SEARCH_EMBEDDING_TIMEOUT", "search_embedding_timeout", 5.0),
     ("RERANK_MODEL_NAME", "rerank_model_name", ""),
     ("RERANK_MODEL_PATH", "rerank_model_path", ""),
 )
@@ -310,6 +321,8 @@ _NEW_OVERRIDES: tuple[tuple[str, str, str, object], ...] = (
     ),
     ("OTEL_SERVICE_NAME", "otel_service_name", "svc", "svc"),
     ("MIN_CONFIDENCE", "min_confidence", "0.8", 0.8),
+    ("SEARCH_MIN_SIMILARITY", "search_min_similarity", "0.6", 0.6),
+    ("SEARCH_EMBEDDING_TIMEOUT", "search_embedding_timeout", "2.5", 2.5),
     ("RERANK_MODEL_NAME", "rerank_model_name", "bge-reranker", "bge-reranker"),
     ("RERANK_MODEL_PATH", "rerank_model_path", "/models/rerank", "/models/rerank"),
 )
@@ -322,6 +335,28 @@ def _isolate_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Clear the known keys and stop Settings() from loading a developer .env."""
     _clear_env(monkeypatch)
     monkeypatch.setattr("config.settings.load_env", lambda: None)
+
+
+def test_the_embedding_defaults_belong_to_one_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """EmbeddingGemma 2: its LM Studio id, 768 numbers and its two prefixes."""
+    _isolate_env(monkeypatch)
+    settings = Settings()
+    assert settings.embedding_base_url == "http://localhost:1234/v1"  # the port of LM Studio
+    assert settings.embedding_model == "text-embedding-embeddinggemma-2"
+    assert settings.qdrant_vector_size == 768
+    assert settings.embedding_query_prefix == "task: search result | query: "
+    assert settings.embedding_document_prefix == "title: none | text: "
+
+
+def test_env_example_has_the_embedding_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_env(monkeypatch)
+    example = dotenv_values(Path(__file__).resolve().parents[3] / "docker" / ".env.example")
+    settings = Settings()
+    assert example["EMBEDDING_BASE_URL"] == settings.embedding_base_url
+    assert example["EMBEDDING_MODEL"] == settings.embedding_model
+    assert example["QDRANT_VECTOR_SIZE"] == str(settings.qdrant_vector_size)
+    assert example["EMBEDDING_QUERY_PREFIX"] == settings.embedding_query_prefix
+    assert example["EMBEDDING_DOCUMENT_PREFIX"] == settings.embedding_document_prefix
 
 
 def test_env_keys_cover_new_keys() -> None:
