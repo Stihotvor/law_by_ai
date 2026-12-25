@@ -28,6 +28,7 @@ class FakeRepo:
         self.activate_result: bool | Exception = True
         self.set_role_result: bool | Exception = True
         self.reset_result: bool | Exception = True
+        self.erase_result: bool | Exception = True
 
     def find_active_admin(self, email: str) -> UserRecord | None:
         self.calls.append(("find_active_admin", {"email": email}))
@@ -92,6 +93,19 @@ class FakeRepo:
             raise self.reset_result
         self.writes.append(("reset_password", args))
         return self.reset_result
+
+    def erase_user_data(self, user_id: str, *, actor_id: str) -> bool:
+        return self._erase("erase_user_data", {"user_id": user_id, "actor_id": actor_id})
+
+    def erase_own_data(self, *, email: str) -> bool:
+        return self._erase("erase_own_data", {"email": email})
+
+    def _erase(self, name: str, args: dict[str, Any]) -> bool:
+        self.calls.append((name, args))
+        if isinstance(self.erase_result, Exception):
+            raise self.erase_result
+        self.writes.append((name, args))
+        return self.erase_result
 
 
 class FakeLimiter:

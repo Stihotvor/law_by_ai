@@ -48,12 +48,13 @@ CALLS: dict[str, Callable[[UserService], object]] = {
     "deactivate": lambda s: s.deactivate_user("U2", admin_password=ADMIN_PASSWORD),
     "activate": lambda s: s.activate_user("U2", admin_password=ADMIN_PASSWORD),
     "set_role": lambda s: s.set_role("U2", "admin", admin_password=ADMIN_PASSWORD),
+    "erase": lambda s: s.erase_user_data("U2", admin_password=ADMIN_PASSWORD),
     "list": lambda s: s.list_users(),
 }
 
 
 # Scenario: Role user is refused
-@pytest.mark.parametrize("call", ["create", "deactivate", "activate", "set_role"])
+@pytest.mark.parametrize("call", ["create", "deactivate", "activate", "set_role", "erase"])
 def test_role_user_is_refused(service: UserService, repo: FakeRepo, call: str) -> None:
     principal = RequestPrincipal("a@x.pl", "user")
     with (

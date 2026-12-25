@@ -85,7 +85,7 @@ volume, so it holds no leftovers from the test suite and it never touches your d
 
 3. Seed the demo data. This runs `scripts/seed_db.py` (3 procedures) and
    `scripts/seed_demo.py` (the demo user and 8 shared documents: 4 approved, 4 in
-   `needs_review`, one with an https source link).
+   `needs_review`). The source links are examples and open no real page.
 
    ```bash
    docker compose -p law-by-ai-demo --profile demo -f docker/docker-compose.yml run --rm seed-demo
