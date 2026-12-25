@@ -486,5 +486,8 @@ Revision `f28b6d0e1a42` adds the table `document_version` (ADR-0007). It follows
 revision `e10a5c7d9f31`. The table starts empty. The first changed fetch of an old
 document records the text that is stored now as version 1 and the new text as version 2.
 
+Stop `celery-worker` before the upgrade, and start only the new image after it. A worker
+of the old image saves a changed text without a version, and that text can be lost.
+
 The downgrade drops the table, and the version numbers and times are lost. The texts
 stay in the Git volume. After a new upgrade, the numbers start at 1 again.

@@ -294,14 +294,20 @@ Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not cha
 
 ## Back up the document versions
 
-The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together:
+The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
 
 ```bash
+B="backup-$(date +%Y%m%d-%H%M%S)"
+mkdir "$B"
 $COMPOSE stop celery-worker
-$COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > dump.sql
-$COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > versions.tar
+$COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B/dump.sql" \
+  && $COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > "$B/versions.tar" \
+  && tar -tf "$B/versions.tar" > /dev/null \
+  && echo "backup complete: $B"
 $COMPOSE start celery-worker
 ```
+
+Delete an older backup only after you see `backup complete`. Restore the two files of one directory together.
 
 If the volume is lost, new fetches still work. A diff that needs a lost version fails. If a worker was killed during a save, a file `refs/heads/documents/*.lock` can stay in the volume. Fetches of that document then fail. Stop the worker and delete the file.
 
