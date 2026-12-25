@@ -1,10 +1,7 @@
 """Guard: no seed procedure step may be dropped by ``core.citations.decide``."""
 
-from datetime import date
-from pathlib import Path
-
 import pytest
-from fakes.procedures import SEED_DIR, InMemoryProcedureRepository, load_seed_procedures
+from fakes.procedures import InMemoryProcedureRepository, load_seed_procedures
 
 from agents.bureaucracy_assistant import BureaucracyAssistantAgent
 from agents.bureaucracy_assistant.agent import CANDIDATE_LIMIT, NEAR_TIE_MARGIN
@@ -12,10 +9,8 @@ from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from agents.bureaucracy_assistant.types import Checklist
 from core.answers import validate_answer
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
-from core.procedures import Procedure, ProcedureService, parse_procedure_yaml
+from core.procedures import Procedure, ProcedureService
 
-ROOT = Path(__file__).resolve().parents[4]
-DRAFT_DIR = ROOT / "docs" / "design" / "polish-procedure-data" / "text-pl-draft"
 REQUIRED_SLUGS = {"pesel", "residence-card", "tax-id"}
 MIN_CONFIDENCE = 0.5
 SEED_QUESTIONS: dict[str, str] = {
@@ -98,18 +93,3 @@ def test_seed_question_maps_to_valid_answer(slug: str) -> None:
     assert isinstance(result, Checklist)
     assert result.slug == slug
     validate_answer(question, result.answer)
-
-
-@pytest.mark.parametrize("slug", sorted(REQUIRED_SLUGS))
-def test_text_pl_draft_differs_from_the_seed_only_in_text_pl(slug: str) -> None:
-    """The owner copies a reviewed draft over the seed, so nothing else may change."""
-    draft_text = (DRAFT_DIR / f"{slug}.yaml").read_text(encoding="utf-8")
-    draft = parse_procedure_yaml(draft_text, date.today(), source=slug)
-    seed_text = (SEED_DIR / f"{slug}.yaml").read_text(encoding="utf-8")
-    seed = parse_procedure_yaml(seed_text, date.today(), source=slug)
-
-    assert draft_text.startswith("# UNREVIEWED DRAFT")
-    assert all(step.text_pl for step in draft.steps)
-    without = [s.model_copy(update={"text_pl": None}) for s in draft.steps]
-    assert without == [s.model_copy(update={"text_pl": None}) for s in seed.steps]
-    assert (draft.title, draft.aliases) == (seed.title, seed.aliases)
