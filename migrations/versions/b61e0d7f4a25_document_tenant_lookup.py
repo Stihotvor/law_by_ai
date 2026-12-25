@@ -11,7 +11,7 @@ Both are SECURITY DEFINER and return no text. The app role may also set the thre
 columns of ``chunk``, which copy the values of the document.
 
 Revision ID: b61e0d7f4a25
-Revises: c7e2b95a4d18
+Revises: d2e8b5f0a471
 Create Date: 2026-12-25 03:40:00.000000
 """
 
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b61e0d7f4a25"
-down_revision: str | Sequence[str] | None = "c7e2b95a4d18"
+down_revision: str | Sequence[str] | None = "d2e8b5f0a471"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
