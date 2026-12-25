@@ -21,6 +21,7 @@ from neo4j import GraphDatabase
 from sqlalchemy import create_engine, inspect, text
 
 from config.settings import Settings, get_settings
+from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.memgraph import GraphStoreError, MemgraphStore
@@ -86,10 +87,11 @@ class Corpus:
         return f"DU/{self.year}/{number}"
 
     def add(self, number: int, content: str, *, tenant: str | None = None, age: int = 0) -> str:
+        body = content.replace("<year>", self.year)
         document_id = self.store.save_document(
             {
                 "title": "Ustawa",
-                "content": content.replace("<year>", self.year),
+                "content": body,
                 "source": "sejm_eli",
                 "source_url": f"https://example.invalid/{self.year}/{secrets.token_hex(8)}",
                 "metadata": {"eli": self.key(number)},
@@ -99,7 +101,7 @@ class Corpus:
         )
         self.saved.append((document_id, tenant))
         with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-            self.store.approve(document_id)
+            self.store.approve(document_id, expected_hash=text_digest(body))
         return document_id
 
 

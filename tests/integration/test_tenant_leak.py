@@ -86,7 +86,7 @@ CATALOG_TABLES_SQL = """
       AND (c.relname = 'tenants' OR EXISTS (
             SELECT 1 FROM pg_attribute a
             WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped))
-      AND c.relname <> 'legal_document'
+      AND c.relname NOT IN ('legal_document', 'legal_document_duplicate')
 """
 RLS_STATE_SQL = """
     SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
@@ -102,11 +102,17 @@ POLICY_COUNT_SQL = """
 """
 ROLE_IDENTITY_SQL = "SELECT current_user, rolbypassrls FROM pg_roles WHERE rolname = current_user"
 INSERT_DOCUMENT = (
-    "INSERT INTO legal_document (id, title, content, source, source_url, last_updated, "
-    "is_processed, tenant_id) VALUES (:id, 'leak', 'body', 'test', "
-    "'https://example.invalid/leak', now(), false, :tid)"
+    "INSERT INTO legal_document (id, title, content, source, source_url, source_url_norm, "
+    "last_updated, is_processed, tenant_id) VALUES (CAST(:id AS varchar), 'leak', 'body', 'test', "
+    "'https://example.invalid/leak/' || CAST(:id AS varchar), "
+    "'https://example.invalid/leak/' || CAST(:id AS varchar), "
+    "now(), false, :tid)"
 )
-APPROVE_DOCUMENT = "SELECT public.approve_document(:id, NULL, 'admin@x.pl')"
+# The hash of the text 'body' that INSERT_DOCUMENT writes.
+APPROVE_DOCUMENT = (
+    "SELECT public.approve_document(:id, NULL, 'admin@x.pl', "
+    "encode(sha256(convert_to('body', 'UTF8')), 'hex'))"
+)
 UPDATE_DOCUMENT = "UPDATE legal_document SET title = 'x' WHERE id = :v RETURNING id"
 DELETE_DOCUMENT = "DELETE FROM legal_document WHERE id = :v RETURNING id"
 MOVE_DOCUMENT = "UPDATE legal_document SET tenant_id = :to WHERE id = :v"
@@ -122,6 +128,11 @@ INSERT_CHUNK = (
 COUNT_CHUNK = "SELECT count(*) FROM chunk WHERE document_id = :v"
 UPDATE_CHUNK = "UPDATE chunk SET area = 'taxes' WHERE document_id = :v RETURNING document_id"
 DELETE_CHUNK = "DELETE FROM chunk WHERE document_id = :v RETURNING document_id"
+INSERT_VERSION = (
+    "INSERT INTO document_version (document_id, number, content_hash, commit_id, created_at) "
+    "VALUES (:v, 1, repeat('a', 64), repeat('b', 40), now())"
+)
+COUNT_VERSION = "SELECT count(*) FROM document_version WHERE document_id = :v"
 UPDATE_REVIEW = "UPDATE document_review_audit SET actor = 'x' WHERE document_id = :v"
 DELETE_REVIEW = "DELETE FROM document_review_audit WHERE document_id = :v"
 
@@ -306,6 +317,17 @@ def test_every_tenant_owned_table_is_in_this_file(scratch: ScratchDb) -> None:
         for table, cases in TABLE_TEST_CASES.items()
     }
     assert not any(missing.values()), missing
+
+
+def test_app_role_cannot_read_the_duplicate_archive(scratch: ScratchDb) -> None:
+    """The archive holds rows of every tenant and has no RLS: only the owner may touch it."""
+    rows = tenant_sql(
+        scratch.app_url,
+        "",
+        "SELECT p FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p "
+        "WHERE has_table_privilege('lawbyai_app', 'public.legal_document_duplicate', p)",
+    )
+    assert rows == []
 
 
 def test_every_rls_table_is_enabled_forced_and_has_a_policy(scratch: ScratchDb) -> None:
@@ -592,3 +614,28 @@ def test_chunks_go_with_their_document(scratch: ScratchDb, chunks: World) -> Non
     # A chunk without its document is hidden. The same id again would show one that is left.
     tenant_sql(scratch.app_url, b, INSERT_DOCUMENT, id=document_id, tid=b)
     assert _count(scratch.app_url, b, COUNT_CHUNK, v=document_id) == 0
+
+
+def test_version_isolation(scratch: ScratchDb, world: World, shared_document: str) -> None:
+    """A version follows the read and write rule of its document, also without a join."""
+    state = tenant_sql(scratch.app_url, "", RLS_STATE_SQL, names=["document_version"])
+    assert [tuple(row) for row in state] == [("document_version", True, True)]
+    a, b = world.a, world.b
+    for tenant, document_id in ((a.tenant, b.document_id), (a.tenant, shared_document)):
+        _assert_rls_rejected(scratch.app_url, tenant, INSERT_VERSION, v=document_id)
+    for tenant, document_id in (
+        (a.tenant, a.document_id),
+        (b.tenant, b.document_id),
+        ("", shared_document),
+    ):
+        tenant_sql(scratch.app_url, tenant, INSERT_VERSION, v=document_id)
+
+    def count(tenant: str, document_id: str) -> int:
+        return tenant_sql(scratch.app_url, tenant, COUNT_VERSION, v=document_id)[0][0]
+
+    assert [count(a.tenant, d) for d in (a.document_id, b.document_id, shared_document)] == [
+        1,
+        0,
+        1,
+    ]
+    assert [count("", d) for d in (a.document_id, b.document_id, shared_document)] == [0, 0, 1]

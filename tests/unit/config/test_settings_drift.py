@@ -96,7 +96,8 @@ def test_env_example_has_no_old_rerank_model_key() -> None:
 def test_env_example_defaults_match_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """QA-041. Each full-settings key in the env example has the Settings() default.
 
-    ``QDRANT_API_KEY`` is a secret: the example holds a ``change-me`` placeholder.
+    ``QDRANT_API_KEY`` is a secret: the example holds a ``change-me`` placeholder. The OTel
+    endpoint is off without a stack, and the example of the stack names its collector.
     """
     _isolate_env(monkeypatch, NEW_KEYS)
     settings = Settings()
@@ -104,7 +105,11 @@ def test_env_example_defaults_match_settings(monkeypatch: pytest.MonkeyPatch) ->
     for key in (k for k in NEW_KEYS if k != "QDRANT_API_KEY"):
         match = re.search(rf"^{key}=(.*)$", text, re.MULTILINE)
         assert match, key
-        assert match.group(1) == str(getattr(settings, key.lower())), key
+        expected = str(getattr(settings, key.lower()))
+        if key == "OTEL_EXPORTER_OTLP_ENDPOINT":
+            assert expected == ""
+            expected = "http://alloy:4318"
+        assert match.group(1) == expected, key
 
 
 def test_env_example_explains_empty_otel_endpoint() -> None:

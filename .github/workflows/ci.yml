@@ -213,13 +213,19 @@ jobs:
           tags: |
             law-by-ai-smoke-init
             law-by-ai-smoke-celery-worker
+            law-by-ai-smoke-app
           load: true
           cache-from: type=gha,scope=runtime
           cache-to: type=gha,scope=runtime,mode=max
-      - name: Start the smoke worker
-        run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml up -d --wait celery-worker
-      - name: Run the fetch smoke test
-        run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml run --rm -e SMOKE_WORKER=1 test pytest -q -p no:cacheprovider tests/smoke
+      # The app and alloy are not part of the smoke test: the memory check counts them.
+      - name: Start the smoke worker and the rest of the stack
+        run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml up -d --wait celery-worker app alloy
+      # The smoke test is the load. The step fails when it fails, or when the memory is above 6 GB.
+      - name: Run the fetch smoke test and check the memory budget
+        run: >-
+          python3 scripts/measure_budget.py --check --project law-by-ai-smoke --
+          docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml
+          run --rm -e SMOKE_WORKER=1 test pytest -q -p no:cacheprovider tests/smoke
       - name: Tear down the stack
         if: always()
         run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml down -v

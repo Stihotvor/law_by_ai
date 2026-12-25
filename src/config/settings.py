@@ -69,6 +69,8 @@ Variable                          Purpose                             Default
 ``SEARCH_EMBEDDING_TIMEOUT``     seconds to embed one search query   ``5.0``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
+``APP_HEALTH_URL``                health URL of the app, for the      *(empty)*
+                                  metric that the worker exports
 ``OCR_ENABLED``                   send documents to the OCR provider  ``false``
 ``MISTRAL_API_KEY``               Mistral API key (OCR)               ``(empty)``
 ``MISTRAL_BASE_URL``              Mistral API base URL                ``https://api.mistral.ai/v1``
@@ -99,6 +101,8 @@ Variable                          Purpose                             Default
                                   chars)
 ``AUTH_COOKIE_NAME``              auth cookie name                    ``law_by_ai_auth``
 ``AUTH_COOKIE_EXPIRY_DAYS``       auth cookie lifetime in days        ``30``
+``DOCUMENT_VERSIONS_PATH``        Git repository of document texts    ``var/document-versions``
+                                                                      in the repo root
 ``ANSWER_RETENTION_DAYS``         days a stored answer is kept        ``90``
                                   (30 to 3650)
 ``FAILED_TASK_RETENTION_DAYS``    days a failed-task record is kept   ``30``
@@ -552,6 +556,13 @@ class Settings:
         """Local rerank model path (empty when unset)."""
         return os.getenv("RERANK_MODEL_PATH") or ""
 
+    # --- Document versions (ADR-0007) ----------------------------------------
+    @property
+    def document_versions_path(self) -> Path:
+        """Directory of the Git repository that holds the document versions."""
+        raw = os.getenv("DOCUMENT_VERSIONS_PATH")
+        return Path(raw) if raw else ROOT_DIR / "var" / "document-versions"
+
     # --- Qdrant and retrieval ------------------------------------------------
     @property
     def qdrant_url(self) -> str:
@@ -645,6 +656,11 @@ class Settings:
     def otel_service_name(self) -> str:
         """Service name reported to OpenTelemetry."""
         return os.getenv("OTEL_SERVICE_NAME") or "law-by-ai"
+
+    @property
+    def app_health_url(self) -> str:
+        """URL the worker asks for the health metric of the app (empty: not reported)."""
+        return os.getenv("APP_HEALTH_URL") or ""
 
     # --- OCR ---------------------------------------------------------------
     @property

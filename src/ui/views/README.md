@@ -8,5 +8,5 @@ One Streamlit page per feature area.
   results with confidence (ADR-0008)
 - `analysis.py` (P2) — impact, compliance, citation analysis
 - `knowledge_graph.py` (P2) — visual graph exploration
-- `changes.py` (P2) — Git-backed document diffs
+- `changes.py` — recent changes, versions of a document, Git-backed diffs (ADR-0007)
 - `bureaucracy.py` (P1) — step-by-step administrative procedures

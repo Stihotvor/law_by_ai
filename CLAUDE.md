@@ -8,13 +8,13 @@ Repo: `Stihotvor/law_by_ai` (public, default branch `main`). GitHub Project 5 "L
 - Dependencies come from `pyproject.toml`. Dev tools: `uv pip install --python .venv/bin/python -e ".[dev]"`.
 - Fast tests: `.venv/bin/pytest -m "not integration"`.
 - Full suite: `docker compose --profile test -f docker/docker-compose.yml run --rm test`. It needs `docker/.env` (copy of `docker/.env.example`, gitignored). Rebuild the image with `build test` after pulling, or the container runs stale code. Use `--no-cache` only to debug a stale layer, because every uncached build adds to the Docker build cache.
-- Quality tools in `.venv`: ruff, pyright, bandit, pip-audit, pre-commit. CI runs lint, typecheck, security scan, unit tests, Docker integration tests.
-- Services: `docker/docker-compose.yml` (postgres, redis, app, celery-worker, test). Stop with `docker compose -f <abs path>/docker/docker-compose.yml down`.
+- Quality tools in `.venv`: ruff, pyright, bandit, pip-audit, pre-commit. `scripts/gate.sh` runs them with the tests as parallel jobs. CI runs lint, typecheck, security scan, unit tests, mutation tests, Docker integration tests and a smoke test of the whole stack that also checks the 6 GB memory budget.
+- Services: `docker/docker-compose.yml` (postgres, redis, s3, qdrant, memgraph, init, app, celery-worker, alloy, test). Operation: `docs/operations.md`. Stop with `docker compose -f <abs path>/docker/docker-compose.yml down`.
 - Migrations: Alembic (`alembic.ini`, `migrations/`, `docs/migrations.md`).
 - Branches: `feature/`, `fix/`, `docs/` named after the issue. A new ADR goes in its own PR on an `adr/` branch, and the PR title starts with `ADR: `. PR body has `Closes #N` or `Refs #N`. See `CONTRIBUTING.md`.
 
 ## Layout
-`src/` (agents, config, core, data, evals, plugins, storage, tasks, ui), `tests/` (unit, integration), `docs/` (mkdocs + ADRs), `docker/`, `scripts/seed_db.py`.
+`src/` (agents, bootstrap, config, core, data, evals, plugins, storage, tasks, ui), `tests/` (unit, integration, smoke, e2e, contracts), `docs/` (mkdocs, ADRs, design records, evals), `docker/`, `scripts/` (gate, e2e, seeds, evals, memory budget), `data/` (procedures, eval data).
 
 ## Product (docs/intention.md is the charter)
 Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (Poland) citizens and expats. Areas: family, child care, taxes, anti-xenophobic law. It must not bypass the law.
@@ -26,21 +26,46 @@ Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (P
 ## Architecture (docs/architecture.md, ADRs in docs/adr/)
 - ADR-0014 (accepted): PostgreSQL is a hardcoded integration (`PostgreSQLStore`, `src/plugins/relational_db/postgres.py`). The plugin system (ADR-0001) is removed and each backend is, or will be, a direct integration.
 - ADR-0013 (accepted): auth with streamlit-authenticator, bcrypt, signed cookie. RBAC: `admin` manages data, `user` is read-only (`src/core/security/`).
-- Stores: Qdrant (vectors) and self-hosted Memgraph Community (graph, ADR-0019) are built. Planned: local rerank model, OpenAI-compatible LLM per agent, dedicated embedding provider.
+- Stores: PostgreSQL (source of truth), Qdrant (vectors), self-hosted Memgraph Community (graph, ADR-0019), a bare Git repository (document versions, ADR-0007), SeaweedFS (S3 files). Models: OpenAI-compatible LLM per agent and one OpenAI-compatible embedding server. Planned: local rerank model.
 - Multi-tenancy: shared documents, per-tenant data isolated by `tenant_id` and PostgreSQL RLS (ADR-0003).
 - Celery + Redis, failed tasks persisted in DB, user re-runs from UI (ADR-0006). Observability: structlog + OTel to Grafana Alloy (ADR-0005).
-- ADR-0005 through ADR-0007 and ADR-0009 through ADR-0012 are still `proposed`.
-  ADR-0001 is superseded. ADR-0002 is superseded by ADR-0019 (accepted). ADR-0004 is superseded by ADR-0013. ADR-0003 and ADR-0008 are accepted.
+- ADR-0006, ADR-0009, ADR-0010, ADR-0012, ADR-0015, ADR-0016 and ADR-0017 are still `proposed`.
+  ADR-0001 is superseded. ADR-0002 is superseded by ADR-0019 (accepted). ADR-0004 is superseded by ADR-0013. ADR-0003, ADR-0005, ADR-0007, ADR-0008, ADR-0011, ADR-0013, ADR-0014, ADR-0018 and ADR-0019 are accepted.
 
-## Current state (as of 2026-12-01)
-Built: PostgreSQL store (CRUD, ILIKE search), RBAC helpers and tenant helpers in `src/core/security/`, login UI (`src/ui/components/auth.py`: login form, logout, Redis login throttle, `require_auth`, `require_admin`, signed cookie checked against `users.session_version`), `legal_document.status` and a reject audit table, fetch agent (`src/agents/fetch/`: Sejm ELI, MinIO, REST API and Tavily strategies, pdf/docx/text/image formats, Mistral OCR) with its Celery task and Streamlit page (the page queues the task with no tenant, so every UI fetch saves shared rows), admin users page (`src/ui/views/users.py`: create and deactivate users), Celery app, Streamlit app shell, settings (plain class: Qdrant, OTel, `min_confidence` and local rerank model keys, Cohere keys removed), LLM client (`src/core/llm/`, design record `llm-client`: `LLMClient.chat(agent_name, messages)` behind the `ChatModel` port, per-agent `LLM_<FIELD>_<AGENT>` with fallback to `LLM_<FIELD>`, seven agents in `LLM_AGENTS`, a hard call deadline clips every socket read and write, one reused httpx client per `LLMClient` (`close()`, context manager), 1 MiB reply cap, a key needs https unless the host is loopback, error messages never hold the key, content or base URL; no agent calls it yet), Alembic migrations, Docker stack, CI.
-Verified gaps (2026-11-20): no RLS on `legal_document` (RLS policies exist only on `tenants` and `users`), no full-text search.
-Tenant guard in `PostgreSQLStore` (2026-11-18, design records `tenant-write-guard` and `tenant-read-guard`): the tenant comes from the argument, else `get_current_tenant()`. Reads return own rows and shared (`NULL` tenant) rows. A caller with no tenant reads only shared rows. Writes and `delete_document` match the tenant strictly (`IS NOT DISTINCT FROM`). A foreign row behaves as a missing row.
-Open tenant gaps: no RLS on `legal_document` (the store filter is the only isolation), a caller with no tenant can delete every shared row (only RBAC guards it), no index on `legal_document.tenant_id`, `get_recent_changes` has no `LIMIT`, and the RLS session hook sets the tenant from the context, not from the resolved argument. The RLS policies on `tenants` and `users` match only the current tenant, and an empty setting matches nothing. A `legal_document` policy needs more: `app.current_tenant` must equal the tenant that `save_document` writes, also when the fetch task passes the tenant as an argument and the context has none. It must also keep the shared-read and strict tenant-write rules above, and let the admin `PostgreSQLStore.reject` delete across tenants (review state is global). Do this with a `SECURITY DEFINER` function, as for `public.auth_lookup_user`, never with an admin flag read from a setting, because any app code path can set a setting. Strict tenant-write with an empty setting still lets a caller with no tenant write and delete shared rows, so RLS alone does not close that gap.
-Open LLM client limits (2026-11-27): no host allowlist (`http://` allowed without a key), `trust_env=False` ignores custom CA bundles, and the deadline fix sets the private `httpx.HTTPTransport._pool` (check on each httpx upgrade).
-Procedure knowledge base (2026-11-27, design record `procedure-kb`): module `src/core/procedures/` (frozen pydantic models, YAML parser, `ProcedureService` with `import_procedure`, `get_procedure` and `list_procedures`, repository port), SQL adapter `src/plugins/relational_db/procedures.py`, shared tables `procedure`, `procedure_step` and append-only `procedure_revision` (no RLS, no tenant, the app role cannot update or delete revisions), 3 seed procedures in `data/procedures/` (PESEL, residence card, tax ID, drafted by an AI from the pages named in each step and still waiting for the owner review) and `scripts/seed_db.py` (migrate, then seed). Writes need the admin principal and are guarded in code only. No upload page and no draft state yet.
-Answer persistence (2026-12-01, design record `answer-persistence`): tables `answer` and `citation` (`tenant_id` NOT NULL, forced RLS with one tenant-only policy each, composite tenant keys, `lawbyai_app` has SELECT, INSERT and DELETE on `answer`, SELECT and INSERT on `citation`, no UPDATE, no TRUNCATE). `PostgresAnswerStore` (`src/plugins/relational_db/answers.py`) has `save`, `get`, `list_for_user(user_id, limit)` and `purge_expired`. It takes the tenant from `get_current_tenant()` only, never from an argument. Input rules and caps are in `src/core/answers.py`. Errors are `AnswerStoreError` with the operation and the SQLSTATE only. `ANSWER_RETENTION_DAYS` (30 to 3650, default 90) sets retention. A daily Celery beat task makes one call (batch 10000) to the `SECURITY DEFINER` function `public.purge_expired_answers(integer, integer)`. `lawbyai_auth` owns it and now owns two functions. The worker runs `--beat`, which is safe with one worker process only. Not built: `erase_user` and `erase_tenant` (they wait for the RODO rule), a list cursor, and any UI or agent that calls the store. Open: the retention period for RODO needs the owner.
-Not built: other agents (only `src/agents/fetch/` exists), Qdrant, the graph agent and graph delete and rebuild jobs, embeddings, search, observability (`src/core/observability/` is an empty package), health checks, most UI pages.
+## Current state (as of 2026-12-25)
+Each part has a design record in `docs/design/`. Read it before you change the part.
+
+Built:
+- **UI** (`src/ui/`): Home, Search, Procedures, Ask, Documents and Changes for every signed-in user. Fetch, Failed tasks and Users for admins only. Pages are gated in `src/ui/app.py`. The sidebar shows the health of the services.
+- **Auth and users**: login throttle, signed cookie checked against `users.session_version`, roles. Each admin action on the Users page needs the admin's own password (`UserService`, `admin-step-up`). A user can erase their own answers and ticks, and an admin those of a user of the tenant (`user-data-erasure`).
+- **Fetch** (`src/agents/fetch/`): Sejm ELI, S3, REST API and Tavily, pdf/docx/text/image formats, local Tesseract OCR (Mistral is an option; `OCR_ENABLED` is off by default). The web page fetcher in `src/agents/fetch/web/` (robots.txt, rate limit) has no caller yet. The UI queues a fetch with no tenant, so every UI fetch saves shared rows.
+- **Documents**: one row per normalised source URL and tenant (at most 1,024 characters), unchanged text is skipped, a new text from a fetch goes back to `needs_review`, status `needs_review` or `approved`, `area` is set at approval, append-only `document_review_audit`. `approve` needs the hash of the text that the admin read (`expected_hash`).
+- **Versions** (`src/storage/git_versions.py`): each new text of a fetched document is a Git commit with a row in `document_version`. The Changes page shows the diffs. Back up the database and the `document_versions` volume together.
+- **Search** (`src/core/search/`): Polish full-text search (Morfeusz lemmas in a `tsvector`) and Qdrant vectors, joined by rank. PostgreSQL has the last word on what a reader may see. If the vector part is down, the text search goes on. Search answers are quotes of approved documents; no LLM writes text.
+- **Index**: `index_document` splits a document into `chunk` rows and writes its vectors. The default model is EmbeddingGemma 2 (768 numbers). `QDRANT_COLLECTION` is an alias, and `rebuild_document_vectors` builds the vectors of another model and then moves the alias.
+- **Graph** (`src/agents/knowledge_graph/`): rules, not an LLM, extract links between laws into `document_link`. A trigger fills the queue `graph_sync`, and `sync_graph` copies approved laws to Memgraph each minute. No page reads the graph yet.
+- **Procedures** (`src/core/procedures/`): YAML upload makes a draft, any admin approves it (also the uploader), and readers see the newest approved revision. Revisions are append-only. The admin rule is guarded in code only.
+- **Ask** (`src/agents/bureaucracy_assistant/`): a cited checklist from the approved procedures, by lexical match. The LLM is called at most once, only to break a near tie. Answers and ticks are stored per user and tenant, and a refusal shows no sources.
+- **Worker**: Celery with `--beat` in the one worker process (do not start a second one with `--beat`). It purges answers, ticks and failed tasks after their retention, syncs the graph and indexes pending documents. The Failed tasks page re-runs a failed task.
+- **Operations**: `init` prepares the schema, bucket, tenant, first admin and procedures on each start. JSON logs without personal data. Traces and health gauges go to the local Alloy only, with an allowlist of attributes. Memory budget: `docs/budget.md`.
+
+Tenant rules (keep them in every change):
+- The tenant comes from the argument, else `get_current_tenant()`. Reads return own rows and shared (`NULL` tenant) rows. A caller with no tenant reads only shared rows. Writes match the tenant strictly (`IS NOT DISTINCT FROM`). A foreign row behaves as a missing row.
+- Answers, ticks and failed tasks take the tenant from the context only, never from an argument.
+- `legal_document`, `chunk`, `document_version` and `document_link` have row level security with the same rules, besides the store filter. RLS is not forced on `legal_document`, because migrations by the owner must reach every row. The procedure tables are shared and have no RLS.
+- Review state is global: `approve_document` and `reject_document` are `SECURITY DEFINER` functions of `lawbyai_auth`. Do the same for any other cross-tenant step. Never use an admin flag read from a setting, because any app code path can set a setting.
+
+Open gaps:
+- A caller with no tenant can write and delete every shared row. Only RBAC guards it, RLS allows it.
+- `save_document` and `update_document` keep the status `approved` when the text changes. A fetch does not use them.
+- `get_recent_changes` has no `LIMIT`.
+- A removed document leaves its old texts in the Git repository. The rule for erasing them needs the owner. The repository is not packed; do that together with the erasure.
+- LLM and embedding clients: no host allowlist, `trust_env=False` ignores custom CA bundles, and `src/core/http_deadline.py` sets the private `httpx.HTTPTransport._pool` (check on each httpx upgrade).
+
+Not built: rerank, LLM-written answers, annotations, page that reads the graph, whole-tenant erasure, export to Grafana Cloud.
+Not measured: search quality and latency with the real embedding model, memory of the local models, the reference CPU.
+Waiting for the owner: Polish step texts in `docs/design/polish-procedure-data/text-pl-draft/`, the judgement in `docs/evals/bureaucracy.md`, the sample in `docs/evals/law-links.md`.
+
 ## Work hierarchy
 ADR > milestone > issue > branch > PR. An ADR records a decision. A milestone groups the issues that deliver it. An issue is one task. A branch is named after its issue. A PR closes the issue (`Closes #N`). Status, phase, priority and size live on the board (Project 5).
 Do not write issue or PR numbers in docs, code comments or this file.
@@ -48,7 +73,7 @@ The only planning layer in the repo is the design record of a task, in `docs/des
 The MVP planning date is 2027-02-28. Rerank is local (Cohere dropped), and an eval picks the model.
 
 ## Known drift (verify before work)
-- Issues from the plugin era (protocols, a graph plugin) describe a design that ADR-0014 and the charter replaced. Check each one with the owner before work. Memgraph itself is built as a direct integration (`MemgraphStore`, `src/storage/memgraph.py`, design record `memgraph-store`), with no caller yet.
+- Issues from the plugin era (protocols, a graph plugin) describe a design that ADR-0014 and the charter replaced. Check each one with the owner before work.
 - Issues use "Todo" only on the board. No issue is marked In Progress.
 
 ## Working rules for this repo

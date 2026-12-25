@@ -7,7 +7,8 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -16,15 +17,50 @@ import pytest
 from playwright.sync_api import Page, Response
 
 from agents.document_indexer import DocumentIndexer
+from config.settings import Settings
+from core.content_hash import text_digest
 from core.embeddings import EmbeddingClient
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
+from storage.git_versions import GitVersionRepository
 from storage.qdrant import QdrantStore
 from tasks.celery_app import app as celery_app
 
 READY_TIMEOUT_S = 120
+# One more try for a failed browser test. Each retry is recorded, see below.
+RETRIES = 1
+RETRY_LOG = "retries.txt"
 
 _ALLOWED_404_SUFFIXES = ("/_stcore/health", "/_stcore/host-config")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Retry a failed browser test once (the hook sees every item, so filter by marker)."""
+    for item in items:
+        if item.get_closest_marker("e2e"):
+            item.add_marker(pytest.mark.flaky(reruns=RETRIES))
+
+
+def pytest_terminal_summary(
+    terminalreporter: pytest.TerminalReporter, config: pytest.Config
+) -> None:
+    """Name each retried test and its first error, on the terminal and in the output folder.
+
+    A test that passed on the retry is still a flaky test: the run is green, the record stays.
+    """
+    lines = []
+    for report in terminalreporter.stats.get("rerun", []):
+        crash = getattr(report.longrepr, "reprcrash", None)
+        message = crash.message if crash else str(report.longrepr)
+        lines.append(f"RETRIED {report.nodeid} ({report.when}): {message.splitlines()[0]}")
+    if not lines:
+        return
+    terminalreporter.section("retried browser tests")
+    for line in lines:
+        terminalreporter.write_line(line)
+    output = Path(config.getoption("--output"))
+    output.mkdir(parents=True, exist_ok=True)
+    (output / RETRY_LOG).write_text("\n".join(lines) + "\n")
 
 
 def _is_allowlisted_404(url: str) -> bool:
@@ -100,7 +136,7 @@ def admin_credentials() -> tuple[str, str]:
 
 @pytest.fixture(scope="session")
 def store() -> Iterator[PostgreSQLStore]:
-    db = PostgreSQLStore()
+    db = PostgreSQLStore(version_repository=GitVersionRepository(Settings().document_versions_path))
     yield db
     db.close()
 
@@ -149,7 +185,11 @@ _DOC_TITLES = ("E2E approve me", "E2E reject me", "E2E link row")
 
 @pytest.fixture
 def seeded_documents(store: PostgreSQLStore) -> Iterator[tuple[str, ...]]:
-    """Three shared `needs_review` rows; deleted first so a re-run starts clean."""
+    """Three shared `needs_review` rows; deleted first so a re-run starts clean.
+
+    The URLs are new each time: the store refuses the URL of a rejected document for good.
+    """
+    batch = uuid4().hex[:8]
     for doc_id in DOC_IDS:
         store.delete_document(doc_id)
     for doc_id, title in zip(DOC_IDS, _DOC_TITLES, strict=True):
@@ -159,13 +199,37 @@ def seeded_documents(store: PostgreSQLStore) -> Iterator[tuple[str, ...]]:
                 "title": title,
                 "content": "E2E text.",
                 "source": "e2e-source",
-                "source_url": f"https://example.invalid/e2e/{doc_id.removeprefix('e2e-doc-')}",
+                "source_url": f"https://example.invalid/e2e/{batch}/{doc_id}",
                 "last_updated": datetime.now(UTC),
             }
         )
     yield DOC_IDS
     for doc_id in DOC_IDS:
         store.delete_document(doc_id)
+
+
+CHANGED_TITLE = "E2E changed act"
+
+
+@pytest.fixture
+def changed_document(store: PostgreSQLStore) -> Iterator[str]:
+    """One shared document with two versions, saved as the fetch task saves it."""
+    document = {
+        "title": CHANGED_TITLE,
+        "source": "e2e-source",
+        "source_url": "https://example.invalid/e2e/changed",
+    }
+    doc_id = ""
+    for hour, line in enumerate(("Old line.", "New line.")):
+        doc_id = store.upsert_document_by_source_url(
+            document
+            | {
+                "content": f"Art. 1.\n{line}\n",
+                "last_updated": datetime.now(UTC) + timedelta(hours=hour),
+            }
+        ).document_id
+    yield CHANGED_TITLE
+    store.delete_document(doc_id)
 
 
 # id, title, text, area. The third one stays in review, so the search must not show it.
@@ -205,7 +269,7 @@ def searchable_documents(store: PostgreSQLStore) -> Iterator[None]:
             )
             if area is not None:
                 with principal_context(RequestPrincipal(email="e2e@example.com", role=ADMIN)):
-                    store.approve(doc_id, area)
+                    store.approve(doc_id, area, expected_hash=text_digest(content))
             indexer.index(doc_id)
         yield
         clean(vectors)

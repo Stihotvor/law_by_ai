@@ -38,6 +38,7 @@ from .ports import (
     CreateRateLimiter,
     ResetRateLimiter,
     StepUpLimiter,
+    UserPage,
     UserRecord,
     UserRepository,
 )
@@ -266,11 +267,20 @@ class UserService:
         _audit(actor["id"], user_id, "erase_user_data", changed=changed)
         return changed
 
-    def list_users(self) -> list[UserRecord]:
-        """Return the users of the current tenant (no password hashes)."""
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        """Return one page of the users of the current tenant (no password hashes).
+
+        Argument errors of the port propagate unchanged.
+        """
         with _RefusalLog("list_users"):
             self._actor()
-        return self._repo.list_users()
+        return self._repo.list_users(search=search, offset=offset, limit=limit)
+
+    def find_user(self, user_id: str) -> UserRecord | None:
+        """Return the user of the current tenant with this id, else ``None``."""
+        with _RefusalLog("find_user"):
+            self._actor()
+        return self._repo.find_user(user_id)
 
 
 def erase_own_data(repo: UserRepository) -> bool:

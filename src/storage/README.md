@@ -6,6 +6,13 @@ text) — the durable artifact layer that sits alongside `PostgreSQLStore`
 files; concrete backends (local filesystem, object store) are added as the
 platform evolves.
 
+## Git version repository
+
+`git_versions.py` holds `GitVersionRepository`: one bare repository, one branch per
+document, one commit per version (ADR-0007). It runs the `git` program with a time
+limit and an own environment. The table `document_version` decides which versions
+exist. Design record: `docs/design/document-version-store/`.
+
 ## Qdrant adapter
 
 `qdrant.py` holds `QdrantStore`, the sync vector store (one shared collection).

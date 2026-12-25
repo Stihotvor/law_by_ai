@@ -24,12 +24,14 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
 
+# git stores the document versions (ADR-0007).
 # Local OCR: Tesseract with Polish, and pdftoppm (poppler-utils) to render scanned PDFs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        poppler-utils tesseract-ocr tesseract-ocr-pol \
+        git poppler-utils tesseract-ocr tesseract-ocr-pol \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser \
+    && install -d -o appuser -g appuser -m 0700 /var/lib/law-by-ai/versions
 
 WORKDIR /app
 

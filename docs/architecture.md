@@ -64,6 +64,7 @@ classDiagram
         +create_user()
         +get_user_by_email()
         +list_users()
+        +find_user()
         +list_tenants()
     }
 ```
@@ -119,6 +120,8 @@ quotes, or into a refusal, and saves it for the user. No language model writes t
 
 - **Graph** (built): **Memgraph Community**, self-hosted. (ADR-0019)
 - **Vector** (built): Qdrant.
+- **Document versions** (built): a bare Git repository (`src/storage/git_versions.py`)
+  and the table `document_version`. The fetch task writes them. (ADR-0007)
 - **Knowledge sources** (built): the document fetcher (`src/agents/fetch/`). Git
   and filesystem ETL modules are planned.
 - **Embedding** (built): a client for OpenAI-compatible endpoints
@@ -474,9 +477,8 @@ law_by_ai/
 │   │   ├── rbac.py          # Role checks (admin/user)
 │   │   └── tenant.py        # tenant_id context helpers
 │   └── observability/
-│       ├── logging.py       # structlog JSON config (anonymized)
-│       ├── metrics.py       # OTel metrics
-│       └── tracing.py       # OTel traces
+│       ├── logging_setup.py # structlog JSON config (anonymized)
+│       └── telemetry.py     # OTel spans and health gauges
 ├── plugins/                 # Direct integrations
 │   └── relational_db/
 │       └── postgres.py      # PostgreSQLStore (direct, ADR-0014)
@@ -685,13 +687,13 @@ Records. See the [ADR index](adr/index.md) for full records.
 | [ADR-0002](adr/0002-graph-database.md) | Neo4j AuraDB Free as the graph database | Superseded by ADR-0019 |
 | [ADR-0003](adr/0003-multi-tenancy.md) | Shared document storage, per-tenant state | Accepted |
 | [ADR-0004](adr/0004-auth-rbac.md) | JWT auth + RBAC (admin/user) — JWT superseded by ADR-0013, RBAC retained | Superseded | 2026-07-31 |
-| [ADR-0005](adr/0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Proposed |
+| [ADR-0005](adr/0005-observability.md) | structlog + OTel → Grafana Alloy → Grafana Cloud | Accepted |
 | [ADR-0006](adr/0006-celery-reliability.md) | Celery retries + in-DB failed-task registry + re-run | Proposed |
-| [ADR-0007](adr/0007-document-diffs.md) | Git-backed document-level diffs | Proposed |
+| [ADR-0007](adr/0007-document-diffs.md) | Git-backed document-level diffs | Accepted |
 | [ADR-0008](adr/0008-mvp-scope.md) | Citations, filters, bureaucracy assistant in MVP | Accepted |
 | [ADR-0009](adr/0009-model-evals.md) | Embedding/OCR/hybrid-search evaluation for Polish | Proposed |
 | [ADR-0010](adr/0010-health-checks.md) | Container health checks | Proposed |
-| [ADR-0011](adr/0011-sla-budget.md) | Efficiency budget (4–6 GB + SLM) and basic SLAs | Proposed |
+| [ADR-0011](adr/0011-sla-budget.md) | Efficiency budget (4–6 GB + SLM) and basic SLAs | Accepted |
 | [ADR-0012](adr/0012-license-contribution-model.md) | MIT license + contribution model (DCO, invite-only) | Proposed |
 | [ADR-0013](adr/0013-streamlit-authenticator.md) | streamlit-authenticator for the core app (JWT replaced) | Accepted |
 | [ADR-0014](adr/0014-hardcoded-postgresql.md) | Hardcoded PostgreSQL; plugin system deprecated | Accepted |

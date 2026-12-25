@@ -1,4 +1,4 @@
-"""Types and argument rules for the document list, the search filters and the facets.
+"""Types and argument rules for the document store calls, the search filters and the facets.
 
 No database access here. ``DocumentSummary`` has no tenant id on purpose:
 the store derives ``shared`` from ``tenant_id IS NULL`` and the tenant id
@@ -7,6 +7,7 @@ never leaves the store. Errors name the argument, never its value.
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 
 from data.models import DocumentStatus, LegalArea
 
@@ -29,6 +30,22 @@ MAX_FACET_COUNTS = 300
 
 ALLOWED_STATUSES: frozenset[str] = frozenset(s.value for s in DocumentStatus)
 ALLOWED_AREAS: frozenset[str] = frozenset(a.value for a in LegalArea)
+
+
+class SaveOutcome(StrEnum):
+    """What a save by source URL did to the stored document."""
+
+    NEW = "new"
+    UPDATED = "updated"
+    UNCHANGED = "unchanged"
+
+
+@dataclass(frozen=True)
+class SavedDocument:
+    """Result of a save by source URL: the row id and what happened to the row."""
+
+    document_id: str
+    outcome: SaveOutcome
 
 
 @dataclass(frozen=True)
@@ -151,5 +168,10 @@ def check_list_args(
     _check_query(query)
     _check_source(source)
     _check_status(status)
+    check_page_args(offset, limit)
+
+
+def check_page_args(offset: int, limit: int) -> None:
+    """Raise ``ValueError`` (argument name only) when a page argument is out of range."""
     _check_int("offset", offset, 0, MAX_OFFSET)
     _check_int("limit", limit, 1, MAX_PAGE_SIZE)

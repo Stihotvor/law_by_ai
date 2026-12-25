@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from core.security import hash_password
-from core.users import UserRecord
+from core.users import UserPage, UserRecord
 
 TENANT = "t1"
 ADMIN_PASSWORD = "own-admin-pass-1"  # noqa: S105 (test value)
@@ -58,9 +58,14 @@ class FakeRepo:
             id="U9", tenant_id=TENANT, email=email, role=role, name=name, is_active=True
         )
 
-    def list_users(self) -> list[UserRecord]:
-        self.calls.append(("list_users", {}))
-        return [self.admin] if self.admin else []
+    def list_users(self, *, search: str = "", offset: int = 0, limit: int = 20) -> UserPage:
+        self.calls.append(("list_users", {"search": search, "offset": offset, "limit": limit}))
+        rows = (self.admin,) if self.admin else ()
+        return UserPage(rows, len(rows))
+
+    def find_user(self, user_id: str) -> UserRecord | None:
+        self.calls.append(("find_user", {"user_id": user_id}))
+        return self.admin if self.admin and self.admin["id"] == user_id else None
 
     def deactivate_user(self, user_id: str, *, actor_id: str) -> bool:
         args = {"user_id": user_id, "actor_id": actor_id}
