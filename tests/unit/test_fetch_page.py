@@ -291,6 +291,15 @@ def test_saved_text_shows_document_id() -> None:
     assert at.session_state["fetch_poll_stopped"] is True
 
 
+def test_saved_text_shows_the_title_as_plain_text() -> None:
+    at = _status_page(10)
+    with _async_result("SUCCESS", {**SAVED, "title": "**Ustawa** [x](https://evil.example)"}):
+        at.run()
+    shown = [str(t.value) for t in at.text]
+    assert any("Saved: **Ustawa** [x](https://evil.example)." in text for text in shown)
+    assert all("Ustawa" not in str(m.value) for m in at.markdown)
+
+
 def test_saved_text_missing_fields() -> None:
     at = _status_page(10)
     with _async_result("SUCCESS", {"status": "saved"}):

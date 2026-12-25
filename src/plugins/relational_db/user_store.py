@@ -12,7 +12,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Protocol
 
-from sqlalchemy import Engine, insert, select, text, update
+from sqlalchemy import Engine, delete, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,7 +31,13 @@ from core.users.rules import role_action
 from plugins.relational_db.mappers import tenant_to_dict as _tenant_to_dict
 from plugins.relational_db.mappers import user_to_dict as _user_to_dict
 from plugins.relational_db.mappers import user_to_record as _user_to_record
-from plugins.relational_db.tenant_models import AdminActionAudit, Tenant, User
+from plugins.relational_db.tenant_models import (
+    AdminActionAudit,
+    AnswerRow,
+    ProgressRow,
+    Tenant,
+    User,
+)
 
 __all__ = ["UserStoreMixin"]
 
@@ -202,6 +208,31 @@ def _record_action(
             tenant_id=tenant, actor_id=actor_id, action=action, target_id=target_id
         )
     )
+
+
+def _erase_rows(session: Session, *, tenant: str, user_id: str, actor_id: str) -> bool:
+    """Delete the answers and ticks of a user; True when at least one row existed.
+
+    The caller holds the user row ``FOR UPDATE``. A write of an answer or a tick needs a
+    key share lock on that row (its foreign key), so it commits before these deletes and is
+    erased, or it waits. The foreign key of ``citation`` cascades. An erasure that removed
+    something appends one audit row without content.
+    """
+    answers = delete(AnswerRow).where(AnswerRow.tenant_id == tenant, AnswerRow.user_id == user_id)
+    ticks = delete(ProgressRow).where(
+        ProgressRow.tenant_id == tenant, ProgressRow.user_id == user_id
+    )
+    options = {"synchronize_session": False}
+    erased = [
+        len(session.execute(stmt, execution_options=options).scalars().all())
+        for stmt in (answers.returning(AnswerRow.id), ticks.returning(ProgressRow.step_key))
+    ]
+    if not any(erased):
+        return False
+    _record_action(
+        session, tenant=tenant, actor_id=actor_id, action="erase_user_data", target_id=user_id
+    )
+    return True
 
 
 class _StoreHost(Protocol):
@@ -486,6 +517,40 @@ class UserStoreMixin:
                     target_id=user_id,
                 )
             return changed
+
+    def erase_user_data(self: _StoreHost, user_id: str, *, actor_id: str) -> bool:
+        """Erase the stored answers, citations and ticks of *user_id* in one transaction.
+
+        Check order: ``PrincipalRequiredError`` with no tenant (before any SQL),
+        ``UserNotFoundError`` for a missing or foreign id, ``PrincipalRequiredError`` when
+        the actor is not an active admin of the tenant. The target may be inactive, an
+        admin or the actor. Returns ``False`` when nothing was stored.
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        with Session(self._engine) as session, session.begin():
+            _read_target_role(session, user_id, tenant)
+            _lock_actor_and_target(session, user_id, actor_id, tenant)
+            return _erase_rows(session, tenant=tenant, user_id=user_id, actor_id=actor_id)
+
+    def erase_own_data(self: _StoreHost, *, email: str) -> bool:
+        """Erase the stored data of the active user with exactly *email* in one transaction.
+
+        ``PrincipalRequiredError`` with no tenant (before any SQL) or with no such active
+        user in the tenant. Returns ``False`` when nothing was stored.
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        stmt = (
+            select(User.id)
+            .where(User.tenant_id == tenant, User.email == email, User.is_active)
+            .with_for_update()
+        )
+        with Session(self._engine) as session, session.begin():
+            user_id = session.execute(stmt).scalar_one_or_none()
+            if user_id is None:
+                raise PrincipalRequiredError("The user is not active.")
+            return _erase_rows(session, tenant=tenant, user_id=user_id, actor_id=user_id)
 
     def list_tenants(self: _StoreHost) -> list[dict[str, Any]]:
         """Tenants visible under RLS: the current tenant only, none with no tenant set."""

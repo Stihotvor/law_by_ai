@@ -431,6 +431,7 @@ NO_MODEL = LLMNotConfiguredError("no LLM model for agent 'bureaucracy_assistant'
 @pytest.mark.parametrize(
     ("question", "slug", "language"),
     [
+        ("How do I get a PESEL number?", "pesel", "en"),
         ("How do I get a PESEL number at the municipal office?", "pesel", "en"),
         ("How to apply for a PESEL number?", "pesel", "en"),
         ("Jak złożyć wniosek o zezwolenie na pobyt czasowy?", "residence-card", "pl"),

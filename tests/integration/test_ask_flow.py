@@ -203,6 +203,7 @@ def test_save_for_a_user_of_another_tenant_is_refused(flow: Flow) -> None:
 @pytest.mark.parametrize(
     ("question", "slug", "language"),
     [
+        ("How do I get a PESEL number?", "pesel", "en"),
         ("How do I get a PESEL number at the municipal office?", "pesel", "en"),
         ("How to apply for a PESEL number?", "pesel", "en"),
         ("Jak złożyć wniosek o zezwolenie na pobyt czasowy?", "residence-card", "pl"),
@@ -211,7 +212,7 @@ def test_save_for_a_user_of_another_tenant_is_refused(flow: Flow) -> None:
 def test_live_findings_get_the_right_procedure_without_the_model(
     flow: Flow, question: str, slug: str, language: str
 ) -> None:
-    """Regression: three questions that failed in the browser."""
+    """Regression: questions that failed in the browser."""
     result = _ask(flow, question)
     assert isinstance(result, Checklist)
     assert (result.slug, result.language) == (slug, language)

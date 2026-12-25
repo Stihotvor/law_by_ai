@@ -63,7 +63,7 @@ No method takes a tenant argument. The tenant comes from `get_current_tenant()` 
 | `list_for_user` | `user_id: str`, `limit: int = 20` (1 to 100) | `list[StoredAnswer]`, newest first, citations in position order | `limit` out of range: `ValueError`. DB error: `AnswerStoreError`. |
 | `purge_expired` | `retention_days: int`, `batch: int = 1000` | `int` (answers deleted in this call) | Retention below 30 or batch outside 1 to 10000: `AnswerStoreError` with SQLSTATE 22023 (the database function checks the range). DB error: `AnswerStoreError`. |
 
-Erasure of one user or one tenant (`erase_user`, `erase_tenant`) is not built. The RODO rule is still open, so it comes with that rule. The `DELETE` grant on `answer` stays for it.
+Erasure of one user is built later, see the design record `user-data-erasure`. It uses the `DELETE` grant on `answer`. Erasure of one tenant is a proposal in that record.
 
 Rules:
 - `save` writes the answer and all citations in one transaction (one INSERT for the answer, one multi-row INSERT for the citations). `position` is the index in `Answer.citations` or `NoReliableAnswer.closest_sources`.
@@ -249,7 +249,7 @@ To create old rows, a test inserts as the owner with `created_at` in the past. A
 - OPEN: `citation.source_url` has no scheme CHECK. The build task must read `_valid_url` in `citations.py` and add the same rule as a CHECK if it is a plain prefix rule.
 - OPEN: the user filter in `get` and `list_for_user` is code only. RLS per user needs an `app.current_user` setting, which does not exist.
 - OPEN: `--beat` on the worker is safe only while one worker process runs. A second worker would run a second beat. The purge stays correct with two beats, but it does the work twice.
-- OPEN: erasure of one user or one tenant is not built. It comes with the RODO rule.
+- OPEN: erasure of one tenant is not built. See the design record `user-data-erasure`.
 - OPEN: the owner must confirm that `lawbyai_auth` may own the purge function.
 
 ## Consequences

@@ -244,6 +244,9 @@ def test_rls_only_on_tenant_tables(engine: Engine) -> None:
             "answer",
             "citation",
             "failed_tasks",
+            "procedure_progress",
             "legal_document",
+            "document_link",
+            "chunk",
             "document_review_audit",
         }
