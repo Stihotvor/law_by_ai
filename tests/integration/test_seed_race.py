@@ -14,6 +14,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
+from functools import partial
 from pathlib import Path
 from threading import Thread
 from typing import Any
@@ -150,7 +151,7 @@ def _holder_writes(engine: Engine, procedure: Procedure, actor: str) -> Iterator
         session.connection(execution_options=ISOLATION)
         session.execute(procedures._SET_LOCK_TIMEOUT)
         pid = int(session.execute(text("SELECT pg_backend_pid()")).scalar_one())
-        procedures._write(session, procedure, actor)
+        procedures._write(session, procedure, actor, only_if_owner=False, approved=True)
         yield session, pid
 
 
@@ -241,7 +242,7 @@ def test_qa_010_seed_commits_first_then_the_admin_writes_next(
     seed(_seed_dir(tmp_path, slug), service, TODAY)
     admin_procedure = _procedure(slug, "Admin title")
     with _holder_writes(engine, _procedure(slug, "Seed title 2"), SEED_ACTOR) as (session, pid):
-        thread, outcomes = _start(repo.save, admin_procedure, ADMIN)
+        thread, outcomes = _start(partial(repo.save, approved=True), admin_procedure, ADMIN)
         _commit_when_blocked(postgres_url, session, pid, thread)
     (outcome,) = outcomes
     assert not isinstance(outcome, Exception), outcome
@@ -289,7 +290,7 @@ def test_qa_016_production_lock_timeout_fails_after_about_five_seconds(
         started = time.monotonic()
         try:
             with pytest.raises(ProcedureStoreError):
-                repo.save(_procedure(slug, "Other title"), "other@example.test")
+                repo.save(_procedure(slug, "Other title"), "other@example.test", approved=True)
             elapsed = time.monotonic() - started
         finally:
             session.rollback()
@@ -332,7 +333,7 @@ def test_negative_control_the_old_order_overwrites_the_admin_revision(
 
     with _admin_writes(engine, _procedure(slug, "Admin title")) as (session, _pid):
         session.commit()
-    repo.save(seed_procedure, SEED_ACTOR, only_if_owner=False)
+    repo.save(seed_procedure, SEED_ACTOR, only_if_owner=False, approved=True)
 
     stored = repo.get(slug)
     assert stored is not None

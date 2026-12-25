@@ -38,7 +38,7 @@ _BODY = FAKE_BODY
 
 def _rows(source_url: str) -> list[dict[str, Any]]:
     """Return the ``legal_document`` rows with *source_url*, read with plain SQL."""
-    engine = create_engine(get_settings().postgres_url, future=True)
+    engine = create_engine(get_settings().postgres_owner_url, future=True)
     with engine.connect() as conn:
         rows = conn.execute(
             text(

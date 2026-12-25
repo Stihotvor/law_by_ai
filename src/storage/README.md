@@ -26,3 +26,8 @@ tenant they match `*shared*` only. One private `_filter` builds every read filte
 `neo4j` driver). The tenant rule is the one of the Qdrant store, for nodes and
 edges. Call `ensure_schema()` before the first write. Every call has one hard
 deadline (`MEMGRAPH_TIMEOUT`). Design record: `docs/design/memgraph-store/`.
+
+`replace_law` publishes one law and every link into it in one transaction. `remove_document`
+deletes everything that carries a document id. `keys_of_document` and `document_ids` tell
+what the graph holds. Only the graph sync calls these
+(`docs/design/graph-removal-rebuild/`).

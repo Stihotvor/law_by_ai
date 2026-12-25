@@ -13,7 +13,12 @@ from agents.bureaucracy_assistant.errors import (
 )
 from agents.bureaucracy_assistant.types import Candidate, Checklist
 from core.citations import NoReliableAnswer
-from core.llm.errors import LLMConfigError, LLMError, LLMTimeoutError
+from core.llm.errors import (
+    LLMConfigError,
+    LLMError,
+    LLMNotConfiguredError,
+    LLMTimeoutError,
+)
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import (
     Procedure,
@@ -156,6 +161,12 @@ def test_config_error_raises_assistant_error() -> None:
     assert not isinstance(info.value, QuestionTooLongError)
     assert info.value.__cause__ is error
     assert QUESTION not in str(info.value)
+
+
+def test_no_model_configured_refuses_the_tie() -> None:
+    agent, repo = _agent(CountingChat(error=LLMNotConfiguredError("no model")))
+    assert agent.answer(QUESTION) == NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
+    assert repo.got == []
 
 
 def test_at_most_one_call_per_question() -> None:

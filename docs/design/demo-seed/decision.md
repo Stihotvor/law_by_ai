@@ -12,7 +12,7 @@ command. No new product feature.
   script before any write. The error names the variable, never the value.
 - It saves 8 shared documents (no tenant) through `PostgreSQLStore.save_document` and
   approves 4 of them through `approve` with the admin principal. 4 stay in `needs_review`.
-  One has an https source link. Each source name starts with `DEMO DATA - `.
+  Each has a source link below `https://example.com/demo/`. Each source name starts with `DEMO DATA - `.
 - Each document id comes from a fixed UUID5 of its slug. A rerun updates the same rows,
   keeps their status and creates no user. The demo user keeps its first password.
 - The demo runs in its own Compose project (`law-by-ai-demo`), because the test suite writes
@@ -31,6 +31,8 @@ command. No new product feature.
 - The script runs only when `DEMO_SEED=1`. The compose service sets it. A hand run against a real
   environment stops with a message.
 - A document that an admin rejected stays rejected: the seed skips its source URL.
+  One exception: a document rejected under its old `demo://` link comes back once with the
+  next seed, because its link is new. Reject it again. Only demo data is affected.
 - The user is created after the documents, so a failed document step leaves no half-made
   demo.
 - The password comes from the environment because a printed password is a clear-text

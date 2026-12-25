@@ -113,6 +113,119 @@ $COMPOSE run --rm init
 
 It is safe to repeat. Init checks the state first and creates only what is missing.
 
+## Connect the embedding server
+
+The app talks to one OpenAI-compatible embedding server. The default model is EmbeddingGemma 2.
+**This is the choice of the owner, not the result of an evaluation.** How well it finds Polish,
+English and Ukrainian texts has not been measured. The project tests use a fake server only.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | LM Studio on the same computer. Not inside Docker, see below. |
+| `EMBEDDING_MODEL` | `text-embedding-embeddinggemma-2` | The id in LM Studio. On Hugging Face the model is `google/embeddinggemma-2`. |
+| `QDRANT_VECTOR_SIZE` | `768` | Numbers in one vector. |
+| `EMBEDDING_QUERY_PREFIX` | `"task: search result \| query: "` | The model needs it before a search query. |
+| `EMBEDDING_DOCUMENT_PREFIX` | `"title: none \| text: "` | The model needs it before a document text. |
+
+The last four values belong together. For another model change all of them. Set a prefix to an
+empty value when the model needs none.
+
+**Do not run the model with float16.** Its model card warns that float16 can give vectors that
+are not numbers (NaN) or are bad.
+
+### A server on the host
+
+`localhost` in `EMBEDDING_BASE_URL` means the container itself, not your computer. For a server
+on your computer, for example LM Studio on port 1234:
+
+1. Let the server accept connections from the network, not from `localhost` only. Check that
+   your firewall keeps other computers out.
+2. Set `EMBEDDING_BASE_URL=http://host.docker.internal:1234/v1` in `docker/.env`.
+3. On Linux without Docker Desktop, add this name to `app` and `celery-worker` in
+   `docker/docker-compose.override.yml`, and give that file to Compose with a second `-f`:
+
+   ```yaml
+   services:
+     app:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+     celery-worker:
+       extra_hosts: ["host.docker.internal:host-gateway"]
+   ```
+
+4. Run `$COMPOSE up -d`.
+
+A server on another computer that needs a key must use `https`.
+
+To change the model or the document prefix later, see
+[Change the embedding model](#change-the-embedding-model). Never change only the settings.
+
+## Index documents for search
+
+The worker indexes a document after a fetch saves it and after an admin approves it. It
+splits the text into chunks, gets their vectors from the embedding server and writes them
+to Qdrant. Connect the embedding server first.
+
+Every night at 03:30 (UTC) the worker checks all documents again. It indexes each document
+that is still pending, for example after the embedding server was down. It also removes
+vectors of deleted documents. The Failed tasks page shows index runs that failed, with a
+Re-run button.
+
+Documents that existed before this feature, and documents from the demo seed, are pending
+too. To index them now, queue the check once:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call backfill_document_vectors
+```
+
+You can run it again at any time. A document that is complete is not embedded again.
+
+## Change the embedding model
+
+`QDRANT_COLLECTION` is an alias. It points to a collection for one model, one vector
+size and one document prefix. Vectors of two models or prefixes cannot be compared, also when
+they have the same size. Do not only change `EMBEDDING_MODEL`: the worker then reports that
+the collection is for another model, and the search uses the text search only. Build the new
+vectors first. The search keeps the old ones until they are complete.
+
+1. Make the new model available on the server of `EMBEDDING_BASE_URL`. That server must serve
+   both models during the rebuild.
+2. Start the rebuild with the name of the model, its vector size and its document prefix (an
+   empty text for none):
+
+   ```bash
+   $COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+     --args='["new-model", 768, "title: none | text: "]'
+   ```
+
+3. Wait for `vector alias moved to the new collection` in the log of `celery-worker`. The line
+   names the old collection. If the rebuild stops with an error, repair the cause and start it
+   again. It goes on where it stopped.
+4. Set `EMBEDDING_MODEL`, `QDRANT_VECTOR_SIZE` and `EMBEDDING_DOCUMENT_PREFIX` in `docker/.env`
+   to the same three values, and `EMBEDDING_QUERY_PREFIX` to the one of the new model. Then
+   run `$COMPOSE up -d`. Between steps 3 and 4 the search uses the text search only, and the
+   page shows a warning. The nightly check indexes documents that failed in this time.
+
+To go back, run the same steps with the old model. Its collection still exists, so only
+changed documents are embedded. Both collections use disk space. When you do not need the old
+one any more, delete it by its name through the Qdrant API. Never delete the one behind the
+alias.
+
+### Update from a version without the alias
+
+An older version made a real collection with the name `QDRANT_COLLECTION`, and not an alias.
+After the update the worker cannot index documents, and its log says that the collection is for
+another embedding model. The search uses the text search only. Run the rebuild once with the
+values that you have now. These are the defaults:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_document_vectors \
+  --args='["text-embedding-embeddinggemma-2", 768, "title: none | text: "]'
+```
+
+The task deletes the old collection, but only after the new one is complete. When the log says
+`vector alias moved to the new collection`, both parts of the search work again. You do not
+need to change a setting or restart. A new installation does not need this step.
+
 ## Check health and resources
 
 ```bash
@@ -126,12 +239,12 @@ Measured limits:
 |---|---|---|---|---|---|
 | `s3` | 377 MiB | 496m | 1.0 | 200 | One 50 MB multipart upload and download. |
 | `celery-worker` | 487 MiB | 640m | 1.0 | 200 | Two saves of a 5,000,000-character document at the same time. |
-| `app` | 54 MiB | 256m | 1.0 | 200 | Provisional. One browser session only. |
-| `postgres` | 58 MiB | 128m | 1.0 | 200 | Provisional. Light load only. |
+| `app` | 476 MiB | 512m | 1.0 | 200 | Worst case: eight browsers that each open a 5,000,000-character document about 19 times. Eight sessions that only search need about 250 MiB. The use levels off and is no leak, but the app gives little memory back. |
+| `postgres` | 183 MiB | 256m | 1.0 | 200 | Eight threads that search and read documents of 4.8 million characters, while the worker saves two more. With 128m the kernel killed a server process. |
 | `redis` | 15 MiB | 32m | 0.5 | 100 | Provisional. Light load only. |
 | `init` | 144 MiB | 256m | 0.5 | 100 | Runs once and exits. The search migration filled two 5,000,000-character documents. |
 
-The `celery-worker` and `init` rows were measured on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1552 MiB, and with `qdrant` (384m) to 1936 MiB, inside the 2 GiB budget. Re-measure the provisional rows with several sessions and a large database before you rely on them.
+The `app` and `postgres` rows were measured on 2026-12-25, the `celery-worker` and `init` rows on 2026-12-24, the other rows on 2026-11-05. The limits of `s3`, `celery-worker`, `app`, `postgres` and `redis` add up to 1936 MiB, and with `qdrant` (384m) to 2320 MiB. With `memgraph` (1g) the sum is 3344 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.
 
 To find out if the kernel stopped a container because it used too much memory, run:
 
@@ -140,6 +253,33 @@ docker inspect -f '{{.State.OOMKilled}}' <container>
 ```
 
 `true` means an out-of-memory kill. Increase the limit of that service.
+
+## Graph of laws
+
+The graph in Memgraph is a copy. PostgreSQL holds the source. Each approve, reject, delete
+or edit of a law puts the document in the table `graph_sync`, in the same transaction. The
+worker reads the table each minute and updates the graph. So a rejected law can stay in the
+graph for about a minute, or longer when many documents wait.
+
+See what waits, and why it failed:
+
+```bash
+$COMPOSE exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM graph_sync ORDER BY attempts DESC LIMIT 20"'
+```
+
+- `last_error` is `GraphStoreError`: Memgraph did not answer. Check `$COMPOSE ps` and the
+  log of `memgraph`. The worker tries again each minute. You do not have to do anything else.
+- Another error with rising `attempts`: this document cannot be synced. The other documents
+  are not blocked. The worker log has a line `graph sync failed: document=...`.
+
+Build the graph again from PostgreSQL, for example after the volume of Memgraph was lost:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_graph
+```
+
+The command only puts all laws in the queue. It is safe to run twice. The graph stays
+readable, and is complete when `graph_sync` is empty.
 
 ## Change a password
 

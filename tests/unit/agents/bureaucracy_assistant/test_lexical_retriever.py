@@ -1,53 +1,31 @@
-"""Tests for the lexical retriever adapter."""
+"""Tests for the lexical retriever adapter (alias matching)."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import cast
 
 import pytest
 
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
-from core.procedures import (
-    Procedure,
-    ProcedureService,
-    ProcedureStoreError,
-    ProcedureSummary,
-    Step,
-)
+from agents.bureaucracy_assistant.types import Candidate
+from core.procedures import ProcedureService, ProcedureStoreError, ProcedureSummary
+
+NOW = datetime(2026, 11, 27, tzinfo=UTC)
 
 
-def _procedure(slug: str, title: str, *texts: str) -> Procedure:
-    steps = tuple(
-        Step(
-            key=f"step-{i}",
-            text=text,
-            source_url="https://example.gov.pl/a",
-            last_checked=date(2025, 1, 1),
-            verify_with_office="Urzad",
-        )
-        for i, text in enumerate(texts)
+def _summary(slug: str, *aliases: str, title: str = "Title", revision: int = 1) -> ProcedureSummary:
+    return ProcedureSummary(
+        slug=slug, title=title, revision=revision, updated_at=NOW, aliases=aliases
     )
-    return Procedure(schema_version=1, slug=slug, title=title, steps=steps)
 
 
 class FakeProcedures:
-    """Stand-in for the procedure reader with fixed procedures."""
+    """Reader with fixed summaries. It has no ``get_procedure``: the search must not need it."""
 
-    def __init__(self, procedures: list[Procedure], missing: tuple[str, ...] = ()) -> None:
-        self._procedures = {p.slug: p for p in procedures}
-        self._missing = missing
+    def __init__(self, *summaries: ProcedureSummary) -> None:
+        self._summaries = list(summaries)
 
     def list_procedures(self) -> list[ProcedureSummary]:
-        now = datetime(2026, 11, 27, tzinfo=UTC)
-        listed = [
-            ProcedureSummary(slug=s, title=p.title, revision=1, updated_at=now)
-            for s, p in self._procedures.items()
-        ]
-        return listed + [
-            ProcedureSummary(slug=s, title=s, revision=1, updated_at=now) for s in self._missing
-        ]
-
-    def get_procedure(self, slug: str) -> Procedure | None:
-        return self._procedures.get(slug)
+        return self._summaries
 
 
 class FailingProcedures:
@@ -57,141 +35,136 @@ class FailingProcedures:
         raise ProcedureStoreError("down")
 
 
-def _retriever(reader: object) -> LexicalRetriever:
-    return LexicalRetriever(cast(ProcedureService, reader))
+def _search(question: str, *summaries: ProcedureSummary, limit: int = 5) -> list[Candidate]:
+    reader = cast(ProcedureService, FakeProcedures(*summaries))
+    return LexicalRetriever(reader).search(question, limit)
 
 
-PESEL = _procedure("pesel", "Get a PESEL number", "Submit the application at the office")
+def _by_slug(question: str, *summaries: ProcedureSummary) -> dict[str, float]:
+    return {c.slug: c.score for c in _search(question, *summaries)}
 
 
-def test_no_overlap_gives_zero() -> None:
-    found = _retriever(FakeProcedures([PESEL])).search("how do I bake bread", 3)
-    assert [c.slug for c in found] == ["pesel"]
-    assert all(c.score == 0.0 for c in found)
+PESEL = _summary("pesel", "PESEL", "PESEL number")
+CARD = _summary("card", "residence card", "karta pobytu")
+TAX = _summary("tax", "NIP", "PESEL or NIP")
 
 
-def test_score_never_exceeds_one() -> None:
-    question = "get pesel number submit application office " * 3
-    found = _retriever(FakeProcedures([PESEL])).search(question, 3)
-    assert 0.0 < found[0].score <= 1.0
+def test_no_alias_match_gives_zero() -> None:
+    assert _by_slug("how do I bake bread", PESEL, CARD) == {"pesel": 0.0, "card": 0.0}
 
 
-def test_polish_question_matches_polish_terms() -> None:
-    meldunek = _procedure("registration", "Residence", "Dokonaj zameldowanie w urzedzie")
-    reader = FakeProcedures([PESEL, meldunek])
-    found = _retriever(reader).search("Jak załatwić zameldowanie", 3)
-    assert found[0].slug == "registration"
-    assert found[0].score > 0.0
+def test_procedure_without_aliases_never_matches() -> None:
+    """Fail closed: the title alone is not evidence."""
+    assert _by_slug("Get a passport", _summary("passport", title="Get a passport")) == {
+        "passport": 0.0
+    }
 
 
-@pytest.mark.parametrize("question", ["ZAMELDOWANIE", "zameldowanię"])
-def test_case_and_diacritics_do_not_matter(question: str) -> None:
-    meldunek = _procedure("registration", "Residence", "zameldowanie")
-    found = _retriever(FakeProcedures([meldunek])).search(question, 3)
-    assert found[0].score > 0.0
+def test_title_words_do_not_count() -> None:
+    """Live finding: the tax title names PESEL, so it beat the PESEL procedure."""
+    tax = _summary("tax", "NIP", title="Tax identification number (PESEL or NIP)")
+    scores = _by_slug("How do I get a PESEL number at the municipal office?", tax, PESEL)
+    assert scores == {"pesel": pytest.approx(0.8), "tax": 0.0}
 
 
-def _three_titles() -> FakeProcedures:
-    return FakeProcedures(
-        [
-            PESEL,
-            _procedure("tax", "Tax number", "Visit the tax office"),
-            _procedure("visa", "Visa number", "Pay a fee"),
-        ]
-    )
+@pytest.mark.parametrize(
+    ("question", "score"), [("pesel", 1 / 1.5), ("pesel number", 2 / 2.5), ("number", 0.0)]
+)
+def test_score_grows_with_the_matched_words(question: str, score: float) -> None:
+    assert _by_slug(question, PESEL)["pesel"] == pytest.approx(score)
 
 
-def test_term_shared_by_three_titles_stays_below_default_threshold() -> None:
-    found = _retriever(_three_titles()).search("number", 3)
-    assert all(0.0 < c.score < 0.5 for c in found)
+def test_words_of_several_aliases_add_up() -> None:
+    summary = _summary("card", "residence card", "MOS account")
+    assert _by_slug("MOS account for a residence card", summary)["card"] == pytest.approx(4 / 4.5)
 
 
-def test_step_only_term_stays_below_default_threshold() -> None:
-    found = _retriever(FakeProcedures([PESEL])).search("submit", 3)
-    assert 0.0 < found[0].score < 0.5
+def test_repeated_word_counts_once() -> None:
+    assert _by_slug("PESEL pesel Pesel", PESEL)["pesel"] == pytest.approx(1 / 1.5)
 
 
-def test_unique_title_term_passes_default_threshold() -> None:
-    other = _procedure("other", "Tax form", "Visit the tax office")
-    found = _retriever(FakeProcedures([PESEL, other])).search("pesel", 3)
-    assert found[0].slug == "pesel"
-    assert found[0].score >= 0.5
-    assert found[1].score == 0.0
+def test_every_alias_word_is_needed_in_any_order() -> None:
+    assert _by_slug("a card for my residence", CARD)["card"] == pytest.approx(0.8)
+    assert _by_slug("my credit card", CARD)["card"] == 0.0
+    assert _by_slug("my residence", CARD)["card"] == 0.0
 
 
-def test_title_term_outweighs_step_only_term() -> None:
-    other = _procedure("other", "Tax form", "Visit the tax office")
-    reader = FakeProcedures([PESEL, other])
-    title = _retriever(reader).search("pesel", 3)[0].score
-    step = _retriever(reader).search("visit", 3)[0].score
-    assert title > step
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Jak dostać kartę pobytu?",
+        "KARTA POBYTU",
+        "wydanie karty pobytu",
+        "karty pobytu",
+        "w sprawie kart pobytu",
+    ],
+)
+def test_polish_inflection_and_case_do_not_matter(question: str) -> None:
+    assert _by_slug(question, CARD)["card"] == pytest.approx(0.8)
 
 
-def test_shorter_title_wins_a_term_shared_by_two_titles() -> None:
-    long_title = _procedure(
-        "long", "Tax number for a foreign national resident abroad", "Visit the office"
-    )
-    found = _retriever(FakeProcedures([PESEL, long_title])).search("number", 3)
-    assert [c.slug for c in found] == ["pesel", "long"]
-    assert found[0].score >= 0.5 > found[1].score
+def test_decomposed_letters_do_not_split_a_word() -> None:
+    summary = _summary("id", "tożsamość")
+    assert _by_slug("moja toz\u0307samos\u0301c\u0301", summary)["id"] > 0.5
 
 
-def test_score_does_not_depend_on_the_top_hit() -> None:
-    stronger = _procedure("stronger", "Passport photo visa fee", "Pay the fee")
-    alone = _retriever(FakeProcedures([PESEL])).search("pesel office", 3)[0].score
-    beside = _retriever(FakeProcedures([PESEL, stronger])).search("pesel office", 3)
-    assert {c.slug: c.score for c in beside}["pesel"] == alone
+def test_alias_spelling_matches_a_question_without_diacritics() -> None:
+    summary = _summary("card", "kartę pobytu")
+    assert _by_slug("jak dostac karte pobytu", summary)["card"] == pytest.approx(0.8)
 
 
-def test_limit_applied_and_best_first() -> None:
-    a = _procedure("aaa", "Alpha", "passport photo")
-    b = _procedure("bbb", "Beta", "passport photo visa fee")
-    c = _procedure("ccc", "Gamma", "nothing")
-    found = _retriever(FakeProcedures([a, b, c])).search("passport photo visa fee", 2)
-    assert [x.slug for x in found] == ["bbb", "aaa"]
-    assert found[0].score > found[1].score
-
-
-def test_ties_break_by_slug() -> None:
-    reader = FakeProcedures([_procedure("zzz", "T", "x"), _procedure("aaa", "T", "x")])
-    found = _retriever(reader).search("bread", 5)
-    assert [c.slug for c in found] == ["aaa", "zzz"]
-
-
-def test_missing_procedure_is_skipped() -> None:
-    found = _retriever(FakeProcedures([PESEL], missing=("ghost",))).search("pesel", 5)
-    assert [c.slug for c in found] == ["pesel"]
-
-
-def test_store_failure_propagates() -> None:
-    with pytest.raises(ProcedureStoreError, match="down"):
-        _retriever(FailingProcedures()).search("pesel", 3)
+@pytest.mark.parametrize("alias", ["how do I", "jak"])
+def test_alias_of_stop_words_only_never_matches(alias: str) -> None:
+    assert _by_slug("how do I bake bread, jak", _summary("x", alias)) == {"x": 0.0}
 
 
 def test_stop_words_only_question_scores_zero() -> None:
-    found = _retriever(FakeProcedures([PESEL])).search("how do I the", 3)
-    assert found[0].score == 0.0
+    assert _by_slug("how do I the", PESEL) == {"pesel": 0.0}
 
 
-def test_candidate_carries_the_procedure_revision() -> None:
-    stored = PESEL.model_copy(update={"revision": 3})
-    found = _retriever(FakeProcedures([stored, _procedure("x", "Other", "text")])).search(
-        "pesel", 3
-    )
-    assert {c.slug: c.revision for c in found} == {"pesel": 3, "x": None}
+def test_less_specific_match_stays_below_the_default_threshold() -> None:
+    """ "PESEL" is a part of "PESEL or NIP": only the longer reading passes."""
+    scores = _by_slug("Do I need a PESEL or a NIP?", PESEL, TAX)
+    assert scores == {"tax": pytest.approx(0.8), "pesel": pytest.approx(1 / 3)}
 
 
-def test_candidate_carries_slug_and_title() -> None:
-    found = _retriever(FakeProcedures([PESEL])).search("pesel", 3)
-    assert (found[0].slug, found[0].title) == ("pesel", "Get a PESEL number")
+def test_independent_procedures_tie_at_the_lowest_score() -> None:
+    """Two named procedures are ambiguous, whichever has the longer alias."""
+    found = _search("How do I get a PESEL if I have a residence card?", PESEL, CARD, TAX)
+    assert [c.slug for c in found] == ["card", "pesel", "tax"]
+    assert [c.score for c in found] == [pytest.approx(1 / 1.5), pytest.approx(1 / 1.5), 0.0]
 
 
-def test_exact_scores_for_title_and_step_terms() -> None:
-    # Title "Get a PESEL number" has 2 terms: strength 0.5 + 0.5 / 3. Step term: 0.25.
-    other = _procedure("other", "Tax form", "Visit the tax office")
-    reader = FakeProcedures([PESEL, other])
-    title_mass = 0.5 + 0.5 / 3
-    assert _retriever(reader).search("pesel", 1)[0].score == pytest.approx(
-        title_mass / (title_mass + 0.29)
-    )
-    assert _retriever(reader).search("submit", 1)[0].score == pytest.approx(0.25 / (0.25 + 0.29))
+def test_equal_matches_tie() -> None:
+    scores = _by_slug("pesel number", PESEL, _summary("copy", "PESEL number"))
+    assert scores == {"pesel": pytest.approx(0.8), "copy": pytest.approx(0.8)}
+
+
+def test_less_specific_match_does_not_lower_the_best_one() -> None:
+    assert _by_slug("PESEL or NIP", TAX)["tax"] == _by_slug("PESEL or NIP", TAX, PESEL)["tax"]
+
+
+def test_limit_applied_and_best_first() -> None:
+    found = _search("PESEL or NIP", PESEL, TAX, CARD, limit=2)
+    assert [c.slug for c in found] == ["tax", "pesel"]
+
+
+def test_ties_break_by_slug() -> None:
+    found = _search("bread", _summary("zzz", "x"), _summary("aaa", "x"))
+    assert [c.slug for c in found] == ["aaa", "zzz"]
+
+
+def test_no_procedures_gives_no_candidates() -> None:
+    assert _search("pesel") == []
+
+
+def test_store_failure_propagates() -> None:
+    reader = cast(ProcedureService, FailingProcedures())
+    with pytest.raises(ProcedureStoreError, match="down"):
+        LexicalRetriever(reader).search("pesel", 3)
+
+
+def test_candidate_carries_slug_title_and_revision() -> None:
+    summary = _summary("pesel", "PESEL", title="Get a PESEL number", revision=3)
+    found = _search("pesel", summary)[0]
+    assert (found.slug, found.title, found.revision) == ("pesel", "Get a PESEL number", 3)

@@ -24,6 +24,7 @@ from core.security.rbac import check_privilege_escalation, is_admin, valid_role
 from core.security.tenant import reset_current_tenant, set_current_tenant
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.git_versions import GitVersionRepository
+from tasks.celery_app import queue_document_index
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -60,9 +61,12 @@ _LOGOUT_WARNING = (
 
 @st.cache_resource
 def _store() -> PostgreSQLStore:
-    # Read only here: the pages list versions and diffs, the fetch worker writes them.
+    # Vectors follow the document: a new status after an approval, no vectors after a delete.
+    # Versions are read only here: the fetch worker writes them.
     return PostgreSQLStore(
-        version_repository=GitVersionRepository(get_settings().document_versions_path)
+        on_document_deleted=queue_document_index,
+        on_document_approved=queue_document_index,
+        version_repository=GitVersionRepository(get_settings().document_versions_path),
     )
 
 

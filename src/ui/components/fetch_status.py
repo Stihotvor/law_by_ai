@@ -23,9 +23,9 @@ _FAILURE_TEXTS: dict[str, str] = {
 }
 
 _SAVED_TEXTS: dict[object, str] = {
-    "saved": "Saved.",
-    "updated": "Updated the document that was saved before.",
-    "unchanged": "No change since the last fetch. Nothing was saved.",
+    "saved": "Saved",
+    "updated": "Updated the document that was saved before",
+    "unchanged": "Nothing was saved, because the text did not change",
 }
 
 
@@ -66,5 +66,9 @@ def result_text(payload: Mapping[str, object]) -> tuple[str, bool]:
     if status in _SAVED_TEXTS:
         document_id = _field(payload, "document_id")
         source_url = _field(payload, "source_url")
-        return f"{_SAVED_TEXTS[status]} Document id: {document_id}. Source: {source_url}.", False
+        # Results queued before the title was added have none.
+        title = payload.get("title")
+        text = _SAVED_TEXTS[status]
+        saved = f"{text}: {title}." if isinstance(title, str) and title else f"{text}."
+        return f"{saved} Document id: {document_id}. Source: {source_url}.", False
     return "Fetch finished.", False

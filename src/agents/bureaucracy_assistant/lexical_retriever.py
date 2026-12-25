@@ -1,22 +1,26 @@
-"""Default retriever: absolute lexical overlap over the procedure knowledge base."""
+"""Default retriever: matches a question against the aliases of the procedures.
+
+An alias matches when the question holds every one of its words, in any order and any
+Polish inflection. The title and the step text do not count: step text names the terms of
+other procedures ("municipal office", "PESEL" in the tax steps), so a match on it picks the
+wrong procedure. A procedure with no alias never matches.
+"""
 
 import re
-from collections import Counter
+import unicodedata
 
 from agents.bureaucracy_assistant.text import fold
 from agents.bureaucracy_assistant.types import Candidate
-from core.procedures import Procedure, ProcedureService
+from core.polish_text import base_forms
+from core.procedures import ProcedureService, ProcedureSummary
 
 _TOKEN = re.compile(r"[^\W_]+")
-# Per matched term the weight is strength / n: n is the number of procedures that contain the
-# term, strength is 0.5 + 0.5 / (t + 1) when the term is in a title with t terms (a short
-# title names its terms more clearly) and 0.25 when it is only in step text.
-# Score = mass / (mass + k) over the summed weights: it is 0.0 with no overlap, below 1.0,
-# absolute, a term only in step text or shared by 3 procedures stays below 0.5, and a title
-# term shared by 2 procedures passes only in the procedure with the shorter title.
-_SATURATION = 0.29
-_TITLE_BASE = 0.5
-_STEP_STRENGTH = 0.25
+# Score of n matched question words = n / (n + k): 0.0 with no alias, 0.67 for one word,
+# 0.80 for two, below 1.0 always.
+_SATURATION = 0.5
+# A procedure whose matched words are only a part of another one's words ("PESEL" beside
+# "PESEL or NIP") is the less specific reading. Halved, it stays below 0.5.
+_LESS_SPECIFIC = 0.5
 
 _ENGLISH_STOP = (
     "a an and are as at be by can do does for from get how i in is it my of on or "
@@ -26,59 +30,69 @@ _POLISH_STOP = (
     "jak co czy do dla i jest jestem mam moge musze na nie o od po sie to w we z za ze "
     "lub oraz gdzie kiedy ktory chce chcialbym potrzebuje trzeba"
 )
-_STOP_WORDS = frozenset(fold(w) for w in f"{_ENGLISH_STOP} {_POLISH_STOP}".split())
+_STOP_WORDS = frozenset(f"{_ENGLISH_STOP} {_POLISH_STOP}".split())
+
+# The folded spelling of one word and its folded base forms.
+type _Forms = frozenset[str]
 
 
-def _terms(text: str) -> set[str]:
-    """Folded alphanumeric terms of `text` without stop words."""
-    return {t for t in _TOKEN.findall(fold(text)) if t not in _STOP_WORDS}
+def _words(text: str) -> list[_Forms]:
+    """Return the forms of each distinct word of `text`, without stop words."""
+    # NFC first: a combining mark is not a word character and would split the word.
+    tokens = _TOKEN.findall(unicodedata.normalize("NFC", text))
+    distinct = {fold(token): token for token in tokens}
+    return [
+        frozenset({folded, *(fold(form) for form in base_forms(token))})
+        for folded, token in distinct.items()
+        if folded not in _STOP_WORDS
+    ]
 
 
-class _Profile:
-    """One procedure with its title terms and all its terms."""
-
-    def __init__(self, procedure: Procedure) -> None:
-        self.procedure = procedure
-        self.title = _terms(procedure.title)
-        self.terms = set(self.title)
-        for step in procedure.steps:
-            self.terms |= _terms(step.text)
-
-    def strength(self, term: str) -> float:
-        if term in self.title:
-            return _TITLE_BASE + _TITLE_BASE / (len(self.title) + 1)
-        return _STEP_STRENGTH
+def _alias_match(question: list[_Forms], alias: str) -> set[int]:
+    """Return the positions of the question words that `alias` uses; empty if no match."""
+    used: set[int] = set()
+    for wanted in _words(alias):
+        position = next((i for i, forms in enumerate(question) if forms & wanted), None)
+        if position is None:
+            return set()
+        used.add(position)
+    return used
 
 
-def _score(question_terms: set[str], profile: _Profile, doc_freq: Counter[str]) -> float:
-    """Saturating sum of the rarity and title weights of the matched terms."""
-    mass = sum(profile.strength(t) / doc_freq[t] for t in question_terms & profile.terms)
-    return mass / (mass + _SATURATION)
+def _matched(question: list[_Forms], summary: ProcedureSummary) -> frozenset[int]:
+    """Return the positions of all question words that the matching aliases use."""
+    return frozenset(i for alias in summary.aliases for i in _alias_match(question, alias))
+
+
+def _score(count: int) -> float:
+    return count / (count + _SATURATION)
+
+
+def _scores(matches: list[frozenset[int]]) -> list[float]:
+    """Score each match.
+
+    Procedures that the question names independently ("a PESEL and a residence card") get
+    the same score, the lowest of theirs: word counts cannot tell which one is meant.
+    """
+    rivals = [m for m in matches if m and not any(m < other for other in matches)]
+    shared = min((_score(len(m)) for m in rivals), default=0.0)
+    return [shared if m in rivals else _score(len(m)) * _LESS_SPECIFIC for m in matches]
 
 
 class LexicalRetriever:
-    """Scores every procedure by the rarity-weighted question terms it contains."""
+    """Scores every procedure by the question words that its aliases explain."""
 
     def __init__(self, service: ProcedureService) -> None:
         self._service = service
 
     def search(self, question: str, limit: int) -> list[Candidate]:
         """Return up to `limit` candidates, best score first, ties by slug."""
-        question_terms = _terms(question)
-        profiles = [_Profile(p) for p in self._load_procedures()]
-        doc_freq = Counter(term for profile in profiles for term in profile.terms)
+        words = _words(question)
+        summaries = self._service.list_procedures()
+        scores = _scores([_matched(words, summary) for summary in summaries])
         found = [
-            Candidate(
-                slug=profile.procedure.slug,
-                title=profile.procedure.title,
-                score=_score(question_terms, profile, doc_freq),
-                revision=profile.procedure.revision,
-            )
-            for profile in profiles
+            Candidate(slug=s.slug, title=s.title, score=score, revision=s.revision)
+            for s, score in zip(summaries, scores, strict=True)
         ]
         found.sort(key=lambda c: (-c.score, c.slug))
         return found[:limit]
-
-    def _load_procedures(self) -> list[Procedure]:
-        loaded = (self._service.get_procedure(s.slug) for s in self._service.list_procedures())
-        return [p for p in loaded if p is not None]
