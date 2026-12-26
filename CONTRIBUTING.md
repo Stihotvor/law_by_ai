@@ -109,7 +109,7 @@ uv run python scripts/mutation_score.py
   it as the score grows, never lower it). The job runs in CI only and uploads a
   results summary. To change the
   scope, edit `source_paths` and `pytest_add_cli_args_test_selection` in
-  `pyproject.toml` (mutmut 3.8.1 reads its scope only from that file). `also_copy`
+  `pyproject.toml` (mutmut 3.10.0 reads its scope only from that file). `also_copy`
   there must list `src/` and `data/procedures/`: the tests run in a `mutants/` copy and
   read the seed YAML from the repo root, so without it the baseline stats run fails.
   The CI
