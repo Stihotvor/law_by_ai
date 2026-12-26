@@ -20,10 +20,12 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        exclude: ^data/eval/corpus/
       - id: end-of-file-fixer
       - id: check-yaml
         exclude: docs/mkdocs.yml
       - id: check-added-large-files
         args: [--maxkb=1024]
+        exclude: ^data/eval/corpus/  # two of the law texts are larger
       - id: check-merge-conflict
       - id: detect-private-key
