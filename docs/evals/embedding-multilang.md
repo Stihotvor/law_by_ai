@@ -29,5 +29,12 @@ longest), 4 threads, ONNX Runtime:
 | `model_quantized.onnx` (8-bit) | 796 | not measured |
 | `model_q4.onnx` (4-bit) | 612 | 1419 |
 
-The 4-bit file gave recall@5 of 0.80 (pl), 0.80 (en) and 0.75 (uk), so it misses the 0.80 target
-in Ukrainian. The recall of the 8-bit file is not measured.
+recall@5 on the whole corpus, 12986 chunks:
+
+| File | pl | en | uk |
+| --- | --- | --- | --- |
+| `model_quantized.onnx` (8-bit) | 0.85 | 0.85 | 0.85 |
+| `model_q4.onnx` (4-bit) | 0.80 | 0.80 | 0.75 |
+
+The 8-bit file keeps the recall of full precision. Over the whole corpus, one chunk at a time, its
+server peaked at 925 MB. The 4-bit file misses the 0.80 target in Ukrainian.
