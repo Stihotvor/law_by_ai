@@ -159,7 +159,7 @@ class GitVersionRepository:
             except BlockingIOError:
                 return False
             self._remove_temporary_packs(older_than_s=timeout_s)
-            self._repack(timeout_s)
+            self._repack(timeout_s, lock)
         finally:
             os.close(lock)
         return True
@@ -173,7 +173,7 @@ class GitVersionRepository:
             except OSError:
                 _log.warning("cannot remove a temporary pack file", exc_info=True)
 
-    def _repack(self, timeout_s: float) -> None:
+    def _repack(self, timeout_s: float, lock: int) -> None:
         limits = [arg for limit in _PACK_LIMITS for arg in ("-c", limit)]
         command = self._command(*limits, "repack", "-a", "-d", "--keep-unreachable", "--quiet")
         try:
@@ -185,6 +185,7 @@ class GitVersionRepository:
                 stderr=subprocess.DEVNULL,
                 env=self._env(),
                 start_new_session=True,
+                pass_fds=(lock,),  # git keeps the lock if the worker is killed
             ) as process:
                 try:
                     code = process.wait(timeout_s)
