@@ -71,6 +71,7 @@ def test_a_loaded_corpus_can_be_measured(server: FakeEmbeddings) -> None:
                 indexer = DocumentIndexer(store.chunk_store(), embedder, vectors)
                 ev.load(store, indexer, sources, TEXTS)
                 embedded = len(server.texts)
+                assert embedded >= len(TEXTS)
                 ev.load(store, indexer, sources, TEXTS)
                 assert len(server.texts) == embedded  # a second run embeds nothing
                 search = HybridSearch(store.search_reader(), embedder, vectors, 0.3)

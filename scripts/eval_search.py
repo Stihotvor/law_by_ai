@@ -96,6 +96,8 @@ def measure(
     count. Raises ``SearchEvalError`` when a part of the search is down: the numbers of the
     other part alone would look like a result of the hybrid search.
     """
+    if not queries:
+        raise SearchEvalError("there are no questions")
     search(queries[0].text)
     seconds: list[float] = []
     rankings: dict[str, list[str]] = {}
@@ -218,6 +220,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         CorpusError,
         EmbeddingConfigError,
+        OSError,
         SearchEvalError,
         SearchSourceError,
         SearchUnavailableError,

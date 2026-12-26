@@ -64,6 +64,11 @@ def test_the_eval_stops_when_a_part_of_the_search_is_down() -> None:
         ev.measure(lambda _: _result("https://example.org/1", "vector"), QUERIES, ACTS)
 
 
+def test_no_questions_are_refused() -> None:
+    with pytest.raises(ev.SearchEvalError, match="no questions"):
+        ev.measure(lambda _: _result("u"), [], ACTS)
+
+
 @pytest.mark.parametrize(
     ("uk", "seconds", "passed"), [(0.8, 2.9, True), (0.75, 2.9, False), (0.8, 3.0, False)]
 )
