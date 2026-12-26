@@ -19,7 +19,7 @@ The target is recall@5 of 0.80 or more in each language.
 
 ### Memory depends on the batch size
 
-The peak RAM in the table is from a test server that embedded 8 chunks at a time. It is not the
+The 4420 MB of the full precision run is from a test server that embedded 8 chunks at a time. It is not the
 memory that the model needs. Peak RAM of one process over 208 chunks (200 random and the 8
 longest), 4 threads, ONNX Runtime:
 
