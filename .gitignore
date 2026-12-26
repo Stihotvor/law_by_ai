@@ -45,3 +45,6 @@ docs/design/**/.status.lock
 # AFK logs and delivery reports stay local, never in the public repo
 docs/design/*/afk-log.md
 docs/design/*/afk-report.md
+
+# Raw results of the model evals (scripts/eval_*.py)
+eval-results/
