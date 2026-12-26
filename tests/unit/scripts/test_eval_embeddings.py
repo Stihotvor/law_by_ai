@@ -89,12 +89,15 @@ def test_a_run_and_a_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         assert ev.main([*command, "--corpus", str(corpus), "--out", str(out)]) == 0
     assert sum(text.startswith("Q: ") for text in server.texts) == 60
     assert sum(text.startswith("D: ") for text in server.texts) == 53
-    saved = json.loads((out / "org_fake.json").read_text())
+    saved = json.loads((out / "org%2Ffake.json").read_text())
     assert len(saved["candidates"]) == 60
     assert all(len(found) == ev.CANDIDATES for found in saved["candidates"].values())
     # The fake model compares word stems, so it cannot answer an English question.
     assert ev.main(["report", "--out", str(out), "--report", str(report)]) == 1
     assert "| org/fake | 64 | 53 | 34 |" in report.read_text()
+    report.write_text(report.read_text() + "\n## How this run was made\n\nBy hand.\n")
+    assert ev.main(["report", "--out", str(out), "--report", str(report)]) == 1
+    assert report.read_text().count("## How this run was made\n\nBy hand.\n") == 1
 
 
 def test_a_missing_corpus_or_result_stops_with_a_message(
@@ -104,3 +107,9 @@ def test_a_missing_corpus_or_result_stops_with_a_message(
     assert ev.main(run) == 2
     assert ev.main(["report", "--out", str(tmp_path)]) == 2
     assert "53 acts have no text" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-1"])
+def test_a_senseless_memory_value_is_refused(value: str) -> None:
+    with pytest.raises(SystemExit):
+        ev.main(["run", "--model", "m", "--size", "8", "--ram-mb", value])

@@ -32,6 +32,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 from config.settings import Settings
 from core.chunks import DocumentChunk
@@ -54,6 +55,7 @@ OUT_DIR = REPO_ROOT / "eval-results" / "embeddings"
 REPORT_PATH = REPO_ROOT / "docs" / "evals" / "embedding-multilang.md"
 # Chunks kept for each question. The rerank eval orders at most 50 of them again.
 CANDIDATES = 50
+NOTES_HEADING = "## How this run was made"
 
 
 @dataclass(frozen=True)
@@ -175,7 +177,7 @@ def _run(args: argparse.Namespace) -> int:
     result = ModelResult(args.model, args.size, ram, count, recall)
     candidates = {key: [asdict(c) for c in found.chunks] for key, found in answers.items()}
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / f"{re.sub(r'[^A-Za-z0-9.-]+', '_', args.model)}.json"
+    path = args.out / f"{quote(args.model, safe='')}.json"  # one file for each model id
     path.write_text(
         json.dumps({"result": asdict(result), "candidates": candidates}), encoding="utf-8"
     )
@@ -188,9 +190,20 @@ def _report(args: argparse.Namespace) -> int:
     if not paths:
         raise CorpusError(f"no results in {args.out}; run a model first")
     results = [ModelResult(**json.loads(p.read_text(encoding="utf-8"))["result"]) for p in paths]
-    args.report.write_text(render(results), encoding="utf-8")
+    old = args.report.read_text(encoding="utf-8") if args.report.is_file() else ""
+    _, marker, notes = old.partition(NOTES_HEADING)  # written by hand, so keep them
+    args.report.write_text(
+        render(results) + (f"\n{marker}{notes}" if marker else ""), encoding="utf-8"
+    )
     print(args.report)
     return 0 if choose(results) else 1
+
+
+def _ram(text: str) -> float:
+    value = float(text)
+    if not (math.isfinite(value) and value >= 0):
+        raise argparse.ArgumentTypeError("must be a finite number, 0 or more")
+    return value
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -204,7 +217,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--corpus", type=Path, default=REPO_ROOT / "data" / "eval" / "corpus")
     ram = run.add_mutually_exclusive_group(required=True)
     ram.add_argument("--server-pid", type=int, help="process id of the model server")
-    ram.add_argument("--ram-mb", type=float, help="peak memory of the server, noted by hand")
+    ram.add_argument("--ram-mb", type=_ram, help="peak memory of the server, noted by hand")
     run.set_defaults(call=_run)
     report = commands.add_parser("report", help="write the report from all results")
     report.add_argument("--report", type=Path, default=REPORT_PATH)
