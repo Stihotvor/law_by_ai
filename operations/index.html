@@ -1,0 +1,2521 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/operations/">
+      
+      
+        <link rel="prev" href="../migrations/">
+      
+      
+        <link rel="next" href="../budget/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Operations - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#operations" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Operations
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../budget/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Memory budget
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../evals/law-links/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Precision of law links
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#first-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restart
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rebuild" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rebuild
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Telemetry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#develop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Develop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-init-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run init again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#connect-the-embedding-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect the embedding server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connect the embedding server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-server-on-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A server on the host
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#index-documents-for-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Index documents for search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-the-embedding-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the embedding model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Change the embedding model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#update-from-a-version-without-the-alias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Update from a version without the alias
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-health-and-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check health and resources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#graph-of-laws" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graph of laws
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-a-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change a password
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#back-up-the-document-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Back up the document versions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-to-postgres-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade to Postgres 18
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-to-the-qdrant-api-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade to the Qdrant API key
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security facts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restart-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restart limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evals/law-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision of law links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0019-memgraph-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0019 - Memgraph Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#first-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restart
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rebuild" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rebuild
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Telemetry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#develop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Develop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-init-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run init again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#connect-the-embedding-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect the embedding server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connect the embedding server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-server-on-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A server on the host
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#index-documents-for-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Index documents for search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-the-embedding-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the embedding model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Change the embedding model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#update-from-a-version-without-the-alias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Update from a version without the alias
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-health-and-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check health and resources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#graph-of-laws" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graph of laws
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-a-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change a password
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#back-up-the-document-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Back up the document versions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-to-postgres-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade to Postgres 18
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-to-the-qdrant-api-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade to the Qdrant API key
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security facts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restart-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restart limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h1>
+<p>This page tells you how to run the Docker stack. Run all commands from the repository root.</p>
+<p>Set this shortcut first:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">COMPOSE</span><span class="o">=</span><span class="s2">&quot;docker compose -f docker/docker-compose.yml&quot;</span>
+</code></pre></div>
+<h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>postgres</code></td>
+<td>Stores tenants, users and documents.</td>
+</tr>
+<tr>
+<td><code>redis</code></td>
+<td>Holds the Celery task queue. It runs Valkey and keeps no data on disk. A restart discards queued tasks and results.</td>
+</tr>
+<tr>
+<td><code>s3</code></td>
+<td>Stores document files (S3 API, SeaweedFS).</td>
+</tr>
+<tr>
+<td><code>init</code></td>
+<td>Runs once on each start. It prepares the schema, the bucket, the tenant, the first admin and the starter procedures.</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>Serves the Streamlit web UI.</td>
+</tr>
+<tr>
+<td><code>celery-worker</code></td>
+<td>Runs background tasks, such as document fetch and OCR.</td>
+</tr>
+<tr>
+<td><code>test</code></td>
+<td>Runs the full test suite. It starts only with <code>--profile test</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="first-start">First start<a class="headerlink" href="#first-start" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p>Copy the example file and protect it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cp<span class="w"> </span>docker/.env.example<span class="w"> </span>docker/.env
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>docker/.env
+</code></pre></div>
+</li>
+<li>
+<p>Replace every value that starts with <code>change-me</code>. Init stops with exit code 2 while <code>INIT_ADMIN_PASSWORD</code>, <code>POSTGRES_PASSWORD</code>, <code>MINIO_SECRET_KEY</code>, <code>REDIS_PASSWORD</code> or <code>QDRANT_API_KEY</code> still starts with <code>change-me</code>. Use letters and digits only in <code>MINIO_ACCESS_KEY</code> and <code>MINIO_SECRET_KEY</code>.</p>
+</li>
+<li>
+<p>Start the stack and check it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nv">$COMPOSE</span><span class="w"> </span>ps<span class="w"> </span>-a
+</code></pre></div>
+</li>
+<li>
+<p>Open the app on <code>http://127.0.0.1:8501</code>.</p>
+</li>
+</ol>
+<p>Init creates the schema, the bucket, the tenant, the first admin and the starter procedures (step <code>procedures</code>, last). It skips a procedure that an admin uploaded later. It runs again on each <code>up</code>. A second run changes nothing.</p>
+<p>The S3 service has no published port. Only the services on the backend network can reach it.</p>
+<h2 id="stop">Stop<a class="headerlink" href="#stop" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>down
+</code></pre></div>
+<p><code>down</code> removes the containers. It keeps the <code>pgdata</code>, <code>s3data</code> and <code>document_versions</code> volumes, but it discards the queued tasks and results in <code>redis</code>, which keeps no data on disk.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p><code>down -v</code> deletes the <code>pgdata</code>, <code>s3data</code> and <code>document_versions</code> volumes. All database rows, all stored files and all document versions are lost. Make a dump first if you need the data.</p>
+</div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>down<span class="w"> </span>-v
+</code></pre></div>
+<h2 id="start-again">Start again<a class="headerlink" href="#start-again" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<h2 id="restart">Restart<a class="headerlink" href="#restart" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Restart all services: <code>$COMPOSE restart</code>.</li>
+<li>Restart one service: <code>$COMPOSE restart app</code>.</li>
+</ul>
+<p><code>restart</code> does not read <code>docker/.env</code> again. To apply a change to <code>docker/.env</code> or to the compose file, run <code>$COMPOSE up -d</code>. If a service does not change, run <code>$COMPOSE up -d --force-recreate &lt;service&gt;</code>.</p>
+<h2 id="rebuild">Rebuild<a class="headerlink" href="#rebuild" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild all images: <code>$COMPOSE up -d --build</code>.</li>
+<li>Rebuild the app and the worker only: <code>$COMPOSE up -d --build --no-deps app celery-worker</code>.</li>
+<li>Rebuild without the cache: <code>$COMPOSE build --no-cache</code>. Use it only to debug a stale layer. Each uncached build adds to the Docker build cache.</li>
+<li>Rebuild the test image: <code>$COMPOSE --profile test build test</code>. A stale test image runs old code.</li>
+<li>Before you apply a change to the <code>redis</code> image, pause producers, drain pending and active tasks, and save any results you still need. The broker keeps no data on disk, so the restart discards them.</li>
+<li>After a change to an image pin, pull the images, then start: <code>$COMPOSE pull</code>, then <code>$COMPOSE up -d</code>.</li>
+</ul>
+<h2 id="telemetry">Telemetry<a class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
+<p>The app and the worker send traces and health metrics to the <code>alloy</code> service. Alloy writes
+them to its own log. With the address below, nothing leaves the host.</p>
+<ul>
+<li>Turn it on: set <code>OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318</code> in <code>docker/.env</code>, then <code>$COMPOSE up -d</code>.</li>
+<li>Turn it off: leave the value empty, then <code>$COMPOSE up -d --no-deps app celery-worker</code>, then <code>$COMPOSE stop alloy</code>. The app and the worker read the value only when they start.</li>
+<li>Read the health of each service (1 is healthy): <code>$COMPOSE logs --since 1m alloy</code>, metric <code>service.health</code>.</li>
+<li>The app and the worker send to whatever address you set. With an address outside the host, the traces and the health data leave the host. Before an upgrade, check that an old value still points to <code>alloy</code>.</li>
+<li>Alloy accepts data from each service in the Compose network without a password, so its log is no proof of who wrote a line.</li>
+</ul>
+<h2 id="develop">Develop<a class="headerlink" href="#develop" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Edit the code.</li>
+<li>Rebuild the app and the worker: <code>$COMPOSE up -d --build --no-deps app celery-worker</code>.</li>
+<li>Read the logs: <code>$COMPOSE logs -f app</code>.</li>
+</ol>
+<p>Run the fast tests without Docker:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>.venv/bin/pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;not integration&quot;</span>
+</code></pre></div>
+<p>Run the full suite:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>--profile<span class="w"> </span><span class="nb">test</span><span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
+<p>Run one-off commands:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>init
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>celery-worker<span class="w"> </span>celery<span class="w"> </span>-A<span class="w"> </span>tasks.celery_app<span class="w"> </span>inspect<span class="w"> </span>ping
+</code></pre></div>
+<h2 id="run-init-again">Run init again<a class="headerlink" href="#run-init-again" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>init
+</code></pre></div>
+<p>It is safe to repeat. Init checks the state first and creates only what is missing.</p>
+<h2 id="connect-the-embedding-server">Connect the embedding server<a class="headerlink" href="#connect-the-embedding-server" title="Permanent link">&para;</a></h2>
+<p>The app talks to one OpenAI-compatible embedding server. The default model is EmbeddingGemma 2.
+<strong>This is the choice of the owner, not the result of an evaluation.</strong> How well it finds Polish,
+English and Ukrainian texts has not been measured. The project tests use a fake server only.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EMBEDDING_BASE_URL</code></td>
+<td><code>http://localhost:1234/v1</code></td>
+<td>LM Studio on the same computer. Not inside Docker, see below.</td>
+</tr>
+<tr>
+<td><code>EMBEDDING_MODEL</code></td>
+<td><code>text-embedding-embeddinggemma-2</code></td>
+<td>The id in LM Studio. On Hugging Face the model is <code>google/embeddinggemma-2</code>.</td>
+</tr>
+<tr>
+<td><code>QDRANT_VECTOR_SIZE</code></td>
+<td><code>768</code></td>
+<td>Numbers in one vector.</td>
+</tr>
+<tr>
+<td><code>EMBEDDING_QUERY_PREFIX</code></td>
+<td><code>"task: search result \| query: "</code></td>
+<td>The model needs it before a search query.</td>
+</tr>
+<tr>
+<td><code>EMBEDDING_DOCUMENT_PREFIX</code></td>
+<td><code>"title: none \| text: "</code></td>
+<td>The model needs it before a document text.</td>
+</tr>
+</tbody>
+</table>
+<p>The last four values belong together. For another model change all of them. Set a prefix to an
+empty value when the model needs none.</p>
+<p><strong>Do not run the model with float16.</strong> Its model card warns that float16 can give vectors that
+are not numbers (NaN) or are bad.</p>
+<h3 id="a-server-on-the-host">A server on the host<a class="headerlink" href="#a-server-on-the-host" title="Permanent link">&para;</a></h3>
+<p><code>localhost</code> in <code>EMBEDDING_BASE_URL</code> means the container itself, not your computer. For a server
+on your computer, for example LM Studio on port 1234:</p>
+<ol>
+<li>Let the server accept connections from the network, not from <code>localhost</code> only. Check that
+   your firewall keeps other computers out.</li>
+<li>Set <code>EMBEDDING_BASE_URL=http://host.docker.internal:1234/v1</code> in <code>docker/.env</code>.</li>
+<li>On Linux without Docker Desktop, add this name to <code>app</code> and <code>celery-worker</code> in
+   <code>docker/docker-compose.override.yml</code>, and give that file to Compose with a second <code>-f</code>:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">services</span><span class="p">:</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">app</span><span class="p">:</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="nt">extra_hosts</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;host.docker.internal:host-gateway&quot;</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="nt">celery-worker</span><span class="p">:</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="nt">extra_hosts</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;host.docker.internal:host-gateway&quot;</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<ol>
+<li>Run <code>$COMPOSE up -d</code>.</li>
+</ol>
+<p>A server on another computer that needs a key must use <code>https</code>.</p>
+<p>To change the model or the document prefix later, see
+<a href="#change-the-embedding-model">Change the embedding model</a>. Never change only the settings.</p>
+<h2 id="index-documents-for-search">Index documents for search<a class="headerlink" href="#index-documents-for-search" title="Permanent link">&para;</a></h2>
+<p>The worker indexes a document after a fetch saves it and after an admin approves it. It
+splits the text into chunks, gets their vectors from the embedding server and writes them
+to Qdrant. Connect the embedding server first.</p>
+<p>Every night at 03:30 (UTC) the worker checks all documents again. It indexes each document
+that is still pending, for example after the embedding server was down. It also removes
+vectors of deleted documents. The Failed tasks page shows index runs that failed, with a
+Re-run button.</p>
+<p>Documents that existed before this feature, and documents from the demo seed, are pending
+too. To index them now, queue the check once:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>celery-worker<span class="w"> </span>celery<span class="w"> </span>-A<span class="w"> </span>tasks.celery_app<span class="w"> </span>call<span class="w"> </span>backfill_document_vectors
+</code></pre></div>
+<p>You can run it again at any time. A document that is complete is not embedded again.</p>
+<h2 id="change-the-embedding-model">Change the embedding model<a class="headerlink" href="#change-the-embedding-model" title="Permanent link">&para;</a></h2>
+<p><code>QDRANT_COLLECTION</code> is an alias. It points to a collection for one model, one vector
+size and one document prefix. Vectors of two models or prefixes cannot be compared, also when
+they have the same size. Do not only change <code>EMBEDDING_MODEL</code>: the worker then reports that
+the collection is for another model, and the search uses the text search only. Build the new
+vectors first. The search keeps the old ones until they are complete.</p>
+<ol>
+<li>Make the new model available on the server of <code>EMBEDDING_BASE_URL</code>. That server must serve
+   both models during the rebuild.</li>
+<li>Start the rebuild with the name of the model, its vector size and its document prefix (an
+   empty text for none):</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>celery-worker<span class="w"> </span>celery<span class="w"> </span>-A<span class="w"> </span>tasks.celery_app<span class="w"> </span>call<span class="w"> </span>rebuild_document_vectors<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span>--args<span class="o">=</span><span class="s1">&#39;[&quot;new-model&quot;, 768, &quot;title: none | text: &quot;]&#39;</span>
+</code></pre></div>
+<ol>
+<li>Wait for <code>vector alias moved to the new collection</code> in the log of <code>celery-worker</code>. The line
+   names the old collection. If the rebuild stops with an error, repair the cause and start it
+   again. It goes on where it stopped.</li>
+<li>Set <code>EMBEDDING_MODEL</code>, <code>QDRANT_VECTOR_SIZE</code> and <code>EMBEDDING_DOCUMENT_PREFIX</code> in <code>docker/.env</code>
+   to the same three values, and <code>EMBEDDING_QUERY_PREFIX</code> to the one of the new model. Then
+   run <code>$COMPOSE up -d</code>. Between steps 3 and 4 the search uses the text search only, and the
+   page shows a warning. The nightly check indexes documents that failed in this time.</li>
+</ol>
+<p>To go back, run the same steps with the old model. Its collection still exists, so only
+changed documents are embedded. Both collections use disk space. When you do not need the old
+one any more, delete it by its name through the Qdrant API. Never delete the one behind the
+alias.</p>
+<h3 id="update-from-a-version-without-the-alias">Update from a version without the alias<a class="headerlink" href="#update-from-a-version-without-the-alias" title="Permanent link">&para;</a></h3>
+<p>An older version made a real collection with the name <code>QDRANT_COLLECTION</code>, and not an alias.
+After the update the worker cannot index documents, and its log says that the collection is for
+another embedding model. The search uses the text search only. Run the rebuild once with the
+values that you have now. These are the defaults:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>celery-worker<span class="w"> </span>celery<span class="w"> </span>-A<span class="w"> </span>tasks.celery_app<span class="w"> </span>call<span class="w"> </span>rebuild_document_vectors<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span>--args<span class="o">=</span><span class="s1">&#39;[&quot;text-embedding-embeddinggemma-2&quot;, 768, &quot;title: none | text: &quot;]&#39;</span>
+</code></pre></div>
+<p>The task deletes the old collection, but only after the new one is complete. When the log says
+<code>vector alias moved to the new collection</code>, both parts of the search work again. You do not
+need to change a setting or restart. A new installation does not need this step.</p>
+<h2 id="check-health-and-resources">Check health and resources<a class="headerlink" href="#check-health-and-resources" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span>ps
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>docker<span class="w"> </span>stats<span class="w"> </span>--no-stream
+</code></pre></div>
+<p>Measured limits:</p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Peak memory</th>
+<th>Memory limit</th>
+<th>CPUs</th>
+<th>PIDs</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s3</code></td>
+<td>377 MiB</td>
+<td>496m</td>
+<td>1.0</td>
+<td>200</td>
+<td>One 50 MB multipart upload and download.</td>
+</tr>
+<tr>
+<td><code>celery-worker</code></td>
+<td>798 MiB</td>
+<td>896m</td>
+<td>1.0</td>
+<td>200</td>
+<td>Two 5,000,000-character documents at the same time, with small ones waiting: saved, indexed, changed and indexed again.</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>476 MiB</td>
+<td>512m</td>
+<td>1.0</td>
+<td>200</td>
+<td>Worst case: eight browsers that each open a 5,000,000-character document about 19 times. Eight sessions that only search need about 250 MiB. The use levels off and is no leak, but the app gives little memory back.</td>
+</tr>
+<tr>
+<td><code>postgres</code></td>
+<td>183 MiB</td>
+<td>256m</td>
+<td>1.0</td>
+<td>200</td>
+<td>Eight threads that search and read documents of 4.8 million characters, while the worker saves two more. With 128m the kernel killed a server process.</td>
+</tr>
+<tr>
+<td><code>redis</code></td>
+<td>15 MiB</td>
+<td>32m</td>
+<td>0.5</td>
+<td>100</td>
+<td>Provisional. Light load only.</td>
+</tr>
+<tr>
+<td><code>init</code></td>
+<td>144 MiB</td>
+<td>256m</td>
+<td>0.5</td>
+<td>100</td>
+<td>Runs once and exits. The search migration filled two 5,000,000-character documents.</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>app</code>, <code>postgres</code> and <code>celery-worker</code> rows were measured on 2026-12-25, the <code>init</code> row on 2026-12-24, the other rows on 2026-11-05. The limits of <code>s3</code>, <code>celery-worker</code>, <code>app</code>, <code>postgres</code> and <code>redis</code> add up to 2192 MiB, and with <code>qdrant</code> (384m) to 2576 MiB. With <code>memgraph</code> (1g) the sum is 3600 MiB, and with <code>alloy</code> (192m) 3792 MiB. These are upper limits, not normal use. Re-measure the provisional rows with several sessions and a large database before you rely on them.</p>
+<p><strong>Large documents in the worker.</strong> A worker process keeps the memory that a large document
+needed. So <code>--max-memory-per-child=350000</code> (KiB) ends a process that grew above this size after
+its task, and Celery starts a new one. Waiting tasks are not lost. Measured with two documents
+of 5,000,000 characters at the same time:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>No restart, without telemetry</th>
+<th>No restart, with telemetry</th>
+<th>Restart above 350000 KiB, with telemetry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Save both</td>
+<td>591 MiB</td>
+<td>667 MiB</td>
+<td>628 MiB</td>
+</tr>
+<tr>
+<td>Index both</td>
+<td>730 MiB</td>
+<td>793 MiB</td>
+<td>736 MiB</td>
+</tr>
+<tr>
+<td>Save both again, changed</td>
+<td>809 MiB</td>
+<td>853 MiB</td>
+<td>798 MiB</td>
+</tr>
+<tr>
+<td>Index both again</td>
+<td>826 MiB</td>
+<td>891 MiB</td>
+<td>773 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>The first two columns had a limit of 1536m, the last one the real limit of 896m and 20 small
+documents behind each save. With the old limit of 640m the kernel killed a process and its task
+was lost. Do not set the restart size below 300000: a process that saved only small documents
+has about 267000, so with 200000 each task got a new process.</p>
+<p>To find out if the kernel stopped a container because it used too much memory, run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>docker<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">&#39;{{.State.OOMKilled}}&#39;</span><span class="w"> </span>&lt;container&gt;
+</code></pre></div>
+<p><code>true</code> means an out-of-memory kill. Increase the limit of that service.</p>
+<h2 id="graph-of-laws">Graph of laws<a class="headerlink" href="#graph-of-laws" title="Permanent link">&para;</a></h2>
+<p>The graph in Memgraph is a copy. PostgreSQL holds the source. Each approve, reject, delete
+or edit of a law puts the document in the table <code>graph_sync</code>, in the same transaction. The
+worker reads the table each minute and updates the graph. So a rejected law can stay in the
+graph for about a minute, or longer when many documents wait.</p>
+<p>See what waits, and why it failed:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;psql -U &quot;$POSTGRES_USER&quot; -d &quot;$POSTGRES_DB&quot; -c &quot;SELECT * FROM graph_sync ORDER BY attempts DESC LIMIT 20&quot;&#39;</span>
+</code></pre></div>
+<ul>
+<li><code>last_error</code> is <code>GraphStoreError</code>: Memgraph did not answer. Check <code>$COMPOSE ps</code> and the
+  log of <code>memgraph</code>. The worker tries again each minute. You do not have to do anything else.</li>
+<li>Another error with rising <code>attempts</code>: this document cannot be synced. The other documents
+  are not blocked. The worker log has a line <code>graph sync failed: document=...</code>.</li>
+</ul>
+<p>Build the graph again from PostgreSQL, for example after the volume of Memgraph was lost:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>celery-worker<span class="w"> </span>celery<span class="w"> </span>-A<span class="w"> </span>tasks.celery_app<span class="w"> </span>call<span class="w"> </span>rebuild_graph
+</code></pre></div>
+<p>The command only puts all laws in the queue. It is safe to run twice. The graph stays
+readable, and is complete when <code>graph_sync</code> is empty.</p>
+<h2 id="change-a-password">Change a password<a class="headerlink" href="#change-a-password" title="Permanent link">&para;</a></h2>
+<p>A change to <code>POSTGRES_PASSWORD</code> in <code>docker/.env</code> does not change an existing database. Do one of these:</p>
+<ul>
+<li>Change the password in Postgres with <code>ALTER USER</code>, then update <code>docker/.env</code> and run <code>$COMPOSE up -d</code>.</li>
+<li>Delete the data with <code>$COMPOSE down -v</code>, then start again.</li>
+</ul>
+<p>The S3 key pair comes from <code>docker/.env</code> on each start of the <code>s3</code> service. To change it, update <code>docker/.env</code> and run <code>$COMPOSE up -d</code>.</p>
+<p>Init creates the first admin only once. A new <code>INIT_ADMIN_PASSWORD</code> does not change an existing admin. Change that password in the app.</p>
+<h2 id="back-up-the-document-versions">Back up the document versions<a class="headerlink" href="#back-up-the-document-versions" title="Permanent link">&para;</a></h2>
+<p>The table <code>document_version</code> is in <code>pgdata</code>, and the texts of the versions are in the volume <code>document_versions</code> (a bare Git repository). Stop the worker, then back up both together. Each backup gets a new directory, so a backup that fails does not damage the last good one:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nv">B</span><span class="o">=</span><span class="s2">&quot;backup-</span><span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span><span class="s2">&quot;</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>mkdir<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$B</span><span class="s2">&quot;</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="nv">$COMPOSE</span><span class="w"> </span>stop<span class="w"> </span>celery-worker
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="nv">$COMPOSE</span><span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;pg_dump -U &quot;$POSTGRES_USER&quot; &quot;$POSTGRES_DB&quot;&#39;</span><span class="w"> </span>&gt;<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$B</span><span class="s2">/dump.sql&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">$COMPOSE</span><span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>-T<span class="w"> </span>celery-worker<span class="w"> </span>tar<span class="w"> </span>-C<span class="w"> </span>/var/lib/law-by-ai<span class="w"> </span>-cf<span class="w"> </span>-<span class="w"> </span>versions<span class="w"> </span>&gt;<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$B</span><span class="s2">/versions.tar&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">  </span><span class="o">&amp;&amp;</span><span class="w"> </span>tar<span class="w"> </span>-tf<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$B</span><span class="s2">/versions.tar&quot;</span><span class="w"> </span>&gt;<span class="w"> </span>/dev/null<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;backup complete: </span><span class="nv">$B</span><span class="s2">&quot;</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="nv">$COMPOSE</span><span class="w"> </span>start<span class="w"> </span>celery-worker
+</code></pre></div>
+<p>Delete an older backup only after you see <code>backup complete</code>. Restore the two files of one directory together.</p>
+<p>If the volume is lost, new fetches still work. A diff that needs a lost version fails. If a worker was killed during a save, a file <code>refs/heads/documents/*.lock</code> can stay in the volume. Fetches of that document then fail. Stop the worker and delete the file.</p>
+<h2 id="upgrade-to-postgres-18">Upgrade to Postgres 18<a class="headerlink" href="#upgrade-to-postgres-18" title="Permanent link">&para;</a></h2>
+<p>The stack uses Postgres 18. Postgres 18 cannot open data from an older major version. The volume also mounts at <code>/var/lib/postgresql</code> now. If your <code>pgdata</code> volume has older data, do one of these:</p>
+<ul>
+<li>Delete the data with <code>$COMPOSE down -v</code>, then start again.</li>
+<li>Dump the data with the old stack (<code>pg_dump</code>). Start the new stack. Restore the dump (<code>psql</code> or <code>pg_restore</code>).</li>
+</ul>
+<h2 id="upgrade-to-the-qdrant-api-key">Upgrade to the Qdrant API key<a class="headerlink" href="#upgrade-to-the-qdrant-api-key" title="Permanent link">&para;</a></h2>
+<p>Qdrant now requires a key. Add <code>QDRANT_API_KEY</code> to your settings file before the next Compose command. Use letters and digits only.</p>
+<p>Qdrant upgrades one minor version at a time. Upgrade a <code>qdrant_storage</code> volume from before 1.15 through 1.15 first.</p>
+<h2 id="security-facts">Security facts<a class="headerlink" href="#security-facts" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Published ports bind to <code>127.0.0.1</code> only.</li>
+<li>Qdrant requires an API key. The key crosses the internal backend network in clear text.</li>
+<li>The Qdrant health probe sends no key. <code>up</code> means that the server answers, not that the key is correct.</li>
+<li>The backend network has no internet access. Only <code>app</code> and <code>celery-worker</code> also join the edge network.</li>
+<li>Containers run as non-root users with all Linux capabilities dropped.</li>
+<li>The S3 service runs as UID 1000. This UID owns <code>/data</code> in the image.</li>
+<li>SeaweedFS telemetry is off (<code>-master.telemetry=false</code>). Keep it off.</li>
+<li>OCR is off by default. With <code>OCR_ENABLED=true</code>, <code>OCR_PROVIDER=tesseract</code> (the default) reads scans inside the worker, and nothing leaves the host.</li>
+<li><code>OCR_PROVIDER=mistral</code> sends document content to the Mistral service. An install that used Mistral before <code>OCR_PROVIDER</code> existed must set it. Without it, the worker uses Tesseract.</li>
+<li>All services use one S3 key pair with admin rights until a scoped key exists.</li>
+<li>Keep <code>docker/.env</code> at mode 600. It holds every secret of the stack.</li>
+</ul>
+<h2 id="restart-limits">Restart limits<a class="headerlink" href="#restart-limits" title="Permanent link">&para;</a></h2>
+<p>After a host reboot, Docker restarts the containers. It does not wait for the health order. The app and the worker retry their connections. If a service stays unhealthy, run <code>$COMPOSE up -d</code>.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<p>Init exit codes:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>All steps are done or were done before</td>
+<td>None</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The configuration is not valid</td>
+<td>Read the log. Fix <code>docker/.env</code>.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Postgres or S3 did not answer after 5 tries of a step</td>
+<td>Check <code>$COMPOSE ps</code> and the service logs.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>A step failed</td>
+<td>Read the log line with <code>result=failed</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>required variable ... is missing a value</code>: Compose found an empty required variable. Set it in <code>docker/.env</code>.</p>
+<p><code>Read-only file system</code>: the container root is read-only. The service writes only to <code>/tmp</code> or to its volume. Add a <code>tmpfs</code> entry for the path in the log, and write the reason as a comment next to it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

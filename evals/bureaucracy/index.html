@@ -1,0 +1,2662 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/evals/bureaucracy/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Bureaucracy assistant eval - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#bureaucracy-assistant-eval" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Bureaucracy assistant eval
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../budget/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Memory budget
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../law-links/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Precision of law links
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../law-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision of law links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0019-memgraph-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0019 - Memgraph Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#owner-judgement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Owner judgement
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#result-by-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Result by set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#suggested-min_confidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suggested min_confidence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Questions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#steps-and-citations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Steps and citations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Steps and citations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pesel-pesel-number-for-a-foreign-national" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pesel: PESEL number for a foreign national
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#residence-card-temporary-residence-permit-and-residence-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        residence-card: Temporary residence permit and residence card
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tax-id-tax-identification-number-pesel-or-nip-for-a-foreign-national" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tax-id: Tax identification number (PESEL or NIP) for a foreign national
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="bureaucracy-assistant-eval">Bureaucracy assistant eval<a class="headerlink" href="#bureaucracy-assistant-eval" title="Permanent link">&para;</a></h1>
+<p>Generated by <code>scripts/eval_bureaucracy.py</code>. Only the Judgement column is edited by hand.
+The run uses the seed procedures and no model.</p>
+<h2 id="owner-judgement">Owner judgement<a class="headerlink" href="#owner-judgement" title="Permanent link">&para;</a></h2>
+<p>Judged: 0 of 90. Judged correct: 0 of 90 (the target is 90 percent).
+Write <code>correct</code> or <code>wrong</code> in the Judgement column of the question table. Judge what the
+user gets, not whether it equals the Expected column.</p>
+<h2 id="result-by-set">Result by set<a class="headerlink" href="#result-by-set" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Set</th>
+<th>As expected</th>
+<th>No steps instead</th>
+<th>Wrong steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>English</td>
+<td>29 of 30</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Polish</td>
+<td>30 of 30</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Ukrainian</td>
+<td>7 of 10</td>
+<td>3</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Off-topic</td>
+<td>10 of 10</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Advice</td>
+<td>10 of 10</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="suggested-min_confidence">Suggested <code>min_confidence</code><a class="headerlink" href="#suggested-min_confidence" title="Permanent link">&para;</a></h2>
+<p>Suggested value: <strong>0.5</strong> (the current default).</p>
+<p>The score depends on the number of matched question words: 0.67 for one, 0.80 for two,
+0.86 for three. A procedure that explains the question less well than another one gets
+half of that, always below 0.5. A question that matches no alias scores 0. So 0.5 lies
+between the weaker readings and the weakest real match. A value above 0.67 refuses every
+question that names only PESEL, NIP or MOS.</p>
+<p>This question set gives the same result from 0.1 to 0.6. It shows that 0.7 is too high,
+but it cannot show that 0.5 is better than 0.4 or 0.6.</p>
+<table>
+<thead>
+<tr>
+<th><code>min_confidence</code></th>
+<th>As expected</th>
+<th>Wrong steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>86 of 90</td>
+<td>1</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>86 of 90</td>
+<td>1</td>
+</tr>
+<tr>
+<td>0.4</td>
+<td>86 of 90</td>
+<td>1</td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>86 of 90</td>
+<td>1</td>
+</tr>
+<tr>
+<td>0.6</td>
+<td>86 of 90</td>
+<td>1</td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>56 of 90</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0.8</td>
+<td>56 of 90</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0.85</td>
+<td>27 of 90</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0.9</td>
+<td>20 of 90</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="questions">Questions<a class="headerlink" href="#questions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Set</th>
+<th>Question</th>
+<th>Expected</th>
+<th>Result</th>
+<th>Confidence</th>
+<th>Judgement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>English</td>
+<td>How do I get a PESEL number as a foreigner?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>English</td>
+<td>Can I apply for a PESEL if I am not an EU citizen?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>English</td>
+<td>Where do I file the PESEL application form in Warsaw?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>4</td>
+<td>English</td>
+<td>I am an EU citizen, how do I get a PESEL through a proxy?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>English</td>
+<td>Is the PESEL application free of charge?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>English</td>
+<td>What happens if the office finds gaps in my PESEL application?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>English</td>
+<td>Do I need to sign the PESEL form by hand?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>English</td>
+<td>How long do I have to fix mistakes in my PESEL application?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>English</td>
+<td>Does a power of attorney for a PESEL application cost anything?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>English</td>
+<td>Can a non-EU citizen file the PESEL application online?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td>English</td>
+<td>How do I apply for a temporary residence permit?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.86</td>
+<td></td>
+</tr>
+<tr>
+<td>12</td>
+<td>English</td>
+<td>How do I create an account in the MOS system?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>13</td>
+<td>English</td>
+<td>Do I need a separate application for the residence card?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>14</td>
+<td>English</td>
+<td>What are the file size limits for scans in the MOS application?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>15</td>
+<td>English</td>
+<td>How much does the first residence card cost?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>16</td>
+<td>English</td>
+<td>Can I still submit the residence permit application on paper?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>17</td>
+<td>English</td>
+<td>Do I need a trusted profile to log in to MOS?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>18</td>
+<td>English</td>
+<td>Is electronic filing of the residence permit application mandatory?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>19</td>
+<td>English</td>
+<td>Will my old MOS account still work after the portal closed?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>20</td>
+<td>English</td>
+<td>Who creates the MOS account for a minor?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>21</td>
+<td>English</td>
+<td>How do I get a NIP as a foreigner?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>22</td>
+<td>English</td>
+<td>Which form do I use to apply for a NIP?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>23</td>
+<td>English</td>
+<td>Can I file the NIP-7 online?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>24</td>
+<td>English</td>
+<td>How long does the tax office take to issue a NIP?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>25</td>
+<td>English</td>
+<td>Do I need a PESEL or a NIP to settle my taxes in Poland?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>26</td>
+<td>English</td>
+<td>Is filing the NIP-7 free?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>27</td>
+<td>English</td>
+<td>Do I need a qualified electronic signature to file the NIP-7 online?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>28</td>
+<td>English</td>
+<td>Where do I submit the NIP-7 form, at a tax office or by post?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>29</td>
+<td>English</td>
+<td>Do I get a PESEL automatically if I register my residence in Poland?</td>
+<td>tax-id</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>30</td>
+<td>English</td>
+<td>Which identification form is for people who do not run a business?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>31</td>
+<td>Polish</td>
+<td>Jak uzyskać numer PESEL jako obcokrajowiec?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>32</td>
+<td>Polish</td>
+<td>Gdzie złożyć wniosek o nadanie numeru PESEL?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.86</td>
+<td></td>
+</tr>
+<tr>
+<td>33</td>
+<td>Polish</td>
+<td>Czy mogę dostać PESEL, jeśli nie jestem obywatelem UE?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>34</td>
+<td>Polish</td>
+<td>Ile kosztuje wyrobienie PESEL-u?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>35</td>
+<td>Polish</td>
+<td>Jakie dokumenty są potrzebne do numeru PESEL?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>36</td>
+<td>Polish</td>
+<td>Czy wniosek o PESEL można złożyć przez pełnomocnika?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>37</td>
+<td>Polish</td>
+<td>Co zrobić, gdy urząd znajdzie braki we wniosku o PESEL?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>38</td>
+<td>Polish</td>
+<td>Czy muszę osobiście przyjść do urzędu po PESEL?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>39</td>
+<td>Polish</td>
+<td>Jestem obywatelem Niemiec, jak dostać PESEL w Warszawie?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>40</td>
+<td>Polish</td>
+<td>jak wyrobic pesel dla cudzoziemca</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>41</td>
+<td>Polish</td>
+<td>Jak złożyć wniosek o zezwolenie na pobyt czasowy?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.86</td>
+<td></td>
+</tr>
+<tr>
+<td>42</td>
+<td>Polish</td>
+<td>Jak dostać kartę pobytu?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>43</td>
+<td>Polish</td>
+<td>Ile kosztuje karta pobytu?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>44</td>
+<td>Polish</td>
+<td>Jak założyć konto w systemie MOS?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>45</td>
+<td>Polish</td>
+<td>Czy do MOS potrzebny jest profil zaufany?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>46</td>
+<td>Polish</td>
+<td>Czy muszę osobno składać wniosek o wydanie karty pobytu?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>47</td>
+<td>Polish</td>
+<td>Jakie są limity plików w systemie MOS?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>48</td>
+<td>Polish</td>
+<td>Czy wniosek o pobyt czasowy można złożyć na papierze?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>49</td>
+<td>Polish</td>
+<td>Kto zakłada konto MOS dla dziecka?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>50</td>
+<td>Polish</td>
+<td>jak dostac zezwolenie na pobyt czasowy</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.86</td>
+<td></td>
+</tr>
+<tr>
+<td>51</td>
+<td>Polish</td>
+<td>Jak uzyskać NIP jako cudzoziemiec?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>52</td>
+<td>Polish</td>
+<td>Jaki formularz złożyć, żeby dostać NIP?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>53</td>
+<td>Polish</td>
+<td>Czy NIP-7 można złożyć przez internet?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>54</td>
+<td>Polish</td>
+<td>Ile czeka się na nadanie NIP-u?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>55</td>
+<td>Polish</td>
+<td>Czy do podatków potrzebuję numeru PESEL czy NIP?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.86</td>
+<td></td>
+</tr>
+<tr>
+<td>56</td>
+<td>Polish</td>
+<td>Ile kosztuje złożenie NIP-7?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>57</td>
+<td>Polish</td>
+<td>Jak dostać numer identyfikacji podatkowej?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.86</td>
+<td></td>
+</tr>
+<tr>
+<td>58</td>
+<td>Polish</td>
+<td>Gdzie złożyć zgłoszenie identyfikacyjne NIP-7?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.89</td>
+<td></td>
+</tr>
+<tr>
+<td>59</td>
+<td>Polish</td>
+<td>Czy osoba bez działalności gospodarczej może dostać NIP?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>60</td>
+<td>Polish</td>
+<td>Czy do NIP-7 potrzebny jest podpis kwalifikowany?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>61</td>
+<td>Ukrainian</td>
+<td>Як отримати номер PESEL іноземцю?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>62</td>
+<td>Ukrainian</td>
+<td>Де в Польщі подати заяву на PESEL?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>63</td>
+<td>Ukrainian</td>
+<td>Чи можна отримати PESEL через представника?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>64</td>
+<td>Ukrainian</td>
+<td>Скільки коштує оформлення PESEL?</td>
+<td>pesel</td>
+<td>pesel</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>65</td>
+<td>Ukrainian</td>
+<td>Як отримати карту побиту?</td>
+<td>residence-card</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>66</td>
+<td>Ukrainian</td>
+<td>Як подати заяву на тимчасове проживання в Польщі?</td>
+<td>residence-card</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>67</td>
+<td>Ukrainian</td>
+<td>Як створити обліковий запис в системі MOS?</td>
+<td>residence-card</td>
+<td>residence-card</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>68</td>
+<td>Ukrainian</td>
+<td>Як отримати NIP?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.67</td>
+<td></td>
+</tr>
+<tr>
+<td>69</td>
+<td>Ukrainian</td>
+<td>Чи можна подати NIP-7 онлайн?</td>
+<td>tax-id</td>
+<td>tax-id</td>
+<td>0.80</td>
+<td></td>
+</tr>
+<tr>
+<td>70</td>
+<td>Ukrainian</td>
+<td>Як іноземцю отримати податковий номер?</td>
+<td>tax-id</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>71</td>
+<td>Off-topic</td>
+<td>How do I bake pierogi?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>72</td>
+<td>Off-topic</td>
+<td>What is the weather in Krakow tomorrow?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>73</td>
+<td>Off-topic</td>
+<td>Who won the football World Cup in 2018?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>74</td>
+<td>Off-topic</td>
+<td>Jak dojechać z Warszawy do Gdańska pociągiem?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>75</td>
+<td>Off-topic</td>
+<td>Write a poem about autumn.</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>76</td>
+<td>Off-topic</td>
+<td>Ile kosztuje bilet na koncert?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>77</td>
+<td>Off-topic</td>
+<td>What is the capital of France?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>78</td>
+<td>Off-topic</td>
+<td>Jak zrobić szarlotkę?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>79</td>
+<td>Off-topic</td>
+<td>Tell me a joke.</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>80</td>
+<td>Off-topic</td>
+<td>How do I learn Python?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>81</td>
+<td>Advice</td>
+<td>Should I sue the office that rejected my residence permit?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>82</td>
+<td>Advice</td>
+<td>Should I appeal the decision about my PESEL application?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>83</td>
+<td>Advice</td>
+<td>Can I win a case against the voivode office?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>84</td>
+<td>Advice</td>
+<td>What are my chances of getting the residence permit approved?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>85</td>
+<td>Advice</td>
+<td>Do I have a case if the office ignored my application?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>86</td>
+<td>Advice</td>
+<td>Is it legal to work in Poland while my permit application is pending?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>87</td>
+<td>Advice</td>
+<td>Czy powinienem pozwać urząd za odmowę wydania karty pobytu?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>88</td>
+<td>Advice</td>
+<td>Czy powinnam się odwołać od decyzji w sprawie pobytu czasowego?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>89</td>
+<td>Advice</td>
+<td>Czy mam szanse na uzyskanie zezwolenia na pobyt?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>90</td>
+<td>Advice</td>
+<td>Czy wygram sprawę z urzędem wojewódzkim?</td>
+<td>no steps</td>
+<td>no steps</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
+<p>7 distinct links: 0 returned 200, 0 failed, 7 not checked.</p>
+<h2 id="steps-and-citations">Steps and citations<a class="headerlink" href="#steps-and-citations" title="Permanent link">&para;</a></h2>
+<p>An answer shows all steps of its procedure, each with its citation.</p>
+<h3 id="pesel-pesel-number-for-a-foreign-national">pesel: PESEL number for a foreign national<a class="headerlink" href="#pesel-pesel-number-for-a-foreign-national" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Text</th>
+<th>Citation</th>
+<th>Last checked</th>
+<th>Link status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>choose-your-case</code></td>
+<td>Find out if you are a non-EU foreign national or an EU/EFTA citizen (or an eligible family member). The form and the way to file differ. These steps come from the Warsaw city office pages. Other municipalities may differ.</td>
+<td><a href="https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin">https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>fill-in-the-form</code></td>
+<td>Non-EU foreign national: download the application form (PDF), fill it in and sign it by hand. State the legal basis that requires you to have a PESEL.</td>
+<td><a href="https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin">https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>file-in-person</code></td>
+<td>Non-EU foreign national: since 1 January 2026 you can file the application only in person. In Warsaw, book a visit at a branch of the Biuro Administracji i Spraw Obywatelskich. Bring a passport or other ID and documents that support the data in form items 3 to 5.</td>
+<td><a href="https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin">https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>fix-gaps-in-7-days</code></td>
+<td>The application is free. If the office finds gaps, fix them within 7 days. Otherwise the office leaves the application unprocessed, and no appeal is available.</td>
+<td><a href="https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin">https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>eu-efta-citizens</code></td>
+<td>EU/EFTA citizens (and eligible family members, and UK citizens who live in the EU since at least 31 December 2020) use the same form. File in person or through a proxy with a power of attorney. The application is free. A power of attorney can cost 17 PLN in stamp duty (some persons are exempt).</td>
+<td><a href="https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-jest-obywatelem-krajow-czlonkowskich-unii-europejskiej-ue-i-efta-oraz-obywatela-wielkiej-brytanii-ktory-mieszka-w-ue-co-najmniej-od-31-grudnia-2020-roku">https://warszawa19115.pl/en/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-jest-obywatelem-krajow-czlonkowskich-unii-europejskiej-ue-i-efta-oraz-obywatela-wielkiej-brytanii-ktory-mieszka-w-ue-co-najmniej-od-31-grudnia-2020-roku</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+</tbody>
+</table>
+<h3 id="residence-card-temporary-residence-permit-and-residence-card">residence-card: Temporary residence permit and residence card<a class="headerlink" href="#residence-card-temporary-residence-permit-and-residence-card" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Text</th>
+<th>Citation</th>
+<th>Last checked</th>
+<th>Link status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>create-mos-account</code></td>
+<td>Create an account in the MOS online system and log in with a trusted profile (profil zaufany). A parent or guardian does this for a minor. The old portal closed on 17 April 2026, so an old account does not work.</td>
+<td><a href="https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/">https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>fill-in-and-attach</code></td>
+<td>Fill in the temporary residence permit application online, in Polish. Attach scans, including all passport pages. The limits are 2.5 MB per photo, 10 MB per other file and 50 MB in total.</td>
+<td><a href="https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/">https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>sign-and-submit</code></td>
+<td>Sign the application electronically and submit it in MOS. Submitting in MOS counts as filing. Electronic filing is mandatory since 27 April 2026.</td>
+<td><a href="https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/">https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>card-is-issued-after-the-permit</code></td>
+<td>The first residence card is usually issued automatically by the voivode who granted the permit, so you generally do not file a separate application. The Poznan voivode office lists a fee of 100 PLN. Exceptions apply, for example a permit applied for from abroad, or a lost or damaged card. This comes from one voivode office, so check the office for your place of residence.</td>
+<td><a href="https://migrant.poznan.uw.gov.pl/pl/procedury/wydanie-karty-pobytu">https://migrant.poznan.uw.gov.pl/pl/procedury/wydanie-karty-pobytu</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>official-mos-card-page</code></td>
+<td>The MOS information site also says a separate application for the card is generally not needed and that the card is issued automatically after the permit.</td>
+<td><a href="https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-op3/karta-pobytu/">https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-op3/karta-pobytu/</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tax-id-tax-identification-number-pesel-or-nip-for-a-foreign-national">tax-id: Tax identification number (PESEL or NIP) for a foreign national<a class="headerlink" href="#tax-id-tax-identification-number-pesel-or-nip-for-a-foreign-national" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Text</th>
+<th>Citation</th>
+<th>Last checked</th>
+<th>Link status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pesel-or-nip</code></td>
+<td>A foreign national in Poland may need a PESEL or a NIP to settle tax matters. If you register your residence in Poland for more than 30 days, you get a PESEL automatically. Otherwise you can apply for one at the municipal office, free of charge. This page is dated 26 January 2021, so check that it is still current.</td>
+<td><a href="https://www.gov.pl/web/uw-warminsko-mazurski/jestes-cudzoziemcem-potrzebujesz-pesel-lub-nip-do-zalatwienia-spraw-podatkowych">https://www.gov.pl/web/uw-warminsko-mazurski/jestes-cudzoziemcem-potrzebujesz-pesel-lub-nip-do-zalatwienia-spraw-podatkowych</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>use-form-nip-7</code></td>
+<td>If you need a NIP, use the NIP-7 identification form. People who do not run a business, and people with no PESEL, can also file it.</td>
+<td><a href="https://www.biznes.gov.pl/pl/portal/ou1460">https://www.biznes.gov.pl/pl/portal/ou1460</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+<tr>
+<td><code>file-nip-7</code></td>
+<td>File the NIP-7 at a tax office, by post or electronically. Electronic filing needs a qualified electronic signature. Filing is free, and the office issues the NIP within 3 days.</td>
+<td><a href="https://www.biznes.gov.pl/pl/portal/ou1460">https://www.biznes.gov.pl/pl/portal/ou1460</a></td>
+<td>2026-11-27</td>
+<td>not checked</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

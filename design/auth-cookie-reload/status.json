@@ -1,0 +1,10 @@
+{
+  "T1": {
+    "state": "done",
+    "note": "gate pass; Docker integration tests run in CI"
+  },
+  "T2": {
+    "state": "done",
+    "note": "4 of 4 pass"
+  }
+}

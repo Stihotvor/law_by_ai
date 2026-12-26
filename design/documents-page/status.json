@@ -1,0 +1,45 @@
+{
+  "T1": {
+    "state": "done",
+    "note": "17 unit tests, lint clean"
+  },
+  "T2": {
+    "state": "done",
+    "note": "7 unit tests, lint clean"
+  },
+  "T3": {
+    "state": "done",
+    "note": "14 unit tests"
+  },
+  "T4": {
+    "state": "done",
+    "note": "14 integration tests pass in Docker"
+  },
+  "T5": {
+    "state": "done",
+    "note": "8 tests collected, run in T6"
+  },
+  "T6": {
+    "state": "done",
+    "note": "gate green locally; docker 2 known local failures"
+  },
+  "T7": {
+    "state": "done",
+    "note": "19 unit tests"
+  },
+  "T9": {
+    "state": "done",
+    "note": "nav tests pass"
+  },
+  "T8": {
+    "state": "done",
+    "note": "40 page tests"
+  },
+  "T10": {
+    "state": "done",
+    "note": "e2e 17 passed"
+  },
+  "T11": {
+    "state": "doing"
+  }
+}

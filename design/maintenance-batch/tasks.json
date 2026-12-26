@@ -1,0 +1,120 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Documents list: throttle + merged query + statement timeout + settings",
+      "size": "L",
+      "depends_on": [],
+      "done_when": "pytest -m 'not integration' passes, including new cases: an over-limit actor is rejected by the third ActorThrottle instance (checked once at _page() entry, before _load_sources and _fetch) while a normal request and paging/approve/reject/confirm/cancel within the limit succeed; a RedisError from .hit() shows the fixed fail-closed message; list_documents returns the same rows/count from one merged statement (count(*) OVER()) instead of two for a valid offset, and falls back to a count(*)-only query when the offset is past the result set; a simulated SQLSTATE 57014 raises the new StoreQueryTimedOutError (added to postgres.py's __all__, caught via the SQLAlchemyError.orig.sqlstate/pgcode pattern already used by _sqlstate() in src/plugins/relational_db/answers.py and failed_tasks.py); the three outcomes (timeout, throttled, other failure) log or raise distinguishably; the merged query's `count(` substring now appears in every rows-query SQL text, so tests/unit/plugins/test_postgres_document_review.py's _FakeSession.execute dispatch (keys on \"count(\" in _sql(stmt)) and its test_list_documents_sets_shared_and_hides_tenant case are updated to dispatch correctly on the new merged statement shape.",
+      "files": [
+        "src/ui/views/documents.py",
+        "src/plugins/relational_db/postgres.py",
+        "src/config/settings.py",
+        "tests/unit/ui/test_documents_page.py",
+        "tests/unit/plugins/test_postgres_document_review.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T2",
+      "title": "Documents list: Docker integration test for SET LOCAL statement_timeout",
+      "size": "S",
+      "depends_on": ["T1"],
+      "done_when": "docker compose --profile test -f docker/docker-compose.yml run --rm test passes, including a case that proves SET LOCAL statement_timeout fires and cancels a slow Documents-list query (SQLSTATE 57014) against real PostgreSQL, forcing the slow query onto the same pooled connection the timeout was set on (e.g. pool_size=1 for that test) to also prove the timeout does not leak to a later query on a reused connection; tests/integration/test_documents_list.py's test_row_statement_selects_no_content (filters on \"count(\" not in s.lower(), which the merged query now makes true for every rows statement) is updated so it still proves no document content leaks into the SQL text, using a check that does not depend on the absence of \"count(\".",
+      "files": [
+        "tests/integration/test_documents_list.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T3",
+      "title": "Documents list: open follow-up issue for the legal_document index",
+      "size": "S",
+      "depends_on": [],
+      "done_when": "a new GitHub issue exists proposing the tenant_id/last_updated and source index (and trigram/FTS for content search), states the 20,000-row trigger, and cross-references the Documents-list throttle/merged-query/statement-timeout task in this batch.",
+      "files": [],
+      "agent": "git-agent"
+    },
+    {
+      "id": "T4",
+      "title": "Documents list: open follow-up issue for the approve audit table",
+      "size": "S",
+      "depends_on": [],
+      "done_when": "a new GitHub issue exists proposing the approve audit table and status guard, states it is paired with the planned RLS work on legal_document, and cross-references the Documents-list throttle/merged-query/statement-timeout task in this batch.",
+      "files": [],
+      "agent": "git-agent"
+    },
+    {
+      "id": "T5",
+      "title": "Documents sub-pages: capture the two failing 404 URLs from the browser Network tab",
+      "size": "S",
+      "depends_on": [],
+      "done_when": "the two failing URLs and their cause are written down, captured live against the running demo stack for both the admin and the user role.",
+      "files": [],
+      "agent": "elephant (direct browser capture, not delegated)"
+    },
+    {
+      "id": "T6",
+      "title": "Close the console-404 issue as working-as-intended (no code fix exists)",
+      "size": "S",
+      "depends_on": ["T5"],
+      "done_when": "decision.md documents T5's finding (the two URLs are Streamlit's own internal _stcore routing probe, not a reference in this codebase) and the working-as-intended resolution; grep -rn '_stcore' src/ .streamlit/ returns no match; the verify-phase PR body will state the appropriate Closes line for the console-404 issue, with this explanation.",
+      "files": [
+        "docs/design/maintenance-batch/decision.md"
+      ],
+      "agent": "elephant (direct doc update, not delegated)"
+    },
+    {
+      "id": "T7",
+      "title": "Add an allowlisted autouse 404-response fixture to tests/e2e/conftest.py",
+      "size": "S",
+      "depends_on": ["T5"],
+      "done_when": "scripts/e2e.sh (the only way this suite actually runs end to end, against the demo Docker stack it builds; bare pytest tests/e2e does not work standalone) passes with the new autouse fixture active, exercising the existing e2e-auth-smoke suite (test_documents.py, test_ask.py, test_fetch_page.py, test_users_page.py, test_auth_flows.py); the fixture ignores exactly the two known _stcore/health and _stcore/host-config 404s (any page-slug prefix) and fails any test on any other 404.",
+      "files": [
+        "tests/e2e/conftest.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T8",
+      "title": "Delete the dead vector_db plugin protocol and every reference",
+      "size": "M",
+      "depends_on": [],
+      "done_when": "grep -rni 'vector_db\\|vectordb' src tests docs/architecture.md src/core/plugins/README.md src/plugins/README.md src/config/plugins.yaml returns 0 matches (case-insensitive, no Plugin suffix required, so it also catches a bare FakeVectorDB import that a narrower pattern would miss) (docs/design/qdrant-store/ and docs/adr/ exempt: both are point-in-time historical records of a past decision, never edited retroactively, same as the existing qdrant-store exemption); tests/factories/plugins.py has no FAKE_PLUGINS['vector_db'] entry, no make_fake_vector_db function, and no 'make_fake_vector_db' in __all__; tests/unit/plugins/test_manager.py's test_load_registers_and_routes proves multi-type routing using FakeGraphDB in place of the removed FakeVectorDB; docs/architecture.md:76's enumerated plugin-type list (which excludes relational_db, already hardcoded per ADR-0014) changes from 'six' to 'five'; manager.py's TYPE_TO_PROTOCOL (which does include relational_db) registers exactly 6 entries; and pytest/pyright collection succeeds with no ImportError.",
+      "files": [
+        "src/core/plugins/protocols/vector_db.py",
+        "src/core/plugins/manager.py",
+        "src/core/plugins/protocols/__init__.py",
+        "src/core/plugins/README.md",
+        "src/plugins/README.md",
+        "src/config/plugins.yaml",
+        "docs/architecture.md",
+        "tests/factories/plugins.py",
+        "tests/unit/plugins/test_protocols.py",
+        "tests/unit/plugins/test_manager.py",
+        "tests/unit/config/test_plugins.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T9",
+      "title": "Batch-wide quality gate before PR",
+      "size": "S",
+      "depends_on": ["T1", "T2", "T6", "T7", "T8"],
+      "done_when": "ruff check, ruff format --check, pyright, .venv/bin/pytest -m 'not integration', and scripts/e2e.sh (the only way T7's new 404-regression fixture is exercised against the real demo stack before the PR opens) all pass with 0 errors on HEAD. docker compose --profile test -f docker/docker-compose.yml run --rm test: all tests pass except test_rejected_document_privileges.py::test_migration_round_trip and ::test_existing_rows_survive_upgrade, a pre-existing, environment-only failure (152 real admin_action_audit rows accumulated in this machine's long-lived, never-reset local test Postgres volume across many past sessions; the owner confirmed this is not a product defect and would pass against a clean database, as CI always has) — recorded in qa/results.md, not silently ignored.",
+      "files": [],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T10",
+      "title": "Fix stale error message in migration 845ec83746a4 (found during T9)",
+      "size": "S",
+      "depends_on": ["T9"],
+      "done_when": "the downgrade guard's error message names the actual new action names (activate_user, promote_user, demote_user, reset_password), derived from NEW_ACTIONS minus OLD_ACTIONS rather than hardcoded, instead of the stale 'purge, retry'; tests/unit/test_audit_actions_role_bump_migration.py still passes; ruff check, ruff format --check and pyright report 0 errors on migrations/versions/845ec83746a4_audit_actions_and_role_session_bump.py.",
+      "files": [
+        "migrations/versions/845ec83746a4_audit_actions_and_role_session_bump.py"
+      ],
+      "agent": "elephant (direct fix, not delegated)"
+    }
+  ]
+}

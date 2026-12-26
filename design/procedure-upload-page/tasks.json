@@ -1,0 +1,90 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "RevisionInfo model, port list_revisions and SQL adapter list_revisions",
+   "size": "M",
+   "depends_on": [],
+   "done_when": ".venv/bin/pytest tests/integration/test_procedure_revisions.py passes: with the store-built engine, 2 imports give 2 rows newest first with actor and aware created_at, unknown slug gives [], limit 0 and 101 raise ValueError, DB failure raises ProcedureStoreError",
+   "files": [
+    "src/core/procedures/models.py",
+    "src/core/procedures/ports.py",
+    "src/plugins/relational_db/procedures.py",
+    "tests/integration/test_procedure_revisions.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T2",
+   "title": "Service list_revisions and import_procedure_bytes, package exports",
+   "size": "M",
+   "depends_on": [
+    "T1"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/core/procedures/test_service_bytes.py passes: admin check first, MAX_REVISIONS=100 passed as limit, bad slug gives [] with no store call, bytes over MAX_YAML_BYTES, non-UTF-8 and empty bytes raise ProcedureValidationError with no content in text; RevisionInfo and MAX_YAML_BYTES import from src.core.procedures",
+   "files": [
+    "src/core/procedures/service.py",
+    "src/core/procedures/__init__.py",
+    "tests/unit/core/procedures/test_service_bytes.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T3",
+   "title": "PostgreSQLStore.procedure_repository factory",
+   "size": "S",
+   "depends_on": [],
+   "done_when": ".venv/bin/pytest tests/unit/plugins/test_postgres_procedure_repository.py passes: the factory calls _ensure_initialized, returns a PostgresProcedureRepository typed as the port, and re-built after close() uses the new engine",
+   "files": [
+    "src/plugins/relational_db/postgres.py",
+    "tests/unit/plugins/test_postgres_procedure_repository.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T4",
+   "title": "Procedures upload page, admin registration in app.py, AppTest tests",
+   "size": "M",
+   "depends_on": [
+    "T2",
+    "T3"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_procedures_page.py passes: non-admin gets 'Admin role required.' with 0 service calls, valid upload shows slug, revision and 'new revision', identical upload shows 'unchanged', error by step key, procedure-level error, file over 256 KiB rejected before parse, non-UTF-8 rejected, store error shows generic message, session loss shows sign-in and stops, history failure after save shows result plus history error",
+   "files": [
+    "src/ui/pages/procedures.py",
+    "src/ui/app.py",
+    "tests/unit/ui/test_procedures_page.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T5",
+   "title": "Streamlit config with 1 MB upload limit, copied into the runtime image",
+   "size": "S",
+   "depends_on": [],
+   "done_when": ".venv/bin/pytest tests/unit/test_streamlit_config.py passes: tomllib reads .streamlit/config.toml with server.maxUploadSize == 1, and docker/Dockerfile runtime stage has a COPY of .streamlit into /app/.streamlit (the runtime stage copies only src, .venv, alembic.ini and migrations today) while the CMD still starts from /app",
+   "files": [
+    ".streamlit/config.toml",
+    "docker/Dockerfile",
+    "tests/unit/test_streamlit_config.py"
+   ],
+   "agent": "py-coder"
+  },
+  {
+   "id": "T6",
+   "title": "Integration test of upload flow and docs page for the procedures page",
+   "size": "S",
+   "depends_on": [
+    "T4",
+    "T5"
+   ],
+   "done_when": ".venv/bin/pytest tests/integration/test_procedure_upload_flow.py passes: same YAML twice gives revision 1 then 1 unchanged, changed YAML gives revision 2, list_revisions returns 2 rows newest first; docs/procedures-page.md exists and mkdocs build --strict -f docs/mkdocs.yml passes",
+   "files": [
+    "tests/integration/test_procedure_upload_flow.py",
+    "docs/procedures-page.md",
+    "docs/mkdocs.yml"
+   ],
+   "agent": "py-coder"
+  }
+ ]
+}

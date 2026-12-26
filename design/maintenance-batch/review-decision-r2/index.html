@@ -1,0 +1,1837 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/maintenance-batch/review-decision-r2/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Goldfish Review Report — ROUND 2 - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#goldfish-review-report-round-2" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Goldfish Review Report — ROUND 2
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../budget/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Memory budget
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../evals/law-links/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Precision of law links
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../evals/law-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision of law links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0019-memgraph-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0019 - Memgraph Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reviewer-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reviewer Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#round-1-findings-disposition-both-reviewers-independently-verified-against-real-coderepo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Round 1 Findings — Disposition (both reviewers independently verified against real code/repo)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#severity-breakdown-new-findings-fresh-full-read-round-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Severity Breakdown — NEW Findings (fresh full read, round 2)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prioritized-findings-new-issues-surfaced-by-round-2s-own-fixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prioritized Findings (new issues surfaced by round 2's own fixes)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prioritized Findings (new issues surfaced by round 2&#39;s own fixes)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#worst-case-concurrency-arithmetic-is-unsound-as-stated-and-ignores-postgres_max_overflow-severity-major" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worst-case-concurrency arithmetic is unsound as stated, and ignores POSTGRES_MAX_OVERFLOW - Severity: Major
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#correctly-placed-throttle-now-plausibly-rejects-routine-single-admin-document-review-not-just-search-abuse-severity-major" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Correctly-placed throttle now plausibly rejects routine single-admin document review, not just search abuse - Severity: Major
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#overviews-each-is-its-own-task-and-its-own-commit-is-contradicted-by-tasksjsons-own-structure-with-no-commit-boundary-instruction-anywhere-severity-major" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview's "each is its own task and its own commit" is contradicted by tasks.json's own structure, with no commit-boundary instruction anywhere - Severity: Major
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t9s-batch-wide-quality-gate-never-checks-the-one-commit-per-issue-pr-body-success-metric-it-is-named-for-severity-major" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T9's batch-wide quality gate never checks the one-commit-per-issue / PR-body Success Metric it is named for - Severity: Major
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-structured-log-field-distinguishing-timeoutthrottledother-failure-is-committed-to-but-never-named-severity-major" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The "structured log field" distinguishing timeout/throttled/other-failure is committed to but never named - Severity: Major
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-over-limit-non-rediserror-rejection-message-text-is-never-specified-severity-nit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: Over-limit (non-RedisError) rejection message text is never specified - Severity: Nit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-settings-pattern-citation-points-to-a-less-analogous-precedent-severity-nit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: Settings-pattern citation points to a less-analogous precedent - Severity: Nit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-set-locals-scope-across-the-merged-query-and-its-fallback-query-is-implicit-not-stated-severity-nit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: SET LOCAL's scope across the merged query and its fallback query is implicit, not stated - Severity: Nit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-inconsistent-precision-of-the-docker-test-suite-command-between-t2-and-t9-severity-nit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: Inconsistent precision of the Docker test-suite command between T2 and T9 - Severity: Nit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="goldfish-review-report-round-2">Goldfish Review Report — ROUND 2<a class="headerlink" href="#goldfish-review-report-round-2" title="Permanent link">&para;</a></h1>
+<p><strong>Target:</strong> <code>docs/design/maintenance-batch/decision.md</code> + <code>docs/design/maintenance-batch/tasks.json</code> (full files, audited as one unit)</p>
+<p><strong>Standard applied:</strong> <code>feature-spec-standard.md</code></p>
+<p><strong>Review question:</strong> Did round 2's edits actually fix round 1's 1 Blocker / 8 Major / 3 Nit findings (verified against the real code and repo, not just nearby prose changes), and did those fixes introduce any new gap?</p>
+<h2 id="reviewer-status">Reviewer Status<a class="headerlink" href="#reviewer-status" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Reviewer</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>egm-design</code></td>
+<td>completed</td>
+</tr>
+<tr>
+<td><code>egm-implementation-readiness</code></td>
+<td>completed</td>
+</tr>
+</tbody>
+</table>
+<h2 id="round-1-findings-disposition-both-reviewers-independently-verified-against-real-coderepo">Round 1 Findings — Disposition (both reviewers independently verified against real code/repo)<a class="headerlink" href="#round-1-findings-disposition-both-reviewers-independently-verified-against-real-coderepo" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Round 1 Finding</th>
+<th>Severity (R1)</th>
+<th>Status (R2)</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>No concrete throttle/timeout values or worst-case-concurrency calculation</td>
+<td>Blocker</td>
+<td><strong>Fixed</strong> (new concern on the math itself — see Major N1 below)</td>
+<td>decision.md states <code>max_hits=10</code>/<code>window_s=10</code>, <code>statement_timeout='300ms'</code>, and an explicit "three concurrent worst-case 300ms queries can serialize for up to 900ms" calculation. Numbers now exist and are repeated consistently in tasks.json/settings.py row.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Merged <code>count(*) OVER()</code> query breaks <code>_clamp_page</code> when offset lands past the result set</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>decision.md states an explicit fallback: "falls back to a second, <code>count(*)</code>-only query solely to recover the total for clamping" for that one corner case; reflected in the Detailed Implementation table and T1's <code>done_when</code>.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>list_document_sources()</code> not actually gated by the throttle (placed "inside <code>_fetch</code>")</td>
+<td>Major</td>
+<td><strong>Fixed, verified against real code</strong></td>
+<td>Both reviewers independently read <code>documents.py</code>'s real <code>_page()</code>: order is <code>store = _store_or_stop()</code> → <code>_load_sources(store)</code> → <code>_filter_form</code> → <code>_fetch(store, sources)</code>. decision.md now places the check "once, right after <code>store = _store_or_stop()</code> and before either call," which does precede both store calls as the real code is written.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Throttle-rejection log line claimed to reuse <code>_read_failed</code> (impossible, since rejection never raises)</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>decision.md: a miss "logs via a new <code>_throttled()</code> helper (parallel to, but distinct from, <code>_read_failed</code>...)". No remaining claim of reuse.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>RedisError</code> from <code>ActorThrottle.hit()</code> has no handling instruction</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>decision.md specifies: caught explicitly, mapped to a fixed "Search unavailable. Try again later." message, mirroring <code>users.py</code>'s real <code>RedisError</code> → <code>_LIMIT_DOWN</code> pattern (fail closed). Also in T1's <code>done_when</code>.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>T6's file list hard-codes <code>app.py</code>/<code>.streamlit/config.toml</code>, already ruled out by requirements.md</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>tasks.json T6: <code>"files": []</code>, matching T5's TBD pattern and decision.md's own "TBD by T5" row.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>T7 (404 regression fixture) doesn't depend on T6 (the fix)</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>tasks.json T7: <code>"depends_on": ["T5", "T6"]</code>.</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Test file paths in tasks.json don't exist / don't match repo convention</td>
+<td>Major</td>
+<td><strong>Fixed, verified by Glob (not guessed)</strong></td>
+<td><code>tests/unit/ui/test_documents_page.py</code>, <code>tests/unit/plugins/test_postgres_document_review.py</code>, <code>tests/integration/test_documents_list.py</code> (T1/T2) and <code>tests/e2e/conftest.py</code> plus all five e2e test files (T7) all confirmed to exist.</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Per-tenant counter mandated by requirements.md silently dropped</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>decision.md's "What This Gives Up" now carries an explicit "G1 question for the owner" naming the cut and inviting owner override, rather than only appearing under "gives up." (Reconciliation section title still names only brief.md, not requirements.md, but the substantive G1 flag is present — both reviewers judged this satisfies the recommended remedy.)</td>
+</tr>
+<tr>
+<td>Nit A</td>
+<td>T5 missing <code>"agent"</code> field</td>
+<td>Nit</td>
+<td><strong>Fixed</strong></td>
+<td>tasks.json T5 now has <code>"agent": "elephant (direct browser capture, not delegated)"</code>.</td>
+</tr>
+<tr>
+<td>Nit B</td>
+<td><code>StoreQueryTimedOutError</code> not mentioned for <code>__all__</code></td>
+<td>Nit</td>
+<td><strong>Fixed</strong></td>
+<td>Table row: "added to <code>postgres.py</code>'s <code>__all__</code> alongside the store's existing <code>StoreDocumentNotFoundError</code>/<code>StoreDocumentRejectedError</code>."</td>
+</tr>
+<tr>
+<td>Nit C</td>
+<td>Test-path placeholder row vague, and the resolved paths were wrong anyway</td>
+<td>Nit</td>
+<td><strong>Fixed</strong></td>
+<td>Table now names the real, Glob-verified files directly; no placeholder remains.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>All 9 round-1 findings (1 Blocker + 8 Major) and all 3 Nits are genuinely fixed with verifiable text and/or against the real codebase — not superficial rewording near the flagged spot.</strong> None is reintroduced.</p>
+<h2 id="severity-breakdown-new-findings-fresh-full-read-round-2">Severity Breakdown — NEW Findings (fresh full read, round 2)<a class="headerlink" href="#severity-breakdown-new-findings-fresh-full-read-round-2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Severity</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🔴 Blocker</td>
+<td>0</td>
+</tr>
+<tr>
+<td>🟡 Major</td>
+<td>5</td>
+</tr>
+<tr>
+<td>🟢 Nit</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<h2 id="prioritized-findings-new-issues-surfaced-by-round-2s-own-fixes">Prioritized Findings (new issues surfaced by round 2's own fixes)<a class="headerlink" href="#prioritized-findings-new-issues-surfaced-by-round-2s-own-fixes" title="Permanent link">&para;</a></h2>
+<h3 id="worst-case-concurrency-arithmetic-is-unsound-as-stated-and-ignores-postgres_max_overflow-severity-major">Worst-case-concurrency arithmetic is unsound as stated, and ignores <code>POSTGRES_MAX_OVERFLOW</code> - Severity: Major<a class="headerlink" href="#worst-case-concurrency-arithmetic-is-unsound-as-stated-and-ignores-postgres_max_overflow-severity-major" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-design</code>, <code>egm-implementation-readiness</code> (both, independently, same root cause)</li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan, the <code>SET LOCAL statement_timeout</code> sentence ("with <code>POSTGRES_POOL_SIZE=3</code>, three concurrent worst-case 300ms queries can serialize for up to 900ms before the pool frees a connection for another request")</li>
+<li><strong>Discrepancy Description</strong>: The math doesn't follow from its own premise. If three queries are genuinely concurrent (one per pool connection), all three finish around the same ~300ms mark in the worst case, so a fourth waiting request should wait up to ~300ms for a connection to free — not 900ms. 900ms (3×300ms) would only bound a <em>sequential</em> queue of waiters behind one connection, a different, unstated scenario that contradicts the sentence's own word "concurrent." Separately, the calculation only considers <code>POSTGRES_POOL_SIZE</code> (3) and ignores <code>POSTGRES_MAX_OVERFLOW</code> (confirmed in <code>src/config/settings.py</code>, default 2), which brings real burst capacity to 5 connections, understating available concurrency. <code>PostgreSQLStore.initialize</code> also already sets <code>pool_timeout=30s</code> (confirmed), a stronger, uncited, independent bound on how long a caller waits — undermined rather than supported by the shaky 900ms figure. Round 1's Blocker demanded a timeout "justified against <code>POSTGRES_POOL_SIZE</code> (3) and a worst-case-concurrency calculation" — a number now exists, but the calculation backing it doesn't hold up on inspection, risking the same Blocker resurfacing.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Rework the arithmetic — state the actual queueing model (pool_size, max_overflow, arrival pattern, whether overflow connections count), and either derive a number that follows from it, or drop the 900ms claim and cite the existing <code>pool_timeout=30s</code> as the real, already-enforced bound.</li>
+</ul>
+<h3 id="correctly-placed-throttle-now-plausibly-rejects-routine-single-admin-document-review-not-just-search-abuse-severity-major">Correctly-placed throttle now plausibly rejects routine single-admin document review, not just search abuse - Severity: Major<a class="headerlink" href="#correctly-placed-throttle-now-plausibly-rejects-routine-single-admin-document-review-not-just-search-abuse-severity-major" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-design</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan (<a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a>) and Detailed Implementation table, <code>documents.py</code> row; <code>tasks.json</code> T1</li>
+<li><strong>Discrepancy Description</strong>: Because the throttle check now correctly gates every full rerun of <code>_page()</code> (round-1 fix <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/3" title="GitHub Issue: Stihotvor/law_by_ai #3">#3</a> above, verified against real code), it also fires on every Approve/Reject click (<code>_start</code> → <code>st.rerun()</code>), every Confirm/Cancel click, every Previous/Next click, and every clamp-triggered rerun — not only fresh searches. Approving or rejecting one document costs two reruns (start + confirm), each consuming one of the 10-hits-per-10-seconds budget. An admin triaging even a handful of documents in quick succession — a legitimate workflow, not the search-repetition abuse <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> targets — can plausibly exhaust <code>max_hits=10</code> and be hard-rejected with "fail closed." decision.md never distinguishes "repeated search" from "ordinary multi-click review workflow" when sizing <code>max_hits</code>/<code>window_s</code>, even though the fix now makes this consequence real (the round-1 draft's misplaced check never actually gated this path, so the consequence was latent until now).</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Either size <code>max_hits</code>/<code>window_s</code> with the review-workflow step count in mind and show that math too, or scope the throttle increment to reruns that actually re-issue a search (changed query/offset/filter), not every page-entry rerun regardless of cause.</li>
+</ul>
+<h3 id="overviews-each-is-its-own-task-and-its-own-commit-is-contradicted-by-tasksjsons-own-structure-with-no-commit-boundary-instruction-anywhere-severity-major">Overview's "each is its own task and its own commit" is contradicted by tasks.json's own structure, with no commit-boundary instruction anywhere - Severity: Major<a class="headerlink" href="#overviews-each-is-its-own-task-and-its-own-commit-is-contradicted-by-tasksjsons-own-structure-with-no-commit-boundary-instruction-anywhere-severity-major" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Overview ("Each is its own task and its own commit"); <code>requirements.md</code> Technical Constraints ("One commit per issue in the final PR... so an incident bisect or revert touches only the one change responsible"); <code>tasks.json</code> T1/T2 (<a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> split across two tasks), T5/T6/T7 (<a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a> split across three tasks)</li>
+<li><strong>Discrepancy Description</strong>: decision.md's own Overview sentence asserts one task = one commit per issue, but tasks.json splits <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> into T1 (code) and T2 (Docker integration test) and splits <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a> into T5 (manual capture, no files), T6 (the fix) and T7 (the e2e fixture). Nothing in tasks.json's schema (no <code>commit</code> field, no squash instruction) tells whoever executes these tasks whether they must land as one commit per issue or may land as separate ones. Executed literally task-by-task, this produces more than one commit per issue, directly violating requirements.md's explicit "one commit per issue" constraint and its bisect/revert rationale.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Either add an explicit "squash before PR" instruction per issue, or restate in decision.md that multiple tasks for one issue land in one commit, and name the task where that squash happens (e.g., inside T9).</li>
+</ul>
+<h3 id="t9s-batch-wide-quality-gate-never-checks-the-one-commit-per-issue-pr-body-success-metric-it-is-named-for-severity-major">T9's batch-wide quality gate never checks the one-commit-per-issue / PR-body Success Metric it is named for - Severity: Major<a class="headerlink" href="#t9s-batch-wide-quality-gate-never-checks-the-one-commit-per-issue-pr-body-success-metric-it-is-named-for-severity-major" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>tasks.json</code> T9 <code>done_when</code>; <code>requirements.md</code> Success Metrics ("one PR with <code>Closes #333</code>, <code>Closes #358</code>, <code>Closes #298</code>, one commit per issue")</li>
+<li><strong>Discrepancy Description</strong>: T9's <code>done_when</code> only asserts <code>ruff check</code>, <code>ruff format --check</code>, <code>pyright</code>, and the full pytest suite pass. It never checks "one commit per issue" or "PR body closes all three issues" — part of the very Success Metrics bullet T9 is titled after ("Batch-wide quality gate before PR"). Since T9 is the last gate before the PR opens and nothing else in the DAG checks commit structure, this property goes entirely unverified.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Add an explicit check to T9's <code>done_when</code> (e.g., <code>git log --oneline main..HEAD</code> shows exactly 3 commits, one per issue, and the PR body contains all three <code>Closes</code> lines).</li>
+</ul>
+<h3 id="the-structured-log-field-distinguishing-timeoutthrottledother-failure-is-committed-to-but-never-named-severity-major">The "structured log field" distinguishing timeout/throttled/other-failure is committed to but never named - Severity: Major<a class="headerlink" href="#the-structured-log-field-distinguishing-timeoutthrottledother-failure-is-committed-to-but-never-named-severity-major" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan ("Both the throttle rejection and the timeout get their own structured log line (a label field, no new metrics system...)"); <code>requirements.md</code> Failure Modes ("without a distinct log field or exception subtype per outcome, on-call can't tell... apart without reproducing it"); <code>tasks.json</code> T1 <code>done_when</code> ("the three outcomes... log or raise distinguishably")</li>
+<li><strong>Discrepancy Description</strong>: The whole point of this requirement is that on-call can query logs by outcome without reproducing the bug. decision.md commits to "a label field" existing but never names the field (e.g. <code>outcome=</code>) or its three values (e.g. <code>throttled</code>/<code>timed_out</code>/<code>other_failure</code>). Left this vague, a coder implementing the throttle-rejection log line, the <code>StoreQueryTimedOutError</code> catch, and the generic <code>except Exception</code> branch in <code>_read_failed</code> could each invent a different field name or value — defeating the on-call goal just as surely as having no field at all. T1's <code>done_when</code> ("log or raise distinguishably") is correspondingly unverifiable as a precise assertion without a named schema.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Name the exact field and its three values in the Detailed Implementation table.</li>
+</ul>
+<h3 id="nit-over-limit-non-rediserror-rejection-message-text-is-never-specified-severity-nit">Nit: Over-limit (non-<code>RedisError</code>) rejection message text is never specified - Severity: Nit<a class="headerlink" href="#nit-over-limit-non-rediserror-rejection-message-text-is-never-specified-severity-nit" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-design</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan / Detailed Implementation table, <code>documents.py</code> row</li>
+<li><strong>Discrepancy Description</strong>: decision.md gives the exact literal text for the <code>RedisError</code> fail-closed case ("Search unavailable. Try again later.") but never states the literal copy <code>_throttled()</code> shows for the ordinary over-limit case (<code>hit()</code> returning <code>False</code>) — unlike the file's own convention of named literal constants (<code>_UNREADABLE</code>, <code>_BAD_QUERY</code>, <code>_NO_ROWS</code>) and unlike <code>users.py</code>'s <code>UserCreateThrottledError</code> precedent.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Name the exact fixed string for the over-limit case alongside the <code>RedisError</code> one.</li>
+</ul>
+<h3 id="nit-settings-pattern-citation-points-to-a-less-analogous-precedent-severity-nit">Nit: Settings-pattern citation points to a less-analogous precedent - Severity: Nit<a class="headerlink" href="#nit-settings-pattern-citation-points-to-a-less-analogous-precedent-severity-nit" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-design</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Detailed Implementation table, <code>src/config/settings.py</code> row ("following the existing <code>_int_at_least</code>/env-var pattern used by <code>POSTGRES_POOL_SIZE</code> etc.")</li>
+<li><strong>Discrepancy Description</strong>: The more directly analogous existing settings — the sibling <code>ActorThrottle</code> settings <code>USER_CREATE_MAX</code>/<code>USER_CREATE_WINDOW_SECONDS</code> — actually use the <code>_positive</code> helper, not <code>_int_at_least</code> (confirmed in <code>settings.py</code>). Citing <code>POSTGRES_POOL_SIZE</code> (an unrelated pool-sizing setting) when a closer rate-limit sibling exists and uses a different helper leaves ambiguous which helper the new throttle settings should use.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Cite <code>USER_CREATE_MAX</code>/<code>USER_CREATE_WINDOW_SECONDS</code> instead, or state explicitly why <code>_int_at_least</code> is preferred despite the sibling using <code>_positive</code>.</li>
+</ul>
+<h3 id="nit-set-locals-scope-across-the-merged-query-and-its-fallback-query-is-implicit-not-stated-severity-nit">Nit: <code>SET LOCAL</code>'s scope across the merged query and its fallback query is implicit, not stated - Severity: Nit<a class="headerlink" href="#nit-set-locals-scope-across-the-merged-query-and-its-fallback-query-is-implicit-not-stated-severity-nit" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> <code>postgres.py</code> row ("wrap the query in <code>SET LOCAL statement_timeout = '300ms'</code>")</li>
+<li><strong>Discrepancy Description</strong>: It's a reasonable inference that one <code>SET LOCAL</code> (transaction-scoped) at the top of <code>list_documents</code>'s transaction also covers the fallback <code>count(*)</code>-only query, since both execute in the same transaction. But the table's singular "wrap the query" doesn't say this explicitly, leaving a coder to either duplicate the call (harmless) or assume coverage without verifying it (correct, but unstated).</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Add one sentence confirming both statements share the one <code>SET LOCAL</code>-scoped transaction.</li>
+</ul>
+<h3 id="nit-inconsistent-precision-of-the-docker-test-suite-command-between-t2-and-t9-severity-nit">Nit: Inconsistent precision of the Docker test-suite command between T2 and T9 - Severity: Nit<a class="headerlink" href="#nit-inconsistent-precision-of-the-docker-test-suite-command-between-t2-and-t9-severity-nit" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>tasks.json</code> T2 <code>done_when</code> ("<code>docker compose --profile test -f docker/docker-compose.yml run --rm test</code>") vs. T9 <code>done_when</code> ("<code>docker compose --profile test run</code>")</li>
+<li><strong>Discrepancy Description</strong>: T9's parenthetical drops the <code>-f docker/docker-compose.yml</code> flag and the <code>--rm test</code> service name that T2 states precisely (both confirmed against the real <code>docker/docker-compose.yml</code>). Harmless if the reader infers the same command, but it's the only command in the file stated two different ways.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Make T9's command text match T2's exactly.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

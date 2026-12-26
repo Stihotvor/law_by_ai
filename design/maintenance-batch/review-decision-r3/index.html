@@ -1,0 +1,1762 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/maintenance-batch/review-decision-r3/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Goldfish Review Report — ROUND 3 (hard cap) - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#goldfish-review-report-round-3-hard-cap" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Goldfish Review Report — ROUND 3 (hard cap)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../budget/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Memory budget
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../evals/law-links/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Precision of law links
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../evals/law-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision of law links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0019-memgraph-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0019 - Memgraph Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reviewer-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reviewer Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#round-2s-9-findings-disposition-verified-against-real-code-by-both-reviewers-independently" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Round 2's 9 Findings — Disposition (verified against real code by both reviewers independently)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#severity-breakdown-new-findings-fresh-full-read-round-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Severity Breakdown — New Findings (fresh full read, round 3)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prioritized-findings-new-this-round" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prioritized Findings (new this round)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prioritized Findings (new this round)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#squash-merge-policy-actively-contradicts-the-one-commit-per-task-maps-unambiguously-to-one-issue-premise-and-its-bisectrevert-rationale-severity-major-recommend-g1-owner-decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Squash-merge policy actively contradicts the "one commit per task, maps unambiguously to one issue" premise and its bisect/revert rationale - Severity: Major — recommend G1 owner decision
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stale-superseded-max_hits10window_s10-sentence-left-uncorrected-alongside-the-fixed-3010-value-severity-major-mechanical-fix-no-g1-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stale, superseded max_hits=10/window_s=10 sentence left uncorrected alongside the fixed 30/10 value - Severity: Major — mechanical fix, no G1 needed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-overviews-each-tasksjson-task-is-its-own-commit-overgeneralizes-untrue-for-3-of-9-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: Overview's "Each tasks.json task is its own commit" overgeneralizes — untrue for 3 of 9 tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-fourth-actorthrottle-instance-is-an-ordinal-miscount-its-the-third-echoes-a-pre-existing-miscount-in-requirementsmd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: "fourth ActorThrottle instance" is an ordinal miscount (it's the third); echoes a pre-existing miscount in requirements.md
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nit-pool-capacity-connections-free-roughly-together-phrasing-is-imprecise-conclusion-is-still-sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nit: pool-capacity "connections free roughly together" phrasing is imprecise (conclusion is still sound)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#final-round-recommendation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Final-Round Recommendation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="goldfish-review-report-round-3-hard-cap">Goldfish Review Report — ROUND 3 (hard cap)<a class="headerlink" href="#goldfish-review-report-round-3-hard-cap" title="Permanent link">&para;</a></h1>
+<p><strong>Target:</strong> <code>docs/design/maintenance-batch/decision.md</code> + <code>docs/design/maintenance-batch/tasks.json</code> (full files), <code>docs/design/maintenance-batch/specs/T1.md</code> (skimmed for consistency)</p>
+<p><strong>Standard applied:</strong> <code>feature-spec-standard.md</code></p>
+<p><strong>Review question:</strong> Are round 2's 5 Major + 4 Nit findings genuinely fixed against the real repo (not just nearby prose), and does this round's own editing introduce anything new?</p>
+<h2 id="reviewer-status">Reviewer Status<a class="headerlink" href="#reviewer-status" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Reviewer</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>egm-design</code></td>
+<td>completed</td>
+</tr>
+<tr>
+<td><code>egm-implementation-readiness</code></td>
+<td>completed (persona file resolved at <code>implementation_readiness.md</code>, not the <code>egm-implementation-readiness.md</code> path given — flagging the path mismatch for whoever maintains the adapter, it did not block the review)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="round-2s-9-findings-disposition-verified-against-real-code-by-both-reviewers-independently">Round 2's 9 Findings — Disposition (verified against real code by both reviewers independently)<a class="headerlink" href="#round-2s-9-findings-disposition-verified-against-real-code-by-both-reviewers-independently" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Round 2 Finding</th>
+<th>Severity (R2)</th>
+<th>Status (R3)</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Pool-capacity arithmetic unsound, ignored <code>POSTGRES_MAX_OVERFLOW</code></td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td><code>src/config/settings.py:311,316</code> confirm <code>POSTGRES_POOL_SIZE=3</code>, <code>POSTGRES_MAX_OVERFLOW=2</code> → 5 real connections, matching decision.md's revised claim. The "≤300ms, one timeout cycle" conclusion is correct and no longer the self-contradictory 900ms multiplication. One wording nit: decision.md's mechanism — "connections free roughly together once their query is canceled" — is imprecise (staggered starts free at staggered times); the bound actually holds via "the earliest of 5 busy connections frees within ≤300ms of now," which the doc doesn't spell out. Not blocking.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Throttle sizing (10/10) plausibly rejects routine single-admin review</td>
+<td>Major</td>
+<td><strong>Partially fixed — see new Major finding below</strong></td>
+<td>The constant is now 30/10 with a human-click-rate justification, which is directionally right (one reviewer independently derived ~4 throttle hits per approve/reject action from the real code's <code>st.rerun()</code> calls in <code>_start()</code>/<code>_confirm()</code>, implying ~7 full review actions fit in one window — practically safe). But decision.md never performs the review-workflow step-count derivation round 2 explicitly asked for, substituting a weaker generic req/s argument instead. Separately, a stale sentence elsewhere in the same document still states the superseded <code>max_hits=10</code>/<code>window_s=10</code> as "a concrete default" — see new Major finding.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Overview/requirements.md "one commit per issue" contradicted tasks.json's own multi-task-per-issue structure</td>
+<td>Major</td>
+<td><strong>Fixed, textually — but see new Major finding on squash-merge</strong></td>
+<td>Grepped all live <code>*.md</code> in the slug: <code>brief.md:52</code>, <code>requirements.md:16,24,49</code>, and <code>decision.md</code>'s Overview now consistently read "one commit per task... mapping unambiguously to one issue." No live doc retains the old "one commit per issue" phrasing (only the historical <code>review-decision.md</code>/<code>review-decision-r2.md</code> reports do, correctly out of scope). <code>requirements.md:24</code> additionally now states the commit-structure check happens "at PR-assembly time (the verify phase), not by the build-phase quality gate." This textual fix is real, but its premise is undermined by real tooling — see below.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>T9's <code>done_when</code> never checks commit-per-issue / PR-body <code>Closes</code> lines, and nothing else in the DAG does either</td>
+<td>Major</td>
+<td><strong>Still Open — worse than round 2 identified</strong></td>
+<td>decision.md's Overview now explicitly assigns this check to "the git-agent step that assembles the final PR (verify phase, not <code>tasks.json</code>)." Checked the real SDLC tooling: <code>.claude/skills/sdlc/phases/verify.md</code> step 3 ("Ship") has git-agent <em>construct</em> the <code>Closes #N</code> lines when opening the PR — it does not check commit structure. Step 6 ("Merge") lists CI-green / no open CodeRabbit finding / review verdict / QA conditions — none of these checks "one commit per task." Worse: step 6 states <strong>git-agent squash-merges</strong>, which collapses every commit on the PR branch into exactly one commit on <code>main</code> — directly destroying the "one commit per task, mapping unambiguously to one issue" property the whole bisect/revert rationale depends on. A separate generic rule file (<code>~/.claude/scripts/git-agent-rules.md</code>) says "merge commit, no squash," conflicting with <code>verify.md</code> for this project, with no local override found in <code>CLAUDE.md</code>/<code>CONTRIBUTING.md</code>. Net: the document now <em>names</em> a location for the check, but that location doesn't perform the check, and the real merge mechanism falsifies the claim it's supposed to support. See new Major finding below — this needs a G1 owner decision, not another document pass.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>"Structured log field" never named</td>
+<td>Major</td>
+<td><strong>Fixed</strong></td>
+<td>decision.md and <code>specs/T1.md</code> both now commit to three concrete, fixed messages: <code>_log.warning("documents list throttled")</code>, <code>_log.error("documents list timed out: %s", ...)</code>, and the existing <code>_log.error("documents list failed: %s", ...)</code> kept unchanged. Verified against real <code>src/ui/views/documents.py:70,154</code>: plain stdlib <code>logging.getLogger(__name__)</code>, <code>%s</code> interpolation, no structured kwargs anywhere in the file — matches the style decision.md claims to follow.</td>
+</tr>
+<tr>
+<td>Nit A</td>
+<td>Over-limit rejection message text unpinned</td>
+<td>Nit</td>
+<td><strong>Fixed</strong></td>
+<td>Exact string <code>"Too many searches in a short time. Try again later."</code> now given in decision.md and repeated verbatim in <code>specs/T1.md</code>'s Gherkin.</td>
+</tr>
+<tr>
+<td>Nit B</td>
+<td>Settings-helper citation pointed to a less-analogous precedent</td>
+<td>Nit</td>
+<td><strong>Fixed, verified against real code</strong></td>
+<td>decision.md/<code>specs/T1.md</code> now cite <code>USER_CREATE_MAX</code>/<code>USER_CREATE_WINDOW_SECONDS</code> (confirmed <code>_positive</code> at <code>settings.py:753,758</code>) instead of <code>POSTGRES_POOL_SIZE</code> (confirmed <code>_int_at_least</code> at <code>settings.py:311,316</code>). Citation now matches real convention.</td>
+</tr>
+<tr>
+<td>Nit C</td>
+<td><code>SET LOCAL</code> scope across merged query + fallback left implicit</td>
+<td>Nit</td>
+<td><strong>Fixed in decision.md</strong></td>
+<td>decision.md's Technical Plan now states explicitly both queries "run inside the same session/transaction where <code>SET LOCAL statement_timeout = '300ms'</code> was set... so the timeout bounds either one identically." <code>specs/T1.md</code> is slightly less explicit (states the <code>SET LOCAL</code> bullet generally, without tying the fallback query to it by name) — cosmetic asymmetry only, decision.md is the authoritative document and is explicit.</td>
+</tr>
+<tr>
+<td>Nit D</td>
+<td>Docker test command inconsistent between T2 and T9</td>
+<td>Nit</td>
+<td><strong>Fixed</strong></td>
+<td><code>tasks.json</code> T2 and T9 <code>done_when</code> now both read <code>docker compose --profile test -f docker/docker-compose.yml run --rm test</code>, character-for-character identical.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Summary of the 9:</strong> 6 of 9 cleanly fixed and verified (1, 3-textual, 5, Nit A, Nit B, Nit C, Nit D — that's 7 actually fixed cleanly). 2 remain substantively open: throttle sizing's rigor gap plus a stale-text contradiction (findings 2), and the T9/PR-assembly check (finding 4), which is now open for a sharper, real-tooling reason (squash-merge) rather than round 2's original "simply unchecked" framing.</p>
+<h2 id="severity-breakdown-new-findings-fresh-full-read-round-3">Severity Breakdown — New Findings (fresh full read, round 3)<a class="headerlink" href="#severity-breakdown-new-findings-fresh-full-read-round-3" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Severity</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🔴 Blocker</td>
+<td>0</td>
+</tr>
+<tr>
+<td>🟡 Major</td>
+<td>2</td>
+</tr>
+<tr>
+<td>🟢 Nit</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<h2 id="prioritized-findings-new-this-round">Prioritized Findings (new this round)<a class="headerlink" href="#prioritized-findings-new-this-round" title="Permanent link">&para;</a></h2>
+<h3 id="squash-merge-policy-actively-contradicts-the-one-commit-per-task-maps-unambiguously-to-one-issue-premise-and-its-bisectrevert-rationale-severity-major-recommend-g1-owner-decision">Squash-merge policy actively contradicts the "one commit per task, maps unambiguously to one issue" premise and its bisect/revert rationale - Severity: Major — <strong>recommend G1 owner decision</strong><a class="headerlink" href="#squash-merge-policy-actively-contradicts-the-one-commit-per-task-maps-unambiguously-to-one-issue-premise-and-its-bisectrevert-rationale-severity-major-recommend-g1-owner-decision" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Overview; <code>requirements.md:24,49</code>; <code>brief.md:52</code>; <code>.claude/skills/sdlc/phases/verify.md</code> (Ship/Merge steps); <code>~/.claude/scripts/git-agent-rules.md</code></li>
+<li><strong>Discrepancy Description</strong>: This round made the "one commit per task" wording textually consistent everywhere in the slug (round 2 finding 3, confirmed above). But the project's real SDLC tooling, <code>.claude/skills/sdlc/phases/verify.md</code> step 6 ("Merge"), states git-agent <strong>squash-merges</strong>. A squash-merge collapses every commit on the PR branch into exactly one commit on <code>main</code>, regardless of how many task-commits exist upstream. Since this PR closes all three issues (<a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a>, <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a>, <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a>) together on one branch, the real post-merge history on <code>main</code> will contain exactly <strong>one</strong> commit spanning all three issues — not "one commit per task" and not a commit that "maps unambiguously to one issue." This falsifies the literal Success Metric in <code>requirements.md:49</code> and the repeatedly-reaffirmed bisect/revert rationale in <code>requirements.md:24</code>, <code>brief.md:52</code>, and <code>decision.md</code>'s Overview. A separate generic rule file, <code>~/.claude/scripts/git-agent-rules.md</code>, says "merge commit, no squash" — directly conflicting with <code>verify.md</code>'s instruction for this project, with no local override found in <code>CLAUDE.md</code> or <code>CONTRIBUTING.md</code> to resolve the conflict either way. This also sharpens round 2's still-unresolved T9/PR-assembly finding: decision.md claims the git-agent "verify phase" step is "where the commit history... actually get checked" — but that step doesn't check commit history, it destroys the very commit boundaries the design relies on.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: This does not block T1-T9 execution (the squash happens automatically at Ship/Merge, outside task execution), so it is not a Blocker. But it falsifies a written Success Metric under the project's own real merge tooling, so it needs an explicit owner call at G1: either (a) revise the bisect/revert claim to acknowledge it doesn't survive the merge step and explain what property actually does survive (e.g., "bisectable on the PR branch before merge" only), (b) override the squash policy for this specific PR (merge commit instead), or &copy; resolve the <code>verify.md</code> vs. <code>git-agent-rules.md</code> conflict project-wide. Do not let this loop to a round 4; it is a decision, not a wording fix.</li>
+</ul>
+<h3 id="stale-superseded-max_hits10window_s10-sentence-left-uncorrected-alongside-the-fixed-3010-value-severity-major-mechanical-fix-no-g1-needed">Stale, superseded <code>max_hits=10</code>/<code>window_s=10</code> sentence left uncorrected alongside the fixed 30/10 value - Severity: Major — mechanical fix, no G1 needed<a class="headerlink" href="#stale-superseded-max_hits10window_s10-sentence-left-uncorrected-alongside-the-fixed-3010-value-severity-major-mechanical-fix-no-g1-needed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan, <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> paragraph (two consecutive paragraphs)</li>
+<li><strong>Discrepancy Description</strong>: decision.md's first mention of the new throttle instance still reads "...its own <code>max_hits=10</code>/<code>window_s=10</code> setting (10 requests per 10 seconds per actor — a concrete default, open to the owner's override at G1)." Two sentences later, in the very next paragraph: "Sizing: <code>max_hits=30</code>, <code>window_s=10</code> (not the first draft's 10/10)." The first mention was never updated when the sizing was corrected — and it explicitly calls its (wrong, superseded) number "a concrete default," which a coder could implement verbatim. The Detailed Implementation table's <code>settings.py</code> row and <code>specs/T1.md</code> both correctly state 30/10 only — the stale "10/10" survives in exactly this one paragraph.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Delete or correct the stale "max_hits=10/window_s=10... a concrete default" clause in the first Technical Plan paragraph so only 30/10 appears anywhere in decision.md. One-line edit; does not need another review round.</li>
+</ul>
+<h3 id="nit-overviews-each-tasksjson-task-is-its-own-commit-overgeneralizes-untrue-for-3-of-9-tasks">Nit: Overview's "Each tasks.json task is its own commit" overgeneralizes — untrue for 3 of 9 tasks<a class="headerlink" href="#nit-overviews-each-tasksjson-task-is-its-own-commit-overgeneralizes-untrue-for-3-of-9-tasks" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-design</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Overview</li>
+<li><strong>Discrepancy Description</strong>: The rewritten Overview sentence (itself a fix for round 2 finding 3) states unconditionally "Each <code>tasks.json</code> task is its own commit." But T3, T4 (<code>git-agent</code>, opening GitHub follow-up issues, <code>files: []</code>) and T5 (<code>elephant</code>, manual browser capture, <code>files: []</code>) produce no commit at all — they are non-code actions. Only T1, T2, T6, T7, T8 (and the gate, T9) produce commits. No functional problem (tasks.json's own <code>files</code>/<code>agent</code> fields already make this clear), but it's a factual overstatement in the exact sentence that was rewritten for commit-mapping precision.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Qualify the sentence, e.g. "Each code-producing task (T1, T2, T6, T7, T8) is its own commit; T3/T4/T5 produce no commit (GitHub issues / manual capture)." Cosmetic — safe to proceed without this if G1 prefers to batch it with the squash-merge edit above.</li>
+</ul>
+<h3 id="nit-fourth-actorthrottle-instance-is-an-ordinal-miscount-its-the-third-echoes-a-pre-existing-miscount-in-requirementsmd">Nit: "fourth <code>ActorThrottle</code> instance" is an ordinal miscount (it's the third); echoes a pre-existing miscount in requirements.md<a class="headerlink" href="#nit-fourth-actorthrottle-instance-is-an-ordinal-miscount-its-the-third-echoes-a-pre-existing-miscount-in-requirementsmd" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan / Detailed Implementation table; <code>specs/T1.md</code> Technical Approach; <code>requirements.md</code> (separate, pre-existing claim)</li>
+<li><strong>Discrepancy Description</strong>: decision.md and <code>specs/T1.md</code> both describe the new throttle as "a fourth <code>ActorThrottle</code> instance (alongside the two already built in <code>users.py</code>)." Repo-wide grep (<code>ActorThrottle(</code>) finds exactly <strong>two</strong> existing instantiations, both in <code>users.py</code> (<code>limiter</code>, <code>reset_limiter</code>). Two existing + one new = third, not fourth. Zero behavioral impact. Traces back to a separately wrong claim already in <code>requirements.md</code> ("three independent per-actor limits... in <code>users.py</code>" — real count is two).</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Fix both mentions to "third"/"two" for consistency. Cosmetic, not load-bearing; does not need to gate sign-off.</li>
+</ul>
+<h3 id="nit-pool-capacity-connections-free-roughly-together-phrasing-is-imprecise-conclusion-is-still-sound">Nit: pool-capacity "connections free roughly together" phrasing is imprecise (conclusion is still sound)<a class="headerlink" href="#nit-pool-capacity-connections-free-roughly-together-phrasing-is-imprecise-conclusion-is-still-sound" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Reviewer Lens:</strong> <code>egm-implementation-readiness</code></li>
+<li><strong>Affected Scope:</strong> <code>decision.md</code> Technical Plan, <code>SET LOCAL statement_timeout</code> sentence</li>
+<li><strong>Discrepancy Description</strong>: The stated mechanism — "connections free roughly together once their query is canceled" — isn't generally true; connections started at staggered times free at staggered times. The ≤300ms bound is still correct, but via a cleaner argument the document doesn't state: since <code>statement_timeout</code> guarantees no connection is held longer than 300ms from when its own query started, the <em>earliest</em> of the 5 busy connections frees within ≤300ms of "now," regardless of synchronization. Not a math error of round 2's kind (the self-contradictory 900ms); purely a weak-phrasing gap.</li>
+<li><strong>Rationale &amp; Recommendation</strong>: Optional tightening — replace "roughly together" with the earliest-of-5 argument above. Does not need to gate sign-off.</li>
+</ul>
+<h2 id="final-round-recommendation">Final-Round Recommendation<a class="headerlink" href="#final-round-recommendation" title="Permanent link">&para;</a></h2>
+<p>This is round 3, the hard cap. Of round 2's 5 Major + 4 Nit findings: 7 are cleanly fixed and verified against real code. 2 remain substantively open:</p>
+<ol>
+<li><strong>Throttle sizing rigor</strong> (round 2 Major <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/2" title="GitHub Issue: Stihotvor/law_by_ai #2">#2</a>) — the number (30/10) is practically defensible (one reviewer independently derived ~4 hits/approve-reject action, ~7 full actions fit per window), but the document's stated reasoning doesn't perform the specific derivation round 2 asked for, and a stale leftover sentence still states the old, superseded 10/10 value as current. <strong>The stale-text half is a mechanical one-line fix, not a design question — fix before sign-off, no G1 needed.</strong> The rigor-gap half is minor enough to proceed without further looping.</li>
+<li><strong>T9/PR-assembly commit-structure check</strong> (round 2 Major <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/4" title="GitHub Issue: Stihotvor/law_by_ai #4">#4</a>) — now open for a sharper reason: the real SDLC Merge step squash-merges, which actively destroys the "one commit per task" property the design's bisect/revert rationale depends on, and conflicts with a separate generic git-agent rule file. <strong>This is a genuine G1-level question for the owner</strong>, not resolvable by further document editing alone — it requires a decision about merge policy or about what property the design can actually claim post-merge.</li>
+</ol>
+<p>No Blockers. No round 2 finding was reintroduced in its original form. The 4 new Nits (Overview overgeneralization, ActorThrottle ordinal miscount, pool-capacity wording) are cosmetic and do not require another review round.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

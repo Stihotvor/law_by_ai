@@ -1,0 +1,2224 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/polish-full-text-search/qa/cases/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>QA cases: Polish full-text search - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#qa-cases-polish-full-text-search" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              QA cases: Polish full-text search
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../budget/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Memory budget
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../../evals/law-links/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Precision of law links
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../evals/law-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision of law links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../adr/0019-memgraph-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0019 - Memgraph Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#qa-001-inflected-form-matches-base-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-001 Inflected form matches base form
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-002-base-form-matches-inflected-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-002 Base form matches inflected form
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-003-ambiguous-word-lata-matches-each-base-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-003 Ambiguous word "lata" matches each base form
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-004-unknown-word-and-number-match-themselves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-004 Unknown word and number match themselves
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-005-empty-query" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-005 Empty query
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-006-query-with-no-letters-or-digits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-006 Query with no letters or digits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-007-query-with-search-operator-characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-007 Query with search operator characters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-008-all-query-words-must-match" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-008 All query words must match
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-009-repeated-query-word" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-009 Repeated query word
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-010-query-with-more-than-32-distinct-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-010 Query with more than 32 distinct words
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-011-word-longer-than-64-characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-011 Word longer than 64 characters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-012-soft-hyphen-and-decomposed-characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-012 Soft hyphen and decomposed characters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-013-agglutinated-verb-parts-are-dropped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-013 Agglutinated verb parts are dropped
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-014-title-match-ranks-above-content-match" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-014 Title match ranks above content match
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-015-result-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-015 Result limit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-016-tenant-reads-own-and-shared-rows-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-016 Tenant reads own and shared rows only
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-017-caller-with-no-tenant-reads-shared-rows-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-017 Caller with no tenant reads shared rows only
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-018-new-content-is-searchable-after-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-018 New content is searchable after update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-019-old-content-is-not-searchable-after-update" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-019 Old content is not searchable after update
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-020-title-only-update-keeps-content-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-020 Title-only update keeps content terms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-021-foreign-tenant-cannot-change-the-search-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-021 Foreign tenant cannot change the search terms
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-022-document-of-the-maximum-size" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-022 Document of the maximum size
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-023-very-many-distinct-words" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-023 Very many distinct words
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-024-documents-from-before-the-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-024 Documents from before the migration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-025-migration-up-down-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-025 Migration up, down, up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-026-migration-cannot-get-the-table-lock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-026 Migration cannot get the table lock
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-027-offline-migration-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-027 Offline migration output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-028-search-uses-the-gin-index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-028 Search uses the GIN index
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-029-search-exceeds-the-statement-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-029 Search exceeds the statement timeout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-030-analyser-cannot-load-on-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-030 Analyser cannot load on save
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-031-analyser-cannot-load-on-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-031 Analyser cannot load on search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-032-analyser-cannot-load-during-migration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-032 Analyser cannot load during migration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-033-install-on-arm64-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-033 Install on arm64 Linux
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-034-concurrent-saves-and-searches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-034 Concurrent saves and searches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-035-memory-peak-of-each-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-035 Memory peak of each service
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-036-database-image-and-limit-unchanged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-036 Database image and limit unchanged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-037-quality-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-037 Quality gate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-038-documents-page-filter-unchanged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-038 Documents page filter unchanged
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qa-039-bsd-notice-in-the-runtime-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QA-039 BSD notice in the runtime image
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="qa-cases-polish-full-text-search">QA cases: Polish full-text search<a class="headerlink" href="#qa-cases-polish-full-text-search" title="Permanent link">&para;</a></h1>
+<p>Unless a case says otherwise: a real PostgreSQL database at the newest schema, tenants A and B, caller is tenant A, result limit 10.</p>
+<h3 id="qa-001-inflected-form-matches-base-form">QA-001 Inflected form matches base form<a class="headerlink" href="#qa-001-inflected-form-matches-base-form" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 1, Business Goal 1, T3</li>
+<li>Type: functional</li>
+<li>Given 1 shared document with content "Każde dziecko ma prawo do opieki"</li>
+<li>When the caller searches the store for "dzieci"</li>
+<li>Then exactly 1 result is returned, that document</li>
+</ul>
+<h3 id="qa-002-base-form-matches-inflected-form">QA-002 Base form matches inflected form<a class="headerlink" href="#qa-002-base-form-matches-inflected-form" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Business Goal 1, T3</li>
+<li>Type: functional</li>
+<li>Given 1 shared document with content "Zasiłek na dzieci"</li>
+<li>When the caller searches for "dziecko"</li>
+<li>Then exactly 1 result is returned</li>
+</ul>
+<h3 id="qa-003-ambiguous-word-lata-matches-each-base-form">QA-003 Ambiguous word "lata" matches each base form<a class="headerlink" href="#qa-003-ambiguous-word-lata-matches-each-base-form" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "two base forms", T1</li>
+<li>Type: edge</li>
+<li>Given 3 documents with contents "Minął rok", "Gorące lato" and "Ptaki zaczynają latać"</li>
+<li>When the caller searches for "lata"</li>
+<li>Then exactly these 3 documents are returned</li>
+</ul>
+<h3 id="qa-004-unknown-word-and-number-match-themselves">QA-004 Unknown word and number match themselves<a class="headerlink" href="#qa-004-unknown-word-and-number-match-themselves" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "unknown word or number"</li>
+<li>Type: edge</li>
+<li>Given document D1 "Numer PESEL wydany w 2024" and document D2 "Numer NIP wydany w 2023"</li>
+<li>When the caller searches for "pesel 2024"</li>
+<li>Then only D1 is returned</li>
+</ul>
+<h3 id="qa-005-empty-query">QA-005 Empty query<a class="headerlink" href="#qa-005-empty-query" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "empty query"</li>
+<li>Type: edge</li>
+<li>Given 3 shared documents</li>
+<li>When the caller searches for ""</li>
+<li>Then 0 results are returned, with no error and no database query</li>
+</ul>
+<h3 id="qa-006-query-with-no-letters-or-digits">QA-006 Query with no letters or digits<a class="headerlink" href="#qa-006-query-with-no-letters-or-digits" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "no letters or digits"</li>
+<li>Type: failure</li>
+<li>Given 3 shared documents, one with content "§§ -- !!!"</li>
+<li>When the caller searches for "  §§ -- ?! _ "</li>
+<li>Then 0 results are returned, with no error</li>
+</ul>
+<h3 id="qa-007-query-with-search-operator-characters">QA-007 Query with search operator characters<a class="headerlink" href="#qa-007-query-with-search-operator-characters" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "no letters or digits", negative input</li>
+<li>Type: security</li>
+<li>Given 1 document with content "dziecko" owned by tenant B</li>
+<li>When the caller searches for "dziecko' | !x &amp; (y):* ; DROP TABLE legal_document; --"</li>
+<li>Then 0 results are returned with no error, and the table still holds the document</li>
+</ul>
+<h3 id="qa-008-all-query-words-must-match">QA-008 All query words must match<a class="headerlink" href="#qa-008-all-query-words-must-match" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Search"</li>
+<li>Type: functional</li>
+<li>Given D1 "dziecko i podatek" and D2 "dziecko i szkoła"</li>
+<li>When the caller searches for "dzieci podatki"</li>
+<li>Then only D1 is returned</li>
+</ul>
+<h3 id="qa-009-repeated-query-word">QA-009 Repeated query word<a class="headerlink" href="#qa-009-repeated-query-word" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Search", negative repeated input</li>
+<li>Type: edge</li>
+<li>Given 1 document with content "dziecko"</li>
+<li>When the caller searches for "dzieci dzieci dzieci"</li>
+<li>Then exactly 1 result is returned</li>
+</ul>
+<h3 id="qa-010-query-with-more-than-32-distinct-words">QA-010 Query with more than 32 distinct words<a class="headerlink" href="#qa-010-query-with-more-than-32-distinct-words" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "query groups"</li>
+<li>Type: edge</li>
+<li>Given 1 document that holds the numbers "1" to "32" and not "33"</li>
+<li>When the caller searches for the numbers "1" to "33" in one query</li>
+<li>Then the document is returned, because only the first 32 words count</li>
+</ul>
+<h3 id="qa-011-word-longer-than-64-characters">QA-011 Word longer than 64 characters<a class="headerlink" href="#qa-011-word-longer-than-64-characters" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Text module"</li>
+<li>Type: edge</li>
+<li>Given 1 document with content of the letter "a" repeated 65 times</li>
+<li>When the caller searches for the same 65 characters</li>
+<li>Then exactly 1 result is returned</li>
+</ul>
+<h3 id="qa-012-soft-hyphen-and-decomposed-characters">QA-012 Soft hyphen and decomposed characters<a class="headerlink" href="#qa-012-soft-hyphen-and-decomposed-characters" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Text module", PDF and DOCX input</li>
+<li>Type: edge</li>
+<li>Given 1 document with the content "dzie(U+00AD)cko śpi", where U+00AD is a soft hyphen and "śpi" is stored in NFD form</li>
+<li>When the caller searches for "dzieci śpi" in NFC form</li>
+<li>Then exactly 1 result is returned</li>
+</ul>
+<h3 id="qa-013-agglutinated-verb-parts-are-dropped">QA-013 Agglutinated verb parts are dropped<a class="headerlink" href="#qa-013-agglutinated-verb-parts-are-dropped" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Text module"</li>
+<li>Type: edge</li>
+<li>Given D1 "Byłbym w domu" and D2 "Może by poszedł"</li>
+<li>When the caller searches for "byłbym"</li>
+<li>Then only D1 is returned, so the part "by" adds no match to D2</li>
+</ul>
+<h3 id="qa-014-title-match-ranks-above-content-match">QA-014 Title match ranks above content match<a class="headerlink" href="#qa-014-title-match-ranks-above-content-match" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Search" order, T3</li>
+<li>Type: functional</li>
+<li>Given D1 with title "Dziecko" and D2 with content "dziecko", each with 10 other identical words</li>
+<li>When the caller searches for "dzieci"</li>
+<li>Then D1 is first and D2 is second</li>
+</ul>
+<h3 id="qa-015-result-limit">QA-015 Result limit<a class="headerlink" href="#qa-015-result-limit" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Search" signature</li>
+<li>Type: functional</li>
+<li>Given 15 documents with content "dziecko"</li>
+<li>When the caller searches for "dzieci" with limit 10</li>
+<li>Then exactly 10 results are returned</li>
+</ul>
+<h3 id="qa-016-tenant-reads-own-and-shared-rows-only">QA-016 Tenant reads own and shared rows only<a class="headerlink" href="#qa-016-tenant-reads-own-and-shared-rows-only" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: tenant read rules</li>
+<li>Type: security</li>
+<li>Given documents with content "dziecko": A1 (tenant A), B1 (tenant B), S1 (shared)</li>
+<li>When tenant A searches for "dzieci"</li>
+<li>Then the results are exactly A1 and S1</li>
+</ul>
+<h3 id="qa-017-caller-with-no-tenant-reads-shared-rows-only">QA-017 Caller with no tenant reads shared rows only<a class="headerlink" href="#qa-017-caller-with-no-tenant-reads-shared-rows-only" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: tenant read rules</li>
+<li>Type: security</li>
+<li>Given documents with content "dziecko": A1 (tenant A), B1 (tenant B), S1 (shared)</li>
+<li>When a caller with no tenant searches for "dzieci"</li>
+<li>Then the only result is S1</li>
+</ul>
+<h3 id="qa-018-new-content-is-searchable-after-update">QA-018 New content is searchable after update<a class="headerlink" href="#qa-018-new-content-is-searchable-after-update" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Writes", T2</li>
+<li>Type: functional</li>
+<li>Given document A1 with title "Ulga" and content "pies"</li>
+<li>When the caller updates the content to "dziecko" and then searches for "dzieci"</li>
+<li>Then A1 is returned</li>
+</ul>
+<h3 id="qa-019-old-content-is-not-searchable-after-update">QA-019 Old content is not searchable after update<a class="headerlink" href="#qa-019-old-content-is-not-searchable-after-update" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Writes"</li>
+<li>Type: functional</li>
+<li>Given A1 whose content was changed from "pies" to "dziecko"</li>
+<li>When the caller searches for "psy"</li>
+<li>Then 0 results are returned</li>
+</ul>
+<h3 id="qa-020-title-only-update-keeps-content-terms">QA-020 Title-only update keeps content terms<a class="headerlink" href="#qa-020-title-only-update-keeps-content-terms" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Writes"</li>
+<li>Type: edge</li>
+<li>Given A1 with title "Ulga" and content "dziecko"</li>
+<li>When the caller updates only the title to "Podatek" and searches for "podatki dzieci"</li>
+<li>Then A1 is returned</li>
+</ul>
+<h3 id="qa-021-foreign-tenant-cannot-change-the-search-terms">QA-021 Foreign tenant cannot change the search terms<a class="headerlink" href="#qa-021-foreign-tenant-cannot-change-the-search-terms" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: tenant read rules, negative write</li>
+<li>Type: security</li>
+<li>Given B1 owned by tenant B with content "dziecko"</li>
+<li>When tenant A tries to update the content of B1 to "kot"</li>
+<li>Then a search by tenant B for "dzieci" still returns B1</li>
+</ul>
+<h3 id="qa-022-document-of-the-maximum-size">QA-022 Document of the maximum size<a class="headerlink" href="#qa-022-document-of-the-maximum-size" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "5,000,000 characters", T2</li>
+<li>Type: performance</li>
+<li>Given content of exactly 5,000,000 characters of repeated "dziecko "</li>
+<li>When the caller saves the document</li>
+<li>Then the save succeeds and a search for "dzieci" returns it</li>
+</ul>
+<h3 id="qa-023-very-many-distinct-words">QA-023 Very many distinct words<a class="headerlink" href="#qa-023-very-many-distinct-words" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode "very many distinct words", Edge Case tsvector under 1 MB</li>
+<li>Type: failure</li>
+<li>Given 5,000,000 characters of distinct tokens "w000001", "w000002" and so on, title "Rejestr"</li>
+<li>When the caller saves the document</li>
+<li>Then the save succeeds, a warning about dropped words is logged, and a search for "w000001" returns the document</li>
+</ul>
+<h3 id="qa-024-documents-from-before-the-migration">QA-024 Documents from before the migration<a class="headerlink" href="#qa-024-documents-from-before-the-migration" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Edge Case "existing documents", T2</li>
+<li>Type: functional</li>
+<li>Given a database one revision before the change with 3 documents of content "dziecko", one with 5,000,000 characters</li>
+<li>When the operator upgrades to head as lawbyai_owner</li>
+<li>Then a search for "dzieci" returns all 3 documents</li>
+</ul>
+<h3 id="qa-025-migration-up-down-up">QA-025 Migration up, down, up<a class="headerlink" href="#qa-025-migration-up-down-up" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 3, migration constraint</li>
+<li>Type: functional</li>
+<li>Given a database with 2 documents, user lawbyai_owner</li>
+<li>When the operator runs upgrade head, downgrade -1 and upgrade head in one script</li>
+<li>Then all 3 commands exit with code 0, and the 2 documents remain with unchanged title and content</li>
+</ul>
+<h3 id="qa-026-migration-cannot-get-the-table-lock">QA-026 Migration cannot get the table lock<a class="headerlink" href="#qa-026-migration-cannot-get-the-table-lock" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Migration" lock_timeout</li>
+<li>Type: failure</li>
+<li>Given another session holds an exclusive lock on the document table for 30 s</li>
+<li>When the operator runs upgrade head</li>
+<li>Then it fails after about 5 s with a lock timeout and the schema revision does not change</li>
+</ul>
+<h3 id="qa-027-offline-migration-output">QA-027 Offline migration output<a class="headerlink" href="#qa-027-offline-migration-output" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Migration" offline mode</li>
+<li>Type: edge</li>
+<li>Given the revision before the change</li>
+<li>When the operator renders the upgrade with --sql</li>
+<li>Then the output holds 1 new column, 1 new index and a comment that existing rows are not filled</li>
+</ul>
+<h3 id="qa-028-search-uses-the-gin-index">QA-028 Search uses the GIN index<a class="headerlink" href="#qa-028-search-uses-the-gin-index" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 2, T3</li>
+<li>Type: performance</li>
+<li>Given a table with 20 documents and enable_seqscan=off</li>
+<li>When the tester runs EXPLAIN on the search for "dzieci"</li>
+<li>Then the plan names the index ix_legal_document_search_vector at least 1 time</li>
+</ul>
+<h3 id="qa-029-search-exceeds-the-statement-timeout">QA-029 Search exceeds the statement timeout<a class="headerlink" href="#qa-029-search-exceeds-the-statement-timeout" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Search" timeout</li>
+<li>Type: failure</li>
+<li>Given the statement timeout is forced to 1 ms and 1,000 matching documents exist</li>
+<li>When the caller searches for "dzieci"</li>
+<li>Then the caller gets the store's query-timeout error, not an empty list</li>
+</ul>
+<h3 id="qa-030-analyser-cannot-load-on-save">QA-030 Analyser cannot load on save<a class="headerlink" href="#qa-030-analyser-cannot-load-on-save" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode "analyser cannot load"</li>
+<li>Type: failure</li>
+<li>Given the analyser package fails to load</li>
+<li>When the caller saves a document with content "dzieci"</li>
+<li>Then the save raises an error and 0 new rows exist</li>
+<li>OPEN: the error type and message that the caller sees are not specified.</li>
+</ul>
+<h3 id="qa-031-analyser-cannot-load-on-search">QA-031 Analyser cannot load on search<a class="headerlink" href="#qa-031-analyser-cannot-load-on-search" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode "analyser cannot load"</li>
+<li>Type: failure</li>
+<li>Given 1 document with content "dzieci" and an analyser that fails to load</li>
+<li>When the caller searches for "dzieci"</li>
+<li>Then the search raises an error and returns no list</li>
+<li>OPEN: the error type and message that the caller sees are not specified.</li>
+</ul>
+<h3 id="qa-032-analyser-cannot-load-during-migration">QA-032 Analyser cannot load during migration<a class="headerlink" href="#qa-032-analyser-cannot-load-during-migration" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode "analyser cannot load", decision "Migration"</li>
+<li>Type: failure</li>
+<li>Given 2 existing documents and an analyser that fails to load</li>
+<li>When the operator runs upgrade head</li>
+<li>Then the command fails and the schema stays at the old revision</li>
+</ul>
+<h3 id="qa-033-install-on-arm64-linux">QA-033 Install on arm64 Linux<a class="headerlink" href="#qa-033-install-on-arm64-linux" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Failure Mode "no arm64 build"</li>
+<li>Type: failure</li>
+<li>Given an arm64 Linux host with Python 3.13 and the locked dependencies</li>
+<li>When the operator installs the project</li>
+<li>Then the install fails and names the package morfeusz2 1.99.16</li>
+</ul>
+<h3 id="qa-034-concurrent-saves-and-searches">QA-034 Concurrent saves and searches<a class="headerlink" href="#qa-034-concurrent-saves-and-searches" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: decision "Text module" lock, Business Goal 2</li>
+<li>Type: performance</li>
+<li>Given 1 process with 8 threads and an analyser not yet loaded</li>
+<li>When each thread saves 10 documents with "dziecko" and searches for "dzieci" at the same time</li>
+<li>Then 80 documents are saved with 0 errors</li>
+</ul>
+<h3 id="qa-035-memory-peak-of-each-service">QA-035 Memory peak of each service<a class="headerlink" href="#qa-035-memory-peak-of-each-service" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 4, Business Goal 2, memory constraint, T3</li>
+<li>Type: performance</li>
+<li>Given the Compose stack with postgres, init, seed-demo, app and celery-worker (2 children)</li>
+<li>When each service handles a document of 5,000,000 characters</li>
+<li>Then each peak is at most 90 percent of its memory limit and 0 containers are killed for memory</li>
+</ul>
+<h3 id="qa-036-database-image-and-limit-unchanged">QA-036 Database image and limit unchanged<a class="headerlink" href="#qa-036-database-image-and-limit-unchanged" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: constraint "image and memory limit do not change"</li>
+<li>Type: functional</li>
+<li>Given the Compose file of origin/main</li>
+<li>When the tester compares it with the Compose file of the change</li>
+<li>Then the postgres image and its memory limit differ in 0 lines</li>
+</ul>
+<h3 id="qa-037-quality-gate">QA-037 Quality gate<a class="headerlink" href="#qa-037-quality-gate" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: Success Metric 4</li>
+<li>Type: functional</li>
+<li>Given the finished change on a clean checkout</li>
+<li>When the tester runs ruff check, ruff format --check, pyright and the full Docker test suite</li>
+<li>Then all 4 commands exit with code 0</li>
+</ul>
+<h3 id="qa-038-documents-page-filter-unchanged">QA-038 Documents page filter unchanged<a class="headerlink" href="#qa-038-documents-page-filter-unchanged" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: non-goal "Documents page filter"</li>
+<li>Type: functional</li>
+<li>Given 1 document with title "Prawa dziecko"</li>
+<li>When the user types "dzieci" in the Documents page filter</li>
+<li>Then 0 documents are listed</li>
+</ul>
+<h3 id="qa-039-bsd-notice-in-the-runtime-image">QA-039 BSD notice in the runtime image<a class="headerlink" href="#qa-039-bsd-notice-in-the-runtime-image" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Covers: constraint "BSD 2-clause", T1</li>
+<li>Type: functional</li>
+<li>Given the built runtime image</li>
+<li>When the tester lists the third-party notices file in the image</li>
+<li>Then the file exists and contains the Morfeusz 2 BSD 2-clause notice</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

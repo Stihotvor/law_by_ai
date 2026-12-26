@@ -1,0 +1,1587 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="AI-powered legal document processing, retrieval, and analysis platform.">
+      
+      
+        <meta name="author" content="Yevhen D.">
+      
+      
+        <link rel="canonical" href="https://stihotvor.github.io/law_by_ai/design/maintenance-batch/requirements/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Requirements: maintenance-batch - Law by AI</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#requirements-maintenance-batch" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Law by AI" class="md-header__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Law by AI
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Requirements: maintenance-batch
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../intention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Intention
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../architecture/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../migrations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migrations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../budget/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Memory budget
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../procedures-page/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Procedures page
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../evals/law-links/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Precision of law links
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ADRs
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Law by AI" class="md-nav__button md-logo" aria-label="Law by AI" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 89">
+  <path d="M3.136,17.387l0,42.932l42.932,21.467l-42.932,-64.399Z" />
+  <path d="M21.91,8l42.933,64.398l-18.775,9.388l-42.932,-64.399l18.774,-9.387Z" style="fill-opacity: 0.5" />
+  <path d="M67.535,17.387l-27.262,18.156l21.878,32.818l5.384,2.691l0,-53.665Z" />
+  <path d="M67.535,17.387l0,53.666l18.774,-9.388l0,-53.665l-18.774,9.387Z" style="fill-opacity: 0.25" />
+</svg>
+
+    </a>
+    Law by AI
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Stihotvor/law_by_ai" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Stihotvor/law_by_ai
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../intention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intention
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft" title="Work in progress">
+    </span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../procedures-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Procedures page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../evals/law-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision of law links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--new" title="Recently added">
+    </span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0001-plugin-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0001 - Plugin Architecture
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0002-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0002 - Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0003-multi-tenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0003 - Multi-Tenancy
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0004-auth-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0004 - Auth & RBAC
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0005-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0005 - Observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0006-celery-reliability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0006 - Celery Reliability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0007-document-diffs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0007 - Document Diffs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0008-mvp-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0008 - MVP Scope
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0009-model-evals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0009 - Model Evals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0010-health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0010 - Health Checks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0011-sla-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0011 - SLA & Budget
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0012-license-contribution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0012 - License & Contribution Model
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0013-streamlit-authenticator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0013 - Streamlit Authenticator
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0014-hardcoded-postgresql/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0014 - Hardcoded PostgreSQL
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0017-object-store-seaweedfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0017 - Object Store SeaweedFS
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--proposed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/0019-memgraph-graph-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0019 - Memgraph Graph Database
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#business-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Business Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#technical-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Technical Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#edge-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Edge Cases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure Modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#success-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Metrics
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="requirements-maintenance-batch">Requirements: maintenance-batch<a class="headerlink" href="#requirements-maintenance-batch" title="Permanent link">&para;</a></h1>
+<p>Source: issues <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> (Documents list: indexes, statement timeout and approve audit), <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a> (fix(ui): every page logs two 404 errors) and <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a> (remove the dead vector_db plugin protocol), bundled into one branch and one PR per the <code>/sdlc</code> skill's rule for several issues in one call. Facts come from each issue's own body, <code>src/plugins/relational_db/postgres.py</code>, <code>src/ui/app.py</code>, <code>.streamlit/config.toml</code>, <code>src/core/plugins/{manager.py,protocols/__init__.py,protocols/vector_db.py}</code>, <code>src/storage/qdrant.py</code>, <code>docs/architecture.md</code>, <code>docs/design/{documents-page,qdrant-store}/</code>, ADR-0003 and ADR-0014 (checked 2026-12-22).</p>
+<p>The owner answered the one real product choice this stage raised, for <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a>: ship only the statement-timeout and rate-limit fix now (option 2); open follow-up issues for the index (option 1, triggered at 20,000 rows) and the approve-audit table (option 3, paired with the planned RLS work on <code>legal_document</code>). Every other default below is the architect's pick, marked <code>Assumption:</code>, and the owner can change it at G1.</p>
+<p>A Goldfish brainstorm pass (egm-design, egm-zoom-out, egm-codebase-details) on the first draft found that the planned mechanism (a new <code>st.session_state</code> debounce) was per-browser-session, not per-user — two tabs would bypass it — while the codebase already has a tested, already-deployed Redis primitive (<code>ActorThrottle</code>) built for exactly this. It also found the debounce would only guard the search-submit handler while paging, approve/reject and confirm/cancel all re-run the same expensive query; that <code>list_documents</code> runs two full scans (rows + count) per call where one would do; that no concrete <code>statement_timeout</code> value or pool-exhaustion analysis was given; that <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a>'s own reference count was wrong (<code>docs/architecture.md</code> has five mentions, not three, and six protocols remain after removing <code>vector_db</code>, not five); and that <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a> and <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> both need a durable, re-checkable signal (an e2e console-error assertion; a structured log field distinguishing timeout/rate-limit/other-failure) rather than a one-time manual fix. All of this is folded into the sections below; nothing here needed a second owner ask.</p>
+<h2 id="business-goals">Business Goals<a class="headerlink" href="#business-goals" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: stop any signed-in user from repeatedly running the Documents list's content search (<code>content ILIKE '%q%'</code>, run twice per request, no index) and keeping the database busy for every tenant. Ship now: a <code>SET LOCAL statement_timeout</code> on the list query, plus a per-user rate limit or debounce on the page. The index (option 1) and the <code>approve</code> audit trail (option 3) are non-goals for this batch — each becomes its own follow-up issue.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a></strong>: every page of the Streamlit app (Home, <code>/procedures</code>, <code>/ask</code>, <code>/documents</code>, <code>/fetch</code>, <code>/failed-tasks</code>, <code>/users</code>) logs two 404s in the browser console, for both the admin and the demo user. Find the real cause and fix it — the issue is explicit that filtering the error out does not count as a fix.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: delete the dead, ADR-0014-superseded <code>VectorDBPlugin</code> protocol (<code>src/core/plugins/protocols/vector_db.py</code>) and every reference to it, so the plugin README, the architecture doc and the plugin manager stop describing an integration that <code>QdrantStore</code> never used.</li>
+<li>Non-goals: the <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> index and approve-audit table (follow-ups, see above); removing any of the other five deprecated plugin protocols (embedding, graph_db, knowledge_source, llm, relational_db, reranking) — <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a>'s scope is <code>vector_db</code> only; building a shared rate-limit mechanism for <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/331" title="GitHub Issue: Stihotvor/law_by_ai #331">#331</a> (Ask page) — <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a>'s limit is scoped to the Documents page alone.</li>
+</ul>
+<h2 id="technical-constraints">Technical Constraints<a class="headerlink" href="#technical-constraints" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Stack: Python 3.13, Streamlit, SQLAlchemy, PostgreSQL, Celery/Redis, Docker. One branch (<code>fix/333-documents-list-maintenance</code>, already created from <code>main</code> at <code>f1788b9f</code>), one PR closing all three issues, one commit per task.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: no schema migration in this batch (option 2 only touches query behavior, not structure). <code>list_documents</code> and <code>list_document_sources</code> in <code>src/plugins/relational_db/postgres.py</code> keep their signatures per the issue's own Contract note. The <code>SET LOCAL statement_timeout</code> must apply only inside the list-query transaction, never leak to other queries on a pooled connection. Pick a concrete timeout value (low hundreds of ms) justified against <code>POSTGRES_POOL_SIZE</code> (3, <code>src/config/settings.py:311</code>) and a worst-case-concurrency calculation, not an arbitrary round number.</li>
+<li>The rate limit/debounce reuses <code>ActorThrottle</code> (<code>src/core/security/actor_throttle.py</code>: <code>ActorThrottle(client, max_hits, window_s, prefix).hit(actor_id) -&gt; bool</code>), already live via <code>get_redis()</code> and already carrying two independent per-actor limits in <code>src/ui/views/users.py</code>. A third instance, its own prefix (e.g. <code>documents:search:</code>) and its own settings, keyed by <code>actor_id</code> (the signed-in user, not the browser session) — this closes the two-tabs bypass a session-scoped mechanism would leave open, and costs no new infrastructure since Redis is already a hard dependency of the <code>app</code> service.</li>
+<li>The throttle check must gate the query-execution point itself (inside <code>_fetch</code>/around the <code>list_documents</code>/<code>list_document_sources</code> call in <code>src/ui/views/documents.py</code>), not only the search-form's "Apply" submit handler — paging (Previous/Next), Approve/Reject/Confirm/Cancel and flash-message dismissal all trigger a full Streamlit rerun that re-issues the same query, and all of them must be covered, not only a fresh search.</li>
+<li>Merge <code>list_documents</code>' two full-predicate scans (<code>_list_rows_stmt</code> and <code>_list_count_stmt</code> in <code>src/plugins/relational_db/postgres.py</code>, both filtering on the same <code>title</code>/<code>content</code> <code>icontains</code>) into one statement (for example a <code>count(*) OVER()</code> window column folded into the rows query) — halves the DB cost of every search, needs no migration and no DBA gate, so it belongs in this slice alongside the timeout and the throttle.</li>
+<li>Add a structured log field or a distinct exception subtype that separates three outcomes on this code path: the statement-timeout fired, the rate limit rejected the request, or an unrelated DB failure occurred — plus a per-tenant counter for each — so on-call doesn't have to reproduce the issue to tell them apart. Document as a known residual risk, not something this issue removes: the shared <code>postgres</code> service and its 3-connection app pool can still be contended by ordinary concurrent legitimate use, not only by the abuse case this issue targets.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a></strong>: confirmed by code search that <code>src/ui/app.py</code>'s only <code>st.set_page_config</code> call sets no <code>page_icon</code>, <code>.streamlit/config.toml</code> references no file, and <code>src/ui/</code> holds no <code>.ico</code>/<code>.png</code>/<code>.svg</code> asset — so the two 404s are not a missing custom favicon or static file referenced from Python. The real cause needs a live browser Network-tab capture (the issue's own "To do" says the same); treat that capture as the first build step, not a planning blocker. A one-time manual fix with no durable check can silently regress on a future Streamlit/dependency bump — add a console-error (or equivalent network-log) assertion to an existing or new smoke/e2e check (the in-progress <code>docs/design/e2e-auth-smoke/</code> design is a natural home) as part of this fix, not as an afterthought.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: delete <code>src/core/plugins/protocols/vector_db.py</code> and every reference found by repo-wide search: the import and <code>TYPE_TO_PROTOCOL["vector_db"]</code> entry in <code>src/core/plugins/manager.py</code>; the import and <code>__all__</code> entry in <code>src/core/plugins/protocols/__init__.py</code>; the bullet in <code>src/core/plugins/README.md</code>; the <code>vector_db/…</code> line in <code>src/plugins/README.md</code>; the commented-out example in <code>src/config/plugins.yaml</code> (<code>module: plugins.vector_db.qdrant</code>, <code>class: QdrantPlugin</code>); all five <code>VectorDBPlugin</code>/<code>VectorDB</code> mentions in <code>docs/architecture.md</code> (lines 76, 84, 318, 475, 661 — not three, verified by direct line count); <code>FakeVectorDB</code> in <code>tests/factories/plugins.py</code>; and the <code>vector_db</code>/<code>VectorDBPlugin</code> entries in <code>tests/unit/plugins/test_protocols.py</code>, <code>tests/unit/plugins/test_manager.py</code> and <code>tests/unit/config/test_plugins.py</code>. After removal, six plugin protocols remain live (<code>EmbeddingPlugin</code>, <code>GraphDBPlugin</code>, <code>KnowledgeSourcePlugin</code>, <code>LLMPlugin</code>, <code>RelationalDBPlugin</code>, <code>RerankingPlugin</code>) — not five. Confirmed: <code>QdrantStore</code> (<code>src/storage/qdrant.py</code>) imports none of <code>core.plugins</code>. Leave the historical design records <code>docs/design/qdrant-store/{requirements,decision}.md</code> untouched — they already correctly predicted this issue as a follow-up and are a point-in-time record, not living docs. Same exemption for <code>docs/adr/0001-plugin-architecture.md</code> and <code>docs/adr/0014-hardcoded-postgresql.md</code>, both of which still name <code>VectorDB</code> in describing the architecture as it stood when each was written — an ADR records a past decision and is never edited retroactively to match a later change; ADR-0001 is already marked superseded, which is how the repo signals this, not a text edit.
+Also remove <code>tests/factories/plugins.py</code>'s <code>make_fake_vector_db</code> function and its <code>"make_fake_vector_db"</code> entry in <code>__all__</code>, not just the <code>FAKE_PLUGINS["vector_db"]</code> dict entry — all three reference the same dead type. <code>tests/unit/plugins/test_manager.py</code>'s <code>test_load_registers_and_routes</code> uses <code>vector_db</code>/<code>FakeVectorDB</code> as its second type to prove multi-type routing; substitute <code>FakeGraphDB</code> (already defined in the same factory file) so that test keeps proving the same behavior.
+<code>docs/architecture.md:76</code> enumerates plugin types excluding <code>relational_db</code> (already a hardcoded direct integration per ADR-0014, not counted as a "plugin type" in that sentence) — its count goes from six to five after removing <code>VectorDB</code>. This is a different count from <code>manager.py</code>'s <code>TYPE_TO_PROTOCOL</code>, which does include <code>relational_db</code> and goes from 7 entries to 6. Both counts are correct; they are not the same number for the same reason.</li>
+<li>One commit per task in the final PR, with every task's files staying inside exactly one issue's scope — so an incident bisect or revert always maps to one issue, even though <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a> and <a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a> each span more than one task. Checked at PR-assembly time (the verify phase), not by the build-phase quality gate.</li>
+<li>Quality gate for the whole batch: ruff check, ruff format --check, pyright, pytest (fast + Docker integration suite if any task touches DB/RLS behavior the unit suite can't exercise).</li>
+</ul>
+<h2 id="edge-cases">Edge Cases<a class="headerlink" href="#edge-cases" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: a user retypes a search query inside the throttle window — a normal single search must still go through; only repeated/rapid-fire requests get capped. A <code>statement_timeout</code> that is too low must not abort a legitimate search at the current corpus size.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: the throttle is keyed by <code>actor_id</code>, so the same user opening a second browser tab shares the same limit (closing the bypass a session-scoped mechanism would leave open) — not global, so one busy user doesn't throttle every tenant's Documents page.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: paging (Previous/Next), Approve/Reject/Confirm/Cancel and flash-message dismissal all re-run the same query on every Streamlit rerun — the throttle must gate all of these, not only a fresh search submission, or a user can bypass it by hammering those controls instead. <code>_page()</code> calls <code>_load_sources</code> (its own store call) separately from <code>_fetch</code>, so a single check placed only "inside <code>_fetch</code>" would miss <code>_load_sources</code> entirely — the throttle gates both at page entry, before either call.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: a reject (or a narrower filter) can shrink the result set so the current page's offset now lands past the end — the merged <code>count(*) OVER()</code> query returns zero rows and no usable total in that case; <code>list_documents</code> must still give <code>_clamp_page</code> a real total via a fallback <code>count(*)</code>-only query in that corner case.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: <code>ActorThrottle.hit()</code> can itself raise <code>RedisError</code> (Redis down), distinct from the throttle's own over-limit signal — handled fail-closed (reject the request) with a fixed message, matching the existing pattern in <code>src/ui/views/users.py</code>.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a></strong>: the fix must hold for both the admin and the plain <code>user</code> role, and against the demo docker stack specifically (<code>docker/README.md</code>, section "Demo"), per the issue's own test steps — not just a bare dev run.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: any test file importing <code>VectorDBPlugin</code> directly (not only through <code>core.plugins.protocols</code>) must be caught by the repo-wide search and fixed in the same change, so the suite doesn't fail on a collection <code>ImportError</code>.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: <code>src/config/plugins.yaml</code>'s <code>vector_db</code> entry is commented out with no live (uncommented) reference anywhere — confirmed safe to remove as part of the same cleanup, not a separate decision.</li>
+</ul>
+<h2 id="failure-modes">Failure Modes<a class="headerlink" href="#failure-modes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: a throttle set too aggressively blocks legitimate single searches (user-visible breakage); set too loosely, the original DB-starvation risk remains unresolved. <code>hit()</code> returning <code>False</code> is handled by rejecting the request with a clear user-facing message (not queuing or delaying it) — the spec states the concrete <code>max_hits</code>/<code>window_s</code> default and how to tune it.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: the statement-timeout abort, the throttle rejection and an unrelated DB failure all currently collapse into one generic error path (<code>_read_failed</code> in <code>src/ui/views/documents.py</code>, which logs only the exception type name) — without a distinct log field or exception subtype per outcome, on-call can't tell "corpus grew past what the timeout tolerates" from "one user is hammering the page" from "the database is actually down" without reproducing it.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: this fix caps one actor's repetition and one query's duration; it does not remove the residual risk that the shared <code>postgres</code> service and the app's 3-connection pool can be contended by ordinary concurrent legitimate use, not only by the abuse case this issue targets. That residual risk is documented, not solved, here.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a></strong>: filtering or suppressing the console error instead of fixing the underlying reference is an explicit non-fix per the issue text — a build task that does this must be rejected at review. A fix with no durable check (e2e console-error assertion) can silently regress on a future dependency bump with no alert.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: a missed reference to <code>VectorDBPlugin</code> anywhere in <code>src/</code> or <code>tests/</code> surfaces as a pyright or pytest collection failure on the final gate run, not silently — the full-suite run before PR is the backstop. A reference inside a comment (like <code>plugins.yaml</code>'s commented-out example) does NOT trip that gate, so it must be caught by the repo-wide search itself, not relied on the gate to catch.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: removing the <code>TYPE_TO_PROTOCOL["vector_db"]</code> entry from <code>manager.py</code> could break dynamic plugin loading if any live config still requests <code>"vector_db"</code> by string key — checked, none does (only the commented-out example in <code>plugins.yaml</code>).</li>
+</ul>
+<h2 id="success-metrics">Success Metrics<a class="headerlink" href="#success-metrics" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/333" title="GitHub Issue: Stihotvor/law_by_ai #333">#333</a></strong>: a test proves the Documents list query runs under a concrete <code>SET LOCAL statement_timeout</code> (fails fast past the limit instead of running unbounded, value justified against the 3-connection pool); a test proves a throttled user's repeated request past <code>max_hits</code>/<code>window_s</code> is rejected with a clear message, while a single normal request, and paging/approve/reject/confirm/cancel within the limit, all still succeed. A test or <code>EXPLAIN</code> capture proves <code>list_documents</code> now runs one scan instead of two for the same result. A test proves the three outcomes (timeout, throttled, other failure) log or raise distinguishably. Two follow-up issues opened and cross-referenced: the index (trigger: table passes 20,000 rows, or measured scan cost/<code>pg_total_relation_size</code> if that's reached sooner) and the approve-audit table (trigger: paired with the <code>legal_document</code> RLS work).</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/358" title="GitHub Issue: Stihotvor/law_by_ai #358">#358</a></strong>: 0 console 404 errors on every page (Home, <code>/procedures</code>, <code>/ask</code>, <code>/documents</code>, <code>/fetch</code>, <code>/failed-tasks</code>, <code>/users</code>), verified live in the browser for both the admin and the demo user. A durable console-error assertion added to an e2e/smoke check (not just a one-time manual verification), per the issue's acceptance criteria.</li>
+<li><strong><a class="magiclink magiclink-github magiclink-issue" href="https://github.com/Stihotvor/law_by_ai/issues/298" title="GitHub Issue: Stihotvor/law_by_ai #298">#298</a></strong>: 0 remaining references to <code>vector_db</code>, <code>VectorDBPlugin</code> or <code>plugins.protocols.vector_db</code> in <code>src/</code> or <code>tests/</code> — including the commented-out <code>plugins.yaml</code> example and all five <code>docs/architecture.md</code> mentions — and in any other living doc (the historical <code>qdrant-store</code> design record is exempt, see above). Exactly six plugin protocols remain registered in <code>manager.py</code> and exercised in the three test files.</li>
+<li>Batch-wide: ruff check, ruff format --check, pyright and the full pytest suite all pass with 0 errors on the final head before the PR opens; one PR with <code>Closes #333</code>, <code>Closes #358</code>, <code>Closes #298</code>, one commit per task, each task's commit mapping unambiguously to one issue.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025 &ndash;2026 Yevhen D.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.annotate", "content.tooltips", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.share", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
