@@ -16,3 +16,18 @@ The target is recall@5 of 0.80 or more in each language.
   quantised file, which this run does not measure.
 - Peak RAM is the whole server process.
 - Only this model was approved for download, so no other model was compared.
+
+### Memory depends on the batch size
+
+The peak RAM in the table is from a test server that embedded 8 chunks at a time. It is not the
+memory that the model needs. Peak RAM of one process over 208 chunks (200 random and the 8
+longest), 4 threads, ONNX Runtime:
+
+| File | One chunk at a time, MB | 8 chunks at a time, MB |
+| --- | --- | --- |
+| `model.onnx` (full precision) | 1092 | not measured |
+| `model_quantized.onnx` (8-bit) | 796 | not measured |
+| `model_q4.onnx` (4-bit) | 612 | 1419 |
+
+The 4-bit file gave recall@5 of 0.80 (pl), 0.80 (en) and 0.75 (uk), so it misses the 0.80 target
+in Ukrainian. The recall of the 8-bit file is not measured.
