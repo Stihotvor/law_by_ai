@@ -16,8 +16,10 @@ import fcntl
 import hashlib
 import logging
 import os
+import signal
 import subprocess  # nosec B404
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -32,6 +34,16 @@ _READY = "law-by-ai-ready"
 COMMAND_TIMEOUT_S = 30.0
 # Largest diff returned, in bytes; bounds the memory of the app container (256 MB).
 MAX_DIFF_BYTES = 1_000_000
+# Seconds for one packing run; it reads every object, so it needs more than one command does.
+PACK_TIMEOUT_S = 600.0
+# Bounds the memory of git while it packs; the worker container has 896 MiB.
+_PACK_LIMITS = (
+    "pack.threads=1",
+    "pack.windowMemory=64m",
+    "pack.deltaCacheSize=32m",
+    "core.packedGitLimit=128m",
+    "core.packedGitWindowSize=16m",
+)
 _NO_NEWLINE = "\\ No newline at end of file"
 _IDENTITY = {
     "GIT_AUTHOR_NAME": "law-by-ai",
@@ -126,6 +138,63 @@ class GitVersionRepository:
         if code != 0 and not truncated:
             raise VersionStoreError(f"git diff failed: exit code {code}")
         return _hunks(raw[:limit], truncated), truncated
+
+    def pack(self, *, timeout_s: float = PACK_TIMEOUT_S) -> bool:
+        """Pack the objects of the history into one file; return False when there is nothing to do.
+
+        Nothing is deleted. An object that no branch holds (a failed database transaction)
+        stays as it is, so a
+        save that runs at the same time cannot lose it. Only one run packs at a time.
+        A killed run leaves a readable repository, and the next run removes its temporary files.
+        """
+        if not (self._path / _READY).exists():
+            return False
+        try:
+            lock = os.open(self._path / "pack.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        except OSError as exc:
+            raise VersionStoreError(f"git repack failed: {type(exc).__name__}") from None
+        try:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            self._remove_temporary_packs(older_than_s=timeout_s)
+            self._repack(timeout_s)
+        finally:
+            os.close(lock)
+        return True
+
+    def _remove_temporary_packs(self, *, older_than_s: float) -> None:
+        oldest = time.time() - older_than_s
+        for path in (self._path / "objects" / "pack").glob("*tmp*"):
+            try:
+                if path.stat().st_mtime < oldest:
+                    path.unlink()
+            except OSError:
+                _log.warning("cannot remove a temporary pack file", exc_info=True)
+
+    def _repack(self, timeout_s: float) -> None:
+        limits = [arg for limit in _PACK_LIMITS for arg in ("-c", limit)]
+        command = self._command(*limits, "repack", "-a", "-d", "--keep-unreachable", "--quiet")
+        try:
+            # Its own session, so a timeout also ends the pack-objects child of git.
+            with subprocess.Popen(  # noqa: S603  # nosec B603
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=self._env(),
+                start_new_session=True,
+            ) as process:
+                try:
+                    code = process.wait(timeout_s)
+                finally:
+                    if process.poll() is None:
+                        os.killpg(process.pid, signal.SIGKILL)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise VersionStoreError(f"git repack failed: {type(exc).__name__}") from None
+        if code != 0:
+            raise VersionStoreError(f"git repack failed: exit code {code}")
 
     def _ensure_repository(self) -> None:
         """Create the bare repository once, also when two workers start together."""

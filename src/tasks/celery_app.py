@@ -21,6 +21,7 @@ SYNC_GRAPH = "sync_graph"
 REBUILD_GRAPH = "rebuild_graph"
 PURGE_EXPIRED_PROGRESS = "purge_expired_progress"
 REBUILD_VECTORS = "rebuild_document_vectors"
+PACK_VERSIONS = "pack_document_versions"
 
 app = Celery(
     "law_by_ai",
@@ -34,6 +35,7 @@ app = Celery(
         "tasks.index",
         "tasks.rebuild",
         "tasks.telemetry",
+        "tasks.versions",
     ],
 )
 
@@ -61,6 +63,10 @@ app.conf.beat_schedule = {
     "backfill-document-vectors": {
         "task": BACKFILL_VECTORS,
         "schedule": crontab(hour=3, minute=30),
+    },
+    "pack-document-versions": {
+        "task": PACK_VERSIONS,
+        "schedule": crontab(hour=3, minute=40),
     },
 }
 

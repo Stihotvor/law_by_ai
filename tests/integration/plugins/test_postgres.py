@@ -168,3 +168,15 @@ def test_store_visible_via_platform_env(make_document: Callable):
     """Sanity: POSTGRES_URL (or its parts) drives the connection string."""
     url = get_settings().postgres_url
     assert url.startswith("postgresql")
+
+
+@pytest.mark.parametrize("limit", [0, 101])
+def test_get_recent_changes_refuses_a_limit_out_of_bounds(plugin, limit: int):
+    with pytest.raises(ValueError, match="limit"):
+        plugin.get_recent_changes(limit=limit)
+
+
+def test_get_recent_changes_returns_at_most_limit_rows(plugin, make_document: Callable):
+    for _ in range(3):
+        plugin.save_document(make_document())
+    assert len(plugin.get_recent_changes(limit=2)) == 2

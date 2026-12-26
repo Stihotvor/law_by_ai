@@ -46,7 +46,7 @@ Built:
 - **Graph** (`src/agents/knowledge_graph/`): rules, not an LLM, extract links between laws into `document_link`. A trigger fills the queue `graph_sync`, and `sync_graph` copies approved laws to Memgraph each minute. No page reads the graph yet.
 - **Procedures** (`src/core/procedures/`): YAML upload makes a draft, any admin approves it (also the uploader), and readers see the newest approved revision. Revisions are append-only. The admin rule is guarded in code only.
 - **Ask** (`src/agents/bureaucracy_assistant/`): a cited checklist from the approved procedures, by lexical match. The LLM is called at most once, only to break a near tie. Answers and ticks are stored per user and tenant, and a refusal shows no sources.
-- **Worker**: Celery with `--beat` in the one worker process (do not start a second one with `--beat`). It purges answers, ticks and failed tasks after their retention, syncs the graph and indexes pending documents. The Failed tasks page re-runs a failed task.
+- **Worker**: Celery with `--beat` in the one worker process (do not start a second one with `--beat`). It purges answers, ticks and failed tasks after their retention, syncs the graph, indexes pending documents and packs the version repository. The Failed tasks page re-runs a failed task.
 - **Operations**: `init` prepares the schema, bucket, tenant, first admin and procedures on each start. JSON logs without personal data. Traces and health gauges go to the local Alloy only, with an allowlist of attributes. Memory budget: `docs/budget.md`.
 
 Tenant rules (keep them in every change):
@@ -57,9 +57,7 @@ Tenant rules (keep them in every change):
 
 Open gaps:
 - A caller with no tenant can write and delete every shared row. Only RBAC guards it, RLS allows it.
-- `save_document` and `update_document` keep the status `approved` when the text changes. A fetch does not use them.
-- `get_recent_changes` has no `LIMIT`.
-- A removed document leaves its old texts in the Git repository. The rule for erasing them needs the owner. The repository is not packed; do that together with the erasure.
+- A removed document leaves its old texts in the Git repository. The rule for erasing them needs the owner. The erasure must also delete them from the pack.
 - LLM and embedding clients: no host allowlist, `trust_env=False` ignores custom CA bundles, and `src/core/http_deadline.py` sets the private `httpx.HTTPTransport._pool` (check on each httpx upgrade).
 
 Not built: rerank, LLM-written answers, annotations, page that reads the graph, whole-tenant erasure, export to Grafana Cloud.

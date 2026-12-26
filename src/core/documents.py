@@ -21,6 +21,8 @@ MAX_QUERY_CHARS = 200
 MAX_SOURCE_CHARS = 256
 # Most distinct sources offered in the source filter; bounds that list.
 MAX_SOURCES = 100
+# Each row of get_recent_changes holds a whole text, so one call must not load the table.
+MAX_RECENT_CHANGES = 100
 # Longest document type; matches the column legal_document.doc_type (String(128)).
 MAX_DOC_TYPE_CHARS = 128
 # Longest jurisdiction code; matches the column legal_document.jurisdiction (String(16)).
