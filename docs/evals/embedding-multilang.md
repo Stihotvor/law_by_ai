@@ -16,3 +16,25 @@ The target is recall@5 of 0.80 or more in each language.
   quantised file, which this run does not measure.
 - Peak RAM is the whole server process.
 - Only this model was approved for download, so no other model was compared.
+
+### Memory depends on the batch size
+
+The 4420 MB of the full precision run is from a test server that embedded 8 chunks at a time. It is not the
+memory that the model needs. Peak RAM of one process over 208 chunks (200 random and the 8
+longest), 4 threads, ONNX Runtime:
+
+| File | One chunk at a time, MB | 8 chunks at a time, MB |
+| --- | --- | --- |
+| `model.onnx` (full precision) | 1092 | not measured |
+| `model_quantized.onnx` (8-bit) | 796 | not measured |
+| `model_q4.onnx` (4-bit) | 612 | 1419 |
+
+recall@5 on the whole corpus, 12986 chunks:
+
+| File | pl | en | uk |
+| --- | --- | --- | --- |
+| `model_quantized.onnx` (8-bit) | 0.85 | 0.85 | 0.85 |
+| `model_q4.onnx` (4-bit) | 0.80 | 0.80 | 0.75 |
+
+The 8-bit file keeps the recall of full precision. Over the whole corpus, one chunk at a time, its
+server peaked at 925 MB. The 4-bit file misses the 0.80 target in Ukrainian.
