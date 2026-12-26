@@ -54,6 +54,7 @@ from config.settings import PoolConfig, get_settings
 from core.content_hash import content_hash
 from core.document_versions import VersionRepository
 from core.documents import (
+    MAX_RECENT_CHANGES,
     DocumentFilters,
     DocumentPage,
     DocumentSummary,
@@ -329,6 +330,12 @@ def _keep_processed(row: LegalDocument, document: dict[str, Any], old_content: s
     """Mark *row* as pending when its text changed, unless the payload sets the flag itself."""
     if row.content != old_content and "is_processed" not in document:
         row.is_processed = False
+
+
+def _review_again(row: LegalDocument, old_content: str) -> None:
+    """Send *row* back to ``needs_review`` when its text changed: an approval is for one text."""
+    if row.content != old_content and content_hash(row.content) != content_hash(old_content):
+        row.status = DocumentStatus.NEEDS_REVIEW.value
 
 
 def _changes_text(document: dict[str, Any]) -> bool:
@@ -664,7 +671,8 @@ class PostgreSQLStore(UserStoreMixin):
         written back into the dict. A new row gets the caller tenant and
         ``needs_review``. An existing row is updated only when the caller
         tenant owns it (a shared row only with no tenant); it keeps its
-        ``status``, ``area``, ``tenant_id`` and ``id``. Otherwise
+        ``area``, ``tenant_id`` and ``id``, and its ``status`` unless the text changes
+        (``core.content_hash``): then it goes back to ``needs_review``. Otherwise
         :class:`StoreDocumentNotFoundError` is raised, nothing is written and
         *document* is not changed. Lock order: row lock, then the advisory lock on
         the normalised source URL (payload URL if present, else the stored one),
@@ -697,6 +705,7 @@ class PostgreSQLStore(UserStoreMixin):
                 old_content = writable.content
                 dropped = _apply_update(writable, document)
                 _keep_processed(writable, document, old_content)
+                _review_again(writable, old_content)
                 if _changes_text(document):
                     _set_search_vector(writable, terms)
             _commit(session, doc_id)
@@ -932,15 +941,25 @@ class PostgreSQLStore(UserStoreMixin):
             return list(session.execute(stmt).scalars().all())
 
     def get_recent_changes(
-        self, *, since: str | None = None, tenant_id: str | None = None
+        self,
+        *,
+        since: str | None = None,
+        limit: int = MAX_RECENT_CHANGES,
+        tenant_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Rows the caller tenant can read (see :meth:`get_document`), newest first."""
+        """Rows the caller tenant can read (see :meth:`get_document`), newest first.
+
+        At most *limit* rows; a *limit* outside 1..``MAX_RECENT_CHANGES`` raises ``ValueError``.
+        """
+        if not 1 <= limit <= MAX_RECENT_CHANGES:
+            raise ValueError(f"limit must be 1 to {MAX_RECENT_CHANGES}")
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
         stmt = (
             select(LegalDocument)
             .where(_readable_by(tenant))
             .order_by(LegalDocument.last_updated.desc())
+            .limit(limit)
         )
         if since:
             stmt = stmt.where(LegalDocument.last_updated > _parse_dt(since))
@@ -979,6 +998,7 @@ class PostgreSQLStore(UserStoreMixin):
         The caller tenant is resolved as in :meth:`save_document`. Raises
         :class:`StoreDocumentNotFoundError` (a ``KeyError``) with the same text
         for a missing row and a row of another tenant; nothing is written.
+        A changed text (``core.content_hash``) sends the row back to ``needs_review``.
         ``status``, ``area``, ``tenant_id`` and unknown keys are dropped; their names
         (never values) are logged as one warning. Guard limit: a caller with no
         tenant can write every shared row; caller RBAC is the only guard.
@@ -1002,6 +1022,7 @@ class PostgreSQLStore(UserStoreMixin):
             old_content = row.content
             dropped = _apply_update(row, document)
             _keep_processed(row, document, old_content)
+            _review_again(row, old_content)
             if _changes_text(document):
                 _set_search_vector(row, terms)
             _commit(session, document_id)

@@ -252,6 +252,10 @@ def test_an_edit_replaces_the_law(corpus: Corpus, snapshot: Snapshot) -> None:
     drain()
     corpus.store.update_document(document_id, {"content": "Art. 1. Nowa treść."})
     drain()
+    assert snapshot()[0] == set()  # a changed text waits for a new approval
+    with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        corpus.store.approve(document_id, expected_hash=text_digest("Art. 1. Nowa treść."))
+    drain()
     assert {n[1] for n in snapshot()[0]} == {corpus.key(2), f"{corpus.key(2)}#art-1"}
     corpus.store.update_document(document_id, {"metadata": {"eli": corpus.key(5)}})
     drain()

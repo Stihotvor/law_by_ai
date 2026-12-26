@@ -350,3 +350,25 @@ def test_lookup_uses_the_unique_index(
 
     assert "uq_legal_document_source_url_norm_tenant" in plan
     assert re.search(r"Index Cond: \(+md5\(", plan)
+
+
+@pytest.mark.parametrize("method", ["save_document", "update_document"])
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [({"content": "C2"}, "needs_review"), ({"content": "C ", "title": "T2"}, "approved")],
+)
+def test_a_changed_text_loses_the_approval(
+    store: PostgreSQLStore, url: str, method: str, change: dict[str, str], status: str
+) -> None:
+    doc_id = store.save_document(_doc(url))
+    with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
+        store.approve(doc_id, expected_hash=text_digest("C"))
+
+    if method == "save_document":
+        store.save_document(_doc(url, id=doc_id, **change))
+    else:
+        store.update_document(doc_id, change)
+
+    saved = store.get_document(doc_id)
+    assert saved is not None
+    assert saved["status"] == status

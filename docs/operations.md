@@ -337,6 +337,8 @@ $COMPOSE start celery-worker
 
 Delete an older backup only after you see `backup complete`. Restore the two files of one directory together.
 
+Each version adds three small files. The worker packs them into one file each night at 03:40 (the task `pack_document_versions`). Packing deletes nothing.
+
 If the volume is lost, new fetches still work. A diff that needs a lost version fails. If a worker was killed during a save, a file `refs/heads/documents/*.lock` can stay in the volume. Fetches of that document then fail. Stop the worker and delete the file.
 
 ## Upgrade to Postgres 18
