@@ -1,11 +1,14 @@
 """build_law with an invented law: two consolidated texts and three amending acts."""
 
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
-from core.law_versions.build import StartBasis, Status
+from core.law_versions.amendments import Kind, operations
+from core.law_versions.build import ArticleVersion, StartBasis, Status, build_versions
 from core.law_versions.html import Unit, parse_act
-from core.law_versions.update import build_law
+from core.law_versions.replay import articles_of, replay
+from core.law_versions.update import _join, build_law
 
 LAW, FIRST, SECOND = "DU/2000/1", "DU/2022/1", "DU/2023/1"
 TITLE = "Ustawa z dnia 1 marca 2000 r. - Kodeks testowy."
@@ -34,6 +37,7 @@ def _act(article: str, text: str, day: str) -> list[Unit]:
 class Source:
     def __init__(self, unread: bool = False) -> None:
         self.unread = unread
+        self.extra: list[dict[str, str]] = []
         texts = {
             FIRST: [("1", "Stary."), ("2", "Stały.")],
             SECOND: [("1", "Nowy."), ("2", "Stały.")],
@@ -53,6 +57,7 @@ class Source:
             ]
             if self.unread:
                 amending.append({"id": "DU/2023/9", "date": "2024-01-01"})
+            amending.extend(self.extra)
             return {
                 "title": TITLE,
                 "references": {
@@ -104,3 +109,56 @@ def test_an_act_that_cannot_be_read_ends_what_is_known() -> None:
     _, known_until = _rows(Source(unread=True), "1")
 
     assert known_until == date(2023, 12, 31)
+
+
+def test_an_amendment_the_parser_does_not_recognize_is_unread() -> None:
+    source = Source(unread=True)
+    source.texts["DU/2023/9"] = parse_act(_unit("arti", "1", "W Kodeksie zmienia się coś."))
+
+    _, known_until = _rows(source, "1")
+
+    assert known_until == date(2023, 12, 31)
+
+
+def _row(valid_from: date, text: str, status: Status = Status.VERIFIED) -> ArticleVersion:
+    return ArticleVersion("1", 0, valid_from, None, text, status)
+
+
+def test_a_join_leaves_no_empty_interval_and_keeps_the_doubt() -> None:
+    at = date(2023, 1, 1)
+
+    rows = _join([_row(at, "a", Status.REVIEW)], [_row(at, "b")], at)
+
+    assert [(r.text, r.status) for r in rows] == [("b", Status.REVIEW)]
+
+
+def test_a_later_join_does_not_reopen_a_closed_article() -> None:
+    first, second = date(2023, 1, 1), date(2024, 1, 1)
+    closed = _join([_row(date(2022, 1, 1), "a")], [], first)
+
+    assert [r.valid_to for r in _join(closed, [], second)] == [first]
+    assert [(r.valid_from, r.valid_to) for r in _join(closed, [_row(second, "a")], second)] == [
+        (date(2022, 1, 1), first),
+        (second, None),
+    ]
+
+
+def test_an_old_act_still_brings_its_late_provision() -> None:
+    source = Source()
+    source.texts["DU/2019/1"] = _act("2", "Spóźniony.", "1 września 2023 r")
+    source.extra = [{"id": "DU/2019/1", "date": "2019-01-01"}]
+
+    rows, _ = _rows(source, "2")
+
+    assert "Spóźniony." in [r[3] for r in rows]
+
+
+def test_a_first_wording_with_a_part_taken_out_is_not_verified() -> None:
+    ops = operations(_act("2", "Przyszły.", "1 marca 2023 r"), TITLE, date(2022, 6, 1))
+    base = articles_of(parse_act(_unit("arti", "1", "Stały.")))
+    insert = replace(ops[0], kind=Kind.INSERT)
+
+    result = replay({**base, "2": insert.units[0]}, [insert], date(2023, 1, 1), date(2023, 12, 31))
+    rows = build_versions(LAW, result, date(2023, 1, 1), None)
+
+    assert next(r.status for r in rows if r.article == "2") is Status.UNVERIFIED

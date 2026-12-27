@@ -67,5 +67,7 @@ def test_a_build_that_starts_later_is_refused(store: PostgresLawVersionStore) ->
 
     with pytest.raises(ValueError, match="starts later"):
         store.save(LAW, [NEW], UNTIL)
-    assert store.save(LAW, [OLD, NEW], date(2021, 6, 1))
+    with pytest.raises(ValueError, match="ends earlier"):
+        store.save(LAW, [OLD, NEW], date(2021, 6, 1))
+    assert store.save(LAW, [OLD, NEW], date(2021, 6, 1), may_retract=True)
     assert store.at(LAW, "22^1", UNTIL) is None

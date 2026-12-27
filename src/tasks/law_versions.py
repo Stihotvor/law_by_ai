@@ -34,7 +34,7 @@ def update_law_versions() -> dict[str, int]:
         for law, first in settings.law_versions:
             try:
                 built = build_law(source, law, first, today)
-                added = store.save(law, built.versions, built.known_until)
+                added = store.save(law, built.versions, built.known_until, may_retract=True)
             except Exception as error:  # one law must not stop the others
                 counts["failed"] += 1
                 _log.error("law update failed: law=%s error=%s", law, type(error).__name__)

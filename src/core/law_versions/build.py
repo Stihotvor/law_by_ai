@@ -60,10 +60,13 @@ def build_versions(
         article = number.replace("_", "^")
         for position, v in enumerate(kept):
             first = v.valid_from is None
-            # A wording of the first text is a consolidated text itself.
+            # A wording of the first text is a consolidated text, unless a part that it
+            # prints ahead of its date was taken out.
             if status is Status.REVIEW:
                 trust = status
-            elif first or (v.valid_to is None and differing is not None):
+            elif (first and number not in result.trimmed) or (
+                v.valid_to is None and differing is not None
+            ):
                 trust = Status.VERIFIED
             else:
                 trust = Status.UNVERIFIED

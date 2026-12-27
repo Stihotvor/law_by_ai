@@ -18,7 +18,7 @@ class FakeStore:
     def __init__(self, _engine: object) -> None:
         pass
 
-    def save(self, law: str, versions: list, known_until: date) -> bool:
+    def save(self, law: str, versions: list, known_until: date, **_: object) -> bool:
         return law.endswith("/1")
 
 

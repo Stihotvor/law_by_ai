@@ -23,7 +23,7 @@ __all__ = ["ActSource", "LawBuild", "build_law"]
 
 _log = logging.getLogger(__name__)
 
-# An act can bring some of its changes into force long after the date the API lists for it.
+# An act listed this long before the first text is old news, but for its late provisions.
 _LOOK_AROUND = timedelta(days=400)
 # Two periods that give the same wording: a doubt stays, else one check is enough.
 _RANK = {Status.REVIEW: 0, Status.VERIFIED: 1, Status.UNVERIFIED: 2}
@@ -69,12 +69,12 @@ def _checkpoints(source: ActSource, law: dict[str, Any], first: str) -> list[tup
     return sorted(found.items())
 
 
-def _amending(source: ActSource, law: dict[str, Any], start: date, today: date) -> list[_Amending]:
+def _amending(source: ActSource, law: dict[str, Any], start: date) -> list[_Amending]:
     found: list[_Amending] = []
     for ref in law.get("references", {}).get("Akty zmieniające", []):
         listed = _day(ref.get("date"))
-        if listed and not start - _LOOK_AROUND <= listed <= today + _LOOK_AROUND:
-            continue
+        # An old act can still bring a provision into force late, so each one is read.
+        old = listed is not None and listed < start - _LOOK_AROUND
         meta = source.meta(ref["id"])
         published = _day(meta.get("promulgation"))
         ops = None
@@ -84,7 +84,14 @@ def _amending(source: ActSource, law: dict[str, Any], start: date, today: date) 
                 replace(op, source=f"{ref['id']} {op.source}")
                 for op in operations(units, law["title"], published)
             ]
-        found.append(_Amending(ref["id"], listed, published, ops))
+        if old:
+            # Only what has a date inside the built time matters of an act this old.
+            late = [op for op in ops or [] if op.effective and op.effective > start]
+            if late:
+                found.append(_Amending(ref["id"], listed, published, late))
+            continue
+        # No operation at all means that the parser did not recognize the amendment.
+        found.append(_Amending(ref["id"], listed, published, ops or None))
     return found
 
 
@@ -106,17 +113,21 @@ def _join(
         following.setdefault(row.article, []).append(row)
     for article, history in rows.items():
         last, after = history[-1], following.pop(article, [])
-        if not after:
-            history[-1] = replace(last, valid_to=at)
-            continue
-        head = after[0]
-        if _same(last.text, head.text):
+        # An article that an earlier join closed stays closed: it was not in that text.
+        open_ = last.valid_to is None
+        head = after[0] if after else None
+        if head and open_ and _same(last.text, head.text):
             status = min(last.status, head.status, key=_RANK.__getitem__)
             history[-1] = replace(last, valid_to=head.valid_to, status=status)
             history.extend(after[1:])
-        else:
+            continue
+        if open_ and last.valid_from >= at:  # it would be in force for no day at all
+            history.pop()
+            if last.status is Status.REVIEW:
+                after = [replace(row, status=Status.REVIEW) for row in after]
+        elif open_:
             history[-1] = replace(last, valid_to=at)
-            history.extend(after)
+        history.extend(after)
     rows.update(following)
     return [
         replace(row, position=position)
@@ -159,7 +170,7 @@ def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBui
     law = source.meta(law_id)
     texts = _checkpoints(source, law, first)
     start = texts[0][0]
-    acts = _amending(source, law, start, today)
+    acts = _amending(source, law, start)
     ops = [op for act in acts for op in act.operations or []]
     rows: list[ArticleVersion] = []
     base = articles_of(source.units(texts[0][1]))
