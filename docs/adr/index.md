@@ -31,7 +31,7 @@ status: new
 | [ADR-0017](0017-object-store-seaweedfs.md) | SeaweedFS as the S3 object store | Proposed | 2026-11-05 |
 | [ADR-0018](0018-valkey-broker.md) | Valkey as the Celery broker and result store | Accepted | 2026-11-06 |
 | [ADR-0019](0019-memgraph-graph-database.md) | Self-hosted Memgraph Community as the graph database | Accepted | 2026-12-24 |
-| [ADR-0020](0020-law-versions-and-temporal-graph.md) | Article versions in PostgreSQL and a graph of shared law | Proposed | 2026-12-27 |
+| [ADR-0020](0020-law-versions-and-temporal-graph.md) | Article versions in PostgreSQL and a graph of shared law | Accepted | 2026-12-27 |
 
 ## How to add an ADR
 
