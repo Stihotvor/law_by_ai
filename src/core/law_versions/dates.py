@@ -43,7 +43,7 @@ _AFTER = re.compile(
 )
 _FIXED = re.compile(rf"z dniem (\d{{1,2}}) ({'|'.join(_MONTHS)}) (\d{{4}})")
 _REF = re.compile(
-    r"art\. (\d+(?:\^\d+)?)((?: pkt [\d^]+(?:-[\d^]+)?(?:(?:, | i | oraz )[\d^]+)*)?)"
+    r"art\. (\d+(?:\^\d+)?(?:-\d+)?)((?: pkt [\d^]+(?:-[\d^]+)?(?:(?:, | i | oraz )[\d^]+)*)?)"
 )
 
 
@@ -97,13 +97,30 @@ def _points(listed: str) -> list[str]:
     return points
 
 
-def _exceptions(clause: str, published: date) -> dict[tuple[str, str], date | None]:
-    """``art. 1 pkt 1-3 i art. 3 pkt 10, które wchodzą w życie ...``."""
-    listed = _ENTRY.split(clause)[0]
+def _exceptions(clause: str, published: date) -> dict[tuple[str, str], date | None] | None:
+    """``art. 1 pkt 1-3, które wchodzą w życie ..., oraz art. 2, który wchodzi ...``.
+
+    ``None`` when the clause names no unit that can be read, so no date is certain.
+    """
+    verbs = list(_ENTRY.finditer(clause))
+    if not verbs:
+        return None
     found: dict[tuple[str, str], date | None] = {}
-    for article, points in _REF.findall(listed):
-        for point in _points(points) if points else [""]:
-            found[(article.replace("^", "_"), point)] = _when(clause, published)
+    start = 0
+    for index, verb in enumerate(verbs):
+        listed = clause[start : verb.start()]
+        end = verbs[index + 1].start() if index + 1 < len(verbs) else len(clause)
+        refs = _REF.findall(listed)
+        if not refs:
+            return None
+        # A letter or a paragraph is narrower than what an operation can be dated by.
+        narrow = re.search(r"\blit\.|§|\bust\.|\btiret\b", listed)
+        when = None if narrow else _when(clause[verb.end() : end], published)
+        for article, points in refs:
+            for number in _points(article):
+                for point in _points(points) if points else [""]:
+                    found[(number, point)] = when
+        start = verb.end()
     return found
 
 
@@ -117,5 +134,8 @@ def effective_dates(articles: list[Unit], published: date) -> EffectiveDates:
     clauses += [unit.text for unit in entry.units] if sep else []
     exceptions: dict[tuple[str, str], date | None] = {}
     for clause in clauses:
-        exceptions.update(_exceptions(clause, published))
+        read = _exceptions(clause, published)
+        if read is None:
+            return EffectiveDates(None, {})
+        exceptions.update(read)
     return EffectiveDates(_when(head, published), exceptions)

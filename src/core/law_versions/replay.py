@@ -14,8 +14,6 @@ __all__ = ["REPEALED", "Replay", "Version", "articles_of", "replay", "verify"]
 
 # How a consolidated text prints a repealed provision.
 REPEALED = "(uchylony)"
-# The wording was in the first checkpoint before it took effect.
-_PRINTED = "printed"
 
 
 @dataclass(frozen=True)
@@ -75,8 +73,11 @@ def _insert(siblings: list[Unit], unit: Unit) -> None:
 
 
 def _sentences(text: str) -> list[str]:
-    abbreviations = r"(?<!\bart)(?<!\bust)(?<!\bpkt)(?<!\bpoz)(?<!\bnr)(?<!\br)(?<!\blit)"
-    return re.split(rf"{abbreviations}(?<=\.) (?=[A-ZĄĆĘŁŃÓŚŹŻ])", text)
+    abbreviations = "".join(
+        rf"(?<!\b{a}\.)"
+        for a in ("art", "ust", "pkt", "poz", "nr", "r", "lit", "Dz", "U", "tj", "np")
+    )
+    return re.split(rf"(?<=\.){abbreviations} (?=[A-ZĄĆĘŁŃÓŚŹŻ])", text)
 
 
 def _replace_words(unit: Unit, old: str, new: str) -> int:
@@ -86,10 +87,14 @@ def _replace_words(unit: Unit, old: str, new: str) -> int:
             return 0
         last.text = last.text[:-1] + new
         return 1
-    count = 0
-    for part in unit.walk():
-        count += part.text.count(old)
-        part.text = part.text.replace(old, new)
+    # Whole words and numbers only: "10 lat" is not a part of "110 lat".
+    left = r"(?<!\w)" if old[:1].isalnum() else ""
+    right = r"(?!\w)" if old[-1:].isalnum() else ""
+    pattern = re.compile(f"{left}{re.escape(old)}{right}")
+    count = sum(len(pattern.findall(part.text)) for part in unit.walk())
+    if count == 1:  # change nothing unless the operand is certain
+        for part in unit.walk():
+            part.text = pattern.sub(lambda _: new, part.text)
     return count
 
 
@@ -102,7 +107,7 @@ def _same(one: Unit, other: Unit) -> bool:
 
 
 def _apply(articles: dict[str, Unit], op: Operation) -> str:
-    """Apply one operation; return why it failed, ``_PRINTED``, or ``""``."""
+    """Apply one operation; return why it failed, or ``""``."""
     if op.kind is Kind.UNPARSED or not op.path or op.path[0][0] != "arti":
         return "instruction not parsed"
     number = op.article
@@ -112,8 +117,6 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
                 return "article not found"
             _repeal(articles[number])
             return ""
-        if op.kind is Kind.INSERT and number in articles and _same(articles[number], op.units[0]):
-            return _PRINTED
         if (number in articles) != (op.kind is Kind.REPLACE):
             return "article exists" if op.kind is Kind.INSERT else "article not found"
         articles[number] = copy.deepcopy(op.units[0])
@@ -151,8 +154,6 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
         return "" if _replace_words(node, op.old, op.new) == 1 else "words not found once"
     kind, child = steps[-1]
     current = _find(node, kind, child)
-    if op.kind is Kind.INSERT and current is not None and _same(current, op.units[0]):
-        return _PRINTED
     if (current is None) != (op.kind is Kind.INSERT):
         return f"{kind} {child} " + ("exists" if op.kind is Kind.INSERT else "not found")
     if op.kind is Kind.DELETE and current is not None:
@@ -165,46 +166,44 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
     return ""
 
 
-def _without(article: Unit, path: tuple[tuple[str, str], ...]) -> str | None:
-    """The article before the unit at *path* was added; ``None`` for a whole article."""
-    if len(path) == 1:
-        return None
-    before = copy.deepcopy(article)
-    node = before
-    for kind, number in path[1:-1]:
-        node = _find(node, kind, number) or node
-    node.units = [u for u in node.units if (u.kind, u.number) != path[-1]]
-    return before.full_text()
+def _drop_printed(articles: dict[str, Unit], op: Operation) -> None:
+    """Take out wording that the first text prints ahead of the date that *op* adds it."""
+    if op.kind is not Kind.INSERT or op.article not in articles:
+        return
+    if len(op.path) == 1:
+        if _same(articles[op.article], op.units[0]):
+            del articles[op.article]
+        return
+    node: Unit | None = articles[op.article]
+    for kind, number in op.path[1:-1]:
+        node = _find(node, kind, number) if node else None
+    current = _find(node, *op.path[-1]) if node else None
+    if node and current and _same(current, op.units[0]):
+        node.units.remove(current)
 
 
 def replay(base: dict[str, Unit], ops: list[Operation], after: date, until: date) -> Replay:
     """Apply the operations that take effect after *after* and not after *until*."""
     articles = copy.deepcopy(base)
-    versions = {n: [Version(n, None, None, a.full_text())] for n, a in base.items()}
-    result = Replay(articles, versions)
     due = [op for op in ops if op.effective is None or after < op.effective <= until]
+    for op in due:
+        if op.effective is not None:
+            _drop_printed(articles, op)
+    versions = {n: [Version(n, None, None, a.full_text())] for n, a in articles.items()}
+    result = Replay(articles, versions)
     for op in sorted(due, key=lambda o: o.effective or date.max):
         reason = "date not parsed" if op.effective is None else _apply(articles, op)
-        if reason == _PRINTED:
-            number = op.article
-            old = _without(articles[number], op.path)
-            versions[number] = [
-                Version(number, None, op.effective, old),
-                Version(number, op.effective, None, articles[number].full_text(), op.source),
-            ]
-            continue
         if reason:
             result.failed.append((op, reason))
             continue
         number = op.article
         text = articles[number].full_text()
-        history = versions.setdefault(number, [])
-        if history and history[-1].valid_from == op.effective:
+        history = versions.setdefault(number, [Version(number, None, None, None)])
+        if history[-1].valid_from == op.effective:
             history[-1] = Version(number, op.effective, None, text, history[-1].source)
             continue
-        if history:
-            last = history[-1]
-            history[-1] = Version(number, last.valid_from, op.effective, last.text, last.source)
+        last = history[-1]
+        history[-1] = Version(number, last.valid_from, op.effective, last.text, last.source)
         history.append(Version(number, op.effective, None, text, op.source))
     return result
 

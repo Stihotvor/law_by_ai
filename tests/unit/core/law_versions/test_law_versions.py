@@ -130,7 +130,8 @@ def test_replay_reproduces_the_next_text() -> None:
     assert verify(result.articles, next_text) == []
     old, new = result.versions["1"]
     assert (old.valid_to, new.valid_from, new.source) == (PUBLISHED, PUBLISHED, "art. 1 pkt 1")
-    assert result.versions["3_1"][0].valid_from == PUBLISHED
+    added = result.versions["3_1"]
+    assert [(v.valid_from, v.text) for v in added] == [(None, None), (PUBLISHED, "Dodany przepis.")]
 
 
 def test_an_instruction_that_is_not_parsed_is_reported() -> None:
@@ -206,3 +207,99 @@ def test_an_unknown_date_is_reported_and_an_act_with_one_change_is_read() -> Non
     result = replay(arts(*BASE), ops, date(2023, 1, 1), date(2024, 12, 31))
     assert [why for _, why in result.failed] == ["date not parsed"]
     assert effective_dates([], PUBLISHED).main is None
+
+
+def _run(
+    instruction: str, base: dict[str, Unit], quoted: str = ""
+) -> tuple[dict[str, Unit], list[str]]:
+    point = unit("pint", "1", instruction, *([quote(quoted)] if quoted else []))
+    ops = operations(amending(point), TITLE, PUBLISHED)
+    result = replay(base, ops, date(2023, 1, 1), date(2024, 12, 31))
+    return result.articles, [why for _, why in result.failed]
+
+
+def test_a_quoted_operand_does_not_move_the_target() -> None:
+    base = arts(unit("arti", "1", "Zob. art. 2 ust."), unit("arti", "2", "Zob. art. 2 ust."))
+    found, failed = _run("w art. 1 wyrazy „art. 2” zastępuje się wyrazami „art. 3”;", base)
+    assert (failed, found["1"].text, found["2"].text) == (
+        [],
+        "Zob. art. 3 ust.",
+        "Zob. art. 2 ust.",
+    )
+
+
+@pytest.mark.parametrize("text", ["Termin wynosi 110 lat.", "Raz 10 lat, dwa 10 lat."])
+def test_words_change_nothing_unless_found_once_as_whole_words(text: str) -> None:
+    found, failed = _run(
+        "w art. 1 wyrazy „10 lat” zastępuje się wyrazami „6 lat”;", arts(unit("arti", "1", text))
+    )
+    assert (failed, found["1"].text) == (["words not found once"], text)
+
+
+def test_a_repealed_range_repeals_every_number() -> None:
+    base = arts(unit("arti", "2", "", *(unit("para", str(n), "T.") for n in range(1, 4))))
+    found, failed = _run("w art. 2 uchyla się § 1-3;", base)
+    assert failed == []
+    assert [u.text for u in found["2"].units] == ["(uchylony)"] * 3
+    assert _run("w art. 2 uchyla się § 1a-3;", base)[1] == ["instruction not parsed"]
+
+
+def test_a_second_sentence_is_found_after_a_citation() -> None:
+    base = arts(unit("arti", "1", "Zob. (Dz. U. Nr 1). Drugie."))
+    found, failed = _run("w art. 1 zdanie drugie otrzymuje brzmienie:", base, "Nowe.")
+    assert (failed, found["1"].text) == ([], "Zob. (Dz. U. Nr 1). Nowe.")
+
+
+def test_a_title_with_a_typographic_dash_matches() -> None:
+    ops = operations(
+        amending(unit("pint", "1", "uchyla się art. 1.")),
+        TITLE.replace(" - ", " \u2013 "),
+        PUBLISHED,
+    )
+    assert [op.article for op in ops] == ["1"]
+
+
+def test_each_exception_clause_has_its_own_date() -> None:
+    text = (
+        "Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem art. 1-3, które wchodzą w życie "
+        "z dniem 1 marca 2025 r., oraz art. 4, który wchodzi w życie z dniem 1 maja 2025 r., "
+        "oraz art. 5 pkt 2 lit. a, który wchodzi w życie z dniem 1 maja 2025 r."
+    )
+    dates = effective_dates([Unit("arti", "9", text)], PUBLISHED)
+    assert dates.of("2", "") == date(2025, 3, 1)
+    assert dates.of("4", "") == date(2025, 5, 1)
+    assert dates.of("5", "2") is None
+    unread = "Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem rozdziału 2."
+    assert effective_dates([Unit("arti", "9", unread)], PUBLISHED).main is None
+
+
+def test_line_breaks_and_blocks_keep_words_apart() -> None:
+    assert arts(unit("arti", "5", "ma<br>prawo<p>i</p>basta"))["5"].text == "ma prawo i basta"
+
+
+def test_an_unnamed_wrapper_keeps_its_quotation() -> None:
+    wrapper = '<div class="unit unit_para" data-id="para">zdanie:' + quote("Nowe.") + "</div>"
+    assert arts(unit("arti", "5", "", wrapper))["5"].quote_text == "Nowe."
+
+
+def test_a_printed_insertion_keeps_the_earlier_history() -> None:
+    base = arts(unit("arti", "1", "", unit("para", "1", "A."), unit("para", "2", "B.")))
+    ops = operations(
+        amending(
+            unit("pint", "1", "w art. 1 w § 1 wyrazy „A” zastępuje się wyrazami „C”;"),
+            unit(
+                "pint", "2", "w art. 1 dodaje się § 2 w brzmieniu:", quote(unit("para", "2", "B."))
+            ),
+            entry="Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem art. 1 pkt 2, który "
+            "wchodzi w życie z dniem 1 marca 2024 r.",
+        ),
+        TITLE,
+        PUBLISHED,
+    )
+    result = replay(base, ops, date(2023, 1, 1), date(2024, 12, 31))
+    assert result.failed == []
+    assert [v.text for v in result.versions["1"]] == [
+        "para 1: A.",
+        "para 1: C.",
+        "para 1: C.\npara 2: B.",
+    ]

@@ -100,6 +100,8 @@ def _plain(node: _Node) -> str:
     for child in node.children:
         if isinstance(child, str):
             out.append(child)
+        elif child.tag == "br":
+            out.append(" ")
         elif not _hidden(child):
             text = _plain(child)
             out.append(
@@ -121,6 +123,8 @@ def _fill(unit: Unit, node: _Node, texts: list[str], quoted: bool) -> None:
             unit.quote_text = normalize(f"{unit.quote_text} {''.join(words)}")
         elif quoted and ("qmark" in child.classes or "trailer" in child.classes):
             continue
+        elif child.tag == "br":
+            texts.append(" ")
         elif child.tag in {
             "div",
             "span",
@@ -138,7 +142,10 @@ def _fill(unit: Unit, node: _Node, texts: list[str], quoted: bool) -> None:
             "ol",
             "li",
         } and not _hidden(child):
+            gap = " " if child.tag in {"div", "p", "tr", "td", "li"} else ""
+            texts.append(gap)
             _fill(unit, child, texts, quoted)
+            texts.append(gap)
         elif not _hidden(child):
             text = _plain(child).strip()
             if text:
@@ -155,6 +162,8 @@ def _unit(node: _Node) -> Unit:
     # Some printings wrap the text before the first paragraph in a unit with no number.
     for wrapper in [u for u in unit.units if not u.number]:
         unit.text = normalize(f"{unit.text} {wrapper.text}")
+        unit.quote += wrapper.quote
+        unit.quote_text = normalize(f"{unit.quote_text} {wrapper.quote_text}")
         at = unit.units.index(wrapper)
         unit.units[at : at + 1] = wrapper.units
     return unit

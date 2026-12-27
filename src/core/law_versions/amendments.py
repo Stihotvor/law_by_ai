@@ -13,7 +13,7 @@ from enum import StrEnum
 from typing import TypedDict
 
 from core.law_versions.dates import effective_dates
-from core.law_versions.html import Unit
+from core.law_versions.html import Unit, normalize
 
 __all__ = ["Kind", "Operation", "operations"]
 
@@ -88,11 +88,26 @@ def _extend(path: tuple[tuple[str, str], ...], text: str) -> tuple[tuple[str, st
     """Add the locators of *text* to the inherited *path*; a higher level resets the rest."""
     order = ["arti", "pass", "para", "pint", "lett"]
     result = list(path)
-    for label, raw in _LOCATOR.findall(text):
+    # A quoted operand such as "art. 2" is not a locator.
+    for label, raw in _LOCATOR.findall(re.sub(r'"[^"]*"', "", text)):
         kind = _LABELS[label]
         result = [step for step in result if order.index(step[0]) < order.index(kind)]
         result.append((kind, _number(raw)))
     return tuple(result)
+
+
+def _expand(listed: str) -> list[str] | None:
+    """Each number of ``1-3 i 5``; ``None`` when a range is not plain numbers."""
+    numbers: list[str] = []
+    for part in re.split(r", | i | oraz ", re.sub(r"(?:§|pkt|art\.|ust\.|lit\.) ", "", listed)):
+        low, dash, high = part.partition("-")
+        if not dash:
+            numbers.append(low)
+        elif low.isdigit() and high.isdigit() and int(low) < int(high):
+            numbers.extend(str(n) for n in range(int(low), int(high) + 1))
+        else:
+            return None
+    return numbers
 
 
 def _split(instruction: str) -> tuple[str, str]:
@@ -153,7 +168,10 @@ def _leaf(unit: Unit, path: tuple[tuple[str, str], ...], base: _Base) -> list[Op
         )
     if delete := _DELETE_AFTER.search(text):
         label, numbers = delete.groups()
-        for raw in re.findall(_NUMBER, numbers.replace("art.", "").replace("pkt", "")):
+        listed = _expand(numbers)
+        if listed is None:
+            return [Operation(Kind.UNPARSED, path, **op)]
+        for raw in listed:
             step = (_LABELS[label], _number(raw))
             found.append(
                 Operation(
@@ -176,7 +194,7 @@ def _walk(unit: Unit, path: tuple[tuple[str, str], ...], base: _Base) -> list[Op
 
 def operations(articles: list[Unit], law_title: str, published: date) -> list[Operation]:
     """The operations on one law, named by its title, ``Ustawa z dnia ... r. - ...``."""
-    name = re.escape(law_title.removeprefix("Ustawa ").rstrip("."))
+    name = re.escape(normalize(law_title).removeprefix("Ustawa ").rstrip("."))
     dates = effective_dates(articles, published)
     found: list[Operation] = []
     for article in articles:

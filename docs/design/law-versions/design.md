@@ -16,7 +16,7 @@ not guessed. Nothing is stored yet: storage, graph and search come next and need
 | Checkpoints | Operations applied | Articles that differ |
 | --- | --- | --- |
 | 2023-07-28 to 2024-06-19 | 20 of 20 | 1 of 1,296 |
-| 2022-06-02 to 2023-07-28 | 48 of 51 | 16 of 1,295 |
+| 2022-06-02 to 2023-07-28 | 48 of 54 | 16 of 1,295 |
 
 The rules were written against the first period. The second one was run afterwards and then
 led to fixes (number words in dates, repeal of a sentence), so neither is a clean test.
@@ -28,5 +28,7 @@ led to fixes (number words in dates, repeal of a sentence), so neither is a clea
 - Not parsed: a change of one word "in the various cases", the repeal of a whole division.
 - The source HTML has defects: art. 82 of the Civil Code is inside a heading in DU/2023/1610.
 - The two newest consolidated texts of the Civil Code are only PDF.
+- An exception that names a letter or a paragraph leaves that date unknown, so the change
+  waits for review.
 - Constitutional Tribunal judgments and corrections are not read.
 - A match proves the wording, not the date. Dates need a check by a person.
