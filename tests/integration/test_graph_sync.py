@@ -22,7 +22,8 @@ from sqlalchemy import create_engine, inspect, text
 
 from config.settings import Settings, get_settings
 from core.content_hash import text_digest
-from core.security import ADMIN, RequestPrincipal, principal_context
+from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
+from plugins.relational_db.document_links import PostgresDocumentLinkStore
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.memgraph import GraphStoreError, MemgraphStore
 from tasks import graph as graph_tasks
@@ -263,66 +264,64 @@ def test_an_edit_replaces_the_law(corpus: Corpus, snapshot: Snapshot) -> None:
 
 
 @pytest.mark.security
-def test_tenant_copy_takes_over_and_gives_back_its_own_links(
-    corpus: Corpus, snapshot: Snapshot
-) -> None:
-    corpus.add(2, CITED)
-    a = corpus.add(1, CITING, tenant="A")
-    b = corpus.add(1, CITING, tenant="B")
+def test_tenant_documents_stay_out_of_the_graph(corpus: Corpus, snapshot: Snapshot) -> None:
+    shared = corpus.add(2, CITED)
     drain()
     before = snapshot()
-
-    def targets(document_id: str) -> set[str]:
-        return {e[3] for e in snapshot()[1] if e[6] == document_id and e[2] == "CITES"}
-
-    assert (targets(a), targets(b)) == ({"*shared*"}, {"*shared*"})
+    a = corpus.add(1, CITING, tenant="A")
     copy = corpus.add(2, CITED, tenant="A")
-    drain()
-    assert (targets(a), targets(b)) == ({"A"}, {"*shared*"})
-    # No edge joins two tenants.
-    assert all({e[0], e[3]} - {"*shared*"} <= {e[5]} for e in snapshot()[1])
-    corpus.store.delete_document(copy, "A")
-    drain()
+    b = corpus.add(3, CITING, tenant="B")
+    assert drain() == {"synced": 3, "failed": 0}
     assert snapshot() == before
-
-
-def test_the_job_syncs_all_tenants_as_the_app_role_and_reads_keep_them_apart(
-    corpus: Corpus,
-) -> None:
+    with MemgraphStore() as graph:
+        assert graph.document_ids() & {shared, a, copy, b} == {shared}
+    # The private links are in PostgreSQL, readable by their own tenant only.
     engine = graph_tasks._make_engine()
     try:
-        with engine.connect() as conn:
-            assert conn.execute(text("SELECT current_user")).scalar_one() == "lawbyai_app"
+        links = PostgresDocumentLinkStore(engine)
+        with tenant_context("A"):
+            assert links.links_of(a)
+            assert not links.links_of(b)
+        with tenant_context("B"):
+            assert links.links_of(b)
     finally:
         engine.dispose()
-    shared = corpus.add(2, CITED)
-    ids = {"A": corpus.add(1, CITING, tenant="A"), "B": corpus.add(3, CITING, tenant="B")}
-    assert drain() == {"synced": 3, "failed": 0}
 
+
+@pytest.mark.security
+def test_a_rebuild_removes_tenant_data_of_an_older_release(
+    corpus: Corpus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = corpus.add(1, CITING, tenant="A")
+    drain()
     with MemgraphStore() as graph:
-
-        def sources(tenant: str | None) -> set[str]:
-            """Laws of the corpus from which *tenant* can walk to the shared law."""
-            found = set()
-            for number in (1, 2, 3):
-                keys = {
-                    node.key
-                    for node in graph.dependencies(corpus.key(number), "CITES", tenant_id=tenant)
-                }
-                if corpus.key(2) in keys:
-                    found.add(corpus.key(number))
-            return found
-
-        assert sources(None) == set()
-        assert sources("A") == {corpus.key(1)}
-        assert sources("B") == {corpus.key(3)}
-        # The approve and the reject of a tenant document reach the graph too.
-        with principal_context(RequestPrincipal("admin@example.com", ADMIN)):
-            corpus.store.reject(ids["A"])
+        graph.upsert_node(corpus.key(1), "law", document_id=a, tenant_id="A")
+        assert a in graph.document_ids()
+        # Other workers share this Memgraph: the rebuild must see this document only.
+        all_ids = MemgraphStore.document_ids
+        monkeypatch.setattr(MemgraphStore, "document_ids", lambda self: all_ids(self) & {a})
+        app.tasks[REBUILD_GRAPH].delay().get()
         drain()
-        assert sources("A") == set()
-        assert sources("B") == {corpus.key(3)}
-        assert graph.document_ids() & {shared, *ids.values()} == {shared, ids["B"]}
+        assert a not in graph.document_ids()
+
+
+@pytest.mark.security
+def test_an_older_tenant_copy_gets_its_links_back(corpus: Corpus) -> None:
+    old = corpus.add(1, CITING, tenant="A", age=5)
+    drain()
+    new = corpus.add(1, CITING, tenant="A")
+    drain()
+    engine = graph_tasks._make_engine()
+    try:
+        links = PostgresDocumentLinkStore(engine)
+        with tenant_context("A"):
+            assert not links.links_of(old)
+        corpus.store.delete_document(new, "A")
+        drain()
+        with tenant_context("A"):
+            assert links.links_of(old)
+    finally:
+        engine.dispose()
 
 
 def test_a_document_that_fails_does_not_block_the_others(

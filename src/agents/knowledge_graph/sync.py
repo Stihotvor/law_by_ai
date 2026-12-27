@@ -4,6 +4,10 @@
 again and in any order. It handles an approved, a changed, a rejected and a deleted
 document in the same way: it publishes again each law that the document stands for, or
 stood for, and then removes what is left of the document.
+
+The graph holds shared law only (ADR-0020). The links of a tenant law are stored in
+PostgreSQL under row level security, and publishing its key removes what an older
+release wrote to the graph for it.
 """
 
 from __future__ import annotations
@@ -77,13 +81,16 @@ class GraphSync:
         return current is not None and current.id == document.id
 
     def _publish(self, tenant: str | None, law_key: str) -> None:
-        """Replace one law, and every link into it, in one graph transaction."""
+        """Replace one law, and every link into it, in one graph transaction.
+
+        For a tenant law the graph gets nothing, and loses what it held of this key.
+        """
         law = self._source.current_law(tenant, law_key)
         graph: LawGraph | None = None
         if law is not None:
             found = extract_links(law_key, law.content)
             self._source.clear_other_links(law)
-            if self._source.replace_links(law, found.rows()):
+            if self._source.replace_links(law, found.rows()) and tenant is None:
                 articles = [article_key(law_key, number) for number in found.articles]
                 graph = LawGraph(
                     document_id=law.id,
@@ -95,10 +102,11 @@ class GraphSync:
                 )
         incoming = [
             (
-                SHARED if link.tenant_id is None else link.tenant_id,
+                SHARED,
                 link.document_id,
                 Edge(link.source_key, Relationship(link.relationship), link.target_key),
             )
-            for link in self._source.links_into(tenant, law_key)
+            for link in (self._source.links_into(None, law_key) if tenant is None else [])
+            if link.tenant_id is None
         ]
         self._graph.replace_law(law_key, graph, incoming, tenant_id=tenant or SHARED)
