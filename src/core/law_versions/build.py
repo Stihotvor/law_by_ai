@@ -42,13 +42,18 @@ class ArticleVersion:
 
 
 def build_versions(
-    law_key: str, result: Replay, since: date, differing: Collection[str] | None
+    law_key: str,
+    result: Replay,
+    since: date,
+    differing: Collection[str] | None,
+    unprinted: Collection[str] = (),
 ) -> list[ArticleVersion]:
     """Versions of every article of *result*, which starts from the text of *since*.
 
     ``differing`` lists the articles that do not agree with the next consolidated text,
     ``None`` when there is no such text. Only a wording of the first text and the last
-    compared wording are ``verified``; nothing else is checked.
+    compared wording are ``verified``; nothing else is checked. ``unprinted`` lists the
+    articles whose last wording the next text does not print, only a later change of it.
     """
     check_law_key(law_key)
     doubtful = {op.article for op, _ in result.failed} | set(differing or ())
@@ -65,7 +70,7 @@ def build_versions(
             if status is Status.REVIEW:
                 trust = status
             elif (first and number not in result.trimmed) or (
-                v.valid_to is None and differing is not None
+                v.valid_to is None and differing is not None and number not in unprinted
             ):
                 trust = Status.VERIFIED
             else:

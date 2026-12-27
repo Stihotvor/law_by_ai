@@ -162,3 +162,28 @@ def test_a_first_wording_with_a_part_taken_out_is_not_verified() -> None:
     rows = build_versions(LAW, result, date(2023, 1, 1), None)
 
     assert next(r.status for r in rows if r.article == "2") is Status.UNVERIFIED
+
+
+def test_a_wording_that_neither_text_prints_is_not_verified() -> None:
+    source = Source()
+    # Both texts already print the article that an act adds after them.
+    for act in (FIRST, SECOND):
+        source.texts[act] = parse_act(
+            _unit("arti", "1", "", _unit("para", "1", "A.") + _unit("para", "2", "B."))
+        )
+    point = _unit(
+        "pint",
+        "1",
+        "w art. 1 dodaje się § 2 w brzmieniu:",
+        '<div class="cite-box"><div class="qmark-opn">„</div><div class="cite-body">'
+        f'{_unit("para", "2", "B.")}</div><div class="qmark-cls">”</div></div>',
+    )
+    source.texts["DU/2022/5"] = parse_act(
+        _unit("arti", "1", f"{PREFIX} (Dz. U. z 2000 r. poz. 1) wprowadza się zmiany:", point)
+        + _unit("arti", "2", "Ustawa wchodzi w życie z dniem 1 marca 2023 r.")
+    )
+    source.texts["DU/2023/5"] = _act("9", "x", "1 września 2023 r")
+
+    rows, _ = _rows(source, "1")
+
+    assert rows[0][4] is Status.UNVERIFIED

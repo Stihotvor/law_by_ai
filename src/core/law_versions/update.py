@@ -180,7 +180,9 @@ def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBui
         ahead = replay(result.articles, ops, until, date.max)
         differing = verify(result.articles, checkpoint, ahead.articles)
         printed = [op.article for op, why in ahead.failed if why == UNCHANGED]
-        period = build_versions(law_id, result, after, [*differing, *printed])
+        # The next text can print a later wording instead of the one in force.
+        unprinted = verify(result.articles, checkpoint)
+        period = build_versions(law_id, result, after, [*differing, *printed], unprinted)
         rows = _join(rows, period, after) if rows else period
         _log.info("law period built: law=%s until=%s differing=%d", law_id, until, len(differing))
         base = checkpoint
