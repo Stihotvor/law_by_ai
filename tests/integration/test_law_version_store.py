@@ -1,0 +1,70 @@
+"""The article version store against a real PostgreSQL."""
+
+from collections.abc import Iterator
+from dataclasses import replace
+from datetime import date
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import ProgrammingError
+
+from core.law_versions.build import ArticleVersion, Status
+from plugins.relational_db.law_versions import PostgresLawVersionStore
+
+pytestmark = pytest.mark.integration
+
+LAW = "ZZ/2000/1"
+OLD = ArticleVersion("22^1", 0, date(2020, 1, 1), date(2021, 1, 1), "old", Status.VERIFIED)
+NEW = ArticleVersion("22^1", 1, date(2021, 1, 1), None, "new", Status.VERIFIED, "art. 1")
+UNTIL = date(2022, 1, 1)
+
+
+@pytest.fixture
+def store(postgres_url: str, owner_url: str) -> Iterator[PostgresLawVersionStore]:
+    app, owner = create_engine(postgres_url), create_engine(owner_url)
+    yield PostgresLawVersionStore(app)
+    with owner.begin() as connection:
+        connection.execute(text("DELETE FROM law_version WHERE law_key = :law"), {"law": LAW})
+    app.dispose()
+    owner.dispose()
+
+
+def test_reads_the_wording_of_a_day(store: PostgresLawVersionStore) -> None:
+    assert store.save(LAW, [OLD, NEW], UNTIL)
+
+    assert store.at(LAW, "22^1", date(2020, 12, 31)) == OLD
+    assert store.at(LAW, "22^1", date(2021, 1, 1)) == NEW
+    assert store.at(LAW, "22^1", UNTIL) == NEW
+    assert store.at(LAW, "22^1", date(2019, 12, 31)) is None
+    assert store.at(LAW, "22^1", date(2022, 1, 2)) is None
+    assert store.at(LAW, "5", date(2021, 1, 1)) is None
+
+
+def test_a_new_build_replaces_the_answer(store: PostgresLawVersionStore) -> None:
+    store.save(LAW, [OLD, NEW], UNTIL)
+    fixed = replace(NEW, text="fixed", status=Status.REVIEW)
+
+    assert not store.save(LAW, [OLD, NEW], UNTIL)
+    assert store.save(LAW, [OLD, fixed], UNTIL)
+    assert store.at(LAW, "22^1", UNTIL) == fixed
+
+
+def test_an_empty_build_is_refused(store: PostgresLawVersionStore) -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        store.save(LAW, [], UNTIL)
+
+
+@pytest.mark.parametrize("sql", ["UPDATE law_version SET content = 'x'", "DELETE FROM law_version"])
+def test_the_app_role_cannot_change_rows(postgres_url: str, sql: str) -> None:
+    engine = create_engine(postgres_url)
+    with pytest.raises(ProgrammingError, match="permission denied"), engine.begin() as connection:
+        connection.execute(text(sql))
+    engine.dispose()
+
+
+def test_a_build_that_covers_less_is_refused(store: PostgresLawVersionStore) -> None:
+    store.save(LAW, [OLD, NEW], UNTIL)
+
+    for versions, until in (([NEW], UNTIL), ([OLD, NEW], date(2021, 6, 1))):
+        with pytest.raises(ValueError, match="less time"):
+            store.save(LAW, versions, until)
