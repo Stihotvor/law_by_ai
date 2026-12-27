@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # ADR-0020: Article versions in PostgreSQL and a graph of shared law
