@@ -303,3 +303,12 @@ def test_a_printed_insertion_keeps_the_earlier_history() -> None:
         "para 1: C.",
         "para 1: C.\npara 2: B.",
     ]
+
+
+def test_a_range_that_cannot_be_listed_leaves_every_date_unknown() -> None:
+    text = (
+        "Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem art. 1^1-3, które wchodzą w "
+        "życie z dniem 1 marca 2025 r."
+    )
+    dates = effective_dates([Unit("arti", "9", text)], PUBLISHED)
+    assert dates.of("1_1", "") is None

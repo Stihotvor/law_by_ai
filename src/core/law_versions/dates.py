@@ -117,8 +117,11 @@ def _exceptions(clause: str, published: date) -> dict[tuple[str, str], date | No
         narrow = re.search(r"\blit\.|§|\bust\.|\btiret\b", listed)
         when = None if narrow else _when(clause[verb.end() : end], published)
         for article, points in refs:
-            for number in _points(article):
-                for point in _points(points) if points else [""]:
+            numbers, listed_points = _points(article), _points(points) if points else [""]
+            if any("-" in item for item in (*numbers, *listed_points)):
+                return None  # a range such as 1^1-3 that cannot be listed
+            for number in numbers:
+                for point in listed_points:
                     found[(number, point)] = when
         start = verb.end()
     return found
