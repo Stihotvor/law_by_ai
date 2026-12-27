@@ -42,8 +42,9 @@ _AFTER = re.compile(
     rf"po upływie (?:(\d+|{'|'.join(_WORDS)}) )?(dni|miesiąca|miesięcy|roku) od dnia ogłoszenia"
 )
 _FIXED = re.compile(rf"z dniem (\d{{1,2}}) ({'|'.join(_MONTHS)}) (\d{{4}})")
+_ITEM = r"[\d^]+(?:-[\d^]+)?"
 _REF = re.compile(
-    r"art\. (\d+(?:\^\d+)?(?:-\d+)?)((?: pkt [\d^]+(?:-[\d^]+)?(?:(?:, | i | oraz )[\d^]+)*)?)"
+    rf"art\. (\d+(?:\^\d+)?(?:-\d+)?)((?: pkt {_ITEM}(?:(?:, | i | oraz ){_ITEM})*)?)"
 )
 
 
@@ -116,6 +117,9 @@ def _exceptions(clause: str, published: date) -> dict[tuple[str, str], date | No
         # A letter or a paragraph is narrower than what an operation can be dated by.
         narrow = re.search(r"\blit\.|§|\bust\.|\btiret\b", listed)
         when = None if narrow else _when(clause[verb.end() : end], published)
+        # A number that is left over, as in 1-3^1 or "art. 1 i 3", was not read.
+        if not narrow and re.search(r"\d", _AFTER.sub("", _FIXED.sub("", _REF.sub("", listed)))):
+            return None
         for article, points in refs:
             numbers, listed_points = _points(article), _points(points) if points else [""]
             if any("-" in item for item in (*numbers, *listed_points)):

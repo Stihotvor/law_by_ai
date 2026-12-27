@@ -305,10 +305,21 @@ def test_a_printed_insertion_keeps_the_earlier_history() -> None:
     ]
 
 
-def test_a_range_that_cannot_be_listed_leaves_every_date_unknown() -> None:
+@pytest.mark.parametrize("listed", ["art. 1^1-3", "art. 1-3^1", "art. 1, 3 i 5"])
+def test_a_list_that_is_not_read_in_full_leaves_every_date_unknown(listed: str) -> None:
     text = (
-        "Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem art. 1^1-3, które wchodzą w "
+        f"Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem {listed}, które wchodzą w "
         "życie z dniem 1 marca 2025 r."
     )
     dates = effective_dates([Unit("arti", "9", text)], PUBLISHED)
-    assert dates.of("1_1", "") is None
+    assert (dates.main, dates.of("3", "")) == (None, None)
+
+
+def test_a_range_inside_a_list_of_points_is_expanded() -> None:
+    text = (
+        "Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem art. 1 pkt 1, 3-5 i 7, które "
+        "wchodzą w życie z dniem 1 marca 2025 r."
+    )
+    dates = effective_dates([Unit("arti", "9", text)], PUBLISHED)
+    assert dates.of("1", "4") == dates.of("1", "7") == date(2025, 3, 1)
+    assert dates.of("1", "2") == PUBLISHED
