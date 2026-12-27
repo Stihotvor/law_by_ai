@@ -7,7 +7,7 @@ import pytest
 from core.law_versions.amendments import Kind, operations
 from core.law_versions.dates import effective_dates
 from core.law_versions.html import Unit, parse_act
-from core.law_versions.replay import articles_of, replay, verify
+from core.law_versions.replay import UNCHANGED, articles_of, replay, verify
 
 TITLE = "Ustawa z dnia 1 marca 2000 r. - Kodeks testowy."
 PREFIX = "W ustawie z dnia 1 marca 2000 r. - Kodeks testowy"
@@ -325,3 +325,24 @@ def test_a_range_inside_a_list_of_points_is_expanded() -> None:
     dates = effective_dates([Unit("arti", "9", text)], PUBLISHED)
     assert dates.of("1", "4") == dates.of("1", "7") == date(2025, 3, 1)
     assert dates.of("1", "2") == PUBLISHED
+
+
+def test_wording_printed_ahead_of_the_period_is_taken_out() -> None:
+    point = unit(
+        "pint", "1", "dodaje się art. 4 w brzmieniu:", quote(unit("arti", "4", "Później."))
+    )
+    ops = operations(amending(point), TITLE, PUBLISHED)
+
+    result = replay(
+        arts(*BASE, unit("arti", "4", "Później.")), ops, date(2023, 1, 1), date(2023, 12, 31)
+    )
+
+    assert "4" not in result.articles
+
+
+def test_a_replacement_that_changes_nothing_is_reported() -> None:
+    base = arts(unit("arti", "1", "Nowe."))
+    found, failed = _run("art. 1 otrzymuje brzmienie:", base, unit("arti", "1", "Nowe."))
+
+    assert failed == [UNCHANGED]
+    assert found["1"].text == "Nowe."

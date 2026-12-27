@@ -13,7 +13,7 @@ from sqlalchemy import Engine, func, insert, select, text
 from sqlalchemy.orm import Session
 
 from core.law_keys import check_law_key
-from core.law_versions.build import ArticleVersion, Status
+from core.law_versions.build import ArticleVersion, StartBasis, Status
 from data.models import LawVersionRow
 
 __all__ = ["PostgresLawVersionStore"]
@@ -41,6 +41,7 @@ def _version(row: LawVersionRow) -> ArticleVersion:
         row.content,
         Status(row.status),
         row.source,
+        StartBasis(row.start_basis),
     )
 
 
@@ -67,6 +68,11 @@ class PostgresLawVersionStore:
             same = {(_version(r), r.known_until) for r in stored}
             if same == {(v, known_until) for v in versions}:
                 return False
+            if stored and (
+                known_until < stored[0].known_until
+                or min(v.valid_from for v in versions) > min(r.valid_from for r in stored)
+            ):
+                raise ValueError("the build covers less time than the stored one")
             # now() is the start of the transaction, taken before the lock.
             recorded_at = session.scalar(select(func.clock_timestamp()))
             rows = [
@@ -81,6 +87,7 @@ class PostgresLawVersionStore:
                     "content": v.text,
                     "status": v.status.value,
                     "source": v.source,
+                    "start_basis": v.start_basis.value,
                 }
                 for v in versions
             ]

@@ -1,7 +1,7 @@
 from datetime import date
 
 from core.law_versions.amendments import Kind, Operation
-from core.law_versions.build import Status, build_versions
+from core.law_versions.build import StartBasis, Status, build_versions
 from core.law_versions.replay import Replay, Version
 
 SINCE, CHANGE = date(2020, 1, 1), date(2021, 1, 1)
@@ -44,3 +44,21 @@ def test_without_a_later_text_nothing_is_verified() -> None:
     rows = build_versions("DU/1964/93", _replay(), SINCE, None)
 
     assert {r.status for r in rows} == {Status.UNVERIFIED}
+
+
+def test_a_wording_between_two_texts_is_not_verified() -> None:
+    result = _replay()
+    result.versions["22_1"] = [
+        Version("22_1", None, SINCE.replace(month=6), "a"),
+        Version("22_1", SINCE.replace(month=6), CHANGE, "b", "art. 1"),
+        Version("22_1", CHANGE, None, "c", "art. 2"),
+    ]
+
+    rows = build_versions("DU/1964/93", result, SINCE, [])[:3]
+
+    assert [r.status for r in rows] == [Status.VERIFIED, Status.UNVERIFIED, Status.VERIFIED]
+    assert [r.start_basis for r in rows] == [
+        StartBasis.UNKNOWN,
+        StartBasis.PARSED,
+        StartBasis.PARSED,
+    ]

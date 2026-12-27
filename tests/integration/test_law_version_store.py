@@ -60,3 +60,11 @@ def test_the_app_role_cannot_change_rows(postgres_url: str, sql: str) -> None:
     with pytest.raises(ProgrammingError, match="permission denied"), engine.begin() as connection:
         connection.execute(text(sql))
     engine.dispose()
+
+
+def test_a_build_that_covers_less_is_refused(store: PostgresLawVersionStore) -> None:
+    store.save(LAW, [OLD, NEW], UNTIL)
+
+    for versions, until in (([NEW], UNTIL), ([OLD, NEW], date(2021, 6, 1))):
+        with pytest.raises(ValueError, match="less time"):
+            store.save(LAW, versions, until)

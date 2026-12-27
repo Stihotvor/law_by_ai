@@ -32,11 +32,14 @@ CREATE TABLE public.law_version (
   known_until date         NOT NULL,
   content     text,
   status      varchar(16)  NOT NULL,
-  source      varchar(256) NOT NULL,
+  source      text         NOT NULL,
+  start_basis varchar(16)  NOT NULL,
   CONSTRAINT pk_law_version PRIMARY KEY (law_key, recorded_at, article, position),
   CONSTRAINT ck_law_version_position CHECK (position >= 0),
   CONSTRAINT ck_law_version_interval CHECK (valid_to > valid_from),
-  CONSTRAINT ck_law_version_status CHECK (status IN ('verified', 'unverified', 'review'))
+  CONSTRAINT ck_law_version_status CHECK (status IN ('verified', 'unverified', 'review')),
+  CONSTRAINT ck_law_version_start_basis
+    CHECK (start_basis IN ('unknown', 'parsed', 'checked'))
 )
 """
 

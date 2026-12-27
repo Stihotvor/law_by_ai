@@ -35,14 +35,17 @@ led to fixes (number words in dates, repeal of a sentence), so neither is a clea
 
 ## Storage
 
-`core.law_versions.build` gives each wording a status. `verified` means that the last
-wording of the article agrees with the next consolidated text; it does not check the dates
-or the wordings in between. `review` marks an article with a failed change, an unknown date
-or a difference. `PostgresLawVersionStore.at` answers nothing for a day before the first
-consolidated text or after `known_until`.
+`core.law_versions.build` gives each wording a status. `verified` means that the wording is
+in the first consolidated text, or is the last one and agrees with the next text. A wording
+between them is `unverified`. `review` marks an article with a failed change, a replacement
+that changed nothing, an unknown date or a difference. `start_basis` is `unknown` for a
+wording of the first text and `parsed` for a date read from an amending act. No date is
+`checked` yet. `PostgresLawVersionStore.at` answers nothing for a day before the first text
+or after `known_until`.
 
-The store adds a build and never updates one. The app role could add rows for any law, so
-"only the indexing job writes" is a rule of the code, as for procedures.
+The store adds a build and never updates one. It refuses a build that covers less time than
+the stored one, so joining several periods into one build is still to do. `--save` also
+refuses when an amending act of the period has no HTML. The app role could add rows for any
+law, so "only the indexing job writes" is a rule of the code, as for procedures.
 
-Civil Code, 2023-07-28 to 2024-06-19: 1,309 rows for 1,296 articles, 1,308 verified and 1
-in review, about 0.7 MB.
+Civil Code, 2022-06-02 to 2023-07-28: 1,334 rows, of which 27 are in review.

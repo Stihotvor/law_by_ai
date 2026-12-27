@@ -322,6 +322,10 @@ class LawVersionRow(Base):
         CheckConstraint(
             "status IN ('verified', 'unverified', 'review')", name=conv("ck_law_version_status")
         ),
+        CheckConstraint(
+            "start_basis IN ('unknown', 'parsed', 'checked')",
+            name=conv("ck_law_version_start_basis"),
+        ),
     )
 
     law_key: Mapped[str] = mapped_column(String(32))
@@ -333,7 +337,8 @@ class LawVersionRow(Base):
     known_until: Mapped[date] = mapped_column(Date)
     content: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))
-    source: Mapped[str] = mapped_column(String(256))
+    source: Mapped[str] = mapped_column(Text)
+    start_basis: Mapped[str] = mapped_column(String(16))
 
 
 class GraphSyncRow(Base):

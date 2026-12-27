@@ -23,7 +23,7 @@ from config.settings import get_settings
 from core.law_versions.amendments import Operation, operations
 from core.law_versions.build import ArticleVersion, build_versions
 from core.law_versions.html import Unit, parse_act
-from core.law_versions.replay import articles_of, replay, verify
+from core.law_versions.replay import UNCHANGED, articles_of, replay, verify
 from plugins.relational_db.law_versions import PostgresLawVersionStore
 
 API = "https://api.sejm.gov.pl/eli/acts"
@@ -33,17 +33,17 @@ CHECK_ROWS = 10
 CELL = 400  # characters of a wording in the table
 
 
-def _get(cache: Path, path: str) -> str:
+def _get(cache: Path, path: str, fresh: bool = False) -> str:
     target = cache / path.replace("/", "-")
-    if not target.exists():
+    if fresh or not target.exists():
         response = httpx.get(f"{API}/{path}", timeout=60, follow_redirects=True)
         response.raise_for_status()
         target.write_bytes(response.content)
     return target.read_text(encoding="utf-8")
 
 
-def _meta(cache: Path, act: str) -> dict:
-    return json.loads(_get(cache, act))
+def _meta(cache: Path, act: str, fresh: bool = False) -> dict:
+    return json.loads(_get(cache, act, fresh))
 
 
 def _articles(cache: Path, act: str) -> dict[str, Unit]:
@@ -59,7 +59,8 @@ def _operations(cache: Path, law: dict, after: date, until: date) -> tuple[list[
             continue
         act = _meta(cache, ref["id"])
         if not act.get("textHTML") or not act.get("promulgation"):
-            unread.append(ref["id"])
+            if listed is None or listed <= until:  # it can change the wording in the period
+                unread.append(ref["id"])
             continue
         published = date.fromisoformat(act["promulgation"])
         units = list(_articles(cache, ref["id"]).values())
@@ -85,7 +86,7 @@ def _cell(text: str | None) -> str:
 
 
 def report(law_id: str, first: str, second: str, cache: Path, save: bool = False) -> str:
-    law = _meta(cache, law_id)
+    law = _meta(cache, law_id, fresh=True)  # its list of amendments grows
     after, until = (
         date.fromisoformat(_meta(cache, act)["legalStatusDate"]) for act in (first, second)
     )
@@ -95,7 +96,10 @@ def report(law_id: str, first: str, second: str, cache: Path, save: bool = False
     ahead = replay(result.articles, ops, until, date.max)
     mismatched = verify(result.articles, checkpoint, ahead.articles)
     if save:
-        _save(law_id, build_versions(law_id, result, after, mismatched), until)
+        if unread:
+            raise SystemExit(f"not saved: amending acts without HTML: {', '.join(unread)}")
+        printed = [op.article for op, why in ahead.failed if why == UNCHANGED]
+        _save(law_id, build_versions(law_id, result, after, [*mismatched, *printed]), until)
     due = [op for op in ops if op.effective is None or after < op.effective <= until]
     changed = sorted({op.article for op in due if op.article})
     lines = [

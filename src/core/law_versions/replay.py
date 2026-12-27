@@ -10,10 +10,12 @@ from datetime import date
 from core.law_versions.amendments import Kind, Operation
 from core.law_versions.html import Unit, normalize
 
-__all__ = ["REPEALED", "Replay", "Version", "articles_of", "replay", "verify"]
+__all__ = ["REPEALED", "UNCHANGED", "Replay", "Version", "articles_of", "replay", "verify"]
 
 # How a consolidated text prints a repealed provision.
 REPEALED = "(uchylony)"
+# A replacement by the same words: the first text already printed the new wording.
+UNCHANGED = "changes nothing"
 
 
 @dataclass(frozen=True)
@@ -119,6 +121,8 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
             return ""
         if (number in articles) != (op.kind is Kind.REPLACE):
             return "article exists" if op.kind is Kind.INSERT else "article not found"
+        if op.kind is Kind.REPLACE and _same(articles[number], op.units[0]):
+            return UNCHANGED
         articles[number] = copy.deepcopy(op.units[0])
         return ""
     if number not in articles:
@@ -159,6 +163,8 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
     if op.kind is Kind.DELETE and current is not None:
         _repeal(current)
     elif current is not None:
+        if len(op.units) == 1 and _same(current, op.units[0]):
+            return UNCHANGED
         at = node.units.index(current)
         node.units[at : at + 1] = [copy.deepcopy(u) for u in op.units]
     else:
@@ -186,8 +192,9 @@ def replay(base: dict[str, Unit], ops: list[Operation], after: date, until: date
     """Apply the operations that take effect after *after* and not after *until*."""
     articles = copy.deepcopy(base)
     due = [op for op in ops if op.effective is None or after < op.effective <= until]
-    for op in due:
-        if op.effective is not None:
+    # Also changes after ``until``: a consolidated text prints some of them early.
+    for op in ops:
+        if op.effective is not None and op.effective > after:
             _drop_printed(articles, op)
     versions = {n: [Version(n, None, None, a.full_text())] for n, a in articles.items()}
     result = Replay(articles, versions)
@@ -200,7 +207,8 @@ def replay(base: dict[str, Unit], ops: list[Operation], after: date, until: date
         text = articles[number].full_text()
         history = versions.setdefault(number, [Version(number, None, None, None)])
         if history[-1].valid_from == op.effective:
-            history[-1] = Version(number, op.effective, None, text, history[-1].source)
+            sources = "; ".join(filter(None, (history[-1].source, op.source)))
+            history[-1] = Version(number, op.effective, None, text, sources)
             continue
         last = history[-1]
         history[-1] = Version(number, last.valid_from, op.effective, last.text, last.source)
