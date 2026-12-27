@@ -305,7 +305,9 @@ def test_a_printed_insertion_keeps_the_earlier_history() -> None:
     ]
 
 
-@pytest.mark.parametrize("listed", ["art. 1^1-3", "art. 1-3^1", "art. 1, 3 i 5"])
+@pytest.mark.parametrize(
+    "listed", ["art. 1^1-3", "art. 1-3^1", "art. 1, 3 i 5", "art. 1-3^1 ust. 2"]
+)
 def test_a_list_that_is_not_read_in_full_leaves_every_date_unknown(listed: str) -> None:
     text = (
         f"Ustawa wchodzi w życie z dniem ogłoszenia, z wyjątkiem {listed}, które wchodzą w "

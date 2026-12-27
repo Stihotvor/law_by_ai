@@ -42,6 +42,10 @@ _AFTER = re.compile(
     rf"po upływie (?:(\d+|{'|'.join(_WORDS)}) )?(dni|miesiąca|miesięcy|roku) od dnia ogłoszenia"
 )
 _FIXED = re.compile(rf"z dniem (\d{{1,2}}) ({'|'.join(_MONTHS)}) (\d{{4}})")
+# A letter, paragraph or passage, with the list that follows it.
+_NARROW = re.compile(
+    r"(?:§|\bust\.|\blit\.|\btiret\b) ?[\w^]*(?:-[\w^]+)?(?:(?:, | i | oraz )[\d^]+(?:-[\d^]+)?)*"
+)
 _ITEM = r"[\d^]+(?:-[\d^]+)?"
 _REF = re.compile(
     rf"art\. (\d+(?:\^\d+)?(?:-\d+)?)((?: pkt {_ITEM}(?:(?:, | i | oraz ){_ITEM})*)?)"
@@ -115,10 +119,11 @@ def _exceptions(clause: str, published: date) -> dict[tuple[str, str], date | No
         if not refs:
             return None
         # A letter or a paragraph is narrower than what an operation can be dated by.
-        narrow = re.search(r"\blit\.|§|\bust\.|\btiret\b", listed)
+        narrow = _NARROW.search(listed)
         when = None if narrow else _when(clause[verb.end() : end], published)
         # A number that is left over, as in 1-3^1 or "art. 1 i 3", was not read.
-        if not narrow and re.search(r"\d", _AFTER.sub("", _FIXED.sub("", _REF.sub("", listed)))):
+        left = _NARROW.sub("", _AFTER.sub("", _FIXED.sub("", _REF.sub("", listed))))
+        if re.search(r"\d", left):
             return None
         for article, points in refs:
             numbers, listed_points = _points(article), _points(points) if points else [""]
