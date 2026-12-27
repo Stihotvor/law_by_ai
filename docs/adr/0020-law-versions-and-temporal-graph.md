@@ -49,7 +49,7 @@ has no database roles, so only application code separates tenants there.
 
 ## Consequences
 
-- More rows, vectors : each amended article adds one version. The
+- More rows and vectors: each amended article adds one version. The
   size for the whole corpus is not measured.
 - A tenant law that is in the graph today must be removed, and walking from a
   private document needs two queries.
