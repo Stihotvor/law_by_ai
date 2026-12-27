@@ -2,7 +2,7 @@
 status: proposed
 ---
 
-# ADR-0020: Article versions in PostgreSQL and a temporal graph of shared law
+# ADR-0020: Article versions in PostgreSQL and a graph of shared law
 
 ## Context
 
@@ -24,27 +24,32 @@ has no database roles, so only application code separates tenants there.
    now. **A version is that key with its start date**, and has `valid_from`,
    `valid_to` (exclusive) and `recorded_at`.
 2. **PostgreSQL stores the versions**, in a table of shared public law with no
-   `tenant_id`. Only the indexing job writes it. Rows are not updated in place
-   except to close them: a correction adds a row with a later `recorded_at`.
-3. **Each version says how far to trust it.** A consolidated text is a
-   checkpoint. A version replayed from amending acts is `verified` when the next
-   consolidated text agrees, and `unverified` otherwise. An article with an
-   operation that could not be applied, or an unknown date, is marked and waits
-   for review. An answer never presents such a version as certain.
+   `tenant_id`. Only the indexing job writes it. Rows are never updated or deleted. Each
+   run adds a complete build of the law with its own `recorded_at`, and readers
+   use the newest build. A build never covers less time than the one before it.
+3. **Each version says how far to trust it.** `verified`: the wording is a
+   consolidated text or agrees with the next one. `unverified`: no consolidated
+   text confirms it. `review`: a change failed, had no effect or has no certain
+   date, or the comparison differs. The status speaks for the wording only;
+   `start_basis` says whether the start date is unknown, parsed, or checked
+   against the official metadata. No answer presents a `review` wording as
+   certain.
 4. **Point-in-time reads filter by date**
-   (`valid_from <= D < valid_to`). They do not walk a chain of revisions.
-5. **Memgraph holds shared law only.** Nodes are provisions and versions; edges
-   are `PART_OF`, `HAS_VERSION`, `CHANGED_BY` and `CITES` (from a version to a
-   provision). Links of a tenant document stay in `document_link` under row level
-   security, and are joined to the graph result in code.
-6. **The vector of an article carries the version key**, so search can filter by
-   the same date.
+   (`valid_from <= D < valid_to`). They do not walk a chain of revisions. A
+   build has a `known_until` date, which never passes a change that could not
+   be read. A later date gets no answer.
+5. **Memgraph holds shared law only:** laws, articles, and undated `PART_OF`
+   and citation links. It holds no versions and no tenant data. Dated links are
+   derived rows in PostgreSQL. Links of a tenant document stay in
+   `document_link` under row level security and are joined in code.
+6. **Each distinct wording has one vector,** found by article key and content
+   hash. PostgreSQL applies the date filter.
 7. **The graph and the vectors stay derived data.** Both can be rebuilt from
    PostgreSQL (ADR-0019).
 
 ## Consequences
 
-- More rows, vectors and graph nodes: each amended article adds one version. The
+- More rows, vectors : each amended article adds one version. The
   size for the whole corpus is not measured.
 - A tenant law that is in the graph today must be removed, and walking from a
   private document needs two queries.
@@ -57,6 +62,8 @@ has no database roles, so only application code separates tenants there.
 
 ## Alternatives Considered
 
+- **Version nodes in Memgraph.** A second copy to keep in step, with no
+  measured gain over a date filter in PostgreSQL.
 - **A `SUBSTITUTED_BY` chain, walked at query time.** Slower and breaks on one
   missing link; a date filter needs no chain.
 - **Versions from consolidated texts only.** Simple, but the dates between two
