@@ -535,3 +535,9 @@ save is a new build and readers take the newest one. A build that covers less ti
 
 `scripts/law_versions.py ... --save` fills it. The downgrade drops the table, and the same
 command builds it again.
+
+## The graph queue takes the other copies of a law
+
+Revision `e8a4b17c3f20` follows revision `c5f0a82d9b17`. It replaces the function of the
+`graph_sync` triggers only. A change of an approved law now also queues the other approved
+copies of that law in the same tenant, so that the next one gets its links.

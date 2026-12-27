@@ -282,20 +282,46 @@ def test_tenant_documents_stay_out_of_the_graph(corpus: Corpus, snapshot: Snapsh
         with tenant_context("A"):
             assert links.links_of(a)
             assert not links.links_of(b)
+        with tenant_context("B"):
+            assert links.links_of(b)
     finally:
         engine.dispose()
 
 
 @pytest.mark.security
-def test_a_rebuild_removes_tenant_data_of_an_older_release(corpus: Corpus) -> None:
+def test_a_rebuild_removes_tenant_data_of_an_older_release(
+    corpus: Corpus, monkeypatch: pytest.MonkeyPatch
+) -> None:
     a = corpus.add(1, CITING, tenant="A")
     drain()
     with MemgraphStore() as graph:
         graph.upsert_node(corpus.key(1), "law", document_id=a, tenant_id="A")
         assert a in graph.document_ids()
+        # Other workers share this Memgraph: the rebuild must see this document only.
+        all_ids = MemgraphStore.document_ids
+        monkeypatch.setattr(MemgraphStore, "document_ids", lambda self: all_ids(self) & {a})
         app.tasks[REBUILD_GRAPH].delay().get()
         drain()
         assert a not in graph.document_ids()
+
+
+@pytest.mark.security
+def test_an_older_tenant_copy_gets_its_links_back(corpus: Corpus) -> None:
+    old = corpus.add(1, CITING, tenant="A", age=5)
+    drain()
+    new = corpus.add(1, CITING, tenant="A")
+    drain()
+    engine = graph_tasks._make_engine()
+    try:
+        links = PostgresDocumentLinkStore(engine)
+        with tenant_context("A"):
+            assert not links.links_of(old)
+        corpus.store.delete_document(new, "A")
+        drain()
+        with tenant_context("A"):
+            assert links.links_of(old)
+    finally:
+        engine.dispose()
 
 
 def test_a_document_that_fails_does_not_block_the_others(
