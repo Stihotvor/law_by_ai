@@ -40,10 +40,10 @@ def test_failed_and_differing_articles_wait_for_review() -> None:
     }
 
 
-def test_without_a_later_text_nothing_is_verified() -> None:
+def test_without_a_later_text_only_the_first_wording_is_verified() -> None:
     rows = build_versions("DU/1964/93", _replay(), SINCE, None)
 
-    assert {r.status for r in rows} == {Status.UNVERIFIED}
+    assert [r.status for r in rows] == [Status.VERIFIED, Status.UNVERIFIED, Status.VERIFIED]
 
 
 def test_a_wording_between_two_texts_is_not_verified() -> None:

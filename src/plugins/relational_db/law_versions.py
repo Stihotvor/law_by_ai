@@ -68,11 +68,9 @@ class PostgresLawVersionStore:
             same = {(_version(r), r.known_until) for r in stored}
             if same == {(v, known_until) for v in versions}:
                 return False
-            if stored and (
-                known_until < stored[0].known_until
-                or min(v.valid_from for v in versions) > min(r.valid_from for r in stored)
-            ):
-                raise ValueError("the build covers less time than the stored one")
+            # ``known_until`` may move back: a newly listed act that cannot be read does that.
+            if stored and min(v.valid_from for v in versions) > min(r.valid_from for r in stored):
+                raise ValueError("the build starts later than the stored one")
             # now() is the start of the transaction, taken before the lock.
             recorded_at = session.scalar(select(func.clock_timestamp()))
             rows = [

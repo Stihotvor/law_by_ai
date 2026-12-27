@@ -18,6 +18,7 @@ class StartBasis(StrEnum):
 
     UNKNOWN = "unknown"  # the date of the first consolidated text; the wording is older
     PARSED = "parsed"  # read from the amending act
+    CHECKED = "checked"  # parsed, and the official metadata gives the same date
 
 
 class Status(StrEnum):
@@ -47,20 +48,25 @@ def build_versions(
 
     ``differing`` lists the articles that do not agree with the next consolidated text,
     ``None`` when there is no such text. Only a wording of the first text and the last
-    compared wording are ``verified``; a wording between them is not checked.
+    compared wording are ``verified``; nothing else is checked.
     """
     check_law_key(law_key)
     doubtful = {op.article for op, _ in result.failed} | set(differing or ())
-    good = Status.UNVERIFIED if differing is None else Status.VERIFIED
     rows: list[ArticleVersion] = []
     for number in sorted(result.versions.keys() | (doubtful - {""})):
-        status = Status.REVIEW if number in doubtful else good
+        status = Status.REVIEW if number in doubtful else Status.VERIFIED
         history = result.versions.get(number, [])
         kept = [v for v in history if v.valid_to is None or v.valid_to > since]
         article = number.replace("_", "^")
         for position, v in enumerate(kept):
             first = v.valid_from is None
-            checked = status is not Status.VERIFIED or first or v.valid_to is None
+            # A wording of the first text is a consolidated text itself.
+            if status is Status.REVIEW:
+                trust = status
+            elif first or (v.valid_to is None and differing is not None):
+                trust = Status.VERIFIED
+            else:
+                trust = Status.UNVERIFIED
             rows.append(
                 ArticleVersion(
                     article,
@@ -68,7 +74,7 @@ def build_versions(
                     v.valid_from or since,
                     v.valid_to,
                     v.text,
-                    status if checked else Status.UNVERIFIED,
+                    trust,
                     v.source,
                     StartBasis.UNKNOWN if first else StartBasis.PARSED,
                 )
