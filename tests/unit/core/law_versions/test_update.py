@@ -187,3 +187,18 @@ def test_a_wording_that_neither_text_prints_is_not_verified() -> None:
     rows, _ = _rows(source, "1")
 
     assert rows[0][4] is Status.UNVERIFIED
+
+
+def test_an_unread_act_between_two_texts_keeps_coverage_and_puts_differences_in_review() -> None:
+    source = Source()
+    source.extra = [{"id": "DU/2022/9", "date": "2022-06-01"}]
+    source.texts[SECOND] = parse_act(
+        _unit("arti", "1", "Nowy.") + _unit("arti", "2", "Inny z nieczytelnej ustawy.")
+    )
+
+    one, known_until = _rows(source, "1")
+    two, _ = _rows(source, "2")
+
+    assert known_until == date(2024, 6, 1)
+    assert Status.REVIEW not in [r[4] for r in one]
+    assert two[0][4] is Status.REVIEW
