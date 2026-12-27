@@ -309,6 +309,10 @@ $COMPOSE exec celery-worker celery -A tasks.celery_app call rebuild_graph
 The command only puts all laws in the queue. It is safe to run twice. The graph stays
 readable, and is complete when `graph_sync` is empty.
 
+The graph holds shared law only. An older release also wrote the laws of tenants to it,
+and old Memgraph snapshots can keep them. After the upgrade, stop the stack, remove the
+`memgraph_data` volume, start the stack and run `rebuild_graph` once.
+
 ## Change a password
 
 A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing database. Do one of these:

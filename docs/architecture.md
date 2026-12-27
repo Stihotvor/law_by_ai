@@ -320,8 +320,8 @@ classDiagram
 - **Hosting**: self-hosted **Memgraph Community**, a Docker Compose service with
   a set memory limit. (ADR-0019) Until 2026-12-24 the plan was Neo4j AuraDB
   Free, cloud-managed (ADR-0002, superseded).
-- **Multi-tenant**: one database. Every node and edge has a `tenant` property.
-  A read returns own and shared data.
+- **Multi-tenant**: the graph holds shared law only (ADR-0020). The links of a
+  tenant document are in the table `document_link` under row level security.
 - **Integration**: direct client, the `neo4j` Python driver over Bolt (ADR-0014,
   ADR-0019). Built: `MemgraphStore` in `src/storage/memgraph.py` and the Compose
   service `memgraph` on the backend network. `KnowledgeGraphAgent`

@@ -85,7 +85,6 @@ def test_approved_law_is_published_with_the_links_into_it() -> None:
             ),
             [
                 (SHARED, "x", Edge("DU/2024/9", CITES, KEY)),
-                ("A", "y", Edge("DU/2024/8", Relationship.AMENDS, article)),
             ],
             SHARED,
         )
@@ -100,8 +99,8 @@ def test_missing_document_is_removed_and_its_laws_are_published_again() -> None:
     source, graph = FakeSource(_law("other", "A")), FakeGraph(keys)
     GraphSync(source, graph).sync("d")
     published = [(key, law and law.document_id, tenant) for key, law, _, tenant in graph.replaced]
-    # The other copy takes over; the law with no copy left goes away.
-    assert published == [(OLD_KEY, None, SHARED), (KEY, "other", "A")]
+    # A tenant copy adds nothing to the graph; the law with no copy left goes away.
+    assert published == [(OLD_KEY, None, SHARED), (KEY, None, "A")]
     assert "d" not in source.links
     assert graph.removed == ["d"]
 
@@ -126,3 +125,12 @@ def test_graph_error_reaches_the_caller() -> None:
 
     with pytest.raises(RuntimeError):
         GraphSync(FakeSource(_law("d")), Down()).sync("d")
+
+
+def test_a_tenant_law_keeps_its_links_and_stays_out_of_the_graph() -> None:
+    source, graph = FakeSource(_law("d", "A")), FakeGraph()
+    source.incoming = [IncomingLink("A", "y", "DU/2024/8", "AMENDS", KEY)]
+    GraphSync(source, graph).sync("d")
+    assert graph.replaced == [(KEY, None, [], "A")]
+    assert source.links["d"]
+    assert graph.removed == []
