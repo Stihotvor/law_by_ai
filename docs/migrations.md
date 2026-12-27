@@ -525,3 +525,13 @@ indexes. The error names the index. Delete or shorten that URL first.
 
 An upgrade from a revision before `d3f18a7c4b20` builds the old index first. It fails there
 if such a URL is already stored. Delete or shorten that URL, then run the upgrade again.
+
+## Article versions of shared law
+
+Revision `c5f0a82d9b17` follows revision `b3e9d5a17c62`. It adds the table `law_version`
+(ADR-0020): the wording of each article of a public law with the days it is in force. It
+has no tenant and no row level security. `lawbyai_app` can read and add rows only, so each
+save is a new build and readers take the newest one.
+
+`scripts/law_versions.py ... --save` fills it. The downgrade drops the table, and the same
+command builds it again.

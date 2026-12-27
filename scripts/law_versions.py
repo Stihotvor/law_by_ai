@@ -4,7 +4,7 @@
 
 Downloads from the Sejm ELI API into ``--out/cache``. Writes ``report.md`` with the share of
 instructions applied, the articles that differ from the second text, and a table of amended
-articles to check by hand.
+articles to check by hand. ``--save`` also stores the versions.
 """
 
 from __future__ import annotations
@@ -17,10 +17,14 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
+from sqlalchemy import create_engine
 
+from config.settings import get_settings
 from core.law_versions.amendments import Operation, operations
+from core.law_versions.build import ArticleVersion, build_versions
 from core.law_versions.html import Unit, parse_act
 from core.law_versions.replay import articles_of, replay, verify
+from plugins.relational_db.law_versions import PostgresLawVersionStore
 
 API = "https://api.sejm.gov.pl/eli/acts"
 # An act can bring some of its changes into force long after the date the API lists for it.
@@ -66,12 +70,21 @@ def _operations(cache: Path, law: dict, after: date, until: date) -> tuple[list[
     return ops, unread
 
 
+def _save(law_id: str, versions: list[ArticleVersion], until: date) -> None:
+    engine = create_engine(get_settings().postgres_url)
+    try:
+        added = PostgresLawVersionStore(engine).save(law_id, versions, until)
+    finally:
+        engine.dispose()
+    print(f"{len(versions)} versions: {'saved' if added else 'already stored'}")
+
+
 def _cell(text: str | None) -> str:
     text = (text or "(brak)").replace("\n", " ").replace("|", "\\|")
     return text if len(text) <= CELL else text[:CELL] + "…"
 
 
-def report(law_id: str, first: str, second: str, cache: Path) -> str:
+def report(law_id: str, first: str, second: str, cache: Path, save: bool = False) -> str:
     law = _meta(cache, law_id)
     after, until = (
         date.fromisoformat(_meta(cache, act)["legalStatusDate"]) for act in (first, second)
@@ -81,6 +94,8 @@ def report(law_id: str, first: str, second: str, cache: Path) -> str:
     result = replay(base, ops, after, until)
     ahead = replay(result.articles, ops, until, date.max)
     mismatched = verify(result.articles, checkpoint, ahead.articles)
+    if save:
+        _save(law_id, build_versions(law_id, result, after, mismatched), until)
     due = [op for op in ops if op.effective is None or after < op.effective <= until]
     changed = sorted({op.article for op in due if op.article})
     lines = [
@@ -119,10 +134,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("first")
     parser.add_argument("second")
     parser.add_argument("--out", type=Path, default=Path("law-versions"))
+    parser.add_argument("--save", action="store_true", help="store the versions in PostgreSQL")
     args = parser.parse_args(argv)
     cache = args.out / "cache"
     cache.mkdir(parents=True, exist_ok=True)
-    text = report(args.law, args.first, args.second, cache)
+    text = report(args.law, args.first, args.second, cache, args.save)
     name = f"report-{args.second.replace('/', '-')}.md"
     (args.out / name).write_text(text, encoding="utf-8")
     print(text.split("## Check by hand")[0])

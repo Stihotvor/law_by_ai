@@ -3,7 +3,7 @@
 Holds the SQLAlchemy declarative ``Base``, the ``LegalDocument`` model, its
 ``LegalDocumentDuplicate`` archive, the ``RejectedDocument`` audit model (issue
 #92), the ``Chunk`` table and the procedure knowledge base tables ``Procedure``,
-``ProcedureStep`` and ``ProcedureRevision``.
+``ProcedureStep`` and ``ProcedureRevision``, and ``LawVersionRow``.
 ``Base`` is shared with the user/tenant models in
 ``plugins.relational_db.postgres``, so all tables live on one
 ``Base.metadata`` that Alembic autogenerates against (``migrations/env.py``).
@@ -303,6 +303,37 @@ class DocumentLinkRow(Base):
     target_law: Mapped[str | None] = mapped_column(String(32))
     reason: Mapped[str | None] = mapped_column(String(32))
     quote: Mapped[str] = mapped_column(String(300))
+
+
+class LawVersionRow(Base):
+    """One wording of an article of shared public law (ADR-0020).
+
+    No ``tenant_id`` and no row level security. Rows are only added: ``lawbyai_app`` has
+    no UPDATE and no DELETE. The rows of one ``recorded_at`` are one build of a law.
+    """
+
+    __tablename__ = "law_version"
+    __table_args__ = (
+        PrimaryKeyConstraint(
+            "law_key", "recorded_at", "article", "position", name=conv("pk_law_version")
+        ),
+        CheckConstraint("position >= 0", name=conv("ck_law_version_position")),
+        CheckConstraint("valid_to > valid_from", name=conv("ck_law_version_interval")),
+        CheckConstraint(
+            "status IN ('verified', 'unverified', 'review')", name=conv("ck_law_version_status")
+        ),
+    )
+
+    law_key: Mapped[str] = mapped_column(String(32))
+    recorded_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+    article: Mapped[str] = mapped_column(String(16))
+    position: Mapped[int] = mapped_column(Integer)
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)
+    known_until: Mapped[date] = mapped_column(Date)
+    content: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    source: Mapped[str] = mapped_column(String(256))
 
 
 class GraphSyncRow(Base):

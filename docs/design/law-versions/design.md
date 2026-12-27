@@ -32,3 +32,17 @@ led to fixes (number words in dates, repeal of a sentence), so neither is a clea
   waits for review.
 - Constitutional Tribunal judgments and corrections are not read.
 - A match proves the wording, not the date. Dates need a check by a person.
+
+## Storage
+
+`core.law_versions.build` gives each wording a status. `verified` means that the last
+wording of the article agrees with the next consolidated text; it does not check the dates
+or the wordings in between. `review` marks an article with a failed change, an unknown date
+or a difference. `PostgresLawVersionStore.at` answers nothing for a day before the first
+consolidated text or after `known_until`.
+
+The store adds a build and never updates one. The app role could add rows for any law, so
+"only the indexing job writes" is a rule of the code, as for procedures.
+
+Civil Code, 2023-07-28 to 2024-06-19: 1,309 rows for 1,296 articles, 1,308 verified and 1
+in review, about 0.7 MB.

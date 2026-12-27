@@ -1,0 +1,104 @@
+"""PostgreSQL store of the article versions of shared law (ADR-0020).
+
+The table has no tenant: it holds public law only, and only the indexing job writes it.
+Nothing is updated or deleted. Each save of a law is a new build with its own
+``recorded_at``, and readers see the newest build.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy import Engine, func, insert, select, text
+from sqlalchemy.orm import Session
+
+from core.law_keys import check_law_key
+from core.law_versions.build import ArticleVersion, Status
+from data.models import LawVersionRow
+
+__all__ = ["PostgresLawVersionStore"]
+
+# Rows of one INSERT: keeps the statement far below the limit of 65,535 parameters.
+_INSERT_ROWS = 1000
+# One save of a law at a time, so that the comparison with the newest build holds.
+_LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended('law_version:' || :law, 0))")
+
+
+def _newest(law_key: str):
+    return (
+        select(func.max(LawVersionRow.recorded_at))
+        .where(LawVersionRow.law_key == law_key)
+        .scalar_subquery()
+    )
+
+
+def _version(row: LawVersionRow) -> ArticleVersion:
+    return ArticleVersion(
+        row.article,
+        row.position,
+        row.valid_from,
+        row.valid_to,
+        row.content,
+        Status(row.status),
+        row.source,
+    )
+
+
+class PostgresLawVersionStore:
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def save(self, law_key: str, versions: list[ArticleVersion], known_until: date) -> bool:
+        """Add a build of the law; ``False`` when it equals the newest one.
+
+        ``known_until`` is the last day whose amendments the build includes.
+        """
+        check_law_key(law_key)
+        if not versions:
+            raise ValueError("a build needs at least one version")
+        with Session(self._engine) as session, session.begin():
+            session.execute(_LOCK, {"law": law_key})
+            stored = session.scalars(
+                select(LawVersionRow).where(
+                    LawVersionRow.law_key == law_key,
+                    LawVersionRow.recorded_at == _newest(law_key),
+                )
+            ).all()
+            same = {(_version(r), r.known_until) for r in stored}
+            if same == {(v, known_until) for v in versions}:
+                return False
+            # now() is the start of the transaction, taken before the lock.
+            recorded_at = session.scalar(select(func.clock_timestamp()))
+            rows = [
+                {
+                    "law_key": law_key,
+                    "recorded_at": recorded_at,
+                    "article": v.article,
+                    "position": v.position,
+                    "valid_from": v.valid_from,
+                    "valid_to": v.valid_to,
+                    "known_until": known_until,
+                    "content": v.text,
+                    "status": v.status.value,
+                    "source": v.source,
+                }
+                for v in versions
+            ]
+            for start in range(0, len(rows), _INSERT_ROWS):
+                session.execute(insert(LawVersionRow), rows[start : start + _INSERT_ROWS])
+        return True
+
+    def at(self, law_key: str, article: str, on: date) -> ArticleVersion | None:
+        """The wording of an article on a day, or ``None`` when the day is not covered."""
+        check_law_key(law_key)
+        statement = select(LawVersionRow).where(
+            LawVersionRow.law_key == law_key,
+            LawVersionRow.recorded_at == _newest(law_key),
+            LawVersionRow.article == article,
+            LawVersionRow.valid_from <= on,
+            LawVersionRow.known_until >= on,
+            (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
+        )
+        with Session(self._engine) as session:
+            row = session.scalars(statement).one_or_none()
+            return _version(row) if row else None
