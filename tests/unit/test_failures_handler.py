@@ -197,6 +197,7 @@ def test_beat_schedule_has_the_daily_entries_and_handler_module_is_included() ->
         "backfill_document_vectors",
         "sync_graph",
         "pack_document_versions",
+        "update_law_versions",
     }
     assert (tasks[PURGE_EXPIRED_FAILED_TASKS].hour, tasks[PURGE_EXPIRED_FAILED_TASKS].minute) == (
         {3},

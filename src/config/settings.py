@@ -155,6 +155,7 @@ from urllib.parse import quote
 from dotenv import load_dotenv
 
 from core.citations import MIN_CONFIDENCE_FLOOR
+from core.law_keys import is_law_key
 
 # Repository root: <repo>/src/config/settings.py -> <repo>/
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -815,6 +816,20 @@ class Settings:
         return _positive("AUTH_COOKIE_EXPIRY_DAYS", "30", int)
 
     # --- Answer retention --------------------------------------------------------
+    @property
+    def law_versions(self) -> list[tuple[str, str]]:
+        """Laws whose article versions are kept, as ``law:first consolidated text`` pairs.
+
+        ``LAW_VERSIONS="DU/1964/93:DU/2022/1360,..."``; empty means none.
+        """
+        pairs: list[tuple[str, str]] = []
+        for entry in filter(None, (e.strip() for e in os.getenv("LAW_VERSIONS", "").split(","))):
+            law, _, first = entry.partition(":")
+            if not (is_law_key(law) and is_law_key(first)):
+                raise ValueError("LAW_VERSIONS entries look like DU/1964/93:DU/2022/1360")
+            pairs.append((law, first))
+        return pairs
+
     @property
     def answer_retention_days(self) -> int:
         """Days an answer or an idle checklist is kept (30 to 3650); then the purge deletes it."""

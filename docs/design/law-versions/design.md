@@ -43,9 +43,17 @@ wording of the first text and `parsed` for a date read from an amending act. No 
 `checked` yet. `PostgresLawVersionStore.at` answers nothing for a day before the first text
 or after `known_until`.
 
-The store adds a build and never updates one. It refuses a build that covers less time than
-the stored one, so joining several periods into one build is still to do. `--save` also
-refuses when an amending act of the period has no HTML. The app role could add rows for any
-law, so "only the indexing job writes" is a rule of the code, as for procedures.
+The store adds a build and never updates one. It refuses a build that starts later than
+the stored one. The app role could add rows for any law, so "only the indexing job writes"
+is a rule of the code, as for procedures.
+
+## Weekly update
+
+`core.law_versions.update.build_law` replays each pair of consolidated texts with HTML,
+joins the periods, and then replays from the newest text to today. `known_until` stops the
+day before the first later change that is unread, undated or not tied to an article. A
+start date is `checked` when the API gives the same date for the amending act. The worker
+runs `update_law_versions` on Sunday for the laws of `LAW_VERSIONS`. Not built: a file of
+hand corrections for review rows, and PDF texts as a second check.
 
 Civil Code, 2022-06-02 to 2023-07-28: 1,334 rows, of which 27 are in review.

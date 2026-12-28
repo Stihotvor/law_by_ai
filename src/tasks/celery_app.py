@@ -22,6 +22,7 @@ REBUILD_GRAPH = "rebuild_graph"
 PURGE_EXPIRED_PROGRESS = "purge_expired_progress"
 REBUILD_VECTORS = "rebuild_document_vectors"
 PACK_VERSIONS = "pack_document_versions"
+UPDATE_LAW_VERSIONS = "update_law_versions"
 
 app = Celery(
     "law_by_ai",
@@ -32,6 +33,7 @@ app = Celery(
         "tasks.purge",
         "tasks.failures",
         "tasks.graph",
+        "tasks.law_versions",
         "tasks.index",
         "tasks.rebuild",
         "tasks.telemetry",
@@ -63,6 +65,10 @@ app.conf.beat_schedule = {
     "backfill-document-vectors": {
         "task": BACKFILL_VECTORS,
         "schedule": crontab(hour=3, minute=30),
+    },
+    "update-law-versions": {
+        "task": UPDATE_LAW_VERSIONS,
+        "schedule": crontab(day_of_week="sunday", hour=4, minute=0),
     },
     "pack-document-versions": {
         "task": PACK_VERSIONS,

@@ -99,7 +99,13 @@ def report(law_id: str, first: str, second: str, cache: Path, save: bool = False
         if unread:
             raise SystemExit(f"not saved: amending acts without HTML: {', '.join(unread)}")
         printed = [op.article for op, why in ahead.failed if why == UNCHANGED]
-        _save(law_id, build_versions(law_id, result, after, [*mismatched, *printed]), until)
+        _save(
+            law_id,
+            build_versions(
+                law_id, result, after, [*mismatched, *printed], verify(result.articles, checkpoint)
+            ),
+            until,
+        )
     due = [op for op in ops if op.effective is None or after < op.effective <= until]
     changed = sorted({op.article for op in due if op.article})
     lines = [

@@ -10,7 +10,16 @@ from datetime import date
 from core.law_versions.amendments import Kind, Operation
 from core.law_versions.html import Unit, normalize
 
-__all__ = ["REPEALED", "UNCHANGED", "Replay", "Version", "articles_of", "replay", "verify"]
+__all__ = [
+    "REPEALED",
+    "UNCHANGED",
+    "Replay",
+    "Version",
+    "articles_of",
+    "replay",
+    "verify",
+    "wording_key",
+]
 
 # How a consolidated text prints a repealed provision.
 REPEALED = "(uchylony)"
@@ -37,6 +46,8 @@ class Replay:
     articles: dict[str, Unit]
     versions: dict[str, list[Version]]
     failed: list[tuple[Operation, str]] = field(default_factory=list[tuple[Operation, str]])
+    # Articles whose first wording is not as the first text prints it.
+    trimmed: set[str] = field(default_factory=set[str])
 
 
 def articles_of(units: list[Unit]) -> dict[str, Unit]:
@@ -193,11 +204,17 @@ def replay(base: dict[str, Unit], ops: list[Operation], after: date, until: date
     articles = copy.deepcopy(base)
     due = [op for op in ops if op.effective is None or after < op.effective <= until]
     # Also changes after ``until``: a consolidated text prints some of them early.
+    trimmed: set[str] = set()
     for op in ops:
         if op.effective is not None and op.effective > after:
             _drop_printed(articles, op)
+            number = op.article
+            if number in base and (
+                number not in articles or not _same(articles[number], base[number])
+            ):
+                trimmed.add(number)
     versions = {n: [Version(n, None, None, a.full_text())] for n, a in articles.items()}
-    result = Replay(articles, versions)
+    result = Replay(articles, versions, trimmed=trimmed)
     for op in sorted(due, key=lambda o: o.effective or date.max):
         reason = "date not parsed" if op.effective is None else _apply(articles, op)
         if reason:
@@ -216,6 +233,11 @@ def replay(base: dict[str, Unit], ops: list[Operation], after: date, until: date
     return result
 
 
+def wording_key(text: str) -> str:
+    """Normalized wording without the paragraph number 1, which some printings leave out."""
+    return re.sub(r"\b(para|pass) 1: ?", "", text)
+
+
 def verify(
     result: dict[str, Unit], checkpoint: dict[str, Unit], ahead: dict[str, Unit] | None = None
 ) -> list[str]:
@@ -227,8 +249,7 @@ def verify(
 
     def wording(articles: dict[str, Unit], number: str) -> str | None:
         unit = articles.get(number)
-        # Some printings leave out the number of the first paragraph.
-        return re.sub(r"\b(para|pass) 1: ?", "", normalize(unit.full_text())) if unit else None
+        return wording_key(normalize(unit.full_text())) if unit else None
 
     return sorted(
         (

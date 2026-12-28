@@ -62,9 +62,12 @@ def test_the_app_role_cannot_change_rows(postgres_url: str, sql: str) -> None:
     engine.dispose()
 
 
-def test_a_build_that_covers_less_is_refused(store: PostgresLawVersionStore) -> None:
+def test_a_build_that_starts_later_is_refused(store: PostgresLawVersionStore) -> None:
     store.save(LAW, [OLD, NEW], UNTIL)
 
-    for versions, until in (([NEW], UNTIL), ([OLD, NEW], date(2021, 6, 1))):
-        with pytest.raises(ValueError, match="less time"):
-            store.save(LAW, versions, until)
+    with pytest.raises(ValueError, match="starts later"):
+        store.save(LAW, [NEW], UNTIL)
+    with pytest.raises(ValueError, match="ends earlier"):
+        store.save(LAW, [OLD, NEW], date(2021, 6, 1))
+    assert store.save(LAW, [OLD, NEW], date(2021, 6, 1), may_retract=True)
+    assert store.at(LAW, "22^1", UNTIL) is None

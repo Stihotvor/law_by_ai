@@ -49,10 +49,18 @@ class PostgresLawVersionStore:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
 
-    def save(self, law_key: str, versions: list[ArticleVersion], known_until: date) -> bool:
+    def save(
+        self,
+        law_key: str,
+        versions: list[ArticleVersion],
+        known_until: date,
+        *,
+        may_retract: bool = False,
+    ) -> bool:
         """Add a build of the law; ``False`` when it equals the newest one.
 
-        ``known_until`` is the last day whose amendments the build includes.
+        ``known_until`` is the last day whose amendments the build includes. It may move
+        back only with ``may_retract``, for a build that read the whole list of amendments.
         """
         check_law_key(law_key)
         if not versions:
@@ -68,11 +76,10 @@ class PostgresLawVersionStore:
             same = {(_version(r), r.known_until) for r in stored}
             if same == {(v, known_until) for v in versions}:
                 return False
-            if stored and (
-                known_until < stored[0].known_until
-                or min(v.valid_from for v in versions) > min(r.valid_from for r in stored)
-            ):
-                raise ValueError("the build covers less time than the stored one")
+            if stored and min(v.valid_from for v in versions) > min(r.valid_from for r in stored):
+                raise ValueError("the build starts later than the stored one")
+            if stored and known_until < stored[0].known_until and not may_retract:
+                raise ValueError("the build ends earlier than the stored one")
             # now() is the start of the transaction, taken before the lock.
             recorded_at = session.scalar(select(func.clock_timestamp()))
             rows = [
