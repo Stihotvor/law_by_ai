@@ -321,6 +321,12 @@ has no vectors yet. It needs the embedding server. The vectors are in the Qdrant
 fills a new collection; delete the old one by hand. A count `unindexed` in the task result
 means that the versions are saved and the vectors are not.
 
+The page "Law on a date" shows these articles for the date that the reader enters. By default it
+shows the quoted articles only. `LAW_ANSWERS_WRITTEN=true` also lets the model
+`LLM_MODEL_LEGAL_RESEARCH` write a short text above them. Then the question is sent to the
+server of that model. The model must pass the measurement in `evals/hosted-llm.md`, and the terms
+of a hosted service must allow your users.
+
 ## Change a password
 
 A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing database. Do one of these:

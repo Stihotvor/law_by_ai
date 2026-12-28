@@ -926,6 +926,7 @@ def test_user_has_no_users_page(service: FakeService) -> None:
         "Search",
         "Procedures",
         "Ask",
+        "Law on a date",
         "Documents",
         "Changes",
     ]

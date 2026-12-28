@@ -94,6 +94,7 @@ if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
     from plugins.relational_db.document_versions import PostgresVersionStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
+    from plugins.relational_db.law_versions import PostgresLawVersionStore
     from plugins.relational_db.progress import PostgresProgressStore
     from plugins.relational_db.search_reader import PostgresSearchReader
 
@@ -659,6 +660,17 @@ class PostgreSQLStore(UserStoreMixin):
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         return PostgresSearchReader(self._engine, timeout_ms)
+
+    def law_version_store(self) -> PostgresLawVersionStore:
+        """Return the store of article versions on this store's engine."""
+        from plugins.relational_db.law_versions import (
+            PostgresLawVersionStore,
+        )  # local import: law_versions.py imports this module
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresLawVersionStore(self._engine)
 
     # --- documents (issue #9) -----------------------------------------------
 

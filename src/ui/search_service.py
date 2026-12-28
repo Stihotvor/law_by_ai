@@ -9,10 +9,12 @@ import streamlit as st
 
 from config.settings import get_settings
 from core.embeddings import EmbeddingClient
+from core.law_versions.search import LawWordingSearch
 from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchSourceError
 from core.search.hybrid import HybridSearch, QueryEmbedder
 from storage.qdrant import QdrantStore
+from storage.qdrant_law import QdrantLawStore
 from ui.components.auth import get_store
 
 _log = logging.getLogger(__name__)
@@ -38,6 +40,21 @@ def _embedder() -> QueryEmbedder:
 @st.cache_resource
 def _vectors() -> QdrantStore:
     return QdrantStore()
+
+
+@st.cache_resource
+def _law_vectors() -> QdrantLawStore:
+    return QdrantLawStore()
+
+
+def get_law_search() -> LawWordingSearch:
+    """Return the search of dated article wordings."""
+    return LawWordingSearch(
+        get_store().law_version_store(),
+        _embedder(),
+        _law_vectors(),
+        get_settings().search_min_similarity,
+    )
 
 
 def get_answer_service() -> CitedAnswerService:
