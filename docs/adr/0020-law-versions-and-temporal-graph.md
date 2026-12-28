@@ -26,7 +26,9 @@ has no database roles, so only application code separates tenants there.
 2. **PostgreSQL stores the versions**, in a table of shared public law with no
    `tenant_id`. Only the indexing job writes it. Rows are never updated or deleted. Each
    run adds a complete build of the law with its own `recorded_at`, and readers
-   use the newest build. A build never covers less time than the one before it.
+   use the newest build. A build never starts later than the one before it. It may
+   end earlier when a newly listed change cannot be read, and only the job that
+   reads the whole list of amendments may save such a build.
 3. **Each version says how far to trust it.** `verified`: the wording is a
    consolidated text or agrees with the next one. `unverified`: no consolidated
    text confirms it. `review`: a change failed, had no effect or has no certain
@@ -36,8 +38,10 @@ has no database roles, so only application code separates tenants there.
    certain.
 4. **Point-in-time reads filter by date**
    (`valid_from <= D < valid_to`). They do not walk a chain of revisions. A
-   build has a `known_until` date, which never passes a change that could not
-   be read. A later date gets no answer.
+   build has a `known_until` date, which never passes a change after the newest
+   consolidated text that could not be read. A later date gets no answer.
+   Between two consolidated texts, an unread act puts only the articles that
+   differ in `review`, so a date inside such a period is not proven.
 5. **Memgraph holds shared law only:** laws, articles, and undated `PART_OF`
    and citation links. It holds no versions and no tenant data. Dated links are
    derived rows in PostgreSQL. Links of a tenant document stay in
