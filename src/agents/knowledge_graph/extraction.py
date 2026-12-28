@@ -29,7 +29,14 @@ from core.document_links import DocumentLink
 from core.law_keys import article_key, check_law_key
 from storage.memgraph import Edge, Relationship
 
-__all__ = ["Extraction", "FoundLink", "Reason", "Unresolved", "extract_links"]
+__all__ = [
+    "Extraction",
+    "FoundLink",
+    "Reason",
+    "Unresolved",
+    "article_references",
+    "extract_links",
+]
 
 # Characters between a mention and its publication: the longest act titles fit.
 _MAX_TITLE: Final = 400
@@ -47,6 +54,7 @@ _MAX_RANGE: Final = 50
 
 _I: Final = re.IGNORECASE
 _SUPERSCRIPTS: Final = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+_TO_SUPERSCRIPTS: Final = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _NUMBER: Final = r"\d{1,5}[a-z]{0,4}[⁰¹²³⁴⁵⁶⁷⁸⁹]{0,3}(?![\w⁰¹²³⁴⁵⁶⁷⁸⁹])"
 _MONTHS: Final = (
     "stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października"
@@ -570,3 +578,23 @@ class _Extractor:
 def extract_links(law_key: str, text: str) -> Extraction:
     """Return the articles, the links and the unresolved references of one law text."""
     return _Extractor(check_law_key(law_key), text).run()
+
+
+def article_references(law_key: str, text: str) -> list[tuple[str, str]]:
+    """The ``(law_key, article)`` pairs that one article of *law_key* points to, in text order.
+
+    An article with no act after it is of the same law, and a code named after it is that
+    code. A reference to any other act is left out. A superscript may be written ``^1``.
+    """
+    check_law_key(law_key)
+    plain = re.sub(r"\^(\d{1,3})", lambda m: m.group(1).translate(_TO_SUPERSCRIPTS), text)
+    masked = _mask_quotes(plain)
+    found: dict[tuple[str, str], None] = {}
+    for ref in _article_refs(masked):
+        law = next((key for code, _, key in _CODE_AT if code.match(masked, ref.end)), None)
+        if law is None:
+            if not _OWN_LAW.match(masked, ref.end) and _OTHER_ACT.match(masked, ref.end):
+                continue
+            law = law_key
+        found.update(dict.fromkeys((law, number) for number in ref.numbers))
+    return list(found)

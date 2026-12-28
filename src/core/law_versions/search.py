@@ -14,7 +14,7 @@ from typing import Protocol
 
 from core.law_versions.build import ArticleVersion
 
-__all__ = ["LawHit", "LawWordingSearch", "Wording", "WordingMatch", "content_hash"]
+__all__ = ["InForce", "LawHit", "LawWordingSearch", "Wording", "WordingMatch", "content_hash"]
 
 # Longest question; the limit of the document search (MAX_QUERY_CHARS of core.search.hybrid).
 MAX_QUERY_CHARS = 4000
@@ -137,3 +137,7 @@ class LawWordingSearch:
                     LawHit(row.law_key, row.version, row.known_until, match.similarity),
                 )
         return list(hits.values())[:limit]
+
+    def read(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
+        """The wording on *on* of each ``(law_key, article)`` that the newest build covers."""
+        return self._versions.in_force(articles, on)

@@ -18,8 +18,14 @@
   A text with no citation or a wrong one is dropped. A request for advice gets no text.
 - Nothing is stored. The quota per user is the one of Ask, counted separately.
 
+## References
+The shown articles point to others. These are read on the same date, two steps along the
+references and six articles at most, and shown under "Articles they refer to". The rules are
+those of the graph extraction, applied to the wording of the day, so no stored graph is needed
+and a reference that only an older wording had is not followed. A reference to an act other
+than a code is left out. The model reads two of them after the found ones; this is not measured.
+
 ## Not in this step
-- Following references between articles, so an answer reads only what the search finds.
 - A store of past questions, and one for shown transitional provisions.
 
 ## Test cases

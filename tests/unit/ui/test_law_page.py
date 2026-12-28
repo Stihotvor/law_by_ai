@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ from fakes.valkey import FakeRedis
 from streamlit.testing.v1 import AppTest
 
 from core.law_versions.build import ArticleVersion, StartBasis, Status
-from core.law_versions.search import LawHit
+from core.law_versions.search import InForce, LawHit
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "law.py")
 UNTIL = date(2024, 1, 1)
@@ -37,6 +38,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         _hit("1", Status.VERIFIED),
         _hit("2", Status.REVIEW, StartBasis.UNKNOWN),
     ]
+    search.read.return_value = []
     llm.__enter__.return_value = llm
     llm.chat.return_value = "Written [1]."
     with (
@@ -148,3 +150,18 @@ def test_no_versions_or_no_database(world: SimpleNamespace, known: Any, shown: s
 
     assert any(shown in e.value for e in [*at.text, *at.error])
     assert len(at.button) == 0
+
+
+def test_shows_the_referred_articles(world: SimpleNamespace) -> None:
+    first = _hit("1", Status.VERIFIED)
+    world.search.search.return_value = [
+        replace(first, version=replace(first.version, text="See art. 5."))
+    ]
+    version = ArticleVersion("5", 0, date(2020, 1, 1), None, "text five", Status.VERIFIED)
+    world.search.read.return_value = [InForce("DU/1964/93", version, UNTIL)]
+
+    at = _ask()
+
+    assert not at.exception
+    assert "Referred to by Art. 1, DU/1964/93" in _texts(at)
+    assert "text five" in _texts(at)
