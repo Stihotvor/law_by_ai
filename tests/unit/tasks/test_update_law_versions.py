@@ -6,6 +6,8 @@ from config.settings import get_settings
 from core.law_versions.update import LawBuild
 from tasks import law_versions as task
 
+indexed: list[str] = []
+
 
 class FakeSource:
     closed = False
@@ -21,6 +23,9 @@ class FakeStore:
     def save(self, law: str, versions: list, known_until: date, **_: object) -> bool:
         return law.endswith("/1")
 
+    def newest(self, law: str) -> list[str]:
+        return [law]
+
 
 class FakeEngine:
     def dispose(self) -> None:
@@ -33,7 +38,8 @@ def _build(_source: object, law: str, _first: str, today: date) -> LawBuild:
     return LawBuild([], today)
 
 
-def _index(law: str, _built: LawBuild) -> None:
+def _index(law: str, versions: list) -> None:
+    indexed.extend(versions)
     if law.endswith("/2"):
         raise ValueError("no vectors")
 
@@ -54,6 +60,8 @@ def test_counts_what_happened_to_each_law(monkeypatch: pytest.MonkeyPatch) -> No
 
     assert task.update_law_versions() == {"saved": 1, "unchanged": 1, "failed": 1, "unindexed": 1}
     assert FakeSource.closed
+    # The law whose new build failed gets its stored build indexed too.
+    assert indexed == ["DU/2000/1", "DU/2000/2", "DU/2000/3"]
 
 
 def test_does_nothing_without_laws(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -67,3 +75,7 @@ def test_refuses_an_entry_that_is_not_a_law(monkeypatch: pytest.MonkeyPatch) -> 
 
     with pytest.raises(ValueError, match="LAW_VERSIONS"):
         task.update_law_versions()
+
+
+def test_a_law_without_a_stored_build_is_not_indexed() -> None:
+    task._index("DU/2000/1", [])
