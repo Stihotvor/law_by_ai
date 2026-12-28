@@ -83,7 +83,7 @@ Rules:
 | An article points back to one already shown | It is not shown twice |
 | One article points to twenty others | Only 6 are shown |
 | A referred wording needs a check | Shown with a warning, not sent to the model |
-| "article 10 of the Labour Code" | Read from the Labour Code, not from the current law |
+| "article 10 of the Labour Code" | Read from the Labour Code, not from the law that points to it |
 | A reference to some other act | Skipped |
 
 Note: the code for this was written before this plan. It waits and is not part of the branch
