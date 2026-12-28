@@ -39,7 +39,7 @@ def test_reads_the_wording_of_a_day(store: PostgresLawVersionStore) -> None:
     assert store.at(LAW, "22^1", date(2019, 12, 31)) is None
     assert store.at(LAW, "22^1", date(2022, 1, 2)) is None
     assert store.at(LAW, "5", date(2021, 1, 1)) is None
-    assert store.known_until() >= UNTIL  # other laws may be stored
+    assert (store.known_until() or date.min) >= UNTIL  # other laws may be stored
 
 
 def test_a_new_build_replaces_the_answer(store: PostgresLawVersionStore) -> None:
