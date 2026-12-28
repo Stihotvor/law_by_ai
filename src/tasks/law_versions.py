@@ -9,9 +9,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import create_engine
 
 from agents.law_versions import SejmActSource
+from agents.law_versions.index import index_wordings
 from config.settings import get_settings
-from core.law_versions.update import build_law
+from core.embeddings import EmbeddingClient
+from core.law_versions.update import LawBuild, build_law
 from plugins.relational_db.law_versions import PostgresLawVersionStore
+from storage.qdrant_law import QdrantLawStore
 from tasks.celery_app import UPDATE_LAW_VERSIONS, app
 
 _log = logging.getLogger(__name__)
@@ -19,11 +22,21 @@ _log = logging.getLogger(__name__)
 __all__ = ["update_law_versions"]
 
 
+def _index(law: str, built: LawBuild) -> None:
+    with EmbeddingClient() as embedder, QdrantLawStore() as vectors:
+        vectors.ensure_collection()
+        count = index_wordings(law, built.versions, embedder, vectors)
+    _log.info("law indexed: law=%s new_wordings=%d", law, count)
+
+
 @app.task(name=UPDATE_LAW_VERSIONS)
 def update_law_versions() -> dict[str, int]:
-    """Build and save every law of ``LAW_VERSIONS``; one that fails does not stop the rest."""
+    """Build, save and index every law of ``LAW_VERSIONS``; one failure does not stop the rest.
+
+    ``unindexed`` counts the saved laws whose vectors failed; the next run tries again.
+    """
     settings = get_settings()
-    counts = {"saved": 0, "unchanged": 0, "failed": 0}
+    counts = {"saved": 0, "unchanged": 0, "failed": 0, "unindexed": 0}
     if not settings.law_versions:
         return counts
     today = datetime.now(ZoneInfo("Europe/Warsaw")).date()
@@ -47,6 +60,11 @@ def update_law_versions() -> dict[str, int]:
                 built.known_until,
                 added,
             )
+            try:
+                _index(law, built)
+            except Exception as error:  # the versions are saved; search catches up later
+                counts["unindexed"] += 1
+                _log.error("law index failed: law=%s error=%s", law, type(error).__name__)
     finally:
         source.close()
         engine.dispose()
