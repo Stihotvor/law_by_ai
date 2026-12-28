@@ -89,3 +89,27 @@ def test_reads_several_articles_of_a_day_from_the_newest_build(
     ]
     assert store.in_force([(LAW, "5")], date(2022, 1, 2)) == []
     assert store.in_force([], UNTIL) == []
+    assert sorted(v.text or "" for v in store.newest(LAW)) == ["fixed", "old", "old"]
+    assert store.newest("ZZ/2000/9") == []
+
+
+def test_each_law_is_read_from_its_own_newest_build(
+    store: PostgresLawVersionStore, owner_url: str
+) -> None:
+    other = "ZZ/2001/2"
+    try:
+        store.save(LAW, [OLD, NEW], UNTIL)
+        store.save(other, [OLD], UNTIL)
+        store.save(other, [replace(OLD, text="newer")], UNTIL)
+
+        found = store.in_force([(LAW, "22^1"), (other, "22^1")], date(2020, 6, 1))
+
+        assert {(row.law_key, row.version.text) for row in found} == {
+            (LAW, "old"),
+            (other, "newer"),
+        }
+    finally:
+        owner = create_engine(owner_url)
+        with owner.begin() as connection:
+            connection.execute(text("DELETE FROM law_version WHERE law_key = :law"), {"law": other})
+        owner.dispose()

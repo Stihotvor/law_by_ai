@@ -119,6 +119,15 @@ class PostgresLawVersionStore:
             row = session.scalars(statement).one_or_none()
             return _version(row) if row else None
 
+    def newest(self, law_key: str) -> list[ArticleVersion]:
+        """Every version of the newest build of the law; empty when it has none."""
+        check_law_key(law_key)
+        statement = select(LawVersionRow).where(
+            LawVersionRow.law_key == law_key, LawVersionRow.recorded_at == _newest(law_key)
+        )
+        with Session(self._engine) as session:
+            return [_version(row) for row in session.scalars(statement)]
+
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         """The wording on *on* of each ``(law_key, article)`` that its newest build covers."""
         if not articles:

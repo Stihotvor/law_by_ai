@@ -60,7 +60,7 @@ Civil Code, 2022-06-02 to 2023-07-28: 1,334 rows, of which 27 are in review.
 
 ## Search on a day
 
-Contract: `LawWordingSearch.search(query, on, limit)` gives `LawHit` (law, article version,
+Contract: `LawWordingSearch.search(query, on, limit=10)` gives `LawHit` (law, article version,
 `known_until`, similarity), best first. A bad query or limit raises `ValueError`; the errors
 of the embedder and the stores pass through.
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import create_engine
@@ -12,7 +12,8 @@ from agents.law_versions import SejmActSource
 from agents.law_versions.index import index_wordings
 from config.settings import get_settings
 from core.embeddings import EmbeddingClient
-from core.law_versions.update import LawBuild, build_law
+from core.law_versions.build import ArticleVersion
+from core.law_versions.update import build_law
 from plugins.relational_db.law_versions import PostgresLawVersionStore
 from storage.qdrant_law import QdrantLawStore
 from tasks.celery_app import UPDATE_LAW_VERSIONS, app
@@ -22,10 +23,37 @@ _log = logging.getLogger(__name__)
 __all__ = ["update_law_versions"]
 
 
-def _index(law: str, built: LawBuild) -> None:
+def _update(
+    store: PostgresLawVersionStore,
+    source: SejmActSource,
+    law: str,
+    first: str,
+    today: date,
+    counts: dict[str, int],
+) -> None:
+    try:
+        built = build_law(source, law, first, today)
+        added = store.save(law, built.versions, built.known_until, may_retract=True)
+    except Exception as error:  # one law must not stop the others
+        counts["failed"] += 1
+        _log.error("law update failed: law=%s error=%s", law, type(error).__name__)
+        return
+    counts["saved" if added else "unchanged"] += 1
+    _log.info(
+        "law updated: law=%s versions=%d known_until=%s saved=%s",
+        law,
+        len(built.versions),
+        built.known_until,
+        added,
+    )
+
+
+def _index(law: str, versions: list[ArticleVersion]) -> None:
+    if not versions:
+        return
     with EmbeddingClient() as embedder, QdrantLawStore() as vectors:
         vectors.ensure_collection()
-        count = index_wordings(law, built.versions, embedder, vectors)
+        count = index_wordings(law, versions, embedder, vectors)
     _log.info("law indexed: law=%s new_wordings=%d", law, count)
 
 
@@ -33,7 +61,7 @@ def _index(law: str, built: LawBuild) -> None:
 def update_law_versions() -> dict[str, int]:
     """Build, save and index every law of ``LAW_VERSIONS``; one failure does not stop the rest.
 
-    ``unindexed`` counts the saved laws whose vectors failed; the next run tries again.
+    ``unindexed`` counts the laws whose stored build got no vectors; the next run tries again.
     """
     settings = get_settings()
     counts = {"saved": 0, "unchanged": 0, "failed": 0, "unindexed": 0}
@@ -45,24 +73,11 @@ def update_law_versions() -> dict[str, int]:
     try:
         store = PostgresLawVersionStore(engine)
         for law, first in settings.law_versions:
+            _update(store, source, law, first, today, counts)
+            # From the stored build, so that vectors recover when a new build fails.
             try:
-                built = build_law(source, law, first, today)
-                added = store.save(law, built.versions, built.known_until, may_retract=True)
-            except Exception as error:  # one law must not stop the others
-                counts["failed"] += 1
-                _log.error("law update failed: law=%s error=%s", law, type(error).__name__)
-                continue
-            counts["saved" if added else "unchanged"] += 1
-            _log.info(
-                "law updated: law=%s versions=%d known_until=%s saved=%s",
-                law,
-                len(built.versions),
-                built.known_until,
-                added,
-            )
-            try:
-                _index(law, built)
-            except Exception as error:  # the versions are saved; search catches up later
+                _index(law, store.newest(law))
+            except Exception as error:  # search catches up with the next run
                 counts["unindexed"] += 1
                 _log.error("law index failed: law=%s error=%s", law, type(error).__name__)
     finally:
