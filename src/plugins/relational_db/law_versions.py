@@ -128,6 +128,20 @@ class PostgresLawVersionStore:
         with Session(self._engine) as session:
             return [_version(row) for row in session.scalars(statement)]
 
+    def known_until(self) -> date | None:
+        """The last day that any law's newest build covers, or ``None`` with no build."""
+        build = aliased(LawVersionRow)
+        newest = (
+            select(func.max(build.recorded_at))
+            .where(build.law_key == LawVersionRow.law_key)
+            .scalar_subquery()
+        )
+        statement = select(func.max(LawVersionRow.known_until)).where(
+            LawVersionRow.recorded_at == newest
+        )
+        with Session(self._engine) as session:
+            return session.scalar(statement)
+
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         """The wording on *on* of each ``(law_key, article)`` that its newest build covers."""
         if not articles:

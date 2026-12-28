@@ -815,6 +815,16 @@ class Settings:
         """Days before the auth cookie expires."""
         return _positive("AUTH_COOKIE_EXPIRY_DAYS", "30", int)
 
+    @property
+    def law_answers_written(self) -> bool:
+        """Let a model write a text above the dated quotes (``LAW_ANSWERS_WRITTEN``).
+
+        Off by default. On, the question is sent to the server of the ``legal_research``
+        model, which may be outside the host.
+        """
+        value = os.getenv("LAW_ANSWERS_WRITTEN", "false")
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+
     # --- Answer retention --------------------------------------------------------
     @property
     def law_versions(self) -> list[tuple[str, str]]:
