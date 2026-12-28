@@ -8,8 +8,8 @@ pass. Nobody checked the marks.
 ## Result
 
 The measure is 27 questions per language: the 7 benchmark questions that their two sources answer,
-and 20 dated questions. The bar to show a written answer is 0.80 in each language. Every run here
-names the answer language after the question.
+and 20 dated questions. The bar to show a written answer is 0.80 in each language. The runs of the
+three models in the first table name the answer language after the question.
 
 | Model | pl | en | uk | Total of 81 | Passes |
 | --- | --- | --- | --- | --- | --- |
