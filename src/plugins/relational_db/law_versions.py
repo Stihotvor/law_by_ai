@@ -7,13 +7,15 @@ Nothing is updated or deleted. Each save of a law is a new build with its own
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import Engine, func, insert, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import Engine, func, insert, select, text, tuple_
+from sqlalchemy.orm import Session, aliased
 
 from core.law_keys import check_law_key
 from core.law_versions.build import ArticleVersion, StartBasis, Status
+from core.law_versions.search import InForce
 from data.models import LawVersionRow
 
 __all__ = ["PostgresLawVersionStore"]
@@ -116,3 +118,28 @@ class PostgresLawVersionStore:
         with Session(self._engine) as session:
             row = session.scalars(statement).one_or_none()
             return _version(row) if row else None
+
+    def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
+        """The wording on *on* of each ``(law_key, article)`` that its newest build covers."""
+        if not articles:
+            return []
+        for law_key, _ in articles:
+            check_law_key(law_key)
+        build = aliased(LawVersionRow)
+        newest = (
+            select(func.max(build.recorded_at))
+            .where(build.law_key == LawVersionRow.law_key)
+            .scalar_subquery()
+        )
+        statement = select(LawVersionRow).where(
+            tuple_(LawVersionRow.law_key, LawVersionRow.article).in_(list(articles)),
+            LawVersionRow.recorded_at == newest,
+            LawVersionRow.valid_from <= on,
+            LawVersionRow.known_until >= on,
+            (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
+        )
+        with Session(self._engine) as session:
+            return [
+                InForce(row.law_key, _version(row), row.known_until)
+                for row in session.scalars(statement)
+            ]

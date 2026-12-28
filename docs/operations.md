@@ -313,6 +313,14 @@ The graph holds shared law only. An older release also wrote the laws of tenants
 and old Memgraph snapshots can keep them. After the upgrade, stop the stack, remove the
 `memgraph_data` volume, start the stack and run `rebuild_graph` once.
 
+## Article versions
+
+The weekly job saves the versions of the laws in `LAW_VERSIONS`, then embeds each wording that
+has no vectors yet. It needs the embedding server. The vectors are in the Qdrant collection
+`<QDRANT_COLLECTION>_law--<model>-<size>`. After a change of the embedding model the next run
+fills a new collection; delete the old one by hand. A count `unindexed` in the task result
+means that the versions are saved and the vectors are not.
+
 ## Change a password
 
 A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing database. Do one of these:

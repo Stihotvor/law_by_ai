@@ -1,13 +1,21 @@
 """The update task with real PostgreSQL; only the Sejm API is faked."""
 
+import json
+import uuid
 from collections.abc import Iterator
+from datetime import date
 
 import httpx
 import pytest
+from qdrant_client import QdrantClient
 from sqlalchemy import create_engine, text
 
 from agents.law_versions import SejmActSource
 from config.settings import get_settings
+from core.embeddings import EmbeddingClient
+from core.law_versions.search import LawWordingSearch
+from plugins.relational_db.law_versions import PostgresLawVersionStore
+from storage.qdrant_law import QdrantLawStore
 from tasks import law_versions as task
 from tasks.celery_app import UPDATE_LAW_VERSIONS, app
 
@@ -31,14 +39,38 @@ def _sejm(request: httpx.Request) -> httpx.Response:
     return httpx.Response(404)
 
 
+SIZE = 4
+
+
+def _embedder() -> EmbeddingClient:
+    def answer(request: httpx.Request) -> httpx.Response:
+        count = len(json.loads(request.content)["input"])
+        data = [{"index": i, "embedding": [1.0] * SIZE} for i in range(count)]
+        return httpx.Response(200, json={"data": data})
+
+    return EmbeddingClient(transport=httpx.MockTransport(answer))
+
+
 @pytest.fixture
 def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("LAW_VERSIONS", f"ZZ/2000/404:{FIRST},{LAW}:{FIRST}")
     monkeypatch.setenv("SEJM_MIN_INTERVAL", "0.001")
+    collection = f"law_task_{uuid.uuid4().hex}"
+    monkeypatch.setenv("QDRANT_COLLECTION", collection)
+    monkeypatch.setenv("QDRANT_VECTOR_SIZE", str(SIZE))
+    monkeypatch.setenv("EMBEDDING_BASE_URL", "http://127.0.0.1:1/v1")
+    monkeypatch.setenv("EMBEDDING_MODEL", "fake")
     get_settings.cache_clear()
+    monkeypatch.setattr(task, "EmbeddingClient", _embedder)
     client = httpx.Client(transport=httpx.MockTransport(_sejm))
     monkeypatch.setattr(task, "SejmActSource", lambda: SejmActSource(client))
     yield
+    cfg = get_settings()
+    qdrant = QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key or None)
+    for found in qdrant.get_collections().collections:
+        if found.name.startswith(collection):
+            qdrant.delete_collection(found.name)
+    qdrant.close()
     engine = create_engine(owner_url)
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM law_version WHERE law_key = :law"), {"law": LAW})
@@ -47,5 +79,14 @@ def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.mark.usefixtures("rows", "eager_celery")
-def test_saves_each_law_and_goes_on_after_a_failure() -> None:
-    assert app.tasks[UPDATE_LAW_VERSIONS].delay().get() == {"saved": 1, "unchanged": 0, "failed": 1}
+def test_saves_indexes_and_finds_each_law(postgres_url: str) -> None:
+    counts = app.tasks[UPDATE_LAW_VERSIONS].delay().get()
+
+    assert counts == {"saved": 1, "unchanged": 0, "failed": 1, "unindexed": 0}
+    engine = create_engine(postgres_url)
+    with _embedder() as embedder, QdrantLawStore() as vectors:
+        search = LawWordingSearch(PostgresLawVersionStore(engine), embedder, vectors, 0.5)
+        hits = search.search("treść", date(2022, 1, 1))
+        assert search.search("treść", date(2021, 12, 31)) == []
+    engine.dispose()
+    assert [(hit.law_key, hit.version.article) for hit in hits] == [(LAW, "1")]

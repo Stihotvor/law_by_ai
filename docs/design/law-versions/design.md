@@ -7,7 +7,7 @@ First step of multi-hop answering over time: know the wording of an article on a
 Consolidated texts are checkpoints. The changes of the amending acts between two checkpoints
 are replayed on the first one, and the second one checks the result
 (`src/core/law_versions/`). An instruction or a date that the rules do not parse is reported,
-not guessed. Nothing is stored yet: storage, graph and search come next and need an ADR.
+not guessed. Storage and search are described below and in ADR-0020.
 
 ## Trial on the Civil Code (DU/1964/93)
 
@@ -57,3 +57,18 @@ runs `update_law_versions` on Sunday for the laws of `LAW_VERSIONS`. Not built: 
 hand corrections for review rows, and PDF texts as a second check.
 
 Civil Code, 2022-06-02 to 2023-07-28: 1,334 rows, of which 27 are in review.
+
+## Search on a day
+
+Contract: `LawWordingSearch.search(query, on, limit)` gives `LawHit` (law, article version,
+`known_until`, similarity), best first. A bad query or limit raises `ValueError`; the errors
+of the embedder and the stores pass through.
+
+Each distinct wording of an article is embedded once, in pieces of the size of a document
+chunk, in its own Qdrant collection (`<collection>_law--<model>-<size>`). The weekly job
+adds what is missing. The vector store proposes wordings and PostgreSQL keeps the one in
+force on the day. Old wordings stay in the collection.
+
+Limits: vectors only, with no full-text half yet. Only the nearest 100 pieces are looked
+at, so many wordings of one article can crowd out others. A day without a covering build
+gives no hit, the same as no match. No page calls the search yet. Quality is not measured.

@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
 from core.law_versions.build import ArticleVersion, Status
+from core.law_versions.search import InForce
 from plugins.relational_db.law_versions import PostgresLawVersionStore
 
 pytestmark = pytest.mark.integration
@@ -71,3 +72,20 @@ def test_a_build_that_starts_later_is_refused(store: PostgresLawVersionStore) ->
         store.save(LAW, [OLD, NEW], date(2021, 6, 1))
     assert store.save(LAW, [OLD, NEW], date(2021, 6, 1), may_retract=True)
     assert store.at(LAW, "22^1", UNTIL) is None
+
+
+def test_reads_several_articles_of_a_day_from_the_newest_build(
+    store: PostgresLawVersionStore,
+) -> None:
+    store.save(LAW, [OLD, NEW], UNTIL)
+    other = replace(OLD, article="5", valid_to=None)
+    store.save(LAW, [OLD, replace(NEW, text="fixed"), other], UNTIL)
+
+    found = store.in_force([(LAW, "22^1"), (LAW, "5"), (LAW, "9")], UNTIL)
+
+    assert sorted(found, key=lambda row: row.version.article) == [
+        InForce(LAW, replace(NEW, text="fixed"), UNTIL),
+        InForce(LAW, other, UNTIL),
+    ]
+    assert store.in_force([(LAW, "5")], date(2022, 1, 2)) == []
+    assert store.in_force([], UNTIL) == []
