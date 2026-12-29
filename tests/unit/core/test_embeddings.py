@@ -93,6 +93,26 @@ def test_the_prefixes_come_from_the_settings_and_can_be_empty(env: pytest.Monkey
     assert _sent(env) == (["q: pytanie"], ["a", "b"])
 
 
+@pytest.mark.parametrize(
+    ("prefix", "sent"),
+    [
+        (None, ["title: Tytuł I Dział II | text: a", f"{DOCUMENT_PREFIX}b"]),
+        ("passage: ", ["passage: a", "passage: b"]),
+    ],
+)
+def test_a_title_takes_the_place_of_none(
+    env: pytest.MonkeyPatch, prefix: str | None, sent: list[str]
+) -> None:
+    env.setenv("EMBEDDING_API_KEY", "")
+    if prefix is not None:
+        env.setenv("EMBEDDING_DOCUMENT_PREFIX", prefix)
+    with embedding_server(DIM) as server:
+        env.setenv("EMBEDDING_BASE_URL", server.base_url)
+        with EmbeddingClient(Settings()) as client:
+            client.embed_documents(["a", "b"], ["Tytuł I |\n Dział II", " "])
+    assert server.texts == sent
+
+
 def test_query_and_document_vectors_of_the_fake_model_compare(env: pytest.MonkeyPatch) -> None:
     env.setenv("EMBEDDING_API_KEY", "")
     with embedding_server(DIM) as server:

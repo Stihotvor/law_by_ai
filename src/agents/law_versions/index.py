@@ -8,7 +8,7 @@ from typing import Protocol
 
 from agents.document_processor import split_text
 from core.law_versions.build import ArticleVersion
-from core.law_versions.search import Wording
+from core.law_versions.search import Wording, content_hash
 from storage.qdrant_law import LawPoint
 
 __all__ = ["index_wordings"]
@@ -20,7 +20,9 @@ class Embedder(Protocol):
     @property
     def batch_size(self) -> int: ...
 
-    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]: ...
+    def embed_documents(
+        self, texts: Sequence[str], titles: Sequence[str] | None = None
+    ) -> list[list[float]]: ...
 
 
 class LawVectors(Protocol):
@@ -34,6 +36,9 @@ def index_wordings(
 ) -> int:
     """Embed the wordings of *versions* that have no vectors; return how many.
 
+    The place of the article in the law is the title of each piece: the measurement ranks the
+    expected article higher with it (docs/design/place-in-search/design.md).
+
     Safe to repeat. The piece 0 of a wording is written last, so a wording that a failure
     cut short is done again.
     """
@@ -43,6 +48,7 @@ def index_wordings(
         if v.text and v.text.strip()
         for w in [Wording(law_key, v.article, v.text)]
     }
+    places = {(law_key, v.article, content_hash(v.text)): v.location for v in versions if v.text}
     todo: list[tuple[str, str, str]] = []
     for part in batched(wordings, _LOOKUP, strict=False):
         missing = vectors.missing(part)
@@ -53,7 +59,9 @@ def index_wordings(
         for number, (start, end) in reversed(list(enumerate(split_text(wordings[key].text))))
     ]
     for batch in batched(pieces, embedder.batch_size, strict=False):
-        embedded = embedder.embed_documents([text for _, _, text in batch])
+        embedded = embedder.embed_documents(
+            [text for _, _, text in batch], [places[key] for key, _, _ in batch]
+        )
         vectors.upsert(
             [
                 LawPoint(*key, number, vector)

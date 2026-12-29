@@ -1,7 +1,8 @@
 """Vectors of the wordings of shared public law (ADR-0020). No tenant.
 
-The collection name holds the embedding model and the vector size, so a change of the model
-starts an empty collection, which the weekly job fills. The text stays in PostgreSQL.
+The collection name holds the embedding model, the vector size and the form of the embedded
+text, so a change of one of them starts an empty collection, which the weekly job fills.
+The text stays in PostgreSQL.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ from storage.qdrant import _ERRORS, VectorStoreError
 
 __all__ = ["LawPoint", "QdrantLawStore"]
 
+# Form of the embedded text: raise it when index_wordings embeds something else.
+_TEXT_FORM: Final = 2
 _NAMESPACE: Final = uuid.UUID("2b7e3f0a-9d41-4c8e-a6f5-1c0d8e4b7a92")
 
 
@@ -48,7 +51,7 @@ class QdrantLawStore:
         try:
             cfg = settings or get_settings()
             space = VectorSpace.of(cfg)
-            self._collection = f"{cfg.qdrant_collection}_law--{space.key}-{space.size}"
+            self._collection = f"{cfg.qdrant_collection}_law--{space.key}-{space.size}-{_TEXT_FORM}"
             self._size = space.size
             private = cfg.qdrant_allow_http_key
             if not private:

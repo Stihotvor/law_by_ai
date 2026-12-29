@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 
 from agents.law_versions.index import index_wordings
@@ -20,11 +21,15 @@ class Fakes:
     def __init__(self, known: str = "") -> None:
         self.known = known
         self.points: list[LawPoint] = []
+        self.titles: list[str] = []
 
     def missing(self, wordings: Sequence[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
         return {w for w in wordings if w[2] != content_hash(self.known)}
 
-    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed_documents(
+        self, texts: Sequence[str], titles: Sequence[str] | None = None
+    ) -> list[list[float]]:
+        self.titles.extend(titles or [])
         return [[1.0] for _ in texts]
 
     def upsert(self, points: Sequence[LawPoint]) -> None:
@@ -47,3 +52,15 @@ def test_embeds_each_new_wording_once_and_its_first_piece_last() -> None:
     assert len(pieces) > 1
     assert pieces == sorted(pieces, reverse=True)
     assert {(p.article, p.content_hash) for p in fakes.points} == {("1", content_hash(LONG))}
+
+
+def test_gives_each_wording_its_place_as_the_title() -> None:
+    fakes = Fakes()
+    versions = [
+        replace(_version("1", "Pierwszy."), location="Księga PIERWSZA / Tytuł I"),
+        _version("2", "Drugi."),
+    ]
+
+    index_wordings(LAW, versions, fakes, fakes)
+
+    assert fakes.titles == ["Księga PIERWSZA / Tytuł I", ""]
