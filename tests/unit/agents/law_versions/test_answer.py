@@ -152,3 +152,14 @@ def test_the_model_reads_two_referred_wordings_at_most() -> None:
     result = answer_on_date(search, Writer(), "Q?", ON, "en")
 
     assert [h.version.article for h in result.sources] == ["1", "5", "6"]
+
+
+def test_a_certain_route_counts_beside_a_doubtful_one() -> None:
+    doubtful = _with_text("1", "art. 5")
+    doubtful = replace(doubtful, version=replace(doubtful.version, status=Status.REVIEW))
+    search = Search(doubtful, _with_text("2", "art. 5"))
+    search.store("5", "Tekst.")
+
+    result = answer_on_date(search, Writer(), "Q?", ON, "en")
+
+    assert [h.version.article for h in result.sources] == ["2", "5"]

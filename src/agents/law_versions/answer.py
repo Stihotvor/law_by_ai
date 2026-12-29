@@ -148,13 +148,18 @@ def _follow(
 
 def _trusted(found: list[LawHit], linked: tuple[Linked, ...]) -> list[InForce]:
     """Referred wordings the model may read: certain, and reached through certain ones only."""
-    reached = {(h.law_key, h.version.article) for h in found}
+    pending = {
+        (x.wording.law_key, x.wording.version.article): x.wording
+        for x in linked
+        if x.wording.version.status != Status.REVIEW
+    }
+    queue: list[LawHit | InForce] = list(found)
     trusted: list[InForce] = []
-    for item in linked:  # breadth first, so the referring article comes before
-        wording = item.wording
-        if (item.via_law, item.via_article) in reached and wording.version.status != Status.REVIEW:
-            reached.add((wording.law_key, wording.version.article))
-            trusted.append(wording)
+    for source in queue:  # grows as wordings are reached, nearest first
+        for ref in article_references(source.law_key, source.version.text or ""):
+            if wording := pending.pop(ref, None):
+                trusted.append(wording)
+                queue.append(wording)
     return trusted
 
 

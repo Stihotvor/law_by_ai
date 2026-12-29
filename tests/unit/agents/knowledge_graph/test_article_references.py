@@ -47,6 +47,14 @@ def test_own_and_code_references_only() -> None:
         ("art. 22^1-22^3", [(KC, "22^1"), (KC, "22^2"), (KC, "22^3")]),
         ("art. 5 niniejszej ustawy", [(KC, "5")]),
         ("art. 22^3-22^1", [(KC, "22^3"), (KC, "22^1")]),
+        ("art. 22^10-22^12", [(KC, "22^10"), (KC, "22^11"), (KC, "22^12")]),
+        ("W Kodeksie pracy w art. 5 uchyla się ust. 2.", []),
+        ("art. 5 ustawy z dnia 19 kwietnia 1969 r. - Kodeks karny (Dz. U. Nr 13, poz. 94)", []),
+        ("art. 5 Kodeksu karnego z 1969 r.", []),
+        ("art. 6 Europejskiej Karty Społecznej", []),
+        ("art. 6 Karty Nauczyciela", []),
+        ("art. 5, a także art. 6 ustawy o x", []),
+        ("art. 5, a także w art. 7 Kodeksu pracy", [("DU/1974/141", "5"), ("DU/1974/141", "7")]),
     ],
 )
 def test_reads_legal_wordings(text: str, articles: list[tuple[str, str]]) -> None:
