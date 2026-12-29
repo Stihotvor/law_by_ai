@@ -136,7 +136,7 @@ uv run python scripts/mutation_score.py
 
 ### Browser smoke tests (e2e)
 
-Run the browser smoke suite on demand from the repo root:
+CI runs the browser smoke suite on each pull request. To run it yourself, from the repo root:
 
 ```bash
 scripts/e2e.sh
@@ -149,7 +149,7 @@ scripts/e2e.sh
 - A host lock (`/tmp/law-by-ai-e2e.lock`) allows only one run at a time.
 - Results go to `test-results/run/` (gitignored). Each run clears it first. On a test failure it holds a trace zip and a screenshot. A build or startup failure (exit 3 or 4) leaves no browser artefacts.
 - Exit codes: 0 pass. 1 to 5 pytest result. 2 `docker/.env` or a required command missing. 3 build failed. 4 stack unhealthy (app logs are printed). 6 another run is active. 7 cleanup failed. 130 interrupted.
-- CI does not run this suite. No CI job exists for it.
+- The CI job `browser-test` runs `scripts/e2e.sh`. Its log holds the test output; the traces are not kept.
 
 ## Design gate for cross-module issues
 

@@ -229,3 +229,18 @@ jobs:
       - name: Tear down the stack
         if: always()
         run: docker compose -p law-by-ai-smoke --profile test -f docker/docker-compose.yml -f docker/docker-compose.smoke.yml down -v
+
+  browser-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [lint, unit-test, typecheck, security]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Materialize .env from template
+        run: cp docker/.env.example docker/.env
+      # init refuses `change-me` secrets. e2e.sh sets the passwords itself; this covers the rest.
+      - name: Replace placeholder secrets
+        run: sed -i "s/=change-me.*/=$(openssl rand -hex 16)/" docker/.env
+      - name: Run the browser tests
+        run: bash scripts/e2e.sh
