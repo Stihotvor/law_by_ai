@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Final
@@ -40,6 +40,7 @@ class LawPoint:
     content_hash: str
     piece: int
     vector: Sequence[float]
+    title: str = ""  # embedded with the text
 
 
 def _point_id(law_key: str, article: str, content_hash: str, piece: int) -> str:
@@ -93,14 +94,21 @@ class QdrantLawStore:
         except _ERRORS:
             raise VectorStoreError("ensure_collection") from None
 
-    def missing(self, wordings: Sequence[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
-        """The ``(law_key, article, content_hash)`` of *wordings* that have no piece 0."""
-        ids = {_point_id(*wording, 0): wording for wording in wordings}
+    def missing(self, titles: Mapping[tuple[str, str, str], str]) -> set[tuple[str, str, str]]:
+        """The wordings of *titles* that have no piece 0 embedded with their title.
+
+        A key is ``(law_key, article, content_hash)``.
+        """
+        ids = {_point_id(*wording, 0): wording for wording in titles}
         try:
-            found = self._client.retrieve(self._collection, ids=list(ids), with_payload=False)
+            found = self._client.retrieve(self._collection, ids=list(ids), with_payload=True)
         except _ERRORS:
             raise VectorStoreError("retrieve") from None
-        return set(wordings) - {ids[str(record.id)] for record in found}
+        return set(titles) - {
+            ids[str(record.id)]
+            for record in found
+            if (record.payload or {}).get("title") == titles[ids[str(record.id)]]
+        }
 
     def upsert(self, points: Sequence[LawPoint]) -> None:
         structs = [
@@ -111,6 +119,7 @@ class QdrantLawStore:
                     "law_key": p.law_key,
                     "article": p.article,
                     "content_hash": p.content_hash,
+                    "title": p.title,
                 },
             )
             for p in points

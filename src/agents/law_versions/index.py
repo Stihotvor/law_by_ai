@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from itertools import batched
 from typing import Protocol
 
@@ -26,7 +26,7 @@ class Embedder(Protocol):
 
 
 class LawVectors(Protocol):
-    def missing(self, wordings: Sequence[tuple[str, str, str]]) -> set[tuple[str, str, str]]: ...
+    def missing(self, titles: Mapping[tuple[str, str, str], str]) -> set[tuple[str, str, str]]: ...
 
     def upsert(self, points: Sequence[LawPoint]) -> None: ...
 
@@ -34,7 +34,7 @@ class LawVectors(Protocol):
 def index_wordings(
     law_key: str, versions: Sequence[ArticleVersion], embedder: Embedder, vectors: LawVectors
 ) -> int:
-    """Embed the wordings of *versions* that have no vectors; return how many.
+    """Embed the wordings of *versions* that have no vectors with their title; return how many.
 
     The place of the article in the law is the title of each piece: the measurement ranks the
     expected article higher with it (docs/design/place-in-search/design.md).
@@ -51,7 +51,7 @@ def index_wordings(
     places = {(law_key, v.article, content_hash(v.text)): v.location for v in versions if v.text}
     todo: list[tuple[str, str, str]] = []
     for part in batched(wordings, _LOOKUP, strict=False):
-        missing = vectors.missing(part)
+        missing = vectors.missing({key: places[key] for key in part})
         todo.extend(key for key in part if key in missing)
     pieces = [
         (key, number, wordings[key].text[start:end])
@@ -64,7 +64,7 @@ def index_wordings(
         )
         vectors.upsert(
             [
-                LawPoint(*key, number, vector)
+                LawPoint(*key, number, vector, places[key])
                 for (key, number, _), vector in zip(batch, embedded, strict=True)
             ]
         )

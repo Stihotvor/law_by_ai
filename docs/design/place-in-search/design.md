@@ -27,7 +27,8 @@ flowchart TB
     store --> result
 ```
 
-The stored legal text does not change. Only the numbers used for search change.
+The stored legal text does not change. Only the numbers used for search change. When an article
+moves to another place, its numbers are made again.
 
 ## Measurement
 

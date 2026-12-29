@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 
@@ -23,8 +23,8 @@ class Fakes:
         self.points: list[LawPoint] = []
         self.titles: list[str] = []
 
-    def missing(self, wordings: Sequence[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
-        return {w for w in wordings if w[2] != content_hash(self.known)}
+    def missing(self, titles: Mapping[tuple[str, str, str], str]) -> set[tuple[str, str, str]]:
+        return {w for w in titles if w[2] != content_hash(self.known)}
 
     def embed_documents(
         self, texts: Sequence[str], titles: Sequence[str] | None = None
