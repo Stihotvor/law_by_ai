@@ -19,11 +19,7 @@
 - Nothing is stored. The quota per user is the one of Ask, counted separately.
 
 ## References
-The shown articles point to others. These are read on the same date, two steps along the
-references and six articles at most, and shown under "Articles they refer to". The rules are
-those of the graph extraction, applied to the wording of the day, so no stored graph is needed
-and a reference that only an older wording had is not followed. A reference to an act other
-than a code is left out. The model reads two of them after the found ones; this is not measured.
+See `docs/design/cross-references/design.md`.
 
 ## Not in this step
 - A store of past questions, and one for shown transitional provisions.

@@ -146,6 +146,18 @@ def _follow(
     return tuple(linked)
 
 
+def _trusted(found: list[LawHit], linked: tuple[Linked, ...]) -> list[InForce]:
+    """Referred wordings the model may read: certain, and reached through certain ones only."""
+    reached = {(h.law_key, h.version.article) for h in found}
+    trusted: list[InForce] = []
+    for item in linked:  # breadth first, so the referring article comes before
+        wording = item.wording
+        if (item.via_law, item.via_article) in reached and wording.version.status != Status.REVIEW:
+            reached.add((wording.law_key, wording.version.article))
+            trusted.append(wording)
+    return trusted
+
+
 def answer_on_date(
     search: Search,
     writer: Writer | None,
@@ -172,7 +184,7 @@ def answer_on_date(
     found = [h for h in hits if h.version.status != Status.REVIEW][:MAX_SOURCES]
     if not found:
         return DatedAnswer(hits, linked, unwritten=Unwritten.UNCERTAIN)
-    referred = [x.wording for x in linked if x.wording.version.status != Status.REVIEW]
+    referred = _trusted(found, linked)
     sources = (*found, *referred[:MAX_LINKED_SOURCES])
     on_step(Step.WRITING)
     try:

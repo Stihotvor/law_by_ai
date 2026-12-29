@@ -1,5 +1,6 @@
 """The dated answer: what the model reads, and when its text is dropped."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -115,7 +116,7 @@ def test_follows_references_for_two_hops() -> None:
         ("2", "1"),
         ("3", "2"),
     ]
-    assert [h.version.article for h in result.sources] == ["1", "3"]
+    assert [h.version.article for h in result.sources] == ["1"]
     assert steps == [Step.SEARCHING, Step.FOLLOWING, Step.FOLLOWING, Step.WRITING]
 
 
@@ -128,3 +129,26 @@ def test_stops_at_the_limit_of_referred_articles() -> None:
 
     assert len(result.linked) == 6
     assert len(search.asked) == 1
+
+
+def test_the_model_reads_nothing_reached_only_through_a_doubtful_wording() -> None:
+    doubtful = _with_text("1", "art. 5")
+    doubtful = replace(doubtful, version=replace(doubtful.version, status=Status.REVIEW))
+    search = Search(doubtful, _with_text("2", "Tekst."))
+    search.store("5", "art. 6")
+    search.store("6", "Tekst.")
+
+    result = answer_on_date(search, Writer(), "Q?", ON, "en")
+
+    assert [x.wording.version.article for x in result.linked] == ["5", "6"]
+    assert [h.version.article for h in result.sources] == ["2"]
+
+
+def test_the_model_reads_two_referred_wordings_at_most() -> None:
+    search = Search(_with_text("1", "art. 5-8"))
+    for number in ("5", "6", "7", "8"):
+        search.store(number, "Tekst.")
+
+    result = answer_on_date(search, Writer(), "Q?", ON, "en")
+
+    assert [h.version.article for h in result.sources] == ["1", "5", "6"]

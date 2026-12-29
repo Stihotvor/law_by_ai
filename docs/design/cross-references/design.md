@@ -1,6 +1,6 @@
 # Cross-references: also read the articles that an article points to
 
-Status: waiting for approval.
+Status: approved.
 
 ## In short
 
@@ -65,7 +65,9 @@ Rules:
   A reference to any other act is skipped.
 - Only laws that the worker has stored can be shown. A missing article is skipped silently.
 - Each extra article says which article pointed to it.
-- A wording that needs a check is shown with a warning and never sent to the model.
+- A wording that needs a check is shown with a warning and never sent to the model. An article
+  reached only through such a wording is not sent either.
+- In doubt, a reference is left out. A wrong article is worse than a missing one.
 - When the model is on, it reads 4 found and 2 referred articles at most.
 
 ## What this does not do
@@ -85,6 +87,3 @@ Rules:
 | A referred wording needs a check | Shown with a warning, not sent to the model |
 | "article 10 of the Labour Code" | Read from the Labour Code, not from the law that points to it |
 | A reference to some other act | Skipped |
-
-Note: the code for this was written before this plan. It waits and is not part of the branch
-until the plan is approved.
