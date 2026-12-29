@@ -626,17 +626,16 @@ def _powers(match: re.Match[str]) -> str:
 
 
 def _conflicts(text: str, position: int, key: str) -> bool:
-    """Whether the publication after a code name is another act of the year of the code.
+    """Whether the publication after a code name is older than the code or another act.
 
     A later year is a consolidated text of the same code, so it is no conflict.
     """
     match = _BRACKETED.match(text, position)
     _, year, number = key.split("/")
-    return (
-        match is not None
-        and (match.group(2) or year) == year
-        and int(match.group(3)) != int(number)
-    )
+    if match is None:
+        return False
+    published = int(match.group(2) or year)
+    return published < int(year) or (published == int(year) and int(match.group(3)) != int(number))
 
 
 def _code_at(text: str, position: int) -> tuple[bool, str | None]:
