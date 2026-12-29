@@ -601,6 +601,8 @@ _SHARED: Final = re.compile(
 )
 # A year given after a code name, which must be the year of the code that the name means.
 _CODE_YEAR: Final = re.compile(rf"\s*z\s+(?:dnia\s+\d{{1,2}}\s+(?:{_MONTHS})\s+)?(\d{{4}})\s*r", _I)
+# A publication in brackets, after "r." of a date or right after a code name.
+_BRACKETED: Final = re.compile(r"[\s.]*\(?\s*" + _PUBLICATION.pattern)
 _UNIT: Final = r"(?:dni\b|dnia\b|tygod|miesi|lat\b|roku\b|godzin|zł|%|procent)"
 _COUNTED: Final = re.compile(rf"\s*{_UNIT}", _I)
 _UP_TO: Final = re.compile(
@@ -623,17 +625,33 @@ def _powers(match: re.Match[str]) -> str:
     return ", ".join(base + str(n).translate(_TO_SUPERSCRIPTS) for n in range(low, high + 1))
 
 
+def _conflicts(text: str, position: int, key: str) -> bool:
+    """Whether the publication after a code name is another act of the year of the code.
+
+    A later year is a consolidated text of the same code, so it is no conflict.
+    """
+    match = _BRACKETED.match(text, position)
+    _, year, number = key.split("/")
+    return (
+        match is not None
+        and (match.group(2) or year) == year
+        and int(match.group(3)) != int(number)
+    )
+
+
 def _code_at(text: str, position: int) -> tuple[bool, str | None]:
     """Whether a code is named at *position*, and its key when the name means that code.
 
-    The key is ``None`` when a year beside the name points to an older code.
+    The key is ``None`` when a year or a publication beside the name points to another act.
     """
     statute = _STATUTE.match(text, position)
     start = statute.end() if statute else position
     for code, _, key in _CODE_AT:
         if match := code.match(text, start):
             dated = statute or _CODE_YEAR.match(text, match.end())
-            return True, None if dated and dated.group(1) != key.split("/")[1] else key
+            older = dated is not None and dated.group(1) != key.split("/")[1]
+            end = dated.end() if dated and not statute else match.end()
+            return True, None if older or _conflicts(text, end, key) else key
     return False, None
 
 

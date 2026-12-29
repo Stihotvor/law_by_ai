@@ -51,6 +51,14 @@ def test_own_and_code_references_only() -> None:
         ("W Kodeksie pracy w art. 5 uchyla się ust. 2.", []),
         ("art. 5 ustawy z dnia 19 kwietnia 1969 r. - Kodeks karny (Dz. U. Nr 13, poz. 94)", []),
         ("art. 5 Kodeksu karnego z 1969 r.", []),
+        # The publication names another act of the same year.
+        (
+            "art. 5 ustawy z dnia 23 kwietnia 1964 r. - Kodeks cywilny (Dz. U. z 1964 r. poz. 94)",
+            [],
+        ),
+        ("art. 5 Kodeksu cywilnego (Dz. U. Nr 16, poz. 94)", []),
+        ("art. 5 Kodeksu cywilnego (Dz. U. Nr 16, poz. 93)", [(KC, "5")]),
+        ("art. 5 Kodeksu cywilnego (Dz. U. z 2023 r. poz. 1610)", [(KC, "5")]),
         ("art. 6 Europejskiej Karty Społecznej", []),
         ("art. 6 Karty Nauczyciela", []),
         ("art. 5, a także art. 6 ustawy o x", []),
