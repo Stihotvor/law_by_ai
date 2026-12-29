@@ -8,7 +8,7 @@ Repo: `Stihotvor/law_by_ai` (public, default branch `main`). GitHub Project 5 "L
 - Dependencies come from `pyproject.toml`. Dev tools: `uv pip install --python .venv/bin/python -e ".[dev]"`.
 - Fast tests: `.venv/bin/pytest -m "not integration"`.
 - Full suite: `docker compose --profile test -f docker/docker-compose.yml run --rm test`. It needs `docker/.env` (copy of `docker/.env.example`, gitignored). Rebuild the image with `build test` after pulling, or the container runs stale code. Use `--no-cache` only to debug a stale layer, because every uncached build adds to the Docker build cache.
-- Quality tools in `.venv`: ruff, pyright, bandit, pip-audit, pre-commit. `scripts/gate.sh` runs them with the tests as parallel jobs. CI runs lint, typecheck, security scan, unit tests, mutation tests, Docker integration tests and a smoke test of the whole stack that also checks the 6 GB memory budget.
+- Quality tools in `.venv`: ruff, pyright, bandit, pip-audit, pre-commit. `scripts/gate.sh` runs them with the tests as parallel jobs. CI runs lint, typecheck, security scan, unit tests, mutation tests, Docker integration tests, browser tests and a smoke test of the whole stack that also checks the 6 GB memory budget.
 - Services: `docker/docker-compose.yml` (postgres, redis, s3, qdrant, memgraph, init, app, celery-worker, alloy, test). Operation: `docs/operations.md`. Stop with `docker compose -f <abs path>/docker/docker-compose.yml down`.
 - Migrations: Alembic (`alembic.ini`, `migrations/`, `docs/migrations.md`).
 - Branches: `feature/`, `fix/`, `docs/` named after the issue. A new ADR goes in its own PR on an `adr/` branch, and the PR title starts with `ADR: `. PR body has `Closes #N` or `Refs #N`. See `CONTRIBUTING.md`.
@@ -82,7 +82,7 @@ The MVP planning date is 2027-02-28. Rerank is local (Cohere dropped), and an ev
 - Merge only after every check is complete. `integration-test` is not a required check, so `gh pr merge --auto` can merge before it ends.
 - Each Celery task has at least one integration test with production collaborators. Mock only the network edge.
 - Quality gate before a task is done: ruff check, ruff format --check, pyright, pytest.
-- Browser smoke tests run on demand, not in CI. Run `scripts/e2e.sh` before a task is done when the change touches `src/ui/` or `src/core/security/`. See the "Browser smoke tests (e2e)" section of CONTRIBUTING.md.
+- CI runs the browser smoke tests on each PR (job `browser-test`). Run `scripts/e2e.sh` before a task is done when the change touches `src/ui/` or `src/core/security/`, or check that job where Docker is missing. See the "Browser smoke tests (e2e)" section of CONTRIBUTING.md.
 - The module logger is `_log = logging.getLogger(__name__)`, directly after the imports. A limit constant has a short comment that says why, and names the DB CHECK or column it must match (see CONTRIBUTING.md).
 - Coverage commands and gates: see the "Coverage and mutation gates" section of CONTRIBUTING.md.
 - Mutation testing (blocking in CI via scripts/mutation_score.py, runs in CI only, not in pre-commit): see the same CONTRIBUTING.md section.
