@@ -2,6 +2,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 
+import pytest
+
 from agents.law_versions.index import index_wordings
 from core.law_versions.build import ArticleVersion, Status
 from core.law_versions.search import content_hash
@@ -64,3 +66,16 @@ def test_gives_each_wording_its_place_as_the_title() -> None:
     index_wordings(LAW, versions, fakes, fakes)
 
     assert fakes.titles == ["Księga PIERWSZA / Tytuł I", ""]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_text_with_two_places_takes_the_later_one(order: int) -> None:
+    fakes = Fakes()
+    versions = [
+        replace(_version("1", "Ten sam."), location="Tytuł I"),
+        replace(_version("1", "Ten sam."), location="Tytuł II", valid_from=date(2023, 1, 1)),
+    ]
+
+    index_wordings(LAW, versions[::order], fakes, fakes)
+
+    assert fakes.titles == ["Tytuł II"]
