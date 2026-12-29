@@ -339,6 +339,9 @@ class LawVersionRow(Base):
     status: Mapped[str] = mapped_column(String(16))
     source: Mapped[str] = mapped_column(Text)
     start_basis: Mapped[str] = mapped_column(String(16))
+    law_title: Mapped[str] = mapped_column(Text, server_default="")
+    location: Mapped[str] = mapped_column(Text, server_default="")
+    printed_in: Mapped[str] = mapped_column(String(32), server_default="")
 
 
 class GraphSyncRow(Base):

@@ -1,7 +1,9 @@
 """Law on a date: the articles as they read on the day, with progress while they are found.
 
 Question and article texts can hold markup, so they are shown with ``st.text``. Nothing is
-stored. Each question counts against a quota per user in Redis, and a limiter error refuses it.
+saved. The last result stays in the browser session, for its user only, so that opening a
+window keeps it on the screen. Each question counts against a quota per user in Redis, and a
+limiter error refuses it.
 The log holds class names only, never the question.
 """
 
@@ -40,6 +42,9 @@ _BLANK = "Enter a question and the date of the case."
 _NOTHING = "No article close to the question was found for that date."
 _SENT = "Your question is sent to the model server to write the text above the articles."
 _TRANSITIONAL = "Transitional provisions can make another wording apply."
+# The session entry of the last result: (user id, day, result, laws searched).
+_LAST = "law_last_result"
+_ACTS = "https://api.sejm.gov.pl/eli/acts/"
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
     Step.FOLLOWING: "Following the references to other articles",
@@ -98,27 +103,66 @@ def _answer(question: str, on: date, language: str) -> DatedAnswer | None:
         return None
 
 
-def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
+def _name(law_key: str, title: str) -> str:
+    return title or law_key
+
+
+def _official(hit: LawHit | InForce) -> tuple[str, str]:
+    """The act whose official text to open for this wording, and what that act is."""
+    version = hit.version
+    if version.printed_in:
+        return version.printed_in, f"Consolidated text {version.printed_in}"
+    changed_by = version.source.split(";")[-1].split()
+    if changed_by:
+        act = changed_by[0]
+        return act, f"Amending act {act}. No consolidated text loaded has this wording."
+    return hit.law_key, f"Original act {hit.law_key}"
+
+
+def _details(hit: LawHit | InForce) -> None:
+    """The law, the article and its place, and the dates of this wording."""
     version = hit.version
     since = f"from {version.valid_from}"
     if version.start_basis == StartBasis.UNKNOWN:
         since = f"already on {version.valid_from}"
     # valid_to is the first day of the next wording.
     until = f" to {version.valid_to - timedelta(days=1)}" if version.valid_to else ""
+    st.text(_name(hit.law_key, version.law_title))
+    st.text(f"Art. {version.article}, {hit.law_key}")
+    if version.location:
+        st.text(version.location)
+    st.text(f"In force {since}{until}")
+    if version.source:
+        acts = "; ".join(dict.fromkeys(version.source.split("; ")))
+        st.text(f"Wording set by {acts}")
+    if version.status in _STATUS:
+        st.warning(_STATUS[version.status])
+
+
+@st.dialog("Local version", width="large")
+def _local(hit: LawHit | InForce) -> None:
+    _details(hit)
+    st.text(hit.version.text or "")
+
+
+def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
     with st.container(border=True):
-        st.text(f"Art. {version.article}, {hit.law_key}")
+        _details(hit)
         if via:
             st.text(via)
-        st.text(f"In force {since}{until}")
-        if version.status in _STATUS:
-            st.warning(_STATUS[version.status])
-        st.text(version.text or "")
-        st.link_button(
-            "Official record of the act", f"https://api.sejm.gov.pl/eli/acts/{hit.law_key}"
-        )
+        st.text(hit.version.text or "")
+        act, what = _official(hit)
+        local, official, pdf = st.columns(3)
+        if local.button("Local version", key=f"law_local:{hit.law_key}:{hit.version.article}"):
+            _local(hit)
+        official.link_button("Official source", f"{_ACTS}{act}/text.html")
+        pdf.link_button("PDF", f"{_ACTS}{act}/text.pdf")
+        st.caption(what)
 
 
-def _show(result: DatedAnswer) -> None:
+def _show(result: DatedAnswer, laws: list[tuple[str, str]]) -> None:
+    names = "; ".join(_name(key, title) for key, title in laws)
+    st.text(f"Searched only: {names}. Other laws may apply.")
     if not result.hits:
         st.text(_NOTHING)
         return
@@ -168,15 +212,25 @@ def _page() -> None:
                 "Answer language", list(LANGUAGES), format_func=lambda code: LANGUAGES[code]
             )
         submitted = st.form_submit_button("Find the law")
-    if not submitted:
-        return
-    if not str(question).strip() or not isinstance(on, date):
-        st.error(_BLANK)
-        return
-    _check_quota(str(user["id"]))
-    result = _answer(str(question), on, str(language))
-    if result is not None:
-        _show(result)
+    if submitted:
+        st.session_state.pop(_LAST, None)
+        if not str(question).strip() or not isinstance(on, date):
+            st.error(_BLANK)
+            return
+        _check_quota(str(user["id"]))
+        result = _answer(str(question), on, str(language))
+        if result is None:
+            return
+        try:
+            laws = get_store().law_version_store().laws(on)
+        except Exception as exc:
+            _log.error("law list unreadable: %s", type(exc).__name__)
+            st.error(_UNAVAILABLE)
+            return
+        st.session_state[_LAST] = (str(user["id"]), result, laws)
+    last = st.session_state.get(_LAST)
+    if last is not None and last[0] == str(user["id"]):
+        _show(last[1], last[2])
 
 
 _page()

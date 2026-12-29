@@ -22,6 +22,9 @@ ROW = SimpleNamespace(
     status="verified",
     source="",
     start_basis="parsed",
+    law_title="",
+    location="",
+    printed_in="",
     known_until=UNTIL,
 )
 VERSION = ArticleVersion("1", 0, date(2022, 1, 1), None, "a", Status.VERIFIED)

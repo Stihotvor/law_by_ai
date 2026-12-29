@@ -16,6 +16,7 @@ __all__ = [
     "Replay",
     "Version",
     "articles_of",
+    "places_of",
     "replay",
     "verify",
     "wording_key",
@@ -57,6 +58,19 @@ def articles_of(units: list[Unit]) -> dict[str, Unit]:
         for unit in top.walk():
             if unit.kind == "arti":
                 found.setdefault(unit.number, unit)
+    return found
+
+
+def places_of(units: list[Unit], trail: tuple[str, ...] = ()) -> dict[str, str]:
+    """The headings above each article, outermost first."""
+    found: dict[str, str] = {}
+    for unit in units:
+        if unit.kind == "arti":
+            found.setdefault(unit.number, " / ".join(trail))
+        else:
+            below = (*trail, unit.heading) if unit.heading else trail
+            for number, place in places_of(unit.units, below).items():
+                found.setdefault(number, place)
     return found
 
 

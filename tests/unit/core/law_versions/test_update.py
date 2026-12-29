@@ -202,3 +202,29 @@ def test_an_unread_act_between_two_texts_keeps_coverage_and_puts_differences_in_
     assert known_until == date(2024, 6, 1)
     assert Status.REVIEW not in [r[4] for r in one]
     assert two[0][4] is Status.REVIEW
+
+
+def _chapter(inner: str) -> str:
+    return (
+        '<div class="unit unit_titl" data-id="titl_I"><h3><p>Tytuł I</p>'
+        '<p><b>Zasady<a class="gloss-link"><sup>1)</sup></a></b></p></h3>'
+        f'<div class="unit-inner">{inner}</div></div>'
+    )
+
+
+def test_each_wording_names_the_law_its_place_and_the_text_that_prints_it() -> None:
+    source = Source()
+    source.texts[SECOND] = parse_act(
+        _chapter(_unit("arti", "1", "Nowy.") + _unit("arti", "2", "Stały."))
+    )
+
+    built = build_law(source, LAW, FIRST, date(2024, 6, 1))
+
+    rows = [(r.article, r.text, r.location, r.printed_in) for r in built.versions]
+    assert {r.law_title for r in built.versions} == {TITLE.rstrip(".")}
+    assert rows == [
+        ("1", "Stary.", "Tytuł I: Zasady", FIRST),
+        ("1", "Nowy.", "Tytuł I: Zasady", SECOND),
+        ("2", "Stały.", "Tytuł I: Zasady", SECOND),
+        ("2", "Zmieniony.", "Tytuł I: Zasady", ""),
+    ]

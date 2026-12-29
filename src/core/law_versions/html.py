@@ -11,8 +11,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-__all__ = ["Unit", "normalize", "parse_act"]
+__all__ = ["HEADED", "Unit", "normalize", "parse_act"]
 
+# Kinds of units that group articles under a heading.
+HEADED = frozenset({"book", "part", "titl", "bran", "chpt", "schp"})
 _VOID = frozenset({"area", "br", "col", "hr", "img", "input", "link", "meta", "source", "wbr"})
 _SPACE = re.compile(r"\s+")
 # Marks of a footnote, such as "1)" in superscript, are not part of the wording.
@@ -43,6 +45,8 @@ class Unit:
     units: list[Unit] = field(default_factory=list["Unit"])
     quote: list[Unit] = field(default_factory=list["Unit"])
     quote_text: str = ""
+    # The heading of a book, title or chapter: "Tytuł VI: Czyny niedozwolone".
+    heading: str = ""
 
     def full_text(self) -> str:
         """The wording of the unit and its parts, one unit per line."""
@@ -110,6 +114,15 @@ def _plain(node: _Node) -> str:
     return "".join(out)
 
 
+def _heading(node: _Node) -> str:
+    """The number and the name that a book, title or chapter prints above its articles."""
+    head = next((c for c in node.children if isinstance(c, _Node) and c.tag == "h3"), None)
+    if head is None:
+        return ""
+    lines = [normalize(_plain(c)) for c in head.children if isinstance(c, _Node) and c.tag == "p"]
+    return ": ".join(filter(None, lines)) or normalize(_plain(head))
+
+
 def _fill(unit: Unit, node: _Node, texts: list[str], quoted: bool) -> None:
     """Add what *node* holds to *unit*; ``quoted`` is true inside a cite box."""
     for child in node.children:
@@ -156,6 +169,8 @@ def _unit(node: _Node) -> Unit:
     kind = next((c[5:] for c in node.classes.split() if c.startswith("unit_")), "")
     number = node.data_id.partition("_")[2]
     unit = Unit(kind, number)
+    if kind in HEADED:
+        unit.heading = _heading(node)
     texts: list[str] = []
     _fill(unit, node, texts, quoted=False)
     unit.text = normalize("".join(texts))

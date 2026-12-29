@@ -39,6 +39,11 @@ class ArticleVersion:
     status: Status
     source: str = ""
     start_basis: StartBasis = StartBasis.PARSED
+    law_title: str = ""
+    # The headings above the article in the law.
+    location: str = ""
+    # The consolidated text (ELI id) that prints this wording; empty when none does.
+    printed_in: str = ""
 
 
 def build_versions(

@@ -114,3 +114,16 @@ def test_each_law_is_read_from_its_own_newest_build(
         with owner.begin() as connection:
             connection.execute(text("DELETE FROM law_version WHERE law_key = :law"), {"law": other})
         owner.dispose()
+
+
+def test_keeps_the_name_and_the_source_and_lists_the_laws_of_a_day(
+    store: PostgresLawVersionStore,
+) -> None:
+    described = replace(
+        OLD, valid_to=None, law_title="Kodeks testowy", location="Tytuł I", printed_in="ZZ/2022/1"
+    )
+    store.save(LAW, [described], UNTIL)
+
+    assert store.at(LAW, "22^1", UNTIL) == described
+    assert (LAW, "Kodeks testowy") in store.laws(UNTIL)
+    assert (LAW, "Kodeks testowy") not in store.laws(date(2022, 1, 2))
