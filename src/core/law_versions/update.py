@@ -196,15 +196,31 @@ def _printed_in(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str
     return ""
 
 
-def _place(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str:
-    """The headings of the article in the newest text dated before the wording ended.
+def _numbers(place: str) -> list[str]:
+    """``Tytuł IV: Czynności prawne / Dział IV`` to the numbers, without the names."""
+    return [level.partition(":")[0] for level in place.split(" / ")]
 
-    A wording that ended before every text that has the article takes the oldest one.
+
+def _place(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str:
+    """The headings above the article while the wording was in force.
+
+    Each consolidated text of the interval counts, and one that moved the article to other
+    numbers is named by its day. With no text inside, the newest earlier one counts, else
+    the oldest. Of texts with the same numbers, the newest with the most names is shown.
     """
-    having = [text for text in texts if text.places.get(number)]
-    before = [t for t in having if row.valid_to is None or t.day < row.valid_to]
-    chosen = before[-1:] or having[:1]
-    return chosen[0].places[number] if chosen else ""
+    having = [text for text in texts if number in text.places]
+    ended = row.valid_to
+    before = [t for t in having if ended is None or t.day < ended]
+    inside = [t for t in before if t.day >= row.valid_from]
+    runs = itertools.groupby(
+        inside or before[-1:] or having[:1], key=lambda t: _numbers(t.places[number])
+    )
+    parts: list[str] = []
+    for _, run in runs:
+        printed = list(run)
+        place = max(reversed(printed), key=lambda t: t.places[number].count(":")).places[number]
+        parts.append(f"in the text of {printed[0].day}: {place}" if parts else place)
+    return "; ".join(filter(None, parts))
 
 
 def _described(rows: list[ArticleVersion], title: str, texts: list[_Text]) -> list[ArticleVersion]:

@@ -51,6 +51,7 @@ prints this wording.
 
 - A missing law cannot be detected, so the page names the laws that have a text for the date.
 - The result says which date it answers.
+- An article that moved while its wording stayed the same shows both places.
 - The result stays on the screen while the reader opens a window. It is kept for this
   browser session and this user only, and is not saved.
 - Versions built before this change have no name or place. The page shows the law's ID

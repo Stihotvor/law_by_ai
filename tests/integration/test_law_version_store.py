@@ -128,3 +128,10 @@ def test_keeps_the_name_and_the_source_and_lists_the_laws_of_a_day(
     assert (LAW, "Kodeks testowy") in store.laws(UNTIL)
     assert (LAW, "Kodeks testowy") not in store.laws(date(2022, 1, 2))
     assert (LAW, "Kodeks testowy") not in store.laws(date(2019, 12, 31))
+
+
+def test_an_ended_wording_does_not_count_as_searched(store: PostgresLawVersionStore) -> None:
+    store.save(LAW, [OLD], UNTIL)
+
+    assert (LAW, "") in store.laws(date(2020, 12, 31))
+    assert (LAW, "") not in store.laws(date(2021, 1, 1))

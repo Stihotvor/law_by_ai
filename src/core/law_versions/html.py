@@ -119,7 +119,13 @@ def _heading(node: _Node) -> str:
     head = next((c for c in node.children if isinstance(c, _Node) and c.tag == "h3"), None)
     if head is None:
         return ""
-    lines = [normalize(_plain(c)) for c in head.children if isinstance(c, _Node) and c.tag == "p"]
+    lines = [
+        normalize(_plain(c))
+        for c in head.children
+        if isinstance(c, _Node) and c.tag == "p" and not _hidden(c)
+    ]
+    # Some official printings put the text of an article where the name belongs.
+    lines = [line for line in lines if not line.startswith("Art.")]
     return ": ".join(filter(None, lines)) or normalize(_plain(head))
 
 

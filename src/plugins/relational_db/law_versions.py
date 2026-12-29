@@ -162,6 +162,7 @@ class PostgresLawVersionStore:
                 LawVersionRow.recorded_at == newest,
                 LawVersionRow.valid_from <= on,
                 LawVersionRow.known_until >= on,
+                (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
             )
             .group_by(LawVersionRow.law_key)
             .order_by(LawVersionRow.law_key)

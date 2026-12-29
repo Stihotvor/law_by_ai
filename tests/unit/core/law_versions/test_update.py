@@ -214,6 +214,9 @@ def _chapter(inner: str) -> str:
 
 def test_each_wording_names_the_law_its_place_and_the_text_that_prints_it() -> None:
     source = Source()
+    source.texts[FIRST] = parse_act(
+        _chapter(_unit("arti", "1", "Stary.") + _unit("arti", "2", "Stały."))
+    )
     source.texts[SECOND] = parse_act(
         _chapter(_unit("arti", "1", "Nowy.") + _unit("arti", "2", "Stały."))
     )
@@ -238,5 +241,27 @@ def test_an_old_wording_keeps_the_place_it_had() -> None:
 
     built = build_law(source, LAW, FIRST, date(2024, 6, 1))
 
-    places = {r.text: r.location for r in built.versions if r.article == "1"}
-    assert places == {"Stary.": "Tytuł I: Zasady", "Nowy.": "Tytuł II: Zasady"}
+    places = {(r.article, r.text): r.location for r in built.versions}
+    assert places[("1", "Stary.")] == "Tytuł I: Zasady"
+    assert places[("1", "Nowy.")] == "Tytuł II: Zasady"
+    # The same wording through both texts says where it stood in each.
+    assert places[("2", "Stały.")] == (
+        "Tytuł I: Zasady; in the text of 2023-01-01: Tytuł II: Zasady"
+    )
+
+
+def test_an_article_moved_out_of_every_heading_has_no_place() -> None:
+    source = Source()
+    source.texts[FIRST] = parse_act(
+        _chapter(_unit("arti", "1", "Stary.") + _unit("arti", "2", "Stały."))
+    )
+
+    built = build_law(source, LAW, FIRST, date(2024, 6, 1))
+
+    assert {r.location for r in built.versions if r.text == "Nowy."} == {""}
+
+
+def test_a_hidden_paragraph_is_no_part_of_a_heading() -> None:
+    html = _chapter("").replace("<p>Tytuł I</p>", '<p class="xHidden">Ukryte</p><p>Tytuł I</p>')
+
+    assert parse_act(html)[0].heading == "Tytuł I: Zasady"

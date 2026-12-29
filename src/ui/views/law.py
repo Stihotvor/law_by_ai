@@ -224,15 +224,16 @@ def _page() -> None:
         if not str(question).strip() or not isinstance(on, date):
             st.error(_BLANK)
             return
-        _check_quota(str(user["id"]))
-        result = _answer(str(question), on, str(language))
-        if result is None:
-            return
+        # Read first: a failure here must not cost a question or a model call.
         try:
             laws = get_store().law_version_store().laws(on)
         except Exception as exc:
             _log.error("law list unreadable: %s", type(exc).__name__)
             st.error(_UNAVAILABLE)
+            return
+        _check_quota(str(user["id"]))
+        result = _answer(str(question), on, str(language))
+        if result is None:
             return
         st.session_state[_LAST] = (str(user["id"]), result, on, laws)
     last = st.session_state.get(_LAST)

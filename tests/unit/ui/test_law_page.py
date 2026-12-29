@@ -240,6 +240,7 @@ def test_an_unreadable_list_of_laws_shows_no_result(world: SimpleNamespace) -> N
 
     assert [e.value for e in at.error] == ["The law texts cannot be searched now. Try again later."]
     assert "text 1" not in _texts(at)
+    world.search.search.assert_not_called()
 
 
 def test_a_wording_built_earlier_claims_no_official_text(world: SimpleNamespace) -> None:
