@@ -29,7 +29,14 @@ from core.document_links import DocumentLink
 from core.law_keys import article_key, check_law_key
 from storage.memgraph import Edge, Relationship
 
-__all__ = ["Extraction", "FoundLink", "Reason", "Unresolved", "extract_links"]
+__all__ = [
+    "Extraction",
+    "FoundLink",
+    "Reason",
+    "Unresolved",
+    "article_references",
+    "extract_links",
+]
 
 # Characters between a mention and its publication: the longest act titles fit.
 _MAX_TITLE: Final = 400
@@ -47,6 +54,7 @@ _MAX_RANGE: Final = 50
 
 _I: Final = re.IGNORECASE
 _SUPERSCRIPTS: Final = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+_TO_SUPERSCRIPTS: Final = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _NUMBER: Final = r"\d{1,5}[a-z]{0,4}[⁰¹²³⁴⁵⁶⁷⁸⁹]{0,3}(?![\w⁰¹²³⁴⁵⁶⁷⁸⁹])"
 _MONTHS: Final = (
     "stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października"
@@ -570,3 +578,127 @@ class _Extractor:
 def extract_links(law_key: str, text: str) -> Extraction:
     """Return the articles, the links and the unresolved references of one law text."""
     return _Extractor(check_law_key(law_key), text).run()
+
+
+# Rules for one article read alone. They prefer to leave a reference out: a missing article
+# is a smaller harm than an article of another law.
+_STRAIGHT_QUOTED: Final = re.compile(r'"[^"]*"')
+# An act after any adjectives but "niniejszej", or a code by its letters.
+_FOREIGN_ACT: Final = re.compile(
+    r"\s*(?:(?!niniejsz)\w+(?:ej|ego|ych)\s+){0,3}(?:przepisów\s+wprowadzających"
+    r"|(?:ustaw|rozporządze|kodeks|dyrektyw|konwencj|protoko|umow|traktat|konstytucj|regulamin"
+    r"|statut|ordynacj|dekret|uchwał|decyzj|kart[yaę])\w*"
+    r"|k\.\s?(?:c|k|p|r\.\s?o|s\.\s?h|p\.\s?c|p\.\s?k|p\.\s?a)\b)",
+    _I,
+)
+_STATUTE: Final = re.compile(
+    rf"\s*ustawy\s+z\s+dnia\s+\d{{1,2}}\s+(?:{_MONTHS})\s+(\d{{4}})\s*r\.\s*[-\u2013\u2014]", _I
+)
+# What may stand between two references that share the act named after the second one.
+_SHARED: Final = re.compile(
+    r"\s*(?:(?:,\s*)?(?:i|oraz|lub|albo|a\s+także|jak\s+(?:i|również))\s+(?:we?\s+)?|,\s*we?\s+)",
+    _I,
+)
+# A year given after a code name, which must be the year of the code that the name means.
+_CODE_YEAR: Final = re.compile(rf"\s*z\s+(?:dnia\s+\d{{1,2}}\s+(?:{_MONTHS})\s+)?(\d{{4}})\s*r", _I)
+# A publication in brackets, after "r." of a date or right after a code name.
+_BRACKETED: Final = re.compile(r"[\s.]*\(?\s*" + _PUBLICATION.pattern)
+_UNIT: Final = r"(?:dni\b|dnia\b|tygod|miesi|lat\b|roku\b|godzin|zł|%|procent)"
+_COUNTED: Final = re.compile(rf"\s*{_UNIT}", _I)
+_UP_TO: Final = re.compile(
+    rf"(\bart\.\s*\d+[a-z]*)\s+do\s+(?:art\.\s*)?(?=\d+[a-z]?\b(?!\s*{_UNIT}))", _I
+)
+_POWER_RANGE: Final = re.compile(r"(\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*[-\u2013]\s*\1([⁰¹²³⁴⁵⁶⁷⁸⁹]+)")
+
+
+_CODE_BEFORE: Final = tuple(
+    (re.compile(rf"{p}\s+we?\s+$", _I), name, key) for p, name, key in _CODES
+)
+
+
+def _powers(match: re.Match[str]) -> str:
+    """``22¹-22³`` to each article of the range."""
+    base, first, last = match.groups()
+    low, high = (int(n.translate(_SUPERSCRIPTS)) for n in (first, last))
+    if not 0 < high - low <= _MAX_RANGE:
+        return match.group(0)
+    return ", ".join(base + str(n).translate(_TO_SUPERSCRIPTS) for n in range(low, high + 1))
+
+
+def _conflicts(text: str, position: int, key: str) -> bool:
+    """Whether the publication after a code name is older than the code or another act.
+
+    A later year is a consolidated text of the same code, so it is no conflict.
+    """
+    match = _BRACKETED.match(text, position)
+    _, year, number = key.split("/")
+    if match is None:
+        return False
+    published = int(match.group(2) or year)
+    return published < int(year) or (published == int(year) and int(match.group(3)) != int(number))
+
+
+def _code_at(text: str, position: int) -> tuple[bool, str | None]:
+    """Whether a code is named at *position*, and its key when the name means that code.
+
+    The key is ``None`` when a year or a publication beside the name points to another act.
+    """
+    statute = _STATUTE.match(text, position)
+    start = statute.end() if statute else position
+    for code, _, key in _CODE_AT:
+        if match := code.match(text, start):
+            dated = statute or _CODE_YEAR.match(text, match.end())
+            older = dated is not None and dated.group(1) != key.split("/")[1]
+            end = dated.end() if dated and not statute else match.end()
+            return True, None if older or _conflicts(text, end, key) else key
+    return False, None
+
+
+def _named_before(text: str, position: int) -> str | None:
+    """The key of a code named just before ``w art.`` at *position*, as in an amending text."""
+    for code, _, key in _CODE_BEFORE:
+        if code.search(text, max(0, position - 80), position):
+            return key
+    return None
+
+
+def article_references(law_key: str, text: str) -> list[tuple[str, str]]:
+    """The ``(law_key, article)`` pairs that one article of *law_key* points to, in text order.
+
+    An article with no act after it is of the same law, and a code named after it is that
+    code. A reference to any other act, amended or quoted, is left out. A superscript may be
+    written ``^1``.
+    """
+    check_law_key(law_key)
+    plain = re.sub(r"\^(\d{1,3})", lambda m: m.group(1).translate(_TO_SUPERSCRIPTS), text)
+    plain = _POWER_RANGE.sub(_powers, _UP_TO.sub(r"\1-", plain))
+    masked = _STRAIGHT_QUOTED.sub(lambda m: " " * len(m.group(0)), _mask_quotes(plain))
+    acts = _acts(masked)
+    _classify(masked, acts)
+    amended, starts = _last_amended(acts), [act.start for act in acts]
+
+    targets: list[tuple[_ArticleRef, str | None]] = []
+    after: tuple[_ArticleRef, str | None] | None = None
+    for ref in reversed(list(_article_refs(masked))):
+        named, law = _code_at(masked, ref.end)
+        own = _OWN_LAW.match(masked, ref.end) is not None
+        if after is not None and _SHARED.fullmatch(masked[ref.end : after[0].start]):
+            law = after[1]
+        elif not named and (
+            own or not (_OTHER_ACT.match(masked, ref.end) or _FOREIGN_ACT.match(masked, ref.end))
+        ):
+            index = bisect_right(starts, ref.start) - 1
+            law = None if not own and index >= 0 and amended[index] else law_key
+            if not own and _named_before(masked, ref.start) not in (None, law_key):
+                law = None
+        after = (ref, law)
+        targets.append(after)
+
+    found: dict[tuple[str, str], None] = {}
+    for ref, law in reversed(targets):
+        numbers = ref.numbers
+        if len(numbers) > 1 and _COUNTED.match(masked, ref.end):
+            numbers = numbers[:-1]
+        if law is not None:
+            found.update(dict.fromkeys((law, number) for number in numbers))
+    return list(found)

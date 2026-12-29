@@ -22,7 +22,7 @@ from agents.law_versions.answer import (
 from config.settings import get_settings
 from core.answers import MAX_QUESTION_LENGTH
 from core.law_versions.build import StartBasis, Status
-from core.law_versions.search import LawHit
+from core.law_versions.search import InForce, LawHit
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security.actor_throttle import ActorThrottle
@@ -42,6 +42,7 @@ _SENT = "Your question is sent to the model server to write the text above the a
 _TRANSITIONAL = "Transitional provisions can make another wording apply."
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
+    Step.FOLLOWING: "Following the references to other articles",
     Step.WRITING: "Writing a short answer from the articles",
 }
 _UNWRITTEN = {
@@ -88,7 +89,8 @@ def _answer(question: str, on: date, language: str) -> DatedAnswer | None:
                     result = answer_on_date(search, llm, question, on, language, show)
             else:
                 result = answer_on_date(search, None, question, on, language, show)
-            status.update(label=f"Articles found: {len(result.hits)}", state="complete")
+            count = f"Articles found: {len(result.hits)}, referred to: {len(result.linked)}"
+            status.update(label=count, state="complete")
         return result
     except Exception as exc:
         _log.error("dated answer failed: %s", type(exc).__name__)
@@ -96,7 +98,7 @@ def _answer(question: str, on: date, language: str) -> DatedAnswer | None:
         return None
 
 
-def _show_hit(hit: LawHit) -> None:
+def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
     version = hit.version
     since = f"from {version.valid_from}"
     if version.start_basis == StartBasis.UNKNOWN:
@@ -105,6 +107,8 @@ def _show_hit(hit: LawHit) -> None:
     until = f" to {version.valid_to - timedelta(days=1)}" if version.valid_to else ""
     with st.container(border=True):
         st.text(f"Art. {version.article}, {hit.law_key}")
+        if via:
+            st.text(via)
         st.text(f"In force {since}{until}")
         if version.status in _STATUS:
             st.warning(_STATUS[version.status])
@@ -127,6 +131,10 @@ def _show(result: DatedAnswer) -> None:
     st.info(_TRANSITIONAL)
     for hit in result.hits:
         _show_hit(hit)
+    if result.linked:
+        st.subheader("Articles they refer to")
+    for item in result.linked:
+        _show_hit(item.wording, f"Referred to by Art. {item.via_article}, {item.via_law}")
 
 
 def _page() -> None:

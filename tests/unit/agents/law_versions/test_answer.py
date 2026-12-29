@@ -1,12 +1,13 @@
 """The dated answer: what the model reads, and when its text is dropped."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
 from agents.law_versions.answer import MAX_SOURCES, Step, Unwritten, answer_on_date
 from core.law_versions.build import ArticleVersion, Status
-from core.law_versions.search import LawHit
+from core.law_versions.search import InForce, LawHit
 from core.llm.errors import LLMError, LLMNotConfiguredError
 
 ON = date(2023, 5, 1)
@@ -20,9 +21,19 @@ def _hit(article: str, status: Status = Status.VERIFIED) -> LawHit:
 class Search:
     def __init__(self, *hits: LawHit) -> None:
         self.hits = list(hits)
+        self.stored: dict[tuple[str, str], InForce] = {}
+        self.asked: list[list[tuple[str, str]]] = []
+
+    def store(self, article: str, text: str | None, status: Status = Status.VERIFIED) -> None:
+        version = ArticleVersion(article, 0, date(2020, 1, 1), None, text, status)
+        self.stored[("DU/1964/93", article)] = InForce("DU/1964/93", version, date(2024, 1, 1))
 
     def search(self, query: str, on: date, *, limit: int = 10) -> list[LawHit]:
         return self.hits[:limit]
+
+    def read(self, articles: list[tuple[str, str]], on: date) -> list[InForce]:
+        self.asked.append(articles)
+        return [self.stored[ref] for ref in articles if ref in self.stored]
 
 
 class Writer:
@@ -84,3 +95,71 @@ def test_nothing_found_asks_no_model() -> None:
 def test_refuses_an_unknown_language() -> None:
     with pytest.raises(ValueError, match="language"):
         answer_on_date(Search(), None, "Q?", ON, "de")
+
+
+def _with_text(article: str, text: str) -> LawHit:
+    version = ArticleVersion(article, 0, date(2020, 1, 1), None, text, Status.VERIFIED)
+    return LawHit("DU/1964/93", version, date(2024, 1, 1), 0.9)
+
+
+def test_follows_references_for_two_hops() -> None:
+    search = Search(_with_text("1", "Zob. art. 2 i art. 9 oraz art. 1."))
+    search.store("2", "Por. art. 3.", Status.REVIEW)
+    search.store("3", "Zob. art. 4.")
+    search.store("9", None)
+    steps: list[Step] = []
+    writer = Writer("Yes [1].")
+
+    result = answer_on_date(search, writer, "Q?", ON, "en", steps.append)
+
+    assert [(x.wording.version.article, x.via_article) for x in result.linked] == [
+        ("2", "1"),
+        ("3", "2"),
+    ]
+    assert [h.version.article for h in result.sources] == ["1"]
+    assert steps == [Step.SEARCHING, Step.FOLLOWING, Step.FOLLOWING, Step.WRITING]
+
+
+def test_stops_at_the_limit_of_referred_articles() -> None:
+    search = Search(_with_text("1", "art. 2-20"))
+    for number in range(2, 21):
+        search.store(str(number), "art. 100")
+
+    result = answer_on_date(search, None, "Q?", ON, "en")
+
+    assert len(result.linked) == 6
+    assert len(search.asked) == 1
+
+
+def test_the_model_reads_nothing_reached_only_through_a_doubtful_wording() -> None:
+    doubtful = _with_text("1", "art. 5")
+    doubtful = replace(doubtful, version=replace(doubtful.version, status=Status.REVIEW))
+    search = Search(doubtful, _with_text("2", "Tekst."))
+    search.store("5", "art. 6")
+    search.store("6", "Tekst.")
+
+    result = answer_on_date(search, Writer(), "Q?", ON, "en")
+
+    assert [x.wording.version.article for x in result.linked] == ["5", "6"]
+    assert [h.version.article for h in result.sources] == ["2"]
+
+
+def test_the_model_reads_two_referred_wordings_at_most() -> None:
+    search = Search(_with_text("1", "art. 5-8"))
+    for number in ("5", "6", "7", "8"):
+        search.store(number, "Tekst.")
+
+    result = answer_on_date(search, Writer(), "Q?", ON, "en")
+
+    assert [h.version.article for h in result.sources] == ["1", "5", "6"]
+
+
+def test_a_certain_route_counts_beside_a_doubtful_one() -> None:
+    doubtful = _with_text("1", "art. 5")
+    doubtful = replace(doubtful, version=replace(doubtful.version, status=Status.REVIEW))
+    search = Search(doubtful, _with_text("2", "art. 5"))
+    search.store("5", "Tekst.")
+
+    result = answer_on_date(search, Writer(), "Q?", ON, "en")
+
+    assert [h.version.article for h in result.sources] == ["2", "5"]

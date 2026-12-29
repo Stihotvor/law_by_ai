@@ -18,8 +18,10 @@
   A text with no citation or a wrong one is dropped. A request for advice gets no text.
 - Nothing is stored. The quota per user is the one of Ask, counted separately.
 
+## References
+See `docs/design/cross-references/design.md`.
+
 ## Not in this step
-- Following references between articles, so an answer reads only what the search finds.
 - A store of past questions, and one for shown transitional provisions.
 
 ## Test cases
