@@ -228,3 +228,15 @@ def test_each_wording_names_the_law_its_place_and_the_text_that_prints_it() -> N
         ("2", "Stały.", "Tytuł I: Zasady", SECOND),
         ("2", "Zmieniony.", "Tytuł I: Zasady", ""),
     ]
+
+
+def test_an_old_wording_keeps_the_place_it_had() -> None:
+    source = Source()
+    for act, title in ((FIRST, "Tytuł I"), (SECOND, "Tytuł II")):
+        inner = "".join(_unit("arti", n, u.text) for n, u in articles_of(source.texts[act]).items())
+        source.texts[act] = parse_act(_chapter(inner).replace("Tytuł I</p>", f"{title}</p>"))
+
+    built = build_law(source, LAW, FIRST, date(2024, 6, 1))
+
+    places = {r.text: r.location for r in built.versions if r.article == "1"}
+    assert places == {"Stary.": "Tytuł I: Zasady", "Nowy.": "Tytuł II: Zasady"}

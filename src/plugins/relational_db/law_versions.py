@@ -149,7 +149,7 @@ class PostgresLawVersionStore:
             return session.scalar(statement)
 
     def laws(self, on: date) -> list[tuple[str, str]]:
-        """``(law_key, title)`` of each law whose newest build covers *on*."""
+        """``(law_key, title)`` of each law whose newest build has a wording for *on*."""
         build = aliased(LawVersionRow)
         newest = (
             select(func.max(build.recorded_at))
@@ -158,7 +158,11 @@ class PostgresLawVersionStore:
         )
         statement = (
             select(LawVersionRow.law_key, func.max(LawVersionRow.law_title))
-            .where(LawVersionRow.recorded_at == newest, LawVersionRow.known_until >= on)
+            .where(
+                LawVersionRow.recorded_at == newest,
+                LawVersionRow.valid_from <= on,
+                LawVersionRow.known_until >= on,
+            )
             .group_by(LawVersionRow.law_key)
             .order_by(LawVersionRow.law_key)
         )

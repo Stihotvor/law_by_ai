@@ -42,7 +42,7 @@ _BLANK = "Enter a question and the date of the case."
 _NOTHING = "No article close to the question was found for that date."
 _SENT = "Your question is sent to the model server to write the text above the articles."
 _TRANSITIONAL = "Transitional provisions can make another wording apply."
-# The session entry of the last result: (user id, day, result, laws searched).
+# The session entry of the last result: (user id, result, day, laws searched).
 _LAST = "law_last_result"
 _ACTS = "https://api.sejm.gov.pl/eli/acts/"
 _STEPS = {
@@ -108,15 +108,20 @@ def _name(law_key: str, title: str) -> str:
 
 
 def _official(hit: LawHit | InForce) -> tuple[str, str]:
-    """The act whose official text to open for this wording, and what that act is."""
+    """The act whose official text to open for this wording, and what that act is.
+
+    No act for a wording built before the sources were recorded.
+    """
     version = hit.version
+    if not version.law_title:
+        return "", "The official text of this wording is not recorded yet."
     if version.printed_in:
         return version.printed_in, f"Consolidated text {version.printed_in}"
     changed_by = version.source.split(";")[-1].split()
     if changed_by:
         act = changed_by[0]
         return act, f"Amending act {act}. No consolidated text loaded has this wording."
-    return hit.law_key, f"Original act {hit.law_key}"
+    return hit.law_key, f"Original act {hit.law_key}. No loaded text prints exactly this wording."
 
 
 def _details(hit: LawHit | InForce) -> None:
@@ -155,12 +160,14 @@ def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
         local, official, pdf = st.columns(3)
         if local.button("Local version", key=f"law_local:{hit.law_key}:{hit.version.article}"):
             _local(hit)
-        official.link_button("Official source", f"{_ACTS}{act}/text.html")
-        pdf.link_button("PDF", f"{_ACTS}{act}/text.pdf")
+        if act:
+            official.link_button("Official source", f"{_ACTS}{act}/text.html")
+            pdf.link_button("PDF", f"{_ACTS}{act}/text.pdf")
         st.caption(what)
 
 
-def _show(result: DatedAnswer, laws: list[tuple[str, str]]) -> None:
+def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]]) -> None:
+    st.text(f"The law as it read on {on}.")
     names = "; ".join(_name(key, title) for key, title in laws)
     st.text(f"Searched only: {names}. Other laws may apply.")
     if not result.hits:
@@ -227,10 +234,10 @@ def _page() -> None:
             _log.error("law list unreadable: %s", type(exc).__name__)
             st.error(_UNAVAILABLE)
             return
-        st.session_state[_LAST] = (str(user["id"]), result, laws)
+        st.session_state[_LAST] = (str(user["id"]), result, on, laws)
     last = st.session_state.get(_LAST)
     if last is not None and last[0] == str(user["id"]):
-        _show(last[1], last[2])
+        _show(last[1], last[2], last[3])
 
 
 _page()

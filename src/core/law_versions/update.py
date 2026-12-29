@@ -196,11 +196,19 @@ def _printed_in(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str
     return ""
 
 
+def _place(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str:
+    """The headings of the article in the newest text dated before the wording ended.
+
+    A wording that ended before every text that has the article takes the oldest one.
+    """
+    having = [text for text in texts if text.places.get(number)]
+    before = [t for t in having if row.valid_to is None or t.day < row.valid_to]
+    chosen = before[-1:] or having[:1]
+    return chosen[0].places[number] if chosen else ""
+
+
 def _described(rows: list[ArticleVersion], title: str, texts: list[_Text]) -> list[ArticleVersion]:
     """Add the name of the law, the place of each article and the text that prints it."""
-    places: dict[str, str] = {}
-    for text in texts:  # a later text wins
-        places.update(text.places)
     described: list[ArticleVersion] = []
     for row in rows:
         number = row.article.replace("^", "_")
@@ -208,7 +216,7 @@ def _described(rows: list[ArticleVersion], title: str, texts: list[_Text]) -> li
             replace(
                 row,
                 law_title=title,
-                location=places.get(number, ""),
+                location=_place(row, number, texts),
                 printed_in=_printed_in(row, number, texts),
             )
         )

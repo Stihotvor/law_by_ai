@@ -49,11 +49,12 @@ prints this wording.
 
 ## Rules
 
-- A missing law cannot be detected, so the page names what it did search.
+- A missing law cannot be detected, so the page names the laws that have a text for the date.
+- The result says which date it answers.
 - The result stays on the screen while the reader opens a window. It is kept for this
   browser session and this user only, and is not saved.
 - Versions built before this change have no name or place. The page shows the law's ID
-  until the job runs again.
+  until the job runs again, and offers no official text for them.
 
 ## Test cases
 

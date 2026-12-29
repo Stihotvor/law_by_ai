@@ -25,7 +25,7 @@ def _hit(article: str, status: Status, basis: StartBasis = StartBasis.PARSED) ->
     version = ArticleVersion(
         article, 0, date(2020, 1, 1), date(2025, 1, 1), f"text {article}", status, "", basis
     )
-    return LawHit("DU/1964/93", version, UNTIL, 0.9)
+    return LawHit("DU/1964/93", replace(version, law_title="Kodeks cywilny"), UNTIL, 0.9)
 
 
 @pytest.fixture
@@ -240,3 +240,22 @@ def test_an_unreadable_list_of_laws_shows_no_result(world: SimpleNamespace) -> N
 
     assert [e.value for e in at.error] == ["The law texts cannot be searched now. Try again later."]
     assert "text 1" not in _texts(at)
+
+
+def test_a_wording_built_earlier_claims_no_official_text(world: SimpleNamespace) -> None:
+    old = replace(_hit("1", Status.VERIFIED).version, law_title="")
+    world.search.search.return_value = [LawHit("DU/1964/93", old, UNTIL, 0.9)]
+
+    at = _ask()
+
+    assert not at.get("link_button")
+    assert at.caption[-1].value == "The official text of this wording is not recorded yet."
+
+
+def test_an_original_wording_with_no_printing_says_so(world: SimpleNamespace) -> None:
+    at = _ask()
+
+    assert at.caption[-1].value == (
+        "Original act DU/1964/93. No loaded text prints exactly this wording."
+    )
+    assert "The law as it read on 2023-05-01." in _texts(at)

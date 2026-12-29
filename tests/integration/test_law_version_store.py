@@ -127,3 +127,4 @@ def test_keeps_the_name_and_the_source_and_lists_the_laws_of_a_day(
     assert store.at(LAW, "22^1", UNTIL) == described
     assert (LAW, "Kodeks testowy") in store.laws(UNTIL)
     assert (LAW, "Kodeks testowy") not in store.laws(date(2022, 1, 2))
+    assert (LAW, "Kodeks testowy") not in store.laws(date(2019, 12, 31))
