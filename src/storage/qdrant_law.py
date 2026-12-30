@@ -1,14 +1,15 @@
 """Vectors of the wordings of shared public law (ADR-0020). No tenant.
 
-The collection name holds the embedding model and the vector size, so a change of the model
-starts an empty collection, which the weekly job fills. The text stays in PostgreSQL.
+The collection name holds the embedding model, the vector size and the form of the embedded
+text, so a change of one of them starts an empty collection, which the weekly job fills.
+The text stays in PostgreSQL.
 """
 
 from __future__ import annotations
 
 import math
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Final
@@ -25,6 +26,8 @@ from storage.qdrant import _ERRORS, VectorStoreError
 
 __all__ = ["LawPoint", "QdrantLawStore"]
 
+# Form of the embedded text: raise it when index_wordings embeds something else.
+_TEXT_FORM: Final = 2
 _NAMESPACE: Final = uuid.UUID("2b7e3f0a-9d41-4c8e-a6f5-1c0d8e4b7a92")
 
 
@@ -37,6 +40,7 @@ class LawPoint:
     content_hash: str
     piece: int
     vector: Sequence[float]
+    title: str = ""  # embedded with the text
 
 
 def _point_id(law_key: str, article: str, content_hash: str, piece: int) -> str:
@@ -48,7 +52,7 @@ class QdrantLawStore:
         try:
             cfg = settings or get_settings()
             space = VectorSpace.of(cfg)
-            self._collection = f"{cfg.qdrant_collection}_law--{space.key}-{space.size}"
+            self._collection = f"{cfg.qdrant_collection}_law--{space.key}-{space.size}-{_TEXT_FORM}"
             self._size = space.size
             private = cfg.qdrant_allow_http_key
             if not private:
@@ -90,14 +94,21 @@ class QdrantLawStore:
         except _ERRORS:
             raise VectorStoreError("ensure_collection") from None
 
-    def missing(self, wordings: Sequence[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
-        """The ``(law_key, article, content_hash)`` of *wordings* that have no piece 0."""
-        ids = {_point_id(*wording, 0): wording for wording in wordings}
+    def missing(self, titles: Mapping[tuple[str, str, str], str]) -> set[tuple[str, str, str]]:
+        """The wordings of *titles* that have no piece 0 embedded with their title.
+
+        A key is ``(law_key, article, content_hash)``.
+        """
+        ids = {_point_id(*wording, 0): wording for wording in titles}
         try:
-            found = self._client.retrieve(self._collection, ids=list(ids), with_payload=False)
+            found = self._client.retrieve(self._collection, ids=list(ids), with_payload=True)
         except _ERRORS:
             raise VectorStoreError("retrieve") from None
-        return set(wordings) - {ids[str(record.id)] for record in found}
+        return set(titles) - {
+            ids[str(record.id)]
+            for record in found
+            if (record.payload or {}).get("title") == titles[ids[str(record.id)]]
+        }
 
     def upsert(self, points: Sequence[LawPoint]) -> None:
         structs = [
@@ -108,6 +119,7 @@ class QdrantLawStore:
                     "law_key": p.law_key,
                     "article": p.article,
                     "content_hash": p.content_hash,
+                    "title": p.title,
                 },
             )
             for p in points

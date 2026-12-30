@@ -317,12 +317,14 @@ and old Memgraph snapshots can keep them. After the upgrade, stop the stack, rem
 
 The weekly job saves the versions of the laws in `LAW_VERSIONS`, then embeds each wording that
 has no vectors yet. It needs the embedding server. The vectors are in the Qdrant collection
-`<QDRANT_COLLECTION>_law--<model>-<size>`. After a change of the embedding model the next run
+`<QDRANT_COLLECTION>_law--<model>-<size>-2`, where `2` is the form of the embedded text. After a change of the embedding model the next run
 fills a new collection; delete the old one by hand. A count `unindexed` in the task result
 means that the versions are saved and the vectors are not.
 
-Versions built by an older release have no law name, place or official text. Run
-`update_law_versions` once after such an upgrade:
+Versions built by an older release have no law name, place or official text. An older release
+also embedded the text without the place, in a collection with no `-2` at the end. Run
+`update_law_versions` once after such an upgrade. Until it ends, the page "Law on a date"
+cannot search. Then delete the old collection by hand.
 
 ```bash
 $COMPOSE exec celery-worker celery -A tasks.celery_app call update_law_versions

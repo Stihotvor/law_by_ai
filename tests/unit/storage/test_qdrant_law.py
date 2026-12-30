@@ -27,12 +27,19 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[QdrantLawStore]:
 
 
 def test_finds_what_was_written(store: QdrantLawStore) -> None:
-    wordings = [(LAW, "1", HASH), (LAW, "2", HASH)]
+    wordings = {(LAW, "1", HASH): "Dział I", (LAW, "2", HASH): ""}
     assert store.missing(wordings) == set(wordings)
 
-    store.upsert([LawPoint(LAW, "1", HASH, 0, [1.0, 0.0]), LawPoint(LAW, "2", HASH, 1, [0.0, 1.0])])
+    store.upsert(
+        [
+            LawPoint(LAW, "1", HASH, 0, [1.0, 0.0], "Dział I"),
+            LawPoint(LAW, "2", HASH, 1, [0.0, 1.0]),
+        ]
+    )
 
     assert store.missing(wordings) == {(LAW, "2", HASH)}
+    # The article moved: its vectors are made again with the new place.
+    assert (LAW, "1", HASH) in store.missing({(LAW, "1", HASH): "Dział II"})
     best = store.nearest([1.0, 0.1], limit=5)[0]
     assert (best.law_key, best.article, best.content_hash) == (LAW, "1", HASH)
 
@@ -41,7 +48,7 @@ def test_finds_what_was_written(store: QdrantLawStore) -> None:
     "call",
     [
         lambda s: s.ensure_collection(),
-        lambda s: s.missing([(LAW, "1", HASH)]),
+        lambda s: s.missing({(LAW, "1", HASH): ""}),
         lambda s: s.upsert([LawPoint(LAW, "1", HASH, 0, [1.0, 0.0])]),
         lambda s: s.nearest([1.0, 0.0], limit=1),
     ],
