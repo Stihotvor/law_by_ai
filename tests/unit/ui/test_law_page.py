@@ -25,7 +25,7 @@ def _hit(article: str, status: Status, basis: StartBasis = StartBasis.PARSED) ->
     version = ArticleVersion(
         article, 0, date(2020, 1, 1), date(2025, 1, 1), f"text {article}", status, "", basis
     )
-    return LawHit("DU/1964/93", version, UNTIL, 0.9)
+    return LawHit("DU/1964/93", replace(version, law_title="Kodeks cywilny"), UNTIL, 0.9)
 
 
 @pytest.fixture
@@ -39,6 +39,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         _hit("2", Status.REVIEW, StartBasis.UNKNOWN),
     ]
     search.read.return_value = []
+    store.law_version_store.return_value.laws.return_value = [("DU/1964/93", "Kodeks cywilny")]
     llm.__enter__.return_value = llm
     llm.chat.return_value = "Written [1]."
     with (
@@ -165,3 +166,97 @@ def test_shows_the_referred_articles(world: SimpleNamespace) -> None:
     assert not at.exception
     assert "Referred to by Art. 1, DU/1964/93" in _texts(at)
     assert "text five" in _texts(at)
+
+
+def test_each_article_says_what_it_is_and_where_to_read_it(world: SimpleNamespace) -> None:
+    printed = replace(
+        _hit("1", Status.VERIFIED).version,
+        law_title="Kodeks cywilny",
+        location="Księga TRZECIA / Tytuł VI",
+        printed_in="DU/2024/1061",
+        source="DU/2023/1615 art. 1 pkt 2",
+    )
+    recent = replace(
+        _hit("2", Status.UNVERIFIED).version, source="DU/2025/1 art. 1; DU/2025/2 art. 3"
+    )
+    world.search.search.return_value = [
+        LawHit("DU/1964/93", printed, UNTIL, 0.9),
+        LawHit("DU/1964/93", recent, UNTIL, 0.8),
+    ]
+
+    at = _ask()
+
+    texts = _texts(at)
+    assert "Kodeks cywilny" in texts
+    assert "Księga TRZECIA / Tytuł VI" in texts
+    assert "Wording set by DU/2023/1615 art. 1 pkt 2" in texts
+    assert "Searched only: Kodeks cywilny. Other laws may apply." in texts
+    links = [e.proto.url for e in at.get("link_button")]
+    acts = "https://api.sejm.gov.pl/eli/acts/"
+    assert links == [
+        f"{acts}DU/2024/1061/text.html",
+        f"{acts}DU/2024/1061/text.pdf",
+        f"{acts}DU/2025/2/text.html",
+        f"{acts}DU/2025/2/text.pdf",
+    ]
+    assert [c.value for c in at.caption][-2:] == [
+        "Consolidated text DU/2024/1061",
+        "Amending act DU/2025/2. No consolidated text loaded has this wording.",
+    ]
+
+
+def test_the_local_version_keeps_the_result_without_a_new_search(world: SimpleNamespace) -> None:
+    at = _ask()
+
+    at.button(key="law_local:DU/1964/93:1").click().run()
+
+    assert not at.exception
+    assert _texts(at).count("text 1") == 2  # the article and the window
+    world.search.search.assert_called_once()
+
+
+def test_nothing_found_still_says_what_was_searched(world: SimpleNamespace) -> None:
+    world.search.search.return_value = []
+    world.store.law_version_store.return_value.laws.return_value = [("DU/1964/93", "")]
+
+    at = _ask()
+
+    assert "Searched only: DU/1964/93. Other laws may apply." in _texts(at)
+
+
+def test_another_user_sees_no_earlier_result(world: SimpleNamespace) -> None:
+    at = _ask()
+
+    with patch("ui.components.auth.get_current_user", return_value={"id": "u2"}):
+        at.run()
+
+    assert "text 1" not in _texts(at)
+
+
+def test_an_unreadable_list_of_laws_shows_no_result(world: SimpleNamespace) -> None:
+    world.store.law_version_store.return_value.laws.side_effect = RuntimeError("down")
+
+    at = _ask()
+
+    assert [e.value for e in at.error] == ["The law texts cannot be searched now. Try again later."]
+    assert "text 1" not in _texts(at)
+    world.search.search.assert_not_called()
+
+
+def test_a_wording_built_earlier_claims_no_official_text(world: SimpleNamespace) -> None:
+    old = replace(_hit("1", Status.VERIFIED).version, law_title="")
+    world.search.search.return_value = [LawHit("DU/1964/93", old, UNTIL, 0.9)]
+
+    at = _ask()
+
+    assert not at.get("link_button")
+    assert at.caption[-1].value == "The official text of this wording is not recorded yet."
+
+
+def test_an_original_wording_with_no_printing_says_so(world: SimpleNamespace) -> None:
+    at = _ask()
+
+    assert at.caption[-1].value == (
+        "Original act DU/1964/93. No loaded text prints exactly this wording."
+    )
+    assert "The law as it read on 2023-05-01." in _texts(at)

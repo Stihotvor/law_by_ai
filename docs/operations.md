@@ -321,6 +321,13 @@ has no vectors yet. It needs the embedding server. The vectors are in the Qdrant
 fills a new collection; delete the old one by hand. A count `unindexed` in the task result
 means that the versions are saved and the vectors are not.
 
+Versions built by an older release have no law name, place or official text. Run
+`update_law_versions` once after such an upgrade:
+
+```bash
+$COMPOSE exec celery-worker celery -A tasks.celery_app call update_law_versions
+```
+
 The page "Law on a date" shows these articles for the date that the reader enters. By default it
 shows the quoted articles only. `LAW_ANSWERS_WRITTEN=true` also lets the model
 `LLM_MODEL_LEGAL_RESEARCH` write a short text above them. Then the question is sent to the
@@ -336,7 +343,7 @@ A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing dat
 
 The S3 key pair comes from `docker/.env` on each start of the `s3` service. To change it, update `docker/.env` and run `$COMPOSE up -d`.
 
-Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. Change that password in the app.
+Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. The app does not let an admin reset their own password: another admin resets it on the Users page.
 
 ## Back up the document versions
 

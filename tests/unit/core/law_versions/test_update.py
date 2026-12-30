@@ -202,3 +202,66 @@ def test_an_unread_act_between_two_texts_keeps_coverage_and_puts_differences_in_
     assert known_until == date(2024, 6, 1)
     assert Status.REVIEW not in [r[4] for r in one]
     assert two[0][4] is Status.REVIEW
+
+
+def _chapter(inner: str) -> str:
+    return (
+        '<div class="unit unit_titl" data-id="titl_I"><h3><p>Tytuł I</p>'
+        '<p><b>Zasady<a class="gloss-link"><sup>1)</sup></a></b></p></h3>'
+        f'<div class="unit-inner">{inner}</div></div>'
+    )
+
+
+def test_each_wording_names_the_law_its_place_and_the_text_that_prints_it() -> None:
+    source = Source()
+    source.texts[FIRST] = parse_act(
+        _chapter(_unit("arti", "1", "Stary.") + _unit("arti", "2", "Stały."))
+    )
+    source.texts[SECOND] = parse_act(
+        _chapter(_unit("arti", "1", "Nowy.") + _unit("arti", "2", "Stały."))
+    )
+
+    built = build_law(source, LAW, FIRST, date(2024, 6, 1))
+
+    rows = [(r.article, r.text, r.location, r.printed_in) for r in built.versions]
+    assert {r.law_title for r in built.versions} == {TITLE.rstrip(".")}
+    assert rows == [
+        ("1", "Stary.", "Tytuł I: Zasady", FIRST),
+        ("1", "Nowy.", "Tytuł I: Zasady", SECOND),
+        ("2", "Stały.", "Tytuł I: Zasady", SECOND),
+        ("2", "Zmieniony.", "Tytuł I: Zasady", ""),
+    ]
+
+
+def test_an_old_wording_keeps_the_place_it_had() -> None:
+    source = Source()
+    for act, title in ((FIRST, "Tytuł I"), (SECOND, "Tytuł II")):
+        inner = "".join(_unit("arti", n, u.text) for n, u in articles_of(source.texts[act]).items())
+        source.texts[act] = parse_act(_chapter(inner).replace("Tytuł I</p>", f"{title}</p>"))
+
+    built = build_law(source, LAW, FIRST, date(2024, 6, 1))
+
+    places = {(r.article, r.text): r.location for r in built.versions}
+    assert places[("1", "Stary.")] == "Tytuł I: Zasady"
+    assert places[("1", "Nowy.")] == "Tytuł II: Zasady"
+    # The same wording through both texts says where it stood in each.
+    assert places[("2", "Stały.")] == (
+        "Tytuł I: Zasady; in the text of 2023-01-01: Tytuł II: Zasady"
+    )
+
+
+def test_an_article_moved_out_of_every_heading_has_no_place() -> None:
+    source = Source()
+    source.texts[FIRST] = parse_act(
+        _chapter(_unit("arti", "1", "Stary.") + _unit("arti", "2", "Stały."))
+    )
+
+    built = build_law(source, LAW, FIRST, date(2024, 6, 1))
+
+    assert {r.location for r in built.versions if r.text == "Nowy."} == {""}
+
+
+def test_a_hidden_paragraph_is_no_part_of_a_heading() -> None:
+    html = _chapter("").replace("<p>Tytuł I</p>", '<p class="xHidden">Ukryte</p><p>Tytuł I</p>')
+
+    assert parse_act(html)[0].heading == "Tytuł I: Zasady"

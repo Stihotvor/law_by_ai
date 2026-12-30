@@ -17,7 +17,14 @@ from core.law_keys import check_law_key
 from core.law_versions.amendments import Operation, operations
 from core.law_versions.build import ArticleVersion, StartBasis, Status, build_versions
 from core.law_versions.html import Unit, normalize
-from core.law_versions.replay import UNCHANGED, articles_of, replay, verify, wording_key
+from core.law_versions.replay import (
+    UNCHANGED,
+    articles_of,
+    places_of,
+    replay,
+    verify,
+    wording_key,
+)
 
 __all__ = ["ActSource", "LawBuild", "build_law"]
 
@@ -164,18 +171,88 @@ def _known_until(acts: Sequence[_Amending], after: date, today: date) -> date:
     return max(after, min([today, *gaps]))
 
 
+@dataclass(frozen=True)
+class _Text:
+    """A consolidated text: the day it states the law for, and what it prints."""
+
+    day: date
+    act: str
+    articles: dict[str, Unit]
+    places: dict[str, str]
+
+
+def _read(source: ActSource, day: date, act: str) -> _Text:
+    units = source.units(act)
+    return _Text(day, act, articles_of(units), places_of(units))
+
+
+def _printed_in(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str:
+    """The newest text of the interval of *row* that prints its wording."""
+    for text in reversed(texts):
+        unit = text.articles.get(number)
+        inside = row.valid_from <= text.day and (row.valid_to is None or text.day < row.valid_to)
+        if inside and unit and row.text is not None and _same(row.text, unit.full_text()):
+            return text.act
+    return ""
+
+
+def _numbers(place: str) -> list[str]:
+    """``Tytuł IV: Czynności prawne / Dział IV`` to the numbers, without the names."""
+    return [level.partition(":")[0] for level in place.split(" / ")]
+
+
+def _place(row: ArticleVersion, number: str, texts: Sequence[_Text]) -> str:
+    """The headings above the article while the wording was in force.
+
+    Each consolidated text of the interval counts, and one that moved the article to other
+    numbers is named by its day. With no text inside, the newest earlier one counts, else
+    the oldest. Of texts with the same numbers, the newest with the most names is shown.
+    """
+    having = [text for text in texts if number in text.places]
+    ended = row.valid_to
+    before = [t for t in having if ended is None or t.day < ended]
+    inside = [t for t in before if t.day >= row.valid_from]
+    runs = itertools.groupby(
+        inside or before[-1:] or having[:1], key=lambda t: _numbers(t.places[number])
+    )
+    parts: list[str] = []
+    for _, run in runs:
+        printed = list(run)
+        place = max(reversed(printed), key=lambda t: t.places[number].count(":")).places[number]
+        parts.append(f"in the text of {printed[0].day}: {place}" if parts else place)
+    return "; ".join(filter(None, parts))
+
+
+def _described(rows: list[ArticleVersion], title: str, texts: list[_Text]) -> list[ArticleVersion]:
+    """Add the name of the law, the place of each article and the text that prints it."""
+    described: list[ArticleVersion] = []
+    for row in rows:
+        number = row.article.replace("^", "_")
+        described.append(
+            replace(
+                row,
+                law_title=title,
+                location=_place(row, number, texts),
+                printed_in=_printed_in(row, number, texts),
+            )
+        )
+    return described
+
+
 def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBuild:
     """Every article of *law_id* from the consolidated text *first* to *today*."""
     check_law_key(law_id)
     law = source.meta(law_id)
-    texts = _checkpoints(source, law, first)
-    start = texts[0][0]
+    checkpoints = _checkpoints(source, law, first)
+    start = checkpoints[0][0]
     acts = _amending(source, law, start)
     ops = [op for act in acts for op in act.operations or []]
     rows: list[ArticleVersion] = []
-    base = articles_of(source.units(texts[0][1]))
-    for (after, _), (until, act) in itertools.pairwise(texts):
-        checkpoint = articles_of(source.units(act))
+    texts = [_read(source, *checkpoints[0])]
+    base = texts[0].articles
+    for (after, _), (until, act) in itertools.pairwise(checkpoints):
+        texts.append(_read(source, until, act))
+        checkpoint = texts[-1].articles
         result = replay(base, ops, after, until)
         ahead = replay(result.articles, ops, until, date.max)
         differing = verify(result.articles, checkpoint, ahead.articles)
@@ -186,7 +263,7 @@ def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBui
         rows = _join(rows, period, after) if rows else period
         _log.info("law period built: law=%s until=%s differing=%d", law_id, until, len(differing))
         base = checkpoint
-    newest = texts[-1][0]
+    newest = texts[-1].day
     known_until = _known_until(acts, newest, today)
     result = replay(base, ops, newest, known_until)
     ahead = replay(result.articles, ops, known_until, date.max)
@@ -197,4 +274,6 @@ def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBui
         for row in build_versions(law_id, result, newest, None)
     ]
     rows = _join(rows, tail, newest) if rows else tail
-    return LawBuild(_dated(rows, {a.act: a.listed for a in acts if a.listed}), known_until)
+    rows = _dated(rows, {a.act: a.listed for a in acts if a.listed})
+    title = str(law["title"]).strip().rstrip(".")
+    return LawBuild(_described(rows, title, texts), known_until)

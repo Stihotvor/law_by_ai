@@ -44,6 +44,9 @@ def _version(row: LawVersionRow) -> ArticleVersion:
         Status(row.status),
         row.source,
         StartBasis(row.start_basis),
+        row.law_title,
+        row.location,
+        row.printed_in,
     )
 
 
@@ -97,6 +100,9 @@ class PostgresLawVersionStore:
                     "status": v.status.value,
                     "source": v.source,
                     "start_basis": v.start_basis.value,
+                    "law_title": v.law_title,
+                    "location": v.location,
+                    "printed_in": v.printed_in,
                 }
                 for v in versions
             ]
@@ -141,6 +147,28 @@ class PostgresLawVersionStore:
         )
         with Session(self._engine) as session:
             return session.scalar(statement)
+
+    def laws(self, on: date) -> list[tuple[str, str]]:
+        """``(law_key, title)`` of each law whose newest build has a wording for *on*."""
+        build = aliased(LawVersionRow)
+        newest = (
+            select(func.max(build.recorded_at))
+            .where(build.law_key == LawVersionRow.law_key)
+            .scalar_subquery()
+        )
+        statement = (
+            select(LawVersionRow.law_key, func.max(LawVersionRow.law_title))
+            .where(
+                LawVersionRow.recorded_at == newest,
+                LawVersionRow.valid_from <= on,
+                LawVersionRow.known_until >= on,
+                (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
+            )
+            .group_by(LawVersionRow.law_key)
+            .order_by(LawVersionRow.law_key)
+        )
+        with Session(self._engine) as session:
+            return [(key, title) for key, title in session.execute(statement)]
 
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         """The wording on *on* of each ``(law_key, article)`` that its newest build covers."""

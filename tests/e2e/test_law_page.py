@@ -71,3 +71,10 @@ def test_the_date_picks_the_wording_and_its_references(
     expect(old).to_have_count(0)
     expect(referred).to_be_visible(timeout=WAIT_MS)
     expect(link).to_be_visible()
+
+    page.get_by_role("button", name="Local version").first.click()
+    window = page.get_by_role("dialog")
+    expect(window.get_by_text(NEW, exact=True)).to_be_visible(timeout=WAIT_MS)
+    page.keyboard.press("Escape")
+    expect(window).to_have_count(0)
+    expect(new).to_be_visible()
