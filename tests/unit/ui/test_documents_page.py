@@ -1073,3 +1073,61 @@ def test_confirm_itself_refuses_a_non_admin() -> None:
         store, {"id": "u1", "role": "user"}, {"action": "reject", "id": "id1"}, None
     )
     assert store.order == []
+
+
+# --- a document opened from a search result -----------------------------------------
+
+
+class _OneDocument(FakeStore):
+    def __init__(self, content: str | None) -> None:
+        super().__init__()
+        self.content = content
+
+    def get_document(self, document_id: str, **kwargs: Any) -> dict[str, Any] | None:
+        self.calls.append(("get", {"id": document_id}))
+        if self.content is None:
+            return None
+        return {
+            "id": document_id,
+            "title": "Civil Code",
+            "source": "sejm_eli",
+            "status": "approved",
+            "metadata": {},
+            "content": self.content,
+            "last_updated": WHEN.isoformat(),
+            "source_url": "https://api.sejm.gov.pl/eli/acts/DU/1964/93/text.html",
+        }
+
+
+def _opened(env: Env, content: str | None, role: str = "admin") -> AppTest:
+    env.store = _OneDocument(content)
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
+    at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
+    at.query_params["document"] = "id7"
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_an_opened_document_shows_its_full_text_read_only(env: Env) -> None:
+    text = "a" * 150_000 + " Art. 999"
+    at = _opened(env, text)
+    assert text in _texts(at)
+    assert [b.label for b in at.button] == ["All documents"]
+    assert [b.proto.label for b in at.get("link_button")] == ["Official source", "PDF"]
+    assert env.store.list_calls() == []
+
+
+def test_an_opened_document_that_cannot_be_read_is_not_found(env: Env) -> None:
+    at = _opened(env, None, role="user")
+    assert [e.value for e in at.error] == ["Document not found."]
+
+
+def test_all_documents_goes_back_to_the_list(env: Env) -> None:
+    at = _opened(env, "text", role="user")
+    env.store.total, env.store.rows = 1, (_doc(1),)
+    at.button[0].click()
+    at.run()
+    assert not at.exception
+    assert "document" not in at.query_params
+    assert env.store.list_calls()

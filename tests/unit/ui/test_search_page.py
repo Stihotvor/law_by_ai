@@ -155,7 +155,8 @@ def test_hits_show_as_plain_text_with_a_link(env: Env) -> None:
     assert "<b>quote a</b>" in texts
     assert texts.count("Confidence: 0.80") == 2
     assert "sejm_eli | Ustawa | Family | Updated 2026-01-02" in texts
-    assert any("[Source](https://example.org/a)" in m.value for m in at.markdown)
+    links = [(b.proto.label, b.proto.url) for b in at.get("link_button")]
+    assert ("Official source", "https://example.org/a") in links
     assert not at.warning
     assert not at.error
 
@@ -332,3 +333,12 @@ def test_no_user_or_no_tenant_shows_nothing(env: Env) -> None:
     at = _page()
     assert [e.value for e in (*at.error, *at.warning, *at.text)] == [NO_ACCESS_MESSAGE]
     assert env.count_filters == []
+
+
+def test_local_version_opens_the_document_of_the_result(env: Env) -> None:
+    with patch("streamlit.switch_page") as switch:
+        at = _search(_page(), "wniosek")
+        assert switch.call_count == 0
+        at.button(key="search_local:1:b").click()
+        _run(at)
+    switch.assert_called_once_with("views/documents.py", query_params={"document": "b"})
