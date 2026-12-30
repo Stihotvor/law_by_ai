@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -53,6 +54,11 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     expect(banners.first).to_be_visible()
     expect(banners.last).to_be_visible()
     expect(page.get_by_text(UNAVAILABLE)).to_have_count(0)
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download checklist").first.click()
+    text = Path(download.value.path()).read_text(encoding="utf-8")
+    assert NOT_LEGAL_ADVICE_NOTICE in text
+    assert "](https://" in text
     history = page.get_by_test_id("stExpander")
     history.locator("summary").filter(has_text=re.compile(r"\d{2}:\d{2} Answer$")).first.click()
     expect(history.get_by_text(SEED_QUESTION, exact=True)).to_be_visible(timeout=WAIT_MS)

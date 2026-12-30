@@ -11,12 +11,15 @@ or when Redis is down (fail closed), the run stops with no agent and no answer s
 The last checklist stays in the session, so a tick (which reruns the page) does not remove
 it. Ticks are stored per user and step. After a new login they show under "Saved checklists".
 
+A checklist, new or in the history, can be downloaded as Markdown. A refusal cannot.
+
 The last section erases the stored answers and ticks of the signed-in user.
 """
 
 from __future__ import annotations
 
 import logging
+from datetime import UTC, date, datetime
 from typing import Any
 
 import streamlit as st
@@ -36,7 +39,7 @@ from core.answers import (
     ProcedureRef,
     StoredAnswer,
 )
-from core.citations import NoReliableAnswer
+from core.citations import Answer, NoReliableAnswer
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.procedures import Procedure, ProcedureService
@@ -45,7 +48,15 @@ from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from core.users import erase_own_data
 from ui.components.auth import get_current_user, get_redis, get_store
-from ui.components.checklist import OUTDATED, Ticks, apply_changes, show_steps
+from ui.components.checklist import (
+    OUTDATED,
+    Ticks,
+    apply_changes,
+    checklist_markdown,
+    saved_answer_markdown,
+    show_download,
+    show_steps,
+)
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation
 from ui.components.erase_data import show_erase_outcome, show_erase_panel
 from ui.components.no_access import render_no_access
@@ -67,7 +78,8 @@ _REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."
 _NO_HISTORY = "No answers yet."
 _NO_PROGRESS = "Saved ticks cannot be read now."
 _SAVED_TITLE = "Saved checklists"
-# Session keys: (user id, last checklist), and the text of a failed tick for the next run.
+# Session keys: (user id, last checklist, its question, the day it was asked), and the text
+# of a failed tick for the next run.
 _CHECKLIST_KEY = "ask_checklist"
 _FLASH_KEY = "ask_flash"
 
@@ -98,6 +110,17 @@ def _store_or_stop() -> AnswerStore:
     except Exception as exc:
         _wiring_failed(exc)
         raise  # unreachable: st.stop() raises
+
+
+def _show_checklist_download(result: Checklist, question: str, asked_on: date) -> None:
+    data = checklist_markdown(
+        result.title,
+        result.steps,
+        question=question,
+        asked_on=asked_on,
+        confidence=result.answer.confidence,
+    )
+    show_download(data, result.slug, asked_on, key="download/current")
 
 
 def _show_checklist(result: Checklist, ticks: Ticks | None) -> None:
@@ -197,10 +220,15 @@ def _load_ticks(user_id: str) -> Ticks | None:
         return None
 
 
-def _kept_checklist(user_id: str) -> Checklist | None:
+def _kept(user_id: str) -> tuple[Checklist, str, date] | None:
     """Return the last checklist of this session, never one of another user."""
     kept = st.session_state.get(_CHECKLIST_KEY)
-    return kept[1] if kept is not None and kept[0] == user_id else None
+    return kept[1:] if kept is not None and kept[0] == user_id else None
+
+
+def _kept_checklist(user_id: str) -> Checklist | None:
+    kept = _kept(user_id)
+    return None if kept is None else kept[0]
 
 
 def _ask(user_id: str, question: str) -> Checklist | NoReliableAnswer | None:
@@ -208,7 +236,7 @@ def _ask(user_id: str, question: str) -> Checklist | NoReliableAnswer | None:
     st.session_state.pop(_CHECKLIST_KEY, None)
     result = _call_agent(question)
     if isinstance(result, Checklist):
-        st.session_state[_CHECKLIST_KEY] = (user_id, result)
+        st.session_state[_CHECKLIST_KEY] = (user_id, result, question, datetime.now(UTC).date())
     return result
 
 
@@ -257,6 +285,20 @@ def _show_saved(ticks: Ticks, shown_slug: str | None) -> None:
             _show_saved_checklist(procedure, ticks)
 
 
+def _show_saved_download(entry: StoredAnswer, result: Answer) -> None:
+    slug, revision = entry.procedure if entry.procedure is not None else (None, None)
+    answered_on = entry.created_at.astimezone(UTC).date()
+    data = saved_answer_markdown(
+        result.citations,
+        question=entry.question,
+        answered_on=answered_on,
+        confidence=result.confidence,
+        slug=slug,
+        revision=revision,
+    )
+    show_download(data, slug, answered_on, key=f"download/{entry.id}")
+
+
 def _show_entry(entry: StoredAnswer) -> None:
     result = entry.result
     kind = "No reliable answer" if isinstance(result, NoReliableAnswer) else "Answer"
@@ -272,6 +314,8 @@ def _show_entry(entry: StoredAnswer) -> None:
             for citation in result.citations:
                 show_citation(citation)
         st.text(result.notice)
+        if isinstance(result, Answer):
+            _show_saved_download(entry, result)
 
 
 def _show_history(answers: AnswerStore, user_id: str) -> None:
@@ -328,6 +372,8 @@ def _page() -> None:
     ticks = _load_ticks(user_id)
     if result is not None:
         _show_result(result, ticks)
+    if (kept := _kept(user_id)) is not None:
+        _show_checklist_download(*kept)
     if asked and result is not None:
         _save(answers, user_id, question, result)
     if ticks is not None:
