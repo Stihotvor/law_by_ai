@@ -26,8 +26,11 @@ _log = logging.getLogger(__name__)
 
 # Codes offered to the reader, with the name the model is given.
 LANGUAGES = {"pl": "Polish", "en": "English", "uk": "Ukrainian"}
-# Articles shown; more would bury the reader.
+# Articles shown first; more would bury the reader.
 MAX_HITS = 6
+# Articles kept for "Show more": in the measurement the expected article was in the first 15
+# for 34 of 36 questions, and in the first 6 for 30 (docs/design/show-more/design.md).
+MAX_MORE_HITS = 15
 # Wordings the model reads, and characters of each: the sizes of the measurement
 # (docs/evals/hosted-llm.md).
 MAX_SOURCES = 4
@@ -75,13 +78,18 @@ class Linked:
 
 @dataclass(frozen=True)
 class DatedAnswer:
-    """``hits`` empty means nothing was found. ``[n]`` in ``text`` is ``sources[n - 1]``."""
+    """``hits`` empty means nothing was found. ``[n]`` in ``text`` is ``sources[n - 1]``.
+
+    ``more`` holds the next nearest articles. No reference of theirs is followed and no model
+    reads them.
+    """
 
     hits: tuple[LawHit, ...]
     linked: tuple[Linked, ...] = ()
     sources: tuple[LawHit | InForce, ...] = ()
     text: str | None = None
     unwritten: Unwritten | None = None
+    more: tuple[LawHit, ...] = ()
 
 
 class Search(Protocol):
@@ -178,17 +186,22 @@ def answer_on_date(
     if language not in LANGUAGES:
         raise ValueError("unknown language")
     on_step(Step.SEARCHING)
-    hits = tuple(search.search(question, on, limit=MAX_HITS))
+    found_hits = tuple(search.search(question, on, limit=MAX_MORE_HITS))
+    hits = found_hits[:MAX_HITS]
     if not hits:
         return DatedAnswer(hits)
     linked = _follow(search, hits, on, on_step)
+    referred_to = {(x.wording.law_key, x.wording.version.article) for x in linked}
+    more = tuple(
+        h for h in found_hits[MAX_HITS:] if (h.law_key, h.version.article) not in referred_to
+    )
     if writer is None:
-        return DatedAnswer(hits, linked, unwritten=Unwritten.OFF)
+        return DatedAnswer(hits, linked, unwritten=Unwritten.OFF, more=more)
     if is_advice_request(question):
-        return DatedAnswer(hits, linked, unwritten=Unwritten.ADVICE)
+        return DatedAnswer(hits, linked, unwritten=Unwritten.ADVICE, more=more)
     found = [h for h in hits if h.version.status != Status.REVIEW][:MAX_SOURCES]
     if not found:
-        return DatedAnswer(hits, linked, unwritten=Unwritten.UNCERTAIN)
+        return DatedAnswer(hits, linked, unwritten=Unwritten.UNCERTAIN, more=more)
     referred = _trusted(found, linked)
     sources = (*found, *referred[:MAX_LINKED_SOURCES])
     on_step(Step.WRITING)
@@ -196,7 +209,7 @@ def answer_on_date(
         text = writer.chat("legal_research", _messages(question, on, language, sources)).strip()
     except (LLMError, LLMConfigError) as error:
         _log.error("dated answer not written: %s", type(error).__name__)
-        return DatedAnswer(hits, linked, unwritten=Unwritten.FAILED)
+        return DatedAnswer(hits, linked, unwritten=Unwritten.FAILED, more=more)
     if len(text) > MAX_TEXT_CHARS or not _cites(text, len(sources)):
-        return DatedAnswer(hits, linked, unwritten=Unwritten.UNCITED)
-    return DatedAnswer(hits, linked, sources, text)
+        return DatedAnswer(hits, linked, unwritten=Unwritten.UNCITED, more=more)
+    return DatedAnswer(hits, linked, sources, text, more=more)

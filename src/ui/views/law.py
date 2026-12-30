@@ -44,6 +44,7 @@ _SENT = "Your question is sent to the model server to write the text above the a
 _TRANSITIONAL = "Transitional provisions can make another wording apply."
 # The session entry of the last result: (user id, result, day, laws searched).
 _LAST = "law_last_result"
+_MORE = "law_show_more"
 _ACTS = "https://api.sejm.gov.pl/eli/acts/"
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
@@ -182,6 +183,16 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]]) -> None:
     st.info(_TRANSITIONAL)
     for hit in result.hits:
         _show_hit(hit)
+    if result.more:
+        if st.session_state.get(_MORE):
+            for hit in result.more:
+                _show_hit(hit)
+        else:
+            # A callback, so that the run after the click already shows the articles.
+            st.button(
+                f"Show more ({len(result.more)})",
+                on_click=lambda: st.session_state.update({_MORE: True}),
+            )
     if result.linked:
         st.subheader("Articles they refer to")
     for item in result.linked:
@@ -221,6 +232,7 @@ def _page() -> None:
         submitted = st.form_submit_button("Find the law")
     if submitted:
         st.session_state.pop(_LAST, None)
+        st.session_state.pop(_MORE, None)
         if not str(question).strip() or not isinstance(on, date):
             st.error(_BLANK)
             return
