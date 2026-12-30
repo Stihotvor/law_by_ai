@@ -34,7 +34,7 @@ from plugins.relational_db.postgres import (
 )
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
-from ui.components.citations import show_source
+from ui.components.citations import show_official, show_source
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -64,6 +64,8 @@ _SHOWN = "documents_shown"
 # Id of the document whose text changed while the admin had it open.
 _CHANGED = "documents_changed"
 _PICK = "documents_pick"
+# Query parameter with the id of one document to show, as "Local version" of Search sets it.
+_OPEN = "document"
 _AREA = "documents_area"
 _USER = "documents_user"
 # Fixed keys: without one, a new default value makes a new widget, and the browser drops the
@@ -304,6 +306,9 @@ _TEXT_CHANGED = "The text of this document changed. Read the new text before you
 _MOVED = "This document is no longer on this page of the list. Nothing was approved."
 _SHORTENED = "Text shortened. Open the source for the full text."
 _MAX_TEXT = 100000
+# An opened document is for reading, so it shows whole laws: the Civil Code is over 500,000
+# characters. The limit only protects the browser.
+_MAX_OPENED_TEXT = 2000000
 _APPROVE_SHORTENED = (
     "The page shows only the first 100,000 characters. Your approval covers the full text. "
     "Read the rest at the source first."
@@ -374,7 +379,7 @@ def _area_label(area: str | None) -> str:
     return _NO_AREA if area is None else AREA_LABELS.get(area, area)
 
 
-def _show_detail(doc: dict[str, Any]) -> None:
+def _show_detail(doc: dict[str, Any], *, opened: bool = False) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
     st.text(f"Status: {doc['status']}")
@@ -385,16 +390,21 @@ def _show_detail(doc: dict[str, Any]) -> None:
     if doc.get("area"):
         st.text(f"Area of law: {_area_label(doc['area'])}")
     st.text(_updated_text(doc["last_updated"]))
-    show_source(str(doc["source_url"]))
-    if doc["metadata"]:
+    if opened:
+        official, pdf, _ = st.columns(3)
+        show_official(str(doc["source_url"]), official, pdf)
+    else:
+        show_source(str(doc["source_url"]))
+    if doc["metadata"] and not opened:
         meta = json.dumps(
             doc["metadata"], indent=2, sort_keys=True, ensure_ascii=False, default=str
         )
         st.code(meta, language="json")
     text = str(doc["content"])
+    limit = _MAX_OPENED_TEXT if opened else _MAX_TEXT
     with st.container(height=400):
-        st.text(text[:_MAX_TEXT])
-    if len(text) > _MAX_TEXT:
+        st.text(text[:limit])
+    if len(text) > limit:
         st.text(_SHORTENED)
 
 
@@ -529,6 +539,18 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     _review(store, user, doc, shown[1], was_shown=was_shown)
 
 
+def _show_opened(store: Any, doc_id: str) -> None:
+    """Show one document read-only, with a way back to the list."""
+    if st.button("All documents", key="documents_all"):
+        st.query_params.clear()
+        st.rerun()
+    doc = _read_document(store, doc_id)
+    if doc is None:
+        st.error(_NOT_FOUND)
+        return
+    _show_detail(doc, opened=True)
+
+
 def _page() -> None:
     user = get_current_user()
     if user is None:
@@ -545,6 +567,10 @@ def _page() -> None:
         st.success(flash)
     store = _store_or_stop()
     _check_throttle(str(user["id"]))
+    opened = st.query_params.get(_OPEN)
+    if opened:
+        _show_opened(store, str(opened))
+        return
     sources = _load_sources(store)
     _filter_form(sources)
     result = _fetch(store, sources)

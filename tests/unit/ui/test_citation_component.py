@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE
@@ -80,3 +81,53 @@ def test_notice_text_is_unchanged() -> None:
         "These procedures were drafted by an AI and wait for the owner review. "
         "Verify with the office before you act."
     )
+
+
+_OFFICIAL = """
+import sys
+sys.path.insert(0, {src!r})
+import streamlit as st
+from ui.components.citations import show_official
+
+show_official({url!r}, *st.columns(2))
+"""
+
+
+def _official(url: str) -> AppTest:
+    src = str(Path(__file__).resolve().parents[3] / "src")
+    at = AppTest.from_string(_OFFICIAL.format(src=src, url=url))
+    at.run()
+    assert not at.exception
+    return at
+
+
+def _buttons(at: AppTest) -> list[tuple[str, str]]:
+    return [(b.proto.label, b.proto.url) for b in at.get("link_button")]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.sejm.gov.pl/eli/acts/DU/1964/93",
+        "https://api.sejm.gov.pl/eli/acts/DU/1964/93/text.html",
+        "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19640160093",
+    ],
+)
+def test_a_sejm_act_opens_the_readable_official_text(url: str) -> None:
+    act = "https://api.sejm.gov.pl/eli/acts/DU/1964/93"
+    assert _buttons(_official(url)) == [
+        ("Official source", f"{act}/text.html"),
+        ("PDF", f"{act}/text.pdf"),
+    ]
+
+
+def test_another_https_address_opens_as_it_is() -> None:
+    at = _official("https://example.org/a")
+    assert _buttons(at) == [("Official source", "https://example.org/a")]
+
+
+@pytest.mark.parametrize("url", ["http://example.org/a", "javascript:alert(1)"])
+def test_an_unsafe_address_is_plain_text(url: str) -> None:
+    at = _official(url)
+    assert _buttons(at) == []
+    assert f"Source: {url}" in _texts(at)

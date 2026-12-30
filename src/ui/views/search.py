@@ -29,7 +29,7 @@ from core.security.tenant import get_current_tenant
 from data.models import DocumentStatus
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
-from ui.components.citations import show_citation
+from ui.components.citations import show_citation, show_official
 from ui.components.no_access import render_no_access
 from ui.search_service import get_answer_service
 
@@ -169,11 +169,16 @@ def _details(document: FoundDocument) -> str:
     return " | ".join(d for d in details if d)
 
 
-def _show_hit(citation: Citation, documents: dict[str, FoundDocument]) -> None:
+def _show_hit(number: int, citation: Citation, documents: dict[str, FoundDocument]) -> None:
     with st.container(border=True):
-        show_citation(citation, score=True)
-        if citation.document_id in documents:
-            st.text(_details(documents[citation.document_id]))
+        show_citation(citation, score=True, source=False)
+        document = documents.get(citation.document_id or "")
+        if document is not None:
+            st.text(_details(document))
+        local, official, pdf = st.columns(3)
+        if document is not None and local.button("Local version", key=f"search_local:{number}"):
+            st.switch_page("views/documents.py", query_params={"document": document.document_id})
+        show_official(citation.source_url, official, pdf)
 
 
 def _show_answer(answer: CitedAnswer) -> None:
@@ -187,8 +192,8 @@ def _show_answer(answer: CitedAnswer) -> None:
         st.text(_REFUSAL)
         st.text(_REFUSAL_HINT)
     else:
-        for citation in answer.result.citations:
-            _show_hit(citation, documents)
+        for number, citation in enumerate(answer.result.citations):
+            _show_hit(number, citation, documents)
     st.info(answer.result.notice)
 
 

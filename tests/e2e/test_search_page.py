@@ -42,7 +42,7 @@ def test_user_searches_and_narrows_by_area(
     expect(taxes).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_text("E2E draft act")).to_have_count(0)
     expect(page.get_by_text(PARTIAL)).to_have_count(0)
-    link = page.get_by_role("link", name="Source", exact=True).first
+    link = page.get_by_role("link", name="Official source", exact=True).first
     expect(link).to_have_attribute("href", re.compile(r"^https://example\.org/e2e-search-"))
 
     expect(page.get_by_text("Alimenty na dziecko ustala sąd rodzinny.")).to_be_visible()
@@ -54,6 +54,19 @@ def test_user_searches_and_narrows_by_area(
     page.get_by_role("option", name="Taxes (1)", exact=True).click()
     expect(family).to_have_count(0, timeout=WAIT_MS)
     expect(taxes).to_be_visible(timeout=WAIT_MS)
+
+
+def test_local_version_opens_the_document(
+    page: Any, make_user: Callable[[str], tuple[str, str]]
+) -> None:
+    _open(page, make_user)
+    _search(page, "alimenty")
+    page.get_by_role("button", name="Local version", exact=True).click()
+    back = page.get_by_role("button", name="All documents", exact=True)
+    expect(back).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text("E2E alimony act", exact=True)).to_be_visible()
+    back.click()
+    expect(back).to_have_count(0, timeout=WAIT_MS)
 
 
 def test_each_of_several_searches_counts(
