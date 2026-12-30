@@ -293,6 +293,7 @@ def _show_saved_download(entry: StoredAnswer, result: Answer) -> None:
         question=entry.question,
         answered_on=answered_on,
         confidence=result.confidence,
+        notice=result.notice,
         slug=slug,
         revision=revision,
     )

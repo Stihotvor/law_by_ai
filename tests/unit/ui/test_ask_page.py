@@ -1091,3 +1091,12 @@ def test_download_text_cannot_become_markup_or_a_link(env: Env) -> None:
     assert "<b>" not in data
     assert "[x](http" not in data
     assert "\n# heading" not in data
+
+
+def test_saved_download_has_the_stored_notice_and_keeps_step_ten_in_its_item(env: Env) -> None:
+    result = Answer(tuple(_citation(f"Step {n}") for n in range(1, 11)), 0.8, "Old notice")
+    env.answers.entries = [_stored(QUESTION, result, ProcedureRef("pesel", 3))]
+    _page()
+    data = env.downloads[0]["data"]
+    assert "Old notice" in data
+    assert "10. Step 10\n\n    [Source]" in data

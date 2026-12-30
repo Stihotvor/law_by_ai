@@ -149,11 +149,13 @@ def _link(url: str) -> str:
     return f"Source: {_plain(url)}"
 
 
-def _document(title: str, header: list[str], steps: list[list[str]]) -> str:
-    blocks = [f"# {_plain(title)}", NOT_LEGAL_ADVICE_NOTICE, PROCEDURE_DRAFT_NOTICE]
+def _document(title: str, notice: str, header: list[str], steps: list[list[str]]) -> str:
+    blocks = [f"# {_plain(title)}", notice, PROCEDURE_DRAFT_NOTICE]
     blocks.append("\n".join(f"- {line}" for line in header))
     for number, lines in enumerate(steps, start=1):
-        blocks.append("\n\n".join([f"{number}. {lines[0]}", *(f"   {x}" for x in lines[1:])]))
+        marker = f"{number}. "
+        indent = " " * len(marker)  # else step 10 and later lose their source lines
+        blocks.append("\n\n".join([marker + lines[0], *(indent + x for x in lines[1:])]))
     return "\n\n".join(blocks) + "\n"
 
 
@@ -175,7 +177,7 @@ def checklist_markdown(
         ]
         for step in steps
     ]
-    return _document(title, header, body)
+    return _document(title, NOT_LEGAL_ADVICE_NOTICE, header, body)
 
 
 def saved_answer_markdown(
@@ -184,6 +186,7 @@ def saved_answer_markdown(
     question: str,
     answered_on: date,
     confidence: float,
+    notice: str,
     slug: str | None,
     revision: int | None,
 ) -> str:
@@ -193,7 +196,8 @@ def saved_answer_markdown(
     if slug is not None:
         header.append(f"Procedure: {slug}, revision {revision}")
     body = [[_plain(c.quote), _link(c.source_url)] for c in citations]
-    return _document(f"Checklist {slug}" if slug else "Checklist", header, body)
+    title = f"Checklist {slug}" if slug else "Checklist"
+    return _document(title, _plain(notice), header, body)
 
 
 def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:
