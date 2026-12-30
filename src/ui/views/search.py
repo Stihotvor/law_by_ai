@@ -176,8 +176,12 @@ def _show_hit(number: int, citation: Citation, documents: dict[str, FoundDocumen
         if document is not None:
             st.text(_details(document))
         local, official, pdf = st.columns(3)
-        if document is not None and local.button("Local version", key=f"search_local:{number}"):
-            st.switch_page("views/documents.py", query_params={"document": document.document_id})
+        if document is not None:
+            # The id is in the key: a click on a result that moved opens no other document.
+            key = f"search_local:{number}:{document.document_id}"
+            if local.button("Local version", key=key):
+                query = {"document": document.document_id}
+                st.switch_page("views/documents.py", query_params=query)
         show_official(citation.source_url, official, pdf)
 
 

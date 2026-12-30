@@ -339,6 +339,6 @@ def test_local_version_opens_the_document_of_the_result(env: Env) -> None:
     with patch("streamlit.switch_page") as switch:
         at = _search(_page(), "wniosek")
         assert switch.call_count == 0
-        at.button(key="search_local:1").click()
+        at.button(key="search_local:1:b").click()
         _run(at)
     switch.assert_called_once_with("views/documents.py", query_params={"document": "b"})
