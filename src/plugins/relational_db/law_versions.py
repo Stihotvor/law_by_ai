@@ -148,6 +148,27 @@ class PostgresLawVersionStore:
         with Session(self._engine) as session:
             return session.scalar(statement)
 
+    def loaded(self) -> list[tuple[str, str, date]]:
+        """``(law_key, title, known_until)`` of the newest build of each law."""
+        build = aliased(LawVersionRow)
+        newest = (
+            select(func.max(build.recorded_at))
+            .where(build.law_key == LawVersionRow.law_key)
+            .scalar_subquery()
+        )
+        statement = (
+            select(
+                LawVersionRow.law_key,
+                func.max(LawVersionRow.law_title),
+                func.max(LawVersionRow.known_until),
+            )
+            .where(LawVersionRow.recorded_at == newest)
+            .group_by(LawVersionRow.law_key)
+            .order_by(LawVersionRow.law_key)
+        )
+        with Session(self._engine) as session:
+            return [(key, title, until) for key, title, until in session.execute(statement)]
+
     def laws(self, on: date) -> list[tuple[str, str]]:
         """``(law_key, title)`` of each law whose newest build has a wording for *on*."""
         build = aliased(LawVersionRow)
