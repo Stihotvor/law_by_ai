@@ -1,4 +1,4 @@
-"""Checklist steps with a tick box per step, for the Ask page.
+"""Checklist steps with a tick box per step, and the Markdown download, for the Ask page.
 
 Step text can hold markup, so it is shown with ``st.text`` and the box has a fixed label.
 A tick never runs in a widget callback: ``show_steps`` collects the changes and the page
@@ -12,15 +12,20 @@ stored state again. So a box differs from the stored state only after a click of
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
+from urllib.parse import quote as url_quote
+from urllib.parse import urlparse
 
 import streamlit as st
 
+from core.citations import Citation
+from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.progress import Progress, ProgressStore, ProgressStoreError, StepTick
-from ui.components.citations import show_source
+from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
 _log = logging.getLogger(__name__)
 
@@ -29,6 +34,10 @@ WRITES_KEY = "checklist_tick_writes"
 NOT_SAVED = "The tick was not saved. Try again later."
 OUTDATED = "The procedure changed. Ask again to see the current steps."
 CHANGED = "Procedure changed after you ticked this step. Read it again, then untick and tick it."
+
+
+# Characters that can start Markdown or HTML inside a line of the download.
+_MARKUP = re.compile(r"([\\`*_{}\[\]()#+.!|~\-])")
 
 
 class StepView(Protocol):
@@ -125,3 +134,79 @@ def apply_changes(store: ProgressStore, user_id: str, changes: Iterable[StepChan
         problem = _apply_one(store, user_id, change) or problem
     st.session_state[WRITES_KEY] = writes
     return problem
+
+
+def _plain(text: str) -> str:
+    """One line of Markdown that reads as *text*: no new block, link or HTML."""
+    line = " ".join(text.split()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return _MARKUP.sub(r"\\\1", line)
+
+
+def _link(url: str) -> str:
+    """The rule of ``show_source``: link an ``https`` URL, else plain text."""
+    if urlparse(url).scheme.lower() == "https":
+        return f"[Source]({url_quote(url, safe=':/?#[]@!$&*+,;=%~-._')})"
+    return f"Source: {_plain(url)}"
+
+
+def _document(title: str, notice: str, header: list[str], steps: list[list[str]]) -> str:
+    blocks = [f"# {_plain(title)}", notice, PROCEDURE_DRAFT_NOTICE]
+    blocks.append("\n".join(f"- {line}" for line in header))
+    for number, lines in enumerate(steps, start=1):
+        marker = f"{number}. "
+        indent = " " * len(marker)  # else step 10 and later lose their source lines
+        blocks.append("\n\n".join([marker + lines[0], *(indent + x for x in lines[1:])]))
+    return "\n\n".join(blocks) + "\n"
+
+
+def checklist_markdown(
+    title: str, steps: Iterable[StepView], *, question: str, asked_on: date, confidence: float
+) -> str:
+    """The download of a new checklist."""
+    header = [
+        f"Date: {asked_on.isoformat()}",
+        f"Question: {_plain(question)}",
+        f"Confidence: {confidence:.2f}",
+    ]
+    body = [
+        [
+            _plain(step.text),
+            _link(step.source_url),
+            f"Verify with the office: {_plain(step.verify_with_office)}",
+            f"Last checked: {_plain(step.last_checked.isoformat())}",
+        ]
+        for step in steps
+    ]
+    return _document(title, NOT_LEGAL_ADVICE_NOTICE, header, body)
+
+
+def saved_answer_markdown(
+    citations: Iterable[Citation],
+    *,
+    question: str,
+    answered_on: date,
+    confidence: float,
+    notice: str,
+    slug: str | None,
+    revision: int | None,
+) -> str:
+    """The download of a saved answer: the stored steps only, not the current procedure."""
+    header = [f"Date: {answered_on.isoformat()}", f"Question: {_plain(question)}"]
+    header.append(f"Confidence: {confidence:.2f}")
+    if slug is not None:
+        header.append(f"Procedure: {slug}, revision {revision}")
+    body = [[_plain(c.quote), _link(c.source_url)] for c in citations]
+    title = f"Checklist {slug}" if slug else "Checklist"
+    return _document(title, _plain(notice), header, body)
+
+
+def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:
+    """Offer *data* as a file; the click does not rerun the page."""
+    st.download_button(
+        "Download checklist",
+        data=data,
+        file_name=f"ask-checklist-{slug or 'answer'}-{day.isoformat()}.md",
+        mime="text/markdown",
+        key=key,
+        on_click="ignore",
+    )

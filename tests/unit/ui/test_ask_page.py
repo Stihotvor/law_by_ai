@@ -220,6 +220,7 @@ class Env:
     redis: FakeRedis = field(default_factory=FakeRedis)
     erased: list[object] = field(default_factory=list)
     erase_error: Exception | None = None
+    downloads: list[dict[str, Any]] = field(default_factory=list)
     settings: SimpleNamespace = field(
         default_factory=lambda: SimpleNamespace(
             min_confidence=0.5, ask_questions_max=QUOTA, ask_questions_window_seconds=WINDOW
@@ -270,6 +271,7 @@ def env() -> Iterator[Env]:
             lambda retriever, service, llm, min_confidence: state.agent,
         ),
         patch("streamlit.page_link", lambda *a, **k: state.page_links.append((a, k))),
+        patch("streamlit.download_button", lambda *a, **k: state.downloads.append(k)),
     ):
         yield state
 
@@ -1026,3 +1028,75 @@ def test_open_erase_question_is_not_shown_to_the_next_user(env: Env) -> None:
     at.run()
     assert ERASE_QUESTION not in _texts(at)
     assert "confirm_erase_own_data" not in [b.key for b in at.button]
+
+
+# --- download ----------------------------------------------------------------------
+
+
+def test_new_checklist_downloads_question_date_steps_links_and_notices(env: Env) -> None:
+    _ask()
+    (button,) = env.downloads
+    data = button["data"]
+    today = datetime.now(UTC).date().isoformat()
+    assert button["file_name"] == f"ask-checklist-pesel-{today}.md"
+    assert button["on_click"] == "ignore"
+    assert f"Date: {today}" in data
+    assert "Question: How do I get a PESEL as a non\\-EU citizen?" in data
+    assert "# PESEL for non\\-EU citizens" in data
+    assert "Confidence: 0.67" in data
+    assert "1. Go to the office" in data
+    assert "[Source](https://example.org/a)" in data
+    assert "Source: http://example\\.org/b" in data
+    assert "Verify with the office: Call the office" in data
+    assert "Last checked: 2026\\-01\\-02" in data
+    assert NOT_LEGAL_ADVICE_NOTICE.split(".")[0] in data
+    assert "drafted by an AI" in data
+
+
+def test_download_keeps_the_ask_date_and_question_after_a_rerun(env: Env) -> None:
+    at = _ask()
+    env.downloads.clear()
+    at.run()
+    (button,) = env.downloads
+    assert "Question: How do I get a PESEL" in button["data"]
+
+
+def test_saved_answer_downloads_stored_date_steps_and_procedure(env: Env) -> None:
+    entry = _stored(QUESTION, _answer(), ProcedureRef("pesel", 3))
+    env.answers.entries = [entry]
+    _page()
+    (button,) = env.downloads
+    data = button["data"]
+    assert button["file_name"] == "ask-checklist-pesel-2026-01-02.md"
+    assert button["key"] == f"download/{entry.id}"
+    assert "Date: 2026-01-02" in data
+    assert "Procedure: pesel, revision 3" in data
+    assert "1. Quote one" in data
+    assert "[Source](https://example.org/a)" in data
+    assert "drafted by an AI" in data
+
+
+def test_refusal_has_no_download(env: Env) -> None:
+    env.agent.result = _refusal("q")
+    env.answers.entries = [_stored(QUESTION, _refusal("q"))]
+    _ask()
+    assert env.downloads == []
+
+
+def test_download_text_cannot_become_markup_or_a_link(env: Env) -> None:
+    env.agent.result = _checklist("**bold** <script>x</script>")
+    _ask("[x](http://evil)\n# heading <b>")
+    data = env.downloads[0]["data"]
+    assert "<script>" not in data
+    assert "<b>" not in data
+    assert "[x](http" not in data
+    assert "\n# heading" not in data
+
+
+def test_saved_download_has_the_stored_notice_and_keeps_step_ten_in_its_item(env: Env) -> None:
+    result = Answer(tuple(_citation(f"Step {n}") for n in range(1, 11)), 0.8, "Old notice")
+    env.answers.entries = [_stored(QUESTION, result, ProcedureRef("pesel", 3))]
+    _page()
+    data = env.downloads[0]["data"]
+    assert "Old notice" in data
+    assert "10. Step 10\n\n    [Source]" in data
