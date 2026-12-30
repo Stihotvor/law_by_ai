@@ -46,6 +46,9 @@ class FakeSession:
     def scalar(self, _statement: object) -> date:
         return UNTIL
 
+    def execute(self, _statement: object) -> list[tuple[str, str, date]]:
+        return [(LAW, "Title", UNTIL)]
+
 
 def test_maps_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(law_versions, "Session", FakeSession)
@@ -55,3 +58,4 @@ def test_maps_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     assert store.in_force([(LAW, "1")], UNTIL) == [InForce(LAW, VERSION, UNTIL)]
     assert store.in_force([], UNTIL) == []
     assert store.known_until() == UNTIL
+    assert store.loaded() == [(LAW, "Title", UNTIL)]
