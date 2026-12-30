@@ -267,6 +267,7 @@ def test_show_more_lists_the_rest_without_a_new_search(world: SimpleNamespace) -
     at = _ask()
     assert "text 6" in _texts(at)
     assert "text 7" not in _texts(at)
+    assert at.status[0].label == "Articles found: 9, referred to: 0"
 
     at = next(b for b in at.button if b.label == "Show more (3)").click().run()
 

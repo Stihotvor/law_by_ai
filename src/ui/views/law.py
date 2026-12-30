@@ -95,7 +95,8 @@ def _answer(question: str, on: date, language: str) -> DatedAnswer | None:
                     result = answer_on_date(search, llm, question, on, language, show)
             else:
                 result = answer_on_date(search, None, question, on, language, show)
-            count = f"Articles found: {len(result.hits)}, referred to: {len(result.linked)}"
+            found = len(result.hits) + len(result.more)
+            count = f"Articles found: {found}, referred to: {len(result.linked)}"
             status.update(label=count, state="complete")
         return result
     except Exception as exc:
