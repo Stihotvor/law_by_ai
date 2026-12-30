@@ -34,13 +34,6 @@ st.set_page_config(page_title="Law by AI")
 _WIDE_PAGES = frozenset({"users"})
 
 
-def _home() -> None:
-    st.title("Law by AI")
-    st.write(
-        "AI-powered platform for legal document ingestion, processing, retrieval, and analysis."
-    )
-
-
 def _gated(view: str, title: str, url_path: str, *, allowed: bool) -> st.Page:
     """Return the view page, or a hidden no-access page at the same URL when not allowed."""
     if allowed:
@@ -54,7 +47,7 @@ def _page_list(role: str | None) -> list[st.Page]:
     admin = role is not None and is_admin(role)
     reader = admin or (role is not None and is_user(role))
     return [
-        st.Page(_home, title="Home", url_path="", default=True),
+        st.Page("views/home.py", title="Home", url_path="", default=True),
         _gated("views/search.py", "Search", "search", allowed=anonymous or reader),
         _gated("views/procedures.py", "Procedures", "procedures", allowed=anonymous or reader),
         _gated("views/ask.py", "Ask", "ask", allowed=anonymous or reader),
