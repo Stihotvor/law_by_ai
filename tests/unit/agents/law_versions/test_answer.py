@@ -163,3 +163,24 @@ def test_a_certain_route_counts_beside_a_doubtful_one() -> None:
     result = answer_on_date(search, Writer(), "Q?", ON, "en")
 
     assert [h.version.article for h in result.sources] == ["2", "5"]
+
+
+def test_keeps_up_to_fifteen_articles_and_shows_six_first() -> None:
+    hits = [_hit(str(n)) for n in range(1, 21)]
+
+    result = answer_on_date(Search(*hits), None, "Q?", ON, "pl")
+
+    assert result.hits == tuple(hits[:6])
+    assert result.more == tuple(hits[6:15])
+
+
+def test_a_referred_article_is_not_listed_again_among_the_more() -> None:
+    first = _with_text("1", "Zob. art. 7.")
+    hits = [first, *(_hit(str(n)) for n in range(2, 9))]
+    search = Search(*hits)
+    search.store("7", "Tekst.")
+
+    result = answer_on_date(search, None, "Q?", ON, "pl")
+
+    assert [x.wording.version.article for x in result.linked] == ["7"]
+    assert [h.version.article for h in result.more] == ["8"]

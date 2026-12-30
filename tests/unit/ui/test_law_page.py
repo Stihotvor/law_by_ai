@@ -260,3 +260,25 @@ def test_an_original_wording_with_no_printing_says_so(world: SimpleNamespace) ->
         "Original act DU/1964/93. No loaded text prints exactly this wording."
     )
     assert "The law as it read on 2023-05-01." in _texts(at)
+
+
+def test_show_more_lists_the_rest_without_a_new_search(world: SimpleNamespace) -> None:
+    world.search.search.return_value = [_hit(str(n), Status.VERIFIED) for n in range(1, 10)]
+    at = _ask()
+    assert "text 6" in _texts(at)
+    assert "text 7" not in _texts(at)
+    assert at.status[0].label == "Articles found: 9, referred to: 0"
+
+    at = next(b for b in at.button if b.label == "Show more (3)").click().run()
+
+    assert not at.exception
+    assert "text 9" in _texts(at)
+    assert not [b for b in at.button if b.label.startswith("Show more")]
+    assert world.search.search.call_count == 1
+
+    at = at.button[0].click().run()  # a new question starts short again
+    assert "text 7" not in _texts(at)
+
+
+def test_no_button_when_there_is_nothing_more(world: SimpleNamespace) -> None:
+    assert not [b for b in _ask().button if b.label.startswith("Show more")]
