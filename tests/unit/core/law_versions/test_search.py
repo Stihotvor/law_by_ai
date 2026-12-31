@@ -1,9 +1,10 @@
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
-from core.law_versions.build import ArticleVersion, Status
+from core.law_versions.build import ArticleVersion, StartBasis, Status
 from core.law_versions.search import (
     InForce,
     LawWordingSearch,
@@ -17,7 +18,7 @@ DAY = date(2023, 1, 1)
 
 def _in_force(article: str, text: str | None) -> InForce:
     version = ArticleVersion(article, 0, date(2022, 1, 1), None, text, Status.VERIFIED)
-    return InForce(LAW, version, date(2024, 1, 1))
+    return InForce(LAW, version, date(2024, 1, 1), None)
 
 
 def _match(article: str, text: str, similarity: float) -> WordingMatch:
@@ -90,7 +91,7 @@ CIVIL, FAMILY = "DU/1964/93", "DU/1964/59"
 
 
 def _row(law: str, article: str, text: str | None = "t") -> InForce:
-    return InForce(law, _in_force(article, text).version, date(2024, 1, 1))
+    return InForce(law, _in_force(article, text).version, date(2024, 1, 1), None)
 
 
 def _laws(rows: list[InForce], matches: list[WordingMatch] | None = None) -> Stores:
@@ -128,3 +129,13 @@ def test_an_article_that_is_not_there_falls_back_to_search(query: str) -> None:
     stores = _laws([_row(CIVIL, "5", None), _row(CIVIL, "118"), _row(FAMILY, "2", "f")], [near])
 
     assert _found(stores, query) == [(FAMILY, "2", 0.8)]
+
+
+@pytest.mark.parametrize("query", ["pytanie", "art. 118 KC"])  # a near and a named hit
+def test_a_hit_keeps_how_the_next_wording_starts(query: str) -> None:
+    row = replace(_row(CIVIL, "118"), next_start=StartBasis.UNKNOWN)
+    stores = _laws([row], [WordingMatch(CIVIL, "118", content_hash("t"), 0.8)])
+
+    (hit,) = _search(stores).search(query, DAY)
+
+    assert hit.next_start == StartBasis.UNKNOWN
