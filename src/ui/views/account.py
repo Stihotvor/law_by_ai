@@ -23,18 +23,22 @@ from core.users import (
     change_own_password,
     password_problems,
 )
-from ui.components.auth import get_current_user, get_redis, get_store, renew_session
+from ui.components.auth import (
+    STEP_UP_KEY_PREFIX,
+    get_current_user,
+    get_redis,
+    get_store,
+    renew_session,
+)
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
 
-# Session key: when the last change was done. The cookie write reruns the page, so a message
+# Session key: (user id, time) of the last change. The cookie write reruns the page, so a message
 # that is shown only once would disappear at once.
 DONE_KEY = "account_password_changed_at"
 # Seconds the success message stays; covers the reruns right after the change.
 _DONE_SECONDS = 30
-# The same counter as the admin step-up: both guess the same password.
-_ATTEMPTS_PREFIX = "user:stepup:"
 DONE = "Password changed. Your other sessions are signed out."
 _MISMATCH = "The two new passwords differ."
 _SAME = "The new password must differ from the current one."
@@ -62,7 +66,7 @@ def _change(current: str, new: str) -> int | None:
     """Return the new session version, or show why nothing changed and return ``None``."""
     settings = get_settings()
     limiter = ActorThrottle(
-        get_redis(), settings.login_max_failures, settings.login_window_seconds, _ATTEMPTS_PREFIX
+        get_redis(), settings.login_max_failures, settings.login_window_seconds, STEP_UP_KEY_PREFIX
     )
     try:
         return change_own_password(get_store(), limiter, current=current, new=new)
@@ -88,14 +92,16 @@ def main() -> None:
     st.title("Account")
     st.text(f"Signed in as {user['email']}")
     st.subheader("Change your password")
-    if time.time() - st.session_state.get(DONE_KEY, 0.0) < _DONE_SECONDS:
-        st.success(DONE)
+    banner = st.empty()
     with st.form("change_password", clear_on_submit=True):
         current = st.text_input("Current password", type="password", key="account_current")
         new = st.text_input("New password", type="password", key="account_new", help=_HELP)
         again = st.text_input("Repeat the new password", type="password", key="account_again")
         submitted = st.form_submit_button("Change password")
     if not submitted:
+        done_for, done_at = st.session_state.get(DONE_KEY, ("", 0.0))
+        if done_for == user["id"] and time.time() - done_at < _DONE_SECONDS:
+            banner.success(DONE)
         return
     st.session_state.pop(DONE_KEY, None)
     problems = _problems(current, new, again)
@@ -105,7 +111,7 @@ def main() -> None:
     version = _change(current, new)
     if version is None:
         return
-    st.session_state[DONE_KEY] = time.time()
+    st.session_state[DONE_KEY] = (user["id"], time.time())
     renew_session(str(user["email"]), version)
 
 

@@ -103,3 +103,19 @@ def test_stale_hash_and_no_tenant(store: PostgreSQLStore) -> None:
         store.change_own_password(email=email, old_hash=before["password_hash"], new_hash="x")
     assert store.own_credentials(email=email) is None
     assert _row(store, email) == before
+
+
+def test_inactive_user_cannot_change(store: PostgreSQLStore, owner_sql: OwnerSql) -> None:
+    email = unique_email()
+    uid = seed_user(store, TENANT, email)
+    owner_sql(TENANT, "UPDATE users SET is_active = false WHERE id = :i", i=uid)
+    before = _row(store, email)
+
+    with tenant_context(TENANT):
+        assert store.own_credentials(email=email) is None
+        assert (
+            store.change_own_password(email=email, old_hash=before["password_hash"], new_hash="x")
+            is None
+        )
+
+    assert _row(store, email) == before

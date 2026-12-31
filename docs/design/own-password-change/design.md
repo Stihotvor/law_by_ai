@@ -24,6 +24,11 @@ user sets a new one after typing the current one. Every other session of the use
 - A wrong current password does not count for the login lock, so a person with an open session
   cannot lock the account for the login form.
 
+## Known limit
+Another tab of the same browser still holds the old session version. Its next action signs it
+out and deletes the shared cookie, so the changing tab must sign in again after a reload. This
+fails closed; sign-out of a revoked session always worked this way.
+
 ## Tests
 Unit tests of the service and the page, an integration test against PostgreSQL (sessions,
 audit, another tenant, a changed hash, no tenant), and one browser test with two sessions.

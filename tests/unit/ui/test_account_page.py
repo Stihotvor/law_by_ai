@@ -11,6 +11,8 @@ import pytest
 from redis.exceptions import RedisError
 from streamlit.testing.v1 import AppTest
 
+from config.settings import get_settings
+from core.security import PrincipalRequiredError
 from core.users import StepUpFailedError, StepUpThrottledError
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "account.py")
@@ -47,6 +49,13 @@ def test_change_renews_the_session(change: Any) -> None:
         "Password changed. Your other sessions are signed out."
     ]
     assert change.call_args.kwargs == {"current": CURRENT, "new": NEW}
+    limiter = change.call_args.args[1]
+    settings = get_settings()
+    assert (limiter._prefix, limiter._max, limiter._window) == (
+        "user:stepup:",
+        settings.login_max_failures,
+        settings.login_window_seconds,
+    )
 
 
 @pytest.mark.parametrize(
@@ -71,6 +80,7 @@ def test_form_problems_do_not_reach_the_service(
     [
         (StepUpFailedError(), "Your current password is wrong."),
         (StepUpThrottledError(), "Too many password attempts."),
+        (PrincipalRequiredError(), "Nothing was changed. Sign in again."),
         (RedisError(), "Password change unavailable."),
         (RuntimeError("secret detail"), "Database error."),
     ],
@@ -81,3 +91,10 @@ def test_failures_show_a_fixed_message(change: Any, error: Exception, message: s
     assert at.error[0].value.startswith(message)
     assert "secret detail" not in at.error[0].value
     assert "username" not in at.session_state
+
+
+def test_banner_is_not_shown_to_another_user(change: Any) -> None:
+    at = _submit()
+    at.session_state["user"] = dict(USER, id="u2")
+    at.run()
+    assert not at.success

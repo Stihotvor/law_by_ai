@@ -53,6 +53,9 @@ RETURN_PAGE_KEY = "auth_return_page"
 # ("") instead, until a good login clears the flag.
 RETURN_BLOCKED_KEY = "auth_return_blocked"
 _LOGIN_FAILED = "Invalid email or password."
+# Redis prefix of the own-password attempts: the Users and Account pages guess the same
+# password, so they share one counter.
+STEP_UP_KEY_PREFIX = "user:stepup:"
 _LOGOUT_WARNING = (
     "You are logged out here, but the server could not revoke other copies of your session. "
     "They stay valid until the cookie expires."
