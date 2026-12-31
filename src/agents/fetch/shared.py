@@ -211,12 +211,11 @@ class TextExtractor(HTMLParser):
         """Close the innermost open ``tag`` and what it still contains."""
         if not self._open_count[tag]:
             return False
-        while self._open:
+        while True:  # the count says that the tag is in the stack
             name = self._open.pop()[0]
             self._open_count[name] -= 1
             if name == tag:
-                break
-        return True
+                return True
 
     def handle_endtag(self, tag: str) -> None:
         self._gap = False

@@ -8,7 +8,12 @@ import httpcore
 import httpx
 import pytest
 
-from agents.fetch.errors import FetchTransportError, RedirectNotAllowedError, SourceConfigError
+from agents.fetch.errors import (
+    DocumentRejectedError,
+    FetchTransportError,
+    RedirectNotAllowedError,
+    SourceConfigError,
+)
 from agents.fetch.web import WebSkip, build_web_fetcher
 from agents.fetch.web.extractor import extract
 from agents.fetch.web.transport import PinnedBackend
@@ -176,3 +181,17 @@ def test_redirect_fragment_is_dropped() -> None:
 
     page = build_web_fetcher(httpx.MockTransport(site)).fetch("https://a.pl/a")
     assert page.url == "https://a.pl/b"
+
+
+def test_last_error_when_no_address_connects(
+    monkeypatch: pytest.MonkeyPatch, set_dns: Callable[..., None]
+) -> None:
+    set_dns("93.184.216.34")
+    _patch_connect(monkeypatch, _Connects(failures=1))
+    with pytest.raises(httpcore.ConnectError, match="unreachable"):
+        PinnedBackend().connect_tcp("example.pl", 443)
+
+
+def test_first_url_with_another_port_is_rejected() -> None:
+    with pytest.raises(DocumentRejectedError):
+        build_web_fetcher().fetch("https://a.pl:8443/x")
