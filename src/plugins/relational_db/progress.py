@@ -19,7 +19,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, delete, event, func, select, text
+from sqlalchemy import Delete, Engine, delete, event, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -29,6 +29,7 @@ from core.progress import (
     ProgressStoreError,
     StepTick,
     validate_revision,
+    validate_slug,
     validate_step_ref,
 )
 from core.security import PrincipalRequiredError, get_current_tenant
@@ -61,6 +62,17 @@ def _store_errors(operation: str) -> Iterator[None]:
         sqlstate = _sqlstate(exc)
         _log.warning("progress store failed: operation=%s sqlstate=%s", operation, sqlstate)
         raise ProgressStoreError(operation, sqlstate) from None
+
+
+def delete_ticks(tenant: str, user_id: str, slug: str) -> Delete:
+    """Every tick of one user on one procedure."""
+    procedure_id = select(Procedure.id).where(Procedure.slug == slug).scalar_subquery()
+    stmt = delete(ProgressRow).where(
+        ProgressRow.tenant_id == tenant,
+        ProgressRow.user_id == user_id,
+        ProgressRow.procedure_id == procedure_id,
+    )
+    return stmt.execution_options(synchronize_session=False)
 
 
 def _require_tenant() -> str:
@@ -137,6 +149,13 @@ class PostgresProgressStore:
         )
         with self._write("withdraw") as session:
             session.execute(stmt.execution_options(synchronize_session=False))
+
+    def clear(self, user_id: str, slug: str) -> None:
+        """Remove every tick of one procedure. No ticks is not an error."""
+        tenant = _require_tenant()
+        validate_slug(slug)
+        with self._write("clear") as session:
+            session.execute(delete_ticks(tenant, user_id, slug))
 
     def list_for_user(self, user_id: str) -> Progress:
         """Return every tick of this user; the procedure with the newest tick is first."""

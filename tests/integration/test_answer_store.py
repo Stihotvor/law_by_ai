@@ -22,11 +22,15 @@ from alembic import command
 from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database, tenant_sql
 from sqlalchemy import Engine, create_engine
+from sqlalchemy import text as sql_text
 
 from core.answers import AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
+from core.procedures import Procedure
 from core.security import PrincipalRequiredError, tenant_context
 from plugins.relational_db.answers import PostgresAnswerStore
+from plugins.relational_db.procedures import PostgresProcedureRepository
+from plugins.relational_db.progress import PostgresProgressStore
 
 pytestmark = pytest.mark.integration
 
@@ -391,3 +395,126 @@ def test_answer_store_accessor_saves_and_lists(world: World) -> None:
         pg.close()
         get_settings.cache_clear()
     assert [item.id for item in listed] == [saved.id]
+
+
+# --- delete one answer ------------------------------------------------------------------
+
+
+def _procedure(engine: Engine) -> str:
+    slug = f"p-{uuid.uuid4().hex[:10]}"
+    step = {
+        "key": "one",
+        "text": "Go there",
+        "source_url": "https://example.gov.pl/",
+        "last_checked": "2026-12-01",
+        "verify_with_office": "Call",
+    }
+    content = {"schema_version": 1, "slug": slug, "title": "T", "steps": [step]}
+    PostgresProcedureRepository(engine).save(
+        Procedure.model_validate(content), "admin", approved=True
+    )
+    return slug
+
+
+def _save_for(store: PostgresAnswerStore, tenant: str, user: str, slug: str | None) -> uuid.UUID:
+    procedure = None if slug is None else ProcedureRef(slug, 1)
+    with tenant_context(tenant):
+        return store.save(user, SECRET_QUESTION, _answer(), procedure=procedure).id
+
+
+def _tick_step(engine: Engine, tenant: str, user: str, slug: str) -> None:
+    with tenant_context(tenant):
+        assert PostgresProgressStore(engine).confirm(user, slug, "one", 1)
+
+
+def _ticked(engine: Engine, tenant: str, user: str) -> set[str]:
+    with tenant_context(tenant):
+        return set(PostgresProgressStore(engine).list_for_user(user))
+
+
+def test_delete_removes_the_answer_and_keeps_ticks_until_the_last_one(
+    store: PostgresAnswerStore, engine: Engine, world: World
+) -> None:
+    tenant, (user,) = world.tenant()
+    slug = _procedure(engine)
+    first = _save_for(store, tenant, user, slug)
+    second = _save_for(store, tenant, user, slug)
+    _tick_step(engine, tenant, user, slug)
+
+    with tenant_context(tenant):
+        assert store.delete(first, user) is True
+        assert store.get(first, user) is None
+        assert store.delete(first, user) is False
+    assert world.count(tenant, "citation") == 2
+    assert _ticked(engine, tenant, user) == {slug}
+
+    with tenant_context(tenant):
+        assert store.delete(second, user) is True
+    assert world.count(tenant, "answer") == 0
+    assert world.count(tenant, "citation") == 0
+    assert _ticked(engine, tenant, user) == set()
+
+
+def test_delete_of_an_answer_without_a_procedure_keeps_all_ticks(
+    store: PostgresAnswerStore, engine: Engine, world: World
+) -> None:
+    tenant, (user,) = world.tenant()
+    slug = _procedure(engine)
+    _tick_step(engine, tenant, user, slug)
+    answer = _save_for(store, tenant, user, None)
+
+    with tenant_context(tenant):
+        assert store.delete(answer, user) is True
+
+    assert _ticked(engine, tenant, user) == {slug}
+
+
+def test_another_user_and_another_tenant_delete_nothing(
+    store: PostgresAnswerStore, engine: Engine, world: World
+) -> None:
+    tenant, (user, colleague) = world.tenant(users=2)
+    other_tenant, (stranger,) = world.tenant()
+    slug = _procedure(engine)
+    answer = _save_for(store, tenant, user, slug)
+    for who, where in ((user, tenant), (colleague, tenant), (stranger, other_tenant)):
+        _tick_step(engine, where, who, slug)
+
+    for who, where in ((colleague, tenant), (stranger, other_tenant), (user, other_tenant)):
+        with tenant_context(where):
+            assert store.delete(answer, who) is False
+    with tenant_context(other_tenant):
+        PostgresProgressStore(engine).clear(user, slug)
+    with tenant_context(tenant):
+        PostgresProgressStore(engine).clear(colleague, slug)
+        assert store.get(answer, user) is not None
+    assert _ticked(engine, tenant, user) == {slug}
+    assert _ticked(engine, other_tenant, stranger) == {slug}
+
+    with tenant_context(tenant):
+        assert store.delete(answer, user) is True
+    assert _ticked(engine, tenant, user) == set()
+    assert _ticked(engine, other_tenant, stranger) == {slug}
+
+
+def test_a_failed_tick_delete_keeps_the_answer(
+    store: PostgresAnswerStore,
+    engine: Engine,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, (user,) = world.tenant()
+    answer = _save_for(store, tenant, user, _procedure(engine))
+    monkeypatch.setattr(
+        "plugins.relational_db.answers.delete_ticks",
+        lambda *a: sql_text("DELETE FROM no_such_table"),
+    )
+
+    with tenant_context(tenant):
+        with pytest.raises(AnswerStoreError):
+            store.delete(answer, user)
+        assert store.get(answer, user) is not None
+
+
+def test_delete_without_a_tenant_raises(store: PostgresAnswerStore) -> None:
+    with pytest.raises(PrincipalRequiredError):
+        store.delete(uuid.uuid4(), "u")

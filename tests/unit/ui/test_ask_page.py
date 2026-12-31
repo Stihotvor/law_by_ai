@@ -18,7 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fakes.valkey import FakeRedis
@@ -101,6 +101,8 @@ class FakeAnswerStore:
         self.lists: list[tuple[str, int]] = []
         self.save_error: Exception | None = None
         self.list_error: Exception | None = None
+        self.delete_error: Exception | None = None
+        self.deleted: list[tuple[UUID, str]] = []
 
     def save(
         self, user_id: str, question: str, result: object, *, procedure: ProcedureRef | None = None
@@ -116,6 +118,13 @@ class FakeAnswerStore:
             raise self.list_error
         return self.entries[:limit]
 
+    def delete(self, answer_id: UUID, user_id: str) -> bool:
+        if self.delete_error is not None:
+            raise self.delete_error
+        self.deleted.append((answer_id, user_id))
+        self.entries = [e for e in self.entries if e.id != answer_id]
+        return True
+
 
 class FakeProgressStore:
     """In-memory ``ProgressStore``. ``revision`` is the current revision of every procedure."""
@@ -129,6 +138,12 @@ class FakeProgressStore:
     def list_for_user(self, user_id: str) -> Progress:
         progress = self.ticks.get(user_id, {})
         return {slug: dict(steps) for slug, steps in progress.items() if steps}
+
+    def clear(self, user_id: str, slug: str) -> None:
+        self.writes.append(("clear", user_id, slug))
+        if self.write_error is not None:
+            raise self.write_error
+        self.ticks.get(user_id, {}).pop(slug, None)
 
     def confirm(self, user_id: str, slug: str, step_key: str, revision: int) -> bool:
         self.writes.append(("confirm", user_id, slug, step_key))
@@ -1120,3 +1135,83 @@ def test_old_saved_answer_has_no_office_note_or_check_date(env: Env) -> None:
     (button,) = env.downloads
     assert "Last checked" not in button["data"]
     assert "Verify with the office:" not in button["data"]
+
+
+# --- delete one item ------------------------------------------------------------
+
+
+def _entry(env: Env, procedure: ProcedureRef | None = None) -> StoredAnswer:
+    entry = _stored("Old question", _refusal(), procedure)
+    env.answers.entries.append(entry)
+    return entry
+
+
+def test_delete_of_a_history_entry_needs_a_second_click(env: Env) -> None:
+    entry = _entry(env)
+    at = _click(_page(), f"delete/answer/{entry.id}")
+    assert env.answers.deleted == []
+    _click(at, f"cancel_delete/answer/{entry.id}")
+    assert env.answers.deleted == []
+    _click(at, f"delete/answer/{entry.id}")
+    _click(at, f"confirm_delete/answer/{entry.id}")
+    assert env.answers.deleted == [(entry.id, USER_ID)]
+    assert "Old question" not in _screen(at)
+    assert "Deleted." in [s.value for s in at.success]
+
+
+def test_confirm_text_warns_about_ticks_only_with_a_procedure(env: Env) -> None:
+    plain_entry = _entry(env)
+    linked = _entry(env, ProcedureRef("pesel", 3))
+    at = _click(_page(), f"delete/answer/{plain_entry.id}")
+    assert not any("ticked steps" in t for t in _texts(at))
+    _click(at, f"delete/answer/{linked.id}")
+    assert any("ticked steps are deleted too" in t for t in _texts(at))
+
+
+def test_failed_delete_says_so_without_the_error_text(env: Env) -> None:
+    entry = _entry(env)
+    env.answers.delete_error = SQLAlchemyError(SECRET)
+    at = _click(_page(), f"delete/answer/{entry.id}")
+    _click(at, f"confirm_delete/answer/{entry.id}")
+    assert "The deletion failed. Try again later." in _errors(at)
+    assert SECRET not in _screen(at)
+
+
+def test_open_delete_question_is_not_shown_to_the_next_user(env: Env) -> None:
+    entry = _entry(env)
+    at = _click(_page(), f"delete/answer/{entry.id}")
+    at.session_state["user"] = {"id": "other", "role": "user", "email": "o@x.com"}
+    at.run()
+    assert f"confirm_delete/answer/{entry.id}" not in [b.key for b in at.button]
+
+
+@pytest.mark.parametrize(("slug", "kept"), [(None, True), ("other", True), ("pesel", False)])
+def test_delete_drops_only_the_session_checklist_of_that_procedure(
+    env: Env, slug: str | None, kept: bool
+) -> None:
+    entry = _entry(env, None if slug is None else ProcedureRef(slug, 3))
+    at = _click(_ask(), f"delete/answer/{entry.id}")
+    _click(at, f"confirm_delete/answer/{entry.id}")
+    assert ("Go to the office" in _texts(at)) is kept
+
+
+def test_delete_of_the_shown_checklist_clears_its_ticks_without_saving_them_again(
+    env: Env,
+) -> None:
+    at = _tick(_ask(), 0)
+    assert _boxes(at) == [True, False]
+    _click(at, "delete/checklist/pesel")
+    env.store.progress.writes.clear()
+    _click(at, "confirm_delete/checklist/pesel")
+    assert env.store.progress.writes == [("clear", USER_ID, "pesel")]
+    assert env.store.progress.list_for_user(USER_ID) == {}
+    assert env.answers.deleted == []
+
+
+def test_delete_of_a_saved_checklist(env: Env) -> None:
+    env.procedures["pesel"] = _procedure(3, "k1")
+    env.store.progress.put(USER_ID, "pesel", "k1")
+    at = _click(_page(), "delete/checklist/pesel")
+    _click(at, "confirm_delete/checklist/pesel")
+    assert env.store.progress.list_for_user(USER_ID) == {}
+    assert "Saved checklists" not in [s.value for s in at.subheader]
