@@ -425,6 +425,8 @@ def _list_predicates(
     status: str | None,
     tenant: str | None,
     area: str | None = None,
+    updated_from: datetime | None = None,
+    updated_before: datetime | None = None,
 ) -> list[ColumnElement[bool]]:
     """Filters shared by the list row query and the count query."""
     preds: list[ColumnElement[bool]] = [_readable_by(tenant)]
@@ -440,7 +442,8 @@ def _list_predicates(
         preds.append(LegalDocument.status == status)
     if area is not None:
         preds.append(LegalDocument.area == area)
-    return preds
+    dates = DocumentFilters(updated_from=updated_from, updated_before=updated_before)
+    return preds + filter_predicates(dates)
 
 
 def _list_rows_stmt(
@@ -924,6 +927,8 @@ class PostgreSQLStore(UserStoreMixin):
         source: str | None = None,
         status: str | None = None,
         area: str | None = None,
+        updated_from: datetime | None = None,
+        updated_before: datetime | None = None,
         offset: int = 0,
         limit: int = 20,
         tenant_id: str | None = None,
@@ -940,7 +945,7 @@ class PostgreSQLStore(UserStoreMixin):
         check_list_args(query, source, status, offset, limit, area)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
-        preds = _list_predicates(query, source, status, tenant, area)
+        preds = _list_predicates(query, source, status, tenant, area, updated_from, updated_before)
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
             with tenant_context(tenant), Session(self._engine) as session, session.begin():

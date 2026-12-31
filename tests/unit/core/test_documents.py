@@ -2,7 +2,7 @@
 
 import dataclasses
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -12,6 +12,7 @@ from core.documents import (
     DocumentPage,
     DocumentSummary,
     check_list_args,
+    updated_range,
 )
 from data.models import DocumentStatus
 
@@ -212,3 +213,23 @@ def test_filter_error_message_is_exact(over: dict[str, object], message: str) ->
 
 def test_shortest_filter_text_is_ok() -> None:
     assert DocumentFilters(jurisdiction="P", doc_type="a").doc_type == "a"
+
+
+def test_updated_range_includes_the_whole_last_day_in_utc():
+    assert updated_range(date(2026, 1, 2), date(2026, 1, 3)) == (
+        datetime(2026, 1, 2, tzinfo=UTC),
+        datetime(2026, 1, 4, tzinfo=UTC),
+    )
+    assert updated_range(None, None) == (None, None)
+    assert updated_range(date(2026, 1, 2), date(2026, 1, 2)) == (
+        datetime(2026, 1, 2, tzinfo=UTC),
+        datetime(2026, 1, 3, tzinfo=UTC),
+    )
+
+
+@pytest.mark.parametrize(
+    ("first", "last"), [(date(2026, 1, 3), date(2026, 1, 2)), (None, date.max)]
+)
+def test_updated_range_rejects_bad_days(first: date | None, last: date):
+    with pytest.raises(ValueError, match="day"):
+        updated_range(first, last)
