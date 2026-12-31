@@ -32,6 +32,24 @@ class IncomingLink:
 
 
 @dataclass(frozen=True)
+class RelatedLaw:
+    """A law linked with another one. ``document_id`` is ``None`` when it is not loaded."""
+
+    law_key: str
+    relationships: tuple[str, ...]
+    document_id: str | None
+    title: str | None
+
+
+@dataclass(frozen=True)
+class RelatedLaws:
+    """The laws that one law refers to, and the laws that refer to it."""
+
+    outgoing: tuple[RelatedLaw, ...]
+    incoming: tuple[RelatedLaw, ...]
+
+
+@dataclass(frozen=True)
 class LawDocument:
     """An approved document that is a law: it has an ELI id. ``tenant_id=None`` is shared."""
 

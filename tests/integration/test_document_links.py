@@ -18,8 +18,12 @@ from sqlalchemy.exc import ProgrammingError
 from agents.knowledge_graph import extract_links
 from config.settings import get_settings
 from core.content_hash import text_digest
+from core.document_links import DocumentLink
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
-from plugins.relational_db.document_links import PostgresDocumentLinkStore
+from plugins.relational_db.document_links import (
+    PostgresDocumentLinkStore,
+    PostgresLawLinkReader,
+)
 from plugins.relational_db.postgres import PostgreSQLStore, apply_tenant_rls
 
 pytestmark = pytest.mark.integration
@@ -52,10 +56,11 @@ def _save(
     eli: str | None = KEY,
     tenant: str | None = None,
     approve: bool = True,
+    title: str = "Ustawa",
 ) -> str:
     document_id = store.save_document(
         {
-            "title": "Ustawa",
+            "title": title,
             "content": TEXT,
             "source": "sejm_eli",
             "source_url": f"https://example.invalid/links/{uuid.uuid4().hex}",
@@ -153,6 +158,83 @@ def test_job_reaches_all_tenants_and_a_tenant_sees_its_own_and_shared_links(
     engine.dispose()
     for tenant, document_id in ids.items():
         documents.delete_document(document_id, tenant)
+
+
+def _cite(source: str, *targets: str | None) -> list[DocumentLink]:
+    return [
+        DocumentLink(f"{source}#art-1", "CITES", target, None if target else "no_year", "quote")
+        for target in targets
+    ]
+
+
+def test_related_laws_of_a_tenant_hold_nothing_of_another_tenant(
+    documents: PostgreSQLStore, links: PostgresDocumentLinkStore, postgres_url: str
+) -> None:
+    law, cited, citing, secret, absent = (f"DU/2024/389{n:02}" for n in range(5))
+    engine = create_engine(postgres_url)
+    apply_tenant_rls(engine)
+    reader = PostgresLawLinkReader(engine)
+    saved: list[tuple[str, str | None]] = []
+
+    def save(eli: str, title: str, tenant: str | None = None, **kwargs: bool) -> str:
+        saved.append((_save(documents, eli=eli, tenant=tenant, title=title, **kwargs), tenant))
+        return saved[-1][0]
+
+    def link(document_id: str, source: str, *targets: str | None) -> None:
+        found = links.read_law(document_id)
+        assert found is not None
+        assert links.replace_links(found, _cite(source, *targets))
+
+    def related(tenant: str, document_id: str) -> list[list[tuple[str, str | None, str | None]]]:
+        with tenant_context(tenant):
+            found = reader.related(document_id)
+        if found is None:
+            return []
+        return [
+            [(r.law_key, r.document_id, r.title) for r in side]
+            for side in (found.outgoing, found.incoming)
+        ]
+
+    try:
+        older = save(law, "Law")
+        opened = save(law, "Law, newer")
+        shared_cited = save(cited, "Cited")
+        shared_citing = save(citing, "Citing")
+        own_citing = save(citing, "Citing, own", "A")
+        secret_id = save(secret, "Secret of A", "A")
+        draft = save(cited, "Draft", approve=False)
+        # Itself, an unresolved reference and a law that is not loaded.
+        link(opened, law, cited, secret, absent, law, None)
+        link(shared_citing, citing, law)
+        link(secret_id, secret, law)
+
+        seen_by_b = related("B", opened)
+        assert seen_by_b == [
+            [(cited, shared_cited, "Cited"), (secret, None, None), (absent, None, None)],
+            [(citing, shared_citing, "Citing")],
+        ]
+        # The older copy shows the links of the newest one.
+        assert related("B", older) == seen_by_b
+        assert related("B", secret_id) == []
+        assert related("B", draft) == []
+        # The own copy of the citing law wins, and it has no links: the shared link is out.
+        assert related("A", opened) == [
+            [
+                (cited, shared_cited, "Cited"),
+                (secret, secret_id, "Secret of A"),
+                (absent, None, None),
+            ],
+            [(secret, secret_id, "Secret of A")],
+        ]
+        link(own_citing, citing, law)
+        assert (citing, own_citing, "Citing, own") in related("A", opened)[1]
+        # A link from an older text, under another ELI id, does not count.
+        link(shared_citing, "DU/2024/38999", law)
+        assert related("B", opened) == [seen_by_b[0], []]
+    finally:
+        engine.dispose()
+        for document_id, tenant in saved:
+            documents.delete_document(document_id, tenant)
 
 
 def test_app_role_cannot_change_a_link(postgres_url: str) -> None:

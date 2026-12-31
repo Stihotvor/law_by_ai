@@ -20,6 +20,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
 from core.content_hash import text_digest
+from core.document_links import RelatedLaw, RelatedLaws
 from core.documents import DocumentPage, DocumentSummary
 from plugins.relational_db.postgres import StoreDocumentTextChangedError
 from ui.components.no_access import NO_ACCESS_MESSAGE
@@ -49,6 +50,16 @@ class FakeStore:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.list_error: Exception | None = None
         self.sources_error: Exception | None = None
+        self.related_error: Exception | None = None
+        self.related_laws: RelatedLaws | None = None
+
+    def law_link_reader(self) -> FakeStore:
+        return self
+
+    def related(self, document_id: str) -> RelatedLaws | None:
+        if self.related_error is not None:
+            raise self.related_error
+        return self.related_laws
 
     def list_document_sources(self, **kwargs: Any) -> list[str]:
         self.calls.append(("sources", kwargs))
@@ -1172,3 +1183,65 @@ def test_all_documents_goes_back_to_the_list(env: Env) -> None:
     assert not at.exception
     assert "document" not in at.query_params
     assert env.store.list_calls()
+
+
+_RELATED = RelatedLaws(
+    (
+        RelatedLaw("DU/1964/93", ("AMENDS", "CITES"), "id9", "Civil Code"),
+        RelatedLaw("DU/1999/1", ("CITES",), None, None),
+    ),
+    (RelatedLaw("DU/1964/93", ("REPEALS",), "id9", "Civil Code"),),
+)
+
+
+def _opened_related(
+    env: Env, related: RelatedLaws | None, error: Exception | None = None
+) -> AppTest:
+    store = _OneDocument("body")
+    store.related_laws, store.related_error = related, error
+    env.store = store
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
+    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.query_params["document"] = "id7"
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_related_laws_are_listed_and_one_opens(env: Env) -> None:
+    at = _opened_related(env, _RELATED)
+    assert [h.value for h in at.subheader] == [
+        "This law refers to",
+        "Laws that refer to this law",
+    ]
+    for line in (
+        "Civil Code (amends, cites)",
+        "DU/1999/1 (cites), not loaded",
+        "Civil Code (repeals)",
+    ):
+        assert line in _texts(at)
+    # One law in both lists has a button in each; a law that is not loaded has none.
+    assert [b.label for b in at.button][1:] == ["Open DU/1964/93"] * 2
+    _click(at, "documents_in_DU/1964/93")
+    assert at.query_params["document"] == "id9"
+
+
+def test_related_laws_are_hidden_for_a_document_that_is_not_a_law(env: Env) -> None:
+    at = _opened_related(env, None)
+    assert not at.subheader
+
+
+def test_related_laws_that_cannot_be_read_keep_the_page(env: Env) -> None:
+    at = _opened_related(env, None, RuntimeError(SECRET))
+    assert "Related laws cannot be read now." in _texts(at)
+    assert "body" in _texts(at)
+    assert SECRET not in _all_text(at)
+
+
+def test_related_laws_say_when_a_list_is_empty_or_cut(env: Env) -> None:
+    many = tuple(RelatedLaw(f"DU/2000/{n}", ("CITES",), None, None) for n in range(101))
+    at = _opened_related(env, RelatedLaws(many, ()))
+    assert "DU/2000/99 (cites), not loaded" in _texts(at)
+    assert "DU/2000/100 (cites), not loaded" not in _texts(at)
+    assert "Only the first 100 laws are shown." in _texts(at)
+    assert "No links found." in _texts(at)
