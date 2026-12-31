@@ -15,6 +15,7 @@ import streamlit as st
 
 from core.law_versions.search import wording_places
 from ui.components.auth import get_store
+from ui.components.law_update import render_law_update
 from ui.search_service import get_law_vectors
 
 _log = logging.getLogger(__name__)
@@ -91,4 +92,6 @@ def _documents() -> None:
 st.title("Law by AI")
 st.write(_INTRO)
 _laws()
+# A new build changes the dates and the search state, so the cached state is dropped.
+render_law_update(on_done=_search_state.clear)
 _documents()
