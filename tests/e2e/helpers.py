@@ -2,11 +2,13 @@
 
 import threading
 import time
+from datetime import date
 from typing import Any
 
 import pytest
 
 from config.settings import Settings
+from core.law_versions.build import ArticleVersion, Status
 
 WAIT_MS = 15000
 COOKIE_TIMEOUT_S = 5.0
@@ -69,3 +71,17 @@ def wait_cookie_absent(context: Any, name: str) -> None:
             return
         threading.Event().wait(0.2)
     pytest.fail(f"cookie {name} still present after {COOKIE_TIMEOUT_S} s")
+
+
+# A made-up law. The stored versions cannot be deleted; the stack is removed after the run.
+LAW = "ZZ/2000/9"
+CHANGED, UNTIL = date(2021, 1, 1), date(2025, 1, 1)
+OLD = "Termin przedawnienia roszczeń wynosi dziesięć lat."
+NEW = "Termin przedawnienia roszczeń wynosi sześć lat, z zastrzeżeniem art. 2."
+# It shares no word with the question, so only the reference from art. 1 can show it.
+REFERRED = "Bieg rozpoczyna się w dniu wymagalności."
+VERSIONS = [
+    ArticleVersion("1", 0, date(2019, 1, 1), CHANGED, OLD, Status.VERIFIED),
+    ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
+    ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
+]
