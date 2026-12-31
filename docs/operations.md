@@ -144,6 +144,21 @@ empty value when the model needs none.
 **Do not run the model with float16.** Its model card warns that float16 can give vectors that
 are not numbers (NaN) or are bad.
 
+### A private certificate authority
+
+A model server over `https` with a certificate from your own authority needs that authority
+in a PEM file. Set `MODEL_CA_BUNDLE` to the path of the file. The setting applies to the LLM
+and embedding servers only.
+
+- The file adds to the default authorities. Certificate and host name checks stay on, and
+  `SSL_CERT_FILE` and proxy variables stay ignored.
+- The path is inside the container. Mount the file into `app` and `celery-worker` in
+  `docker/docker-compose.override.yml`. The project does not mount it for you.
+- Restart `app` and `celery-worker` after a change.
+- The check is strict. An authority or server certificate without the usual extensions is
+  refused.
+- A file that cannot be read or holds no certificate is a configuration error.
+
 ### A server on the host
 
 `localhost` in `EMBEDDING_BASE_URL` means the container itself, not your computer. For a server

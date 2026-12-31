@@ -5,6 +5,7 @@ time is not stopped. Here every socket operation gets only the time left before 
 deadline of the call. No logging: a request can hold a key or document text.
 """
 
+import ssl
 import time
 from contextvars import ContextVar
 
@@ -74,11 +75,36 @@ class _DeadlineBackend(httpcore.SyncBackend):
         return DeadlineStream(stream)
 
 
-def deadline_transport() -> httpx.HTTPTransport:
+def _ssl_context(ca_bundle: str) -> ssl.SSLContext:
+    """Return the default context, plus the authorities in ``ca_bundle`` when it is set.
+
+    Certificate and host name checks stay on. Raises ``ValueError`` for a file that cannot
+    be read or holds no certificate. The message does not name the path.
+    """
+    context = httpx.create_ssl_context(trust_env=False)
+    if not ca_bundle:
+        return context
+    error = "MODEL_CA_BUNDLE is not a readable PEM file with a certificate"
+    try:
+        # A file with only a revocation list loads without an error, so count in an
+        # empty context: the default store may already hold the same certificate.
+        only_bundle = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        only_bundle.load_verify_locations(cafile=ca_bundle)
+        if not only_bundle.cert_store_stats()["x509"]:
+            raise ValueError(error)
+        context.load_verify_locations(cafile=ca_bundle)
+    except OSError:  # includes ssl.SSLError
+        raise ValueError(error) from None
+    return context
+
+
+def deadline_transport(ca_bundle: str = "") -> httpx.HTTPTransport:
+    """Return a transport with the call deadline; ``ca_bundle`` adds trusted authorities."""
+    context = _ssl_context(ca_bundle)
     transport = httpx.HTTPTransport(trust_env=False)
     # httpx takes no network backend argument, so the pool is rebuilt with one.
     transport._pool = httpcore.ConnectionPool(  # pyright: ignore[reportPrivateUsage]
-        ssl_context=httpx.create_ssl_context(trust_env=False),
+        ssl_context=context,
         network_backend=_DeadlineBackend(),
     )
     return transport
