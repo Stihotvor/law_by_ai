@@ -10,6 +10,7 @@ import codecs
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable
 from html.parser import HTMLParser
 from typing import Any
@@ -153,6 +154,7 @@ class TextExtractor(HTMLParser):
         self._ignore = ignore_openers
         self._opened = 0  # skip start tags seen so far
         self._open: list[tuple[str, int]] = []  # unclosed skip openers
+        self._open_count: Counter[str] = Counter()  # spares a scan for an unmatched end tag
         self._no_cdata = False  # an ignored script/style must not start raw-text mode
         self._gap = False  # hide text up to the next tag
         self._size = 0
@@ -178,6 +180,7 @@ class TextExtractor(HTMLParser):
             self._opened += 1
             if index not in self._ignore:
                 self._open.append((tag, index))
+                self._open_count[tag] += 1
                 return
             if tag in _RAW_TEXT_TAGS:
                 self._no_cdata = self._gap = True
@@ -206,11 +209,13 @@ class TextExtractor(HTMLParser):
 
     def _close(self, tag: str) -> bool:
         """Close the innermost open ``tag`` and what it still contains."""
-        for position in range(len(self._open) - 1, -1, -1):
-            if self._open[position][0] == tag:
-                del self._open[position:]
+        if not self._open_count[tag]:
+            return False
+        while True:  # the count says that the tag is in the stack
+            name = self._open.pop()[0]
+            self._open_count[name] -= 1
+            if name == tag:
                 return True
-        return False
 
     def handle_endtag(self, tag: str) -> None:
         self._gap = False

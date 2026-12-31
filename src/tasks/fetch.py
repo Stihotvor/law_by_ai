@@ -16,7 +16,7 @@ This module wires the fetcher to the store; ``agents.fetch`` never imports the s
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from celery.signals import worker_process_shutdown
 
@@ -27,15 +27,31 @@ from agents.fetch.errors import (
     FetchTransportError,
     InvalidReferenceError,
     RedirectNotAllowedError,
+    SourceConfigError,
 )
+from agents.fetch.web import WebPage, WebSkip, build_web_fetcher
+from agents.fetch.web.urls import canonical_web_url
 from config.settings import get_settings
 from core.documents import SaveOutcome
-from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
+from core.source_url import WEB_SOURCE
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentRejectedError,
+    StoreDocumentSourceError,
+)
 from storage.git_versions import GitVersionRepository
-from tasks.celery_app import FETCH_DOCUMENT, app, queue_document_index, request_tenant
+from tasks.celery_app import (
+    FETCH_DOCUMENT,
+    FETCH_WEB_PAGE,
+    app,
+    queue_document_index,
+    request_tenant,
+)
 
 _log = logging.getLogger(__name__)
 
+WEB_TIME_LIMIT = 180  # seconds; a backstop for parsing, which no fetch deadline covers
+MAX_TITLE_CHARS = 512  # column legal_document.title (String(512))
 MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
 RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
 # Task result status for each save outcome.
@@ -111,15 +127,14 @@ def _to_document(ref: DocumentRef, fetched: FetchedDocument, parsed: ParsedText)
     }
 
 
-def _queue_index(document_id: str) -> None:
+def _queue_index(document_id: str, task: Any = None) -> None:
     """Queue the indexing; a queue error is logged, because the document is saved.
 
     The message carries the tenant that asked for the fetch, so its admins see a failure.
     The document stays pending (``is_processed`` is false) and the daily backfill takes it.
     """
     try:
-        task: Any = fetch_document
-        tenant = request_tenant(task.request)
+        tenant = request_tenant(cast(Any, task or fetch_document).request)
         queue_document_index(document_id, tenant if isinstance(tenant, str) else None)
     except Exception as exc:
         _log.warning("index not queued for %s: %s", document_id, type(exc).__name__)
@@ -163,4 +178,68 @@ def fetch_document(source: str, external_id: str, tenant_id: str | None = None) 
         "document_id": saved.document_id,
         "source_url": ref.url,
         "title": fetched.meta.title,
+    }
+
+
+def _web_document(page: WebPage) -> dict[str, Any]:
+    return {
+        "title": (page.title or page.url)[:MAX_TITLE_CHARS],
+        "content": page.text,
+        "source": WEB_SOURCE,
+        "source_url": page.url,
+        "last_updated": page.fetched_at,
+        "metadata": None,
+        "is_processed": False,
+        "doc_type": None,
+    }
+
+
+@app.task(
+    name=FETCH_WEB_PAGE,
+    soft_time_limit=WEB_TIME_LIMIT,
+    autoretry_for=(FetchTransportError,),
+    dont_autoretry_for=(RedirectNotAllowedError,),
+    retry_backoff=True,
+    retry_backoff_max=RETRY_BACKOFF_MAX,
+    retry_jitter=True,
+    max_retries=MAX_RETRIES,
+)
+def fetch_web_page(url: str, tenant_id: str | None = None) -> dict[str, str]:
+    """Fetch the web page at *url* and save its text for review.
+
+    Only a public ``https`` address is read, and robots.txt is obeyed. A URL that an admin
+    rejected is skipped, also when a redirect leads to it.
+    """
+    address = canonical_web_url(url)
+    if address is None:
+        return {"status": "invalid_url"}
+    store = _make_store()
+    if store.is_rejected(address):
+        return {"status": "skipped", "source_url": address}
+    try:
+        with build_web_fetcher() as fetcher:
+            page = fetcher.fetch(address)
+    except SourceConfigError:
+        return {"status": "blocked", "source_url": address}
+    if isinstance(page, WebSkip):
+        return {"status": page.reason, "source_url": page.url}
+    final = page.url
+    if store.is_rejected(final):
+        return {"status": "skipped", "source_url": final}
+    if page.text.strip() in ("", page.title):
+        return {"status": "empty", "source_url": final}
+    document = _web_document(page)
+    try:
+        saved = store.upsert_document_by_source_url(document, tenant_id)
+    except StoreDocumentRejectedError:
+        return {"status": "skipped", "source_url": final}
+    except StoreDocumentSourceError:
+        return {"status": "other_source", "source_url": final}
+    if saved.outcome is not SaveOutcome.UNCHANGED:
+        _queue_index(saved.document_id, fetch_web_page)
+    return {
+        "status": _STATUS[saved.outcome],
+        "document_id": saved.document_id,
+        "source_url": final,
+        "title": document["title"],
     }

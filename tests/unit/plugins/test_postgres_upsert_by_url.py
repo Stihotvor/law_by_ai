@@ -19,6 +19,7 @@ from plugins.relational_db.postgres import (
     UPSERT_ATTEMPTS,
     PostgreSQLStore,
     StoreDocumentDuplicateError,
+    StoreDocumentSourceError,
 )
 
 URL = "https://example.org/Secret/?utm_source=x"
@@ -175,3 +176,14 @@ def test_setting_the_url_sets_the_normalized_url() -> None:
     row.source_url = "HTTPS://Example.org/b/"
     assert row.source_url_norm == "https://example.org/b"
     assert row.source_url == "HTTPS://Example.org/b/"
+
+
+def test_a_web_page_does_not_replace_a_legal_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    row = LegalDocument(id="d1", title="t", content="old", source="sejm_eli", source_url=URL)
+    session = FakeSession(row)
+    store = make_store(monkeypatch, session)
+
+    with pytest.raises(StoreDocumentSourceError):
+        store.upsert_document_by_source_url(make_doc(source_url=URL, source="web", content="new"))
+
+    assert (row.content, session.commits) == ("old", 0)

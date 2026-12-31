@@ -63,7 +63,7 @@ def _show_row(store: Any, row: FailedTask) -> None:
     values = (
         row.task_name,
         row.args.get("source", ""),
-        row.args.get("external_id") or row.args.get("document_id", ""),
+        row.args.get("external_id") or row.args.get("document_id") or row.args.get("url", ""),
         row.reason_code,
         row.error_class,
         row.state,

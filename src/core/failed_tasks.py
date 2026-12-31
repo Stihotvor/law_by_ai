@@ -21,6 +21,7 @@ from uuid import UUID
 TASK_ARGS: Mapping[str, tuple[str, ...]] = {
     "fetch_document": ("source", "external_id"),
     "index_document": ("document_id",),
+    "fetch_web_page": ("url",),
 }
 TASK_NAMES: frozenset[str] = frozenset(TASK_ARGS)  # ck_failed_tasks_task_name
 REASON_RETRIES_EXHAUSTED = "retries_exhausted"  # ck_failed_tasks_reason_code

@@ -13,11 +13,13 @@ from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from agents.fetch.errors import InvalidReferenceError
 from agents.fetch.sources import SOURCES
+from agents.fetch.web.urls import canonical_web_url
 from core.security.tenant import get_current_tenant
-from tasks.celery_app import FETCH_DOCUMENT, app
+from tasks.celery_app import FETCH_DOCUMENT, FETCH_WEB_PAGE, app
 from ui.components.auth import admin_only, require_admin
 from ui.components.fetch_status import POLL_SECONDS, failure_text, result_text, wait_text
 
+WEB_PAGE = "web"  # the choice for a web page address; no registered source has this name
 TASK_KEY = "fetch_task_id"
 SOURCE_KEY = "fetch_source"
 EXTERNAL_ID_KEY = "fetch_external_id"
@@ -38,10 +40,14 @@ def _queue(source: str, external_id: str) -> bool:
         tenant = get_current_tenant()
         # The header lets the failure hook file the failure under this tenant.
         headers = {"tenant_id": tenant} if tenant else None
-        if headers is None:
-            result = app.send_task(FETCH_DOCUMENT, args=[source, external_id])
+        if source == WEB_PAGE:
+            name, args = FETCH_WEB_PAGE, [external_id]
         else:
-            result = app.send_task(FETCH_DOCUMENT, args=[source, external_id], headers=headers)
+            name, args = FETCH_DOCUMENT, [source, external_id]
+        if headers is None:
+            result = app.send_task(name, args=args)
+        else:
+            result = app.send_task(name, args=args, headers=headers)
     except _OUTAGE_ERRORS:
         st.error("Task queue is not available. Try again later.")
         return False
@@ -71,14 +77,25 @@ def _retry_if_asked() -> bool:
 def _submit_form() -> bool:
     """Show the fetch form and queue the task on submit. True only when queuing failed."""
     with st.form("fetch"):
-        source = st.selectbox("Source", SOURCES.names())
+        source = st.selectbox(
+            "Source",
+            (*SOURCES.names(), WEB_PAGE),
+            format_func=lambda name: "Web page" if name == WEB_PAGE else name,
+        )
         entered = st.text_input("Document id or URL (for example DU/2024/1)").strip()
+        st.caption("For a web page, enter its https address.")
         submitted = st.form_submit_button("Fetch")
     if not submitted:
         return False
     if not entered:
         st.error("Enter a document id.")
         return False
+    if source == WEB_PAGE:
+        address = canonical_web_url(entered)
+        if address is None:
+            st.error(result_text({"status": "invalid_url"})[0])
+            return False
+        return not _queue(source, address)
     try:
         external_id = SOURCES.get(source).to_external_id(entered)
     except InvalidReferenceError:

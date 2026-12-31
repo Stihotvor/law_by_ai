@@ -23,13 +23,19 @@ from agents.fetch.web.robots import (
     public_only,
 )
 from agents.fetch.web.throttle import HostThrottles
+from agents.fetch.web.transport import pinned_transport
+from agents.fetch.web.urls import canonical_web_url
 from config.settings import get_settings
+from core.http_deadline import call_deadline
 
 __all__ = ["WebFetcher", "build_web_fetcher"]
 
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 _HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 _NOT_FOUND = 404
+# A web page is parsed whole in memory and after the deadline, so its cap is far below
+# FETCH_MAX_BYTES, which is sized for document files.
+MAX_PAGE_BYTES = 5 * 1024 * 1024
 _ERROR_FLOOR = 300
 _ROBOTS_REASONS: dict[RobotsDecision, SkipReason] = {
     RobotsDecision.DISALLOW: "robots_disallowed",
@@ -89,21 +95,34 @@ class WebFetcher:
             raise DocumentRejectedError("malformed URL") from None
         if first.scheme != "https":
             raise DocumentRejectedError("only https URLs are fetched")
-        current = url
-        for _ in range(MAX_REDIRECTS + 1):
-            outcome = self._hop(current, deadline, settings.fetch_max_bytes)
-            if isinstance(outcome, str):
-                current = outcome
-                continue
-            return outcome
-        raise RedirectNotAllowedError(f"more than {MAX_REDIRECTS} redirects")
+        if canonical_web_url(url) is None:
+            raise DocumentRejectedError("URL is not accepted")
+        # The socket deadline of the transport runs on the real clock.
+        token = call_deadline.set(time.monotonic() + settings.fetch_total_timeout)
+        try:
+            current = url
+            for _ in range(MAX_REDIRECTS + 1):
+                outcome = self._hop(
+                    current, deadline, min(settings.fetch_max_bytes, MAX_PAGE_BYTES)
+                )
+                if isinstance(outcome, str):
+                    current = outcome
+                    continue
+                return outcome
+            raise RedirectNotAllowedError(f"more than {MAX_REDIRECTS} redirects")
+        finally:
+            call_deadline.reset(token)
 
     def _hop(self, url: str, deadline: float, limit: int) -> WebPage | WebSkip | str:
         """Fetch one hop; return a result, or the next URL for a redirect."""
         parsed = httpx.URL(url)  # already validated: first URL or a joined target
         if parsed.scheme != "https":
             raise RedirectNotAllowedError("redirect to a non-https URL")
-        host = parsed.host
+        canonical = canonical_web_url(url)
+        if canonical is None:
+            raise RedirectNotAllowedError("redirect to a URL that is not accepted")
+        url = canonical
+        host = httpx.URL(url).host
         self._check_host(host)
         decision = self._robots.check(url, deadline)
         if decision is not RobotsDecision.ALLOW:
@@ -113,7 +132,7 @@ class WebFetcher:
             with self._client.stream(
                 "GET",
                 url,
-                headers={"User-Agent": USER_AGENT},
+                headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
                 timeout=self._remaining(deadline),
             ) as response:
                 return self._handle(response, url, deadline, limit)
@@ -144,6 +163,10 @@ class WebFetcher:
         media, charset = _charset(response)
         if media not in _HTML_TYPES:
             return WebSkip(reason="unsupported_content_type", url=url)
+        encoding = response.headers.get("content-encoding", "identity").strip().lower()
+        if encoding not in ("", "identity"):
+            # Never decode: one small chunk can unpack to far more than the size limit.
+            return WebSkip(reason="unsupported_encoding", url=url)
         data = self._read(response, deadline, limit)
         title, text = extract(data, charset)
         return WebPage(title=title, text=text, url=url, fetched_at=datetime.now(UTC))
@@ -182,7 +205,7 @@ def build_web_fetcher(transport: httpx.BaseTransport | None = None) -> WebFetche
         follow_redirects=False,
         trust_env=False,
         timeout=httpx.Timeout(get_settings().fetch_http_timeout),
-        transport=transport,
+        transport=transport or pinned_transport(),
     )
     throttles = HostThrottles()
     return WebFetcher(RobotsPolicy(client, wait=throttles.wait), throttles, client)
