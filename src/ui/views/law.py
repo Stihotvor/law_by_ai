@@ -189,25 +189,29 @@ def _wording(
 ) -> None:
     """One wording of the history, with what changed since the one before it.
 
-    A wording that follows with an unknown start begins on the day of a consolidated text,
-    so that day is not claimed as the end of this one.
+    The end date is shown only when the next wording starts on it and that start is known.
+    Otherwise it is the day of a consolidated text, not the day of the change.
     """
     gap = before is not None and before.valid_to != version.valid_from
     if before is not None and gap and before.valid_to is not None:
         last = version.valid_from - timedelta(days=1)
         st.text(f"No wording is recorded from {before.valid_to} to {last}.")
-    found_later = (
-        after is not None
-        and after.start_basis == StartBasis.UNKNOWN
-        and version.valid_to == after.valid_from
-    )
+    closed = version.valid_to is not None
+    touches = after is not None and version.valid_to == after.valid_from
+    found_later = touches and after is not None and after.start_basis == StartBasis.UNKNOWN
+    lost = closed and not touches
     absent = version.text is None
-    period = f"{_since(version)}{'' if found_later else _until(version)}"
+    period = f"{_since(version)}{'' if found_later or lost else _until(version)}"
     st.subheader(f"{'No wording' if absent else 'In force'} {period}", anchor=False)
     if found_later:
         st.text(
             f"The next wording was found in the text of {version.valid_to}. "
             "The real date of the change is not known."
+        )
+    if lost:
+        st.text(
+            f"The text of {version.valid_to} does not have this article. "
+            "The real end date is not known."
         )
     if version.status in _STATUS:
         st.warning(_STATUS[version.status])
@@ -216,8 +220,6 @@ def _wording(
     else:
         _set_by(version)
         _changes(None if gap else before, version)
-    if after is None and version.valid_to is not None:
-        st.text(f"Nothing is recorded after {version.valid_to - timedelta(days=1)}.")
 
 
 def _changes(before: ArticleVersion | None, version: ArticleVersion) -> None:

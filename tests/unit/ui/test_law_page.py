@@ -398,10 +398,13 @@ def test_history_shows_a_gap_and_a_closed_end_without_a_diff(world: SimpleNamesp
 
     texts = _texts(at)
     assert "No wording is recorded from 2020-01-01 to 2021-12-31." in texts
-    assert "Nothing is recorded after 2022-12-31." in texts
+    for day in ("2020-01-01", "2023-01-01"):
+        assert f"The text of {day} does not have this article. The real end date is not known." in (
+            texts
+        )
     assert "again" in texts
     assert not at.code
-    assert _headings(at)[0] == "In force from 2019-01-01 to 2019-12-31"
+    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2022-01-01"]
 
 
 @pytest.mark.parametrize(

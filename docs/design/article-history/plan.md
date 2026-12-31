@@ -19,7 +19,9 @@ cannot see the other wordings, or what changed between them.
   text, not the day of the change. The earlier wording then has no end date and says so, and
   the diff is called a difference between the recorded texts.
 - When two wordings do not touch, the window says that nothing is recorded between them and
-  shows the full text, not a diff. A closed last wording says that nothing is recorded after.
+  shows the full text, not a diff.
+- A closed wording that no next one touches has no end date: the window says that the text
+  of that day does not have the article, and that the real end date is not known.
 - A wording with no text is not "in force": "No wording from ... to ...". For "review" no
   text is recorded; otherwise the article was not in the law, as far as the loaded texts show.
 - The history starts at the first loaded text, and the window says so. With any "review"
