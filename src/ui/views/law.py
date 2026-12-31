@@ -47,7 +47,10 @@ _ONLY_LOADED = (
     "so check that it is listed."
 )
 # A build is saved before it is indexed, so a listed law can be missing from the search.
-_PARTLY = "A loaded law can be only partly searchable while its index is not finished."
+_PARTLY = (
+    "A loaded law can be missing from the search, in part or in full, "
+    "while its index is not finished."
+)
 _NONE_FOR_DATE = "No loaded law has a wording for this date."
 # The session entry of the last result: (user id, result, day, laws searched, laws left out).
 _LAST = "law_last_result"

@@ -11,7 +11,7 @@ does not name a loaded law that was left out because it has no wording for the d
 - In a result: "Not searched for this date: ..." names each loaded law with no wording then.
 - A date that no loaded law covers gets an error. No search runs and no quota is spent.
 - A build is saved before it is indexed, so the form and each result say that a loaded law can
-  be only partly searchable. The page does not check the index.
+  be missing from the search, in part or in full. The page does not check the index.
 - A law with no article text on the date does not count as searched.
 - The page does not try to detect which law a question needs.
 
