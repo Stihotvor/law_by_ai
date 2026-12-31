@@ -54,6 +54,7 @@ def _page_list(role: str | None) -> list[st.Page]:
         _gated("views/law.py", "Law on a date", "law", allowed=anonymous or reader),
         _gated("views/documents.py", "Documents", "documents", allowed=anonymous or reader),
         _gated("views/changes.py", "Changes", "changes", allowed=anonymous or reader),
+        _gated("views/account.py", "Account", "account", allowed=anonymous or reader),
         _gated("views/fetch.py", "Fetch a document", "fetch", allowed=anonymous or admin),
         _gated("views/failed_tasks.py", "Failed tasks", "failed-tasks", allowed=anonymous or admin),
         _gated(

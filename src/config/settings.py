@@ -44,6 +44,9 @@ Variable                          Purpose                             Default
 ``MODEL_CA_BUNDLE``               PEM file of extra certificate     *(empty)*
                                   authorities for the LLM and
                                   embedding servers
+``MODEL_HOST_ALLOWLIST``          hosts the LLM and embedding     *(empty: any host)*
+                                  clients may call, comma
+                                  separated
 ``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:1234/v1``
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
@@ -510,6 +513,11 @@ class Settings:
     def model_ca_bundle(self) -> str:
         """PEM file of extra authorities for the model servers (``MODEL_CA_BUNDLE``)."""
         return os.getenv("MODEL_CA_BUNDLE", "")
+
+    @property
+    def model_host_allowlist(self) -> str:
+        """Hosts that the LLM and embedding clients may call (``MODEL_HOST_ALLOWLIST``)."""
+        return os.getenv("MODEL_HOST_ALLOWLIST", "")
 
     @property
     def embedding_base_url(self) -> str:

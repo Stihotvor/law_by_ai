@@ -332,6 +332,12 @@ class _DeactivatesActorBeforeWrite:
         self._owner_sql(TENANT_A, "UPDATE users SET is_active = false WHERE id = :i", i=user_id)
         return found
 
+    def own_credentials(self, *, email: str) -> tuple[str, str] | None:
+        return self._store.own_credentials(email=email)
+
+    def change_own_password(self, *, email: str, old_hash: str, new_hash: str) -> int | None:
+        return self._store.change_own_password(email=email, old_hash=old_hash, new_hash=new_hash)
+
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str
     ) -> Any:

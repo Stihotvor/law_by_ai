@@ -36,8 +36,8 @@ Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (P
 Each part has a design record in `docs/design/`. Read it before you change the part.
 
 Built:
-- **UI** (`src/ui/`): Home, Search, Procedures, Ask, Documents and Changes for every signed-in user. Fetch, Failed tasks, Wordings to review and Users for admins only. Pages are gated in `src/ui/app.py`. The sidebar shows the health of the services.
-- **Auth and users**: login throttle, signed cookie checked against `users.session_version`, roles. Each admin action on the Users page needs the admin's own password (`UserService`, `admin-step-up`). A user can erase their own answers and ticks, and an admin those of a user of the tenant (`user-data-erasure`).
+- **UI** (`src/ui/`): Home, Search, Procedures, Ask, Documents, Changes and Account for every signed-in user. Fetch, Failed tasks, Wordings to review and Users for admins only. Pages are gated in `src/ui/app.py`. The sidebar shows the health of the services.
+- **Auth and users**: login throttle, signed cookie checked against `users.session_version`, roles. Each admin action on the Users page needs the admin's own password (`UserService`, `admin-step-up`). A user can erase their own answers and ticks, and an admin those of a user of the tenant (`user-data-erasure`). A user changes their own password on the Account page (`own-password-change`).
 - **Fetch** (`src/agents/fetch/`): Sejm ELI, S3, REST API and Tavily, pdf/docx/text/image formats, local Tesseract OCR (Mistral is an option; `OCR_ENABLED` is off by default). The web page fetcher in `src/agents/fetch/web/` (robots.txt, rate limit) has no caller yet. The UI queues a fetch with no tenant, so every UI fetch saves shared rows.
 - **Documents**: one row per normalised source URL and tenant (at most 1,024 characters), unchanged text is skipped, a new text from a fetch goes back to `needs_review`, status `needs_review` or `approved`, `area` is set at approval, append-only `document_review_audit`. `approve` needs the hash of the text that the admin read (`expected_hash`).
 - **Versions** (`src/storage/git_versions.py`): each new text of a fetched document is a Git commit with a row in `document_version`. The Changes page shows the diffs. Back up the database and the `document_versions` volume together.
@@ -58,7 +58,7 @@ Tenant rules (keep them in every change):
 Open gaps:
 - A caller with no tenant can write and delete every shared row. Only RBAC guards it, RLS allows it.
 - A removed document leaves its old texts in the Git repository. The rule for erasing them needs the owner. The erasure must also delete them from the pack.
-- LLM and embedding clients: no host allowlist. `trust_env=False` ignores proxy variables and `SSL_CERT_FILE` (a private certificate authority goes in `MODEL_CA_BUNDLE`). `src/core/http_deadline.py` sets the private `httpx.HTTPTransport._pool` (a TLS test guards it; check on each httpx upgrade).
+- LLM and embedding clients: the host allowlist (`MODEL_HOST_ALLOWLIST`) is off by default. `trust_env=False` ignores proxy variables and `SSL_CERT_FILE` (a private certificate authority goes in `MODEL_CA_BUNDLE`). `src/core/http_deadline.py` sets the private `httpx.HTTPTransport._pool` (a TLS test guards it; check on each httpx upgrade).
 
 Not built: rerank, LLM-written answers, annotations, page that reads the graph, whole-tenant erasure, export to Grafana Cloud.
 Not measured: search quality and latency with the real embedding model, memory of the local models, the reference CPU.

@@ -197,3 +197,23 @@ def test_accessor_builds_the_store_on_the_engine(monkeypatch: pytest.MonkeyPatch
     owner._engine = engine
     monkeypatch.setattr(progress.event, "contains", lambda *_a: True)
     assert owner.progress_store()._engine is engine
+
+
+def test_clear_filters_by_tenant_user_and_procedure(
+    store: PostgresProgressStore, session: FakeSession
+) -> None:
+    with tenant_context("T"):
+        store.clear("u1", "pesel")
+    ((_, params),) = session.of("DELETE")
+    assert sorted(params.values()) == ["T", "pesel", "u1"]
+    assert session.commits == 1
+
+
+def test_clear_refuses_a_bad_slug_and_no_tenant(
+    store: PostgresProgressStore, session: FakeSession
+) -> None:
+    with tenant_context("T"), pytest.raises(ValueError, match="slug"):
+        store.clear("u1", "Not A Slug")
+    with pytest.raises(PrincipalRequiredError):
+        store.clear("u1", "pesel")
+    assert session.executed == []

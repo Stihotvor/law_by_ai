@@ -53,6 +53,9 @@ RETURN_PAGE_KEY = "auth_return_page"
 # ("") instead, until a good login clears the flag.
 RETURN_BLOCKED_KEY = "auth_return_blocked"
 _LOGIN_FAILED = "Invalid email or password."
+# Redis prefix of the own-password attempts: the Users and Account pages guess the same
+# password, so they share one counter.
+STEP_UP_KEY_PREFIX = "user:stepup:"
 _LOGOUT_WARNING = (
     "You are logged out here, but the server could not revoke other copies of your session. "
     "They stay valid until the cookie expires."
@@ -205,11 +208,16 @@ def login_form(cookie: CookieModel) -> None:
         st.error(_LOGIN_FAILED)
         return
     st.session_state[SESSION_USER_KEY] = _public(row)
-    st.session_state[USERNAME_KEY] = f"{row['email']}|{row['session_version']}"
+    st.session_state.pop(RETURN_BLOCKED_KEY, None)
+    renew_session(row["email"], row["session_version"])
+
+
+def renew_session(email: str, session_version: int) -> NoReturn:
+    """Sign this session in with *session_version*, write the cookie on the next run, rerun."""
+    st.session_state[USERNAME_KEY] = f"{email}|{session_version}"
     expiry = timedelta(days=get_settings().auth_cookie_expiry_days)
     st.session_state[EXPIRES_KEY] = (datetime.now() + expiry).timestamp()
     st.session_state[LOGOUT_KEY] = False
-    st.session_state.pop(RETURN_BLOCKED_KEY, None)
     st.session_state[COOKIE_PENDING_KEY] = "set"
     st.rerun()
 

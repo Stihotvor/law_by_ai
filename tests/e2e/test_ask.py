@@ -138,3 +138,22 @@ def test_user_erases_own_data(page: Any, make_user: Callable[[str], tuple[str, s
     wait_idle(page, page.get_by_role("heading", name="Ask"))
     expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_role("heading", name="Saved checklists")).to_have_count(0)
+
+
+def test_user_deletes_one_history_entry(
+    page: Any, make_user: Callable[[str], tuple[str, str]]
+) -> None:
+    email, password = make_user("user")
+    login(page, email, password)
+    _open_ask(page)
+    page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
+    page.get_by_role("button", name="Ask", exact=True).click()
+    entry = page.get_by_test_id("stExpander").filter(has_text=re.compile(r"\d{2}:\d{2} Answer"))
+    expect(entry).to_have_count(1, timeout=WAIT_MS)
+
+    entry.locator("summary").click()
+    entry.get_by_role("button", name="Delete", exact=True).click()
+    entry.get_by_role("button", name="Confirm", exact=True).click()
+
+    expect(page.get_by_text("Deleted.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)

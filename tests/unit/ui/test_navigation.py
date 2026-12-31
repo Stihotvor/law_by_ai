@@ -111,6 +111,7 @@ def test_user_menu(spy: Spy) -> None:
         "Law on a date",
         "Documents",
         "Changes",
+        "Account",
     ]
     assert spy.hidden() == ["Fetch a document", "Failed tasks", "Wordings to review", "Users"]
     assert spy.calls[0][1]["position"] == "sidebar"
@@ -127,6 +128,7 @@ def test_admin_menu(spy: Spy) -> None:
         "Law on a date",
         "Documents",
         "Changes",
+        "Account",
         "Fetch a document",
         "Failed tasks",
         "Wordings to review",
@@ -147,6 +149,7 @@ def test_unknown_or_missing_role(spy: Spy, role: str | None) -> None:
         "Law on a date",
         "Documents",
         "Changes",
+        "Account",
         "Fetch a document",
         "Failed tasks",
         "Wordings to review",
