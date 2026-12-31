@@ -10,18 +10,21 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import Engine, func, insert, select, text, tuple_
+from sqlalchemy import Engine, func, insert, literal_column, select, text, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from core.law_keys import check_law_key
 from core.law_versions.build import ArticleVersion, StartBasis, Status
-from core.law_versions.search import InForce
+from core.law_versions.search import InForce, WordMatches
 from data.models import LawVersionRow
+from plugins.relational_db.search import any_word_query, search_vector, terms_of
 
 __all__ = ["PostgresLawVersionStore"]
 
-# Rows of one INSERT: keeps the statement far below the limit of 65,535 parameters.
-_INSERT_ROWS = 1000
+# Rows of one INSERT: each carries its text twice, and the parameter limit is 65,535.
+_INSERT_ROWS = 200
+# Above the OR of any_word_query, so that SQLAlchemy puts parentheses around it.
+_MATCH = 7
 # One save of a law at a time, so that the comparison with the newest build holds.
 _LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended('law_version:' || :law, 0))")
 
@@ -70,6 +73,11 @@ class PostgresLawVersionStore:
         check_law_key(law_key)
         if not versions:
             raise ValueError("a build needs at least one version")
+        # Outside the lock: the word analysis of a whole law takes seconds.
+        vectors = [
+            None if v.text is None else search_vector(*terms_of(v.location, v.text))
+            for v in versions
+        ]
         with Session(self._engine) as session, session.begin():
             session.execute(_LOCK, {"law": law_key})
             stored = session.scalars(
@@ -103,11 +111,12 @@ class PostgresLawVersionStore:
                     "law_title": v.law_title,
                     "location": v.location,
                     "printed_in": v.printed_in,
+                    "search_vector": vector,
                 }
-                for v in versions
+                for v, vector in zip(versions, vectors, strict=True)
             ]
             for start in range(0, len(rows), _INSERT_ROWS):
-                session.execute(insert(LawVersionRow), rows[start : start + _INSERT_ROWS])
+                session.execute(insert(LawVersionRow).values(rows[start : start + _INSERT_ROWS]))
         return True
 
     def at(self, law_key: str, article: str, on: date) -> ArticleVersion | None:
@@ -210,6 +219,48 @@ class PostgresLawVersionStore:
         )
         with Session(self._engine) as session:
             return [(key, title) for key, title in session.execute(statement)]
+
+    def word_matches(self, words: Sequence[tuple[str, ...]], on: date) -> WordMatches:
+        """The articles in force on *on* that hold a form of any of *words*.
+
+        The rows are ordered by ``ts_rank`` over the length of the article.
+        """
+        build = aliased(LawVersionRow)
+        newest = (
+            select(func.max(build.recorded_at))
+            .where(build.law_key == LawVersionRow.law_key)
+            .scalar_subquery()
+        )
+        in_force = (
+            LawVersionRow.recorded_at == newest,
+            LawVersionRow.content.is_not(None),
+            LawVersionRow.valid_from <= on,
+            LawVersionRow.known_until >= on,
+            (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
+        )
+        query = any_word_query(list(words))
+        held = [
+            LawVersionRow.search_vector.bool_op("@@", precedence=_MATCH)(any_word_query([w]))
+            for w in words
+        ]
+        statement = (
+            select(LawVersionRow.law_key, LawVersionRow.article, *held)
+            .where(*in_force, LawVersionRow.search_vector.bool_op("@@", precedence=_MATCH)(query))
+            .order_by(
+                func.ts_rank(LawVersionRow.search_vector, query, literal_column("1")).desc(),
+                LawVersionRow.law_key,
+                LawVersionRow.position,
+            )
+        )
+        count = select(func.count()).select_from(LawVersionRow).where(*in_force)
+        with Session(self._engine) as session:
+            return WordMatches(
+                session.scalar(count) or 0,
+                [
+                    ((row[0], row[1]), frozenset(n for n, hit in enumerate(row[2:]) if hit))
+                    for row in session.execute(statement)
+                ],
+            )
 
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         """The wording on *on* of each ``(law_key, article)`` that its newest build covers."""

@@ -1,12 +1,15 @@
 """Search for the wording of a law on a given day (ADR-0020).
 
 Each distinct wording of an article has its own vectors. The vector store only proposes
-wordings; PostgreSQL decides which of them are in force on the day.
+wordings; PostgreSQL decides which of them are in force on the day. A second ranking by
+Polish words is joined with the vector ranking by rank.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -14,8 +17,23 @@ from typing import Protocol
 
 from core.law_versions.build import ArticleVersion
 from core.law_versions.named import named_articles
+from core.polish_text import query_groups
+from core.search.errors import SearchSourceError
+from core.search.ranking import fuse
 
-__all__ = ["InForce", "LawHit", "LawWordingSearch", "Wording", "WordingMatch", "content_hash"]
+__all__ = [
+    "InForce",
+    "LawHit",
+    "LawWordingSearch",
+    "WordMatches",
+    "Wording",
+    "WordingMatch",
+    "content_hash",
+    "question_words",
+    "rank_by_words",
+]
+
+_log = logging.getLogger(__name__)
 
 # Longest question; the limit of the document search (MAX_QUERY_CHARS of core.search.hybrid).
 MAX_QUERY_CHARS = 4000
@@ -23,6 +41,20 @@ MAX_QUERY_CHARS = 4000
 MAX_LIMIT = 50
 # Pieces taken from the vector store before the date filter; its own maximum.
 CANDIDATES = 100
+# Different question words that an article needs, so that one common word gives no result.
+MIN_WORDS = 2
+# Weight of the word ranking against 1 of the vector ranking. At 1, art. 118 left the first
+# six for a Polish question (docs/design/law-word-search/plan.md).
+WORD_WEIGHT = 0.5
+# Polish words that say nothing about the subject, and the short words that English shares
+# with Polish (a, i, do, to, on, my). A word is dropped when any base form is listed.
+_STOP_WORDS = frozenset(
+    "a aby albo ale art artykuł bez bo by być czy dla do gdy gdzie go i ich ile im iż ja jak "  # noqa: SIM905
+    "jaki jakiś je jeden jego jej jeszcze już każdy kiedy kto który lecz lub ma mi mieć mnie mój "
+    "móc może mu musieć my na nad nasz nie niż o od on ona one oni oraz po pod przez przed przy "
+    "sam się swój są ta tak także te tego tej ten to trzeba tu twój ty tylko u w we wasz wiele "
+    "więc wszystek wszystko wy z za ze że żaden żeby".split()
+)
 
 
 def content_hash(text: str) -> str:
@@ -72,7 +104,34 @@ class LawHit:
     law_key: str
     version: ArticleVersion
     known_until: date
-    similarity: float
+    similarity: float | None  # None for an article found by its words only
+
+
+@dataclass(frozen=True)
+class WordMatches:
+    """The articles in force that hold a question word.
+
+    ``articles`` counts every article in force. Each row is an article and the numbers of
+    the question words it holds, best first where the word counts are equal.
+    """
+
+    articles: int
+    rows: list[tuple[tuple[str, str], frozenset[int]]]
+
+
+def question_words(query: str) -> list[tuple[str, ...]]:
+    """The base forms of each word of *query* that can tell one article from another."""
+    return [forms for forms in query_groups(query) if _STOP_WORDS.isdisjoint(forms)]
+
+
+def rank_by_words(matches: WordMatches, words: int) -> list[tuple[str, str]]:
+    """``(law_key, article)`` of the rows with enough words, rare words counting more."""
+    held = [sum(number in row for _, row in matches.rows) for number in range(words)]
+    weights = [math.log(1 + matches.articles / count) if count else 0.0 for count in held]
+    enough = [(key, row) for key, row in matches.rows if len(row) >= min(MIN_WORDS, words)]
+    # The sort is stable: equal scores keep the order of the store.
+    enough.sort(key=lambda item: -sum(weights[number] for number in item[1]))
+    return [key for key, _ in enough[:CANDIDATES]]
 
 
 class QueryEmbedder(Protocol):
@@ -88,6 +147,10 @@ class WordingIndex(Protocol):
 class VersionReader(Protocol):
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         """The wording on *on* of each ``(law_key, article)`` that the newest build covers."""
+        ...
+
+    def word_matches(self, words: Sequence[tuple[str, ...]], on: date) -> WordMatches:
+        """The articles in force on *on* that hold a form of any of *words*."""
         ...
 
     def laws(self, on: date) -> list[tuple[str, str]]:
@@ -113,21 +176,48 @@ class LawWordingSearch:
         self._min_similarity = min_similarity
 
     def search(self, query: str, on: date, *, limit: int = 10) -> list[LawHit]:
-        """The articles that *query* names, then the nearest ones, as they read on *on*.
+        """The articles that *query* names, then those near by vector or words, on *on*.
 
         A named article has similarity 1.0. Otherwise an article is a hit only when the
         wording that matched is the one in force: a match on an older or later wording gives
-        nothing. A day that no build covers gives nothing from either. The errors of the
-        embedder and of the stores pass through.
+        nothing. A day that no build covers gives nothing. When the embedder or the vector
+        store raises ``SearchSourceError``, the words answer; the error passes on when they
+        and the names find nothing. The errors of PostgreSQL pass through.
         """
         if not query.strip() or len(query) > MAX_QUERY_CHARS or "\x00" in query:
             raise ValueError("query is invalid")
         if not 1 <= limit <= MAX_LIMIT:
             raise ValueError(f"limit must be 1 to {MAX_LIMIT}")
         hits = {(h.law_key, h.version.article): h for h in self._named(query, on)}
-        for hit in self._near(query, on):
+        down: SearchSourceError | None = None
+        near: list[LawHit] = []
+        try:
+            near = self._near(query, on)
+        except SearchSourceError as exc:
+            _log.warning("law vector search is down: %s", type(exc).__name__)
+            down = exc
+        for hit in self._join(near, query, on):
             hits.setdefault((hit.law_key, hit.version.article), hit)
+        if down and not hits:
+            raise down
         return list(hits.values())[:limit]
+
+    def _join(self, near: list[LawHit], query: str, on: date) -> list[LawHit]:
+        """The hits of both rankings, best first."""
+        words = question_words(query)
+        if not words:
+            return near
+        by_key = {(hit.law_key, hit.version.article): hit for hit in near}
+        texts = rank_by_words(self._versions.word_matches(words, on), len(words))
+        ranked = fuse(list(by_key), texts, weights=(1.0, WORD_WEIGHT))[:CANDIDATES]
+        missing = [key for key in ranked if key not in by_key]
+        if missing:
+            for row in self._versions.in_force(missing, on):
+                if row.version.text is not None:
+                    by_key[row.law_key, row.version.article] = LawHit(
+                        row.law_key, row.version, row.known_until, None
+                    )
+        return [by_key[key] for key in ranked if key in by_key]
 
     def _named(self, query: str, on: date) -> list[LawHit]:
         """The articles that *query* names and a law is certain for."""

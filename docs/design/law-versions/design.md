@@ -69,6 +69,8 @@ chunk, in its own Qdrant collection (`<collection>_law--<model>-<size>`). The we
 adds what is missing. The vector store proposes wordings and PostgreSQL keeps the one in
 force on the day. Old wordings stay in the collection.
 
-Limits: vectors only, with no full-text half yet. Only the nearest 100 pieces are looked
+A second ranking by Polish words is joined by rank (`docs/design/law-word-search/plan.md`).
+
+Limits: the word ranking helps Polish questions only. Only the nearest 100 pieces are looked
 at, so many wordings of one article can crowd out others. A day without a covering build
 gives no hit, the same as no match. No page calls the search yet. Quality is not measured.
