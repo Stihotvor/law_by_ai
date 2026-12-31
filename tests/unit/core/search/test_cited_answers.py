@@ -95,3 +95,22 @@ def test_the_largest_result_with_long_titles_passes_the_store_rules() -> None:
     assert label is not None
     assert len(label) == MAX_LABEL_LENGTH
     assert label.endswith("…")
+
+
+def test_a_citation_names_the_article_of_its_quote() -> None:
+    search = MagicMock()
+    search.search.return_value = SearchResult((_hit("a", 0.9),))
+    service = CitedAnswerService(search, MagicMock(), 0.5, {"a": "Art. 5.\nquote a"}.get)
+    result = service.evaluate("pytanie").result
+    assert isinstance(result, Answer)
+    assert result.citations[0].article == "Art. 5"
+
+
+@pytest.mark.parametrize("text", [None, "quote a\nArt. 1.\nX."], ids=["no text", "before articles"])
+def test_a_citation_without_an_article_has_no_label(text: str | None) -> None:
+    search = MagicMock()
+    search.search.return_value = SearchResult((_hit("a", 0.9),))
+    service = CitedAnswerService(search, MagicMock(), 0.5, lambda _: text)
+    result = service.evaluate("pytanie").result
+    assert isinstance(result, Answer)
+    assert result.citations[0].article is None

@@ -63,4 +63,14 @@ def get_answer_service() -> CitedAnswerService:
     search = HybridSearch(
         store.search_reader(), _embedder(), _vectors(), settings.search_min_similarity
     )
-    return CitedAnswerService(search, store.answer_store(), settings.min_confidence)
+
+    def text(document_id: str) -> str | None:
+        """The text for the article label; a failed read only drops the label."""
+        try:
+            row = store.get_document(document_id)
+        except Exception as exc:
+            _log.warning("article label read failed: %s", type(exc).__name__)
+            return None
+        return None if row is None else str(row["content"])
+
+    return CitedAnswerService(search, store.answer_store(), settings.min_confidence, text)
