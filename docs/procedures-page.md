@@ -4,7 +4,9 @@ This page tells admins how to add, approve and update curated procedures. A proc
 
 ## Where to find the page
 
-Sign in as an admin. Open the admin menu and choose **Procedures**. Other roles do not see this entry.
+Sign in and choose **Procedures** in the menu. Every signed-in user can read the approved procedures. Only admins see the upload form, the drafts and the history.
+
+A step with `text_pl` shows that text below the English text, after the label "Polish:". **Download as Markdown** saves the selected procedure as a file, with the English and Polish text of each step.
 
 ## Prepare the YAML file
 
@@ -24,7 +26,7 @@ Each step has these keys:
 |---|---|
 | `key` | The step ID. Use the same style as `slug`. Each key must be unique in the file. |
 | `text` | The step text. It must not be blank. |
-| `text_pl` | Optional, version 2 only. The reviewed Polish text. A Polish question shows it. Without it the question shows `text`. |
+| `text_pl` | Optional, version 2 only. The reviewed Polish text. The Procedures page shows it below `text`, and a Polish question shows it. Without it the question shows `text`. |
 | `source_url` | The source page. It must be an `https` URL without credentials. |
 | `last_checked` | The date you checked the source. It must not be in the future. |
 | `verify_with_office` | A note that tells the reader to confirm with the office. It must not be blank. |

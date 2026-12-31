@@ -35,6 +35,7 @@ from core.procedures import (
 from core.procedures.parse import parse_procedure_yaml
 from core.security import PrincipalRequiredError, RequestPrincipal, set_principal
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
+from ui.components.checklist import procedure_markdown
 
 SRC = Path(__file__).resolve().parents[3] / "src"
 PAGE = str(SRC / "ui" / "views" / "procedures.py")
@@ -880,3 +881,86 @@ def test_history_of_an_upload_stays_after_the_message(drafts: SavingRepository) 
     assert not at.exception
     assert len(at.success) == 0
     assert [c.value for c in at.caption].count("History of new-one:") == 1
+
+
+# --- Polish text and download ---------------------------------------------------
+
+
+def _polish(text_pl: str | None = "Tekst <b>po</b> polsku", url: str = "https://x.gov.pl/a") -> Any:
+    step: dict[str, Any] = {
+        "key": "one",
+        "text": "English *step*",
+        "source_url": url,
+        "last_checked": "2026-11-01",
+        "verify_with_office": "Ask the office.",
+    }
+    if text_pl is not None:
+        step["text_pl"] = text_pl
+    return Procedure.model_validate(
+        {
+            "schema_version": 2,
+            "slug": "demo",
+            "title": "Demo [title]",
+            "aliases": ["secret alias"],
+            "steps": [step],
+            "revision": 3,
+        }
+    )
+
+
+def _downloads(at: AppTest) -> list[Any]:
+    return list(at.get("download_button"))
+
+
+def test_reader_sees_polish_text_as_plain_text(repo: SavingRepository) -> None:
+    repo.items = {"demo": _polish()}
+    at = _page("user")
+    texts = _step_texts(at)
+    assert texts.index("Polish:") == texts.index("English *step*") + 1
+    assert "Tekst <b>po</b> polsku" in texts
+    assert not any("polsku" in str(m.value) for m in at.markdown)
+
+
+def test_step_without_polish_text_has_no_label(repo: SavingRepository) -> None:
+    repo.items = {"demo": _polish(None)}
+    assert "Polish:" not in _step_texts(_page("user"))
+
+
+def test_pending_draft_with_polish_text_stays_out(repo: SavingRepository) -> None:
+    repo.items = {"demo": _polish(None)}
+    repo.newest = {"demo": _polish("Niezatwierdzony")}
+    at = _page("user")
+    assert "Niezatwierdzony" not in _step_texts(at)
+    assert "Niezatwierdzony" not in procedure_markdown(repo.items["demo"])
+
+
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_every_role_can_download(repo: SavingRepository, role: str) -> None:
+    assert len(_downloads(_page(role))) == 1
+
+
+def test_no_download_without_a_readable_procedure(repo: SavingRepository) -> None:
+    repo.items = {}
+    assert _downloads(_page("user")) == []
+
+
+def test_markdown_file_holds_the_steps_escaped() -> None:
+    data = procedure_markdown(_polish())
+    assert data.startswith("# Demo \\[title\\]\n")
+    assert "Procedure: demo, revision 3" in data
+    assert NOTICE in data
+    assert "1. English \\*step\\*" in data
+    assert "   Polish: Tekst &lt;b&gt;po&lt;/b&gt; polsku" in data
+    assert "Verify with the office: Ask the office\\." in data
+    assert "Last checked: 2026\\-11\\-01" in data
+    assert "[Source](https://x.gov.pl/a)" in data
+    assert "secret alias" not in data
+
+
+def test_markdown_file_without_polish_text() -> None:
+    assert "Polish:" not in procedure_markdown(_polish(None))
+
+
+def test_markdown_file_link_cannot_be_closed_by_the_url() -> None:
+    data = procedure_markdown(_polish(url="https://a.pl/)![x](https://evil/p.png"))
+    assert "[Source](https://a.pl/%29![x]%28https://evil/p.png)" in data

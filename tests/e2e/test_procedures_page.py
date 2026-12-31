@@ -1,5 +1,6 @@
 """Browser check of the Procedures page: upload, approve, view and compare revisions."""
 
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -104,3 +105,24 @@ def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[
     expect(diff).to_have_count(1, timeout=WAIT_MS)
     expect(diff).to_contain_text("-  text: First text.")
     expect(diff).to_contain_text("+  text: Second text.")
+
+
+def test_polish_text_is_shown_and_downloaded(page: Any, admin_credentials: tuple[str, str]) -> None:
+    slug = f"e2e-pl-{uuid4().hex[:8]}"
+    body = YAML.format(slug=slug, title=f"E2E {slug}", text="English step.")
+    body += '    text_pl: "Krok testowy."\n'
+    _open(page, admin_credentials)
+    wait_idle(page, page.get_by_role("button", name="Import", exact=True))
+    page.locator('input[type="file"]').set_input_files(
+        {"name": f"{slug}.yaml", "mimeType": "application/x-yaml", "buffer": body.encode()}
+    )
+    expect(page.get_by_text(f"{slug}.yaml", exact=True)).to_be_visible(timeout=WAIT_MS)
+    page.get_by_role("button", name="Import", exact=True).click()
+    _approve(page, slug, 1, "English step.")
+    _choose(page, "Procedure", f"E2E {slug} ({slug})")
+    expect(_step_text(page, "Krok testowy.")).to_be_visible(timeout=WAIT_MS)
+
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download as Markdown", exact=True).click()
+    assert download.value.suggested_filename == f"procedure-{slug}-r1.md"
+    assert "Polish: Krok testowy" in Path(download.value.path()).read_text("utf-8")
