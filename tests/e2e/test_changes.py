@@ -29,14 +29,16 @@ def test_user_opens_a_change_and_sees_the_diff(
     for label in ("Source", "Area"):
         expect(page.get_by_role("combobox", name=label)).to_be_visible()
 
-    page.get_by_role("button", name="Open", exact=True).first.click()
+    # The arrow of each filter box is a button named "Open" too.
+    open_buttons = page.get_by_test_id("stButton").get_by_role("button", name="Open", exact=True)
+    open_buttons.first.click()
 
     expect(page.get_by_text("-Old line.")).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_text("+New line.")).to_be_visible()
     expect(page.get_by_text("Version 1 |")).to_be_visible()
 
     page.get_by_role("button", name="Back to the list", exact=True).click()
-    expect(page.get_by_role("button", name="Open", exact=True).first).to_be_visible(timeout=WAIT_MS)
+    expect(open_buttons.first).to_be_visible(timeout=WAIT_MS)
 
 
 def test_user_compares_a_law_between_two_days(
