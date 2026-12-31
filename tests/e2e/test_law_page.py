@@ -8,7 +8,7 @@ from playwright.sync_api import expect
 
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
-from .helpers import LAW, NEW, OLD, REFERRED, WAIT_MS, login, wait_idle
+from .helpers import LAW, NEW, OLD, REFERRED, UNTIL, WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -27,6 +27,8 @@ def test_the_date_picks_the_wording_and_its_references(
     page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
 ) -> None:
     login(page, *make_user("user"))
+    state = f"{LAW}: amendments included up to {UNTIL}; ready to search"
+    expect(page.get_by_text(state, exact=True)).to_be_visible(timeout=WAIT_MS)
     page.goto("/law")
     wait_idle(page, page.get_by_role("heading", name="Law on a date", exact=True))
     expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE)).to_be_visible(timeout=WAIT_MS)

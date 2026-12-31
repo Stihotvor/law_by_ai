@@ -15,7 +15,15 @@ from typing import Protocol
 from core.law_versions.build import ArticleVersion, StartBasis
 from core.law_versions.named import named_articles
 
-__all__ = ["InForce", "LawHit", "LawWordingSearch", "Wording", "WordingMatch", "content_hash"]
+__all__ = [
+    "InForce",
+    "LawHit",
+    "LawWordingSearch",
+    "Wording",
+    "WordingMatch",
+    "content_hash",
+    "wording_places",
+]
 
 # Longest question; the limit of the document search (MAX_QUERY_CHARS of core.search.hybrid).
 MAX_QUERY_CHARS = 4000
@@ -28,6 +36,21 @@ CANDIDATES = 100
 def content_hash(text: str) -> str:
     """The identity of a wording inside its article."""
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def wording_places(
+    law_key: str, versions: Sequence[ArticleVersion]
+) -> dict[tuple[str, str, str], str]:
+    """The place in the law of each wording that gets vectors.
+
+    A key is ``(law_key, article, content_hash)``. Blank wordings get no vectors. A text
+    that came back after a move has two places: the later one, in any order of rows.
+    """
+    return {
+        (law_key, v.article, content_hash(v.text)): v.location
+        for v in sorted(versions, key=lambda v: v.valid_from)
+        if v.text and v.text.strip()
+    }
 
 
 @dataclass(frozen=True)
