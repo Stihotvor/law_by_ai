@@ -82,10 +82,8 @@ def _submit_form() -> bool:
             (*SOURCES.names(), WEB_PAGE),
             format_func=lambda name: "Web page" if name == WEB_PAGE else name,
         )
-        entered = st.text_input(
-            "Document id or URL (for example DU/2024/1)",
-            help="For a web page, enter its https address.",
-        ).strip()
+        entered = st.text_input("Document id or URL (for example DU/2024/1)").strip()
+        st.caption("For a web page, enter its https address.")
         submitted = st.form_submit_button("Fetch")
     if not submitted:
         return False
