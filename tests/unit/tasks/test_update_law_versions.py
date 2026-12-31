@@ -1,9 +1,11 @@
+from contextlib import AbstractContextManager, nullcontext
 from datetime import date
 
 import pytest
 
 from config.settings import get_settings
 from core.law_versions.update import LawBuild
+from storage.advisory_lock import AdvisoryLockTimeout
 from tasks import law_versions as task
 
 indexed: list[str] = []
@@ -28,6 +30,9 @@ class FakeStore:
 
 
 class FakeEngine:
+    def connect(self) -> AbstractContextManager[None]:
+        return nullcontext()
+
     def dispose(self) -> None:
         pass
 
@@ -52,13 +57,20 @@ def _patch(monkeypatch: pytest.MonkeyPatch, laws: str) -> None:
     monkeypatch.setattr(task, "create_engine", lambda *_, **__: FakeEngine())
     monkeypatch.setattr(task, "build_law", _build)
     monkeypatch.setattr(task, "_index", _index)
+    monkeypatch.setattr(task, "advisory_lock", lambda *_: nullcontext())
 
 
 def test_counts_what_happened_to_each_law(monkeypatch: pytest.MonkeyPatch) -> None:
     pairs = ",".join(f"DU/2000/{n}:DU/2022/9" for n in (1, 2, 3))
     _patch(monkeypatch, pairs)
 
-    assert task.update_law_versions() == {"saved": 1, "unchanged": 1, "failed": 1, "unindexed": 1}
+    assert task.update_law_versions() == {
+        "saved": 1,
+        "unchanged": 1,
+        "failed": 1,
+        "unindexed": 1,
+        "busy": 0,
+    }
     assert FakeSource.closed
     # The law whose new build failed gets its stored build indexed too.
     assert indexed == ["DU/2000/1", "DU/2000/2", "DU/2000/3"]
@@ -67,7 +79,13 @@ def test_counts_what_happened_to_each_law(monkeypatch: pytest.MonkeyPatch) -> No
 def test_does_nothing_without_laws(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch(monkeypatch, "")
 
-    assert task.update_law_versions() == {"saved": 0, "unchanged": 0, "failed": 0, "unindexed": 0}
+    assert task.update_law_versions() == {
+        "saved": 0,
+        "unchanged": 0,
+        "failed": 0,
+        "unindexed": 0,
+        "busy": 0,
+    }
 
 
 def test_refuses_an_entry_that_is_not_a_law(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,3 +97,20 @@ def test_refuses_an_entry_that_is_not_a_law(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_a_law_without_a_stored_build_is_not_indexed() -> None:
     task._index("DU/2000/1", [])
+
+
+def test_changes_nothing_while_another_run_holds_the_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch(monkeypatch, "DU/2000/1:DU/2022/9")
+
+    def held(*_: object) -> None:
+        raise AdvisoryLockTimeout(1, 0, None)
+
+    monkeypatch.setattr(task, "advisory_lock", held)
+    indexed.clear()
+
+    counts = task.update_law_versions()
+
+    assert counts == {"saved": 0, "unchanged": 0, "failed": 0, "unindexed": 0, "busy": 1}
+    assert indexed == []

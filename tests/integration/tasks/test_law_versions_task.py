@@ -15,6 +15,7 @@ from config.settings import get_settings
 from core.embeddings import EmbeddingClient
 from core.law_versions.search import LawWordingSearch
 from plugins.relational_db.law_versions import PostgresLawVersionStore
+from storage.advisory_lock import advisory_lock
 from storage.qdrant_law import QdrantLawStore
 from tasks import law_versions as task
 from tasks.celery_app import UPDATE_LAW_VERSIONS, app
@@ -82,7 +83,7 @@ def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def test_saves_indexes_and_finds_each_law(postgres_url: str) -> None:
     counts = app.tasks[UPDATE_LAW_VERSIONS].delay().get()
 
-    assert counts == {"saved": 1, "unchanged": 0, "failed": 1, "unindexed": 0}
+    assert counts == {"saved": 1, "unchanged": 0, "failed": 1, "unindexed": 0, "busy": 0}
     engine = create_engine(postgres_url)
     with _embedder() as embedder, QdrantLawStore() as vectors:
         search = LawWordingSearch(PostgresLawVersionStore(engine), embedder, vectors, 0.5)
@@ -90,3 +91,15 @@ def test_saves_indexes_and_finds_each_law(postgres_url: str) -> None:
         assert search.search("treść", date(2021, 12, 31)) == []
     engine.dispose()
     assert [(hit.law_key, hit.version.article) for hit in hits] == [(LAW, "1")]
+
+
+@pytest.mark.usefixtures("rows", "eager_celery")
+def test_a_second_run_changes_nothing(postgres_url: str) -> None:
+    engine = create_engine(postgres_url)
+    with engine.connect() as other, advisory_lock(other, task.UPDATE_LOCK_KEY, 0):
+        counts = app.tasks[UPDATE_LAW_VERSIONS].delay().get()
+    stored = PostgresLawVersionStore(engine).newest(LAW)
+    engine.dispose()
+
+    assert counts == {"saved": 0, "unchanged": 0, "failed": 0, "unindexed": 0, "busy": 1}
+    assert stored == []
