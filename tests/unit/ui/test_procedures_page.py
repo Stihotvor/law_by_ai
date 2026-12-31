@@ -362,6 +362,7 @@ def _titles(role: str) -> list[str]:
         patch("ui.components.auth.current_user", lambda cookie: user),
         patch("ui.components.auth.set_current_tenant"),
         patch("ui.components.health_status._cached_health", lambda: {"status": "ok"}),
+        patch("ui.components.health_status._cached_model_health", lambda: {"status": "ok"}),
     ):
         at.run()
     return [p.title for p in pages if p.visibility == "visible"]
