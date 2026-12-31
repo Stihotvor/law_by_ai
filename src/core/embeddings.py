@@ -25,7 +25,7 @@ import httpx
 
 from config.settings import Settings, get_settings
 from core.http_deadline import HTTPX_PHASES, call_deadline, deadline_transport
-from core.net import is_http_base_url, require_https_for_key
+from core.net import is_http_base_url, require_allowed_host, require_https_for_key
 from core.search.errors import SearchSourceError
 
 __all__ = ["EmbeddingClient", "EmbeddingConfigError", "EmbeddingError", "EmbeddingTimeoutError"]
@@ -154,6 +154,10 @@ class EmbeddingClient:
         base_url, key = cfg.embedding_base_url, cfg.embedding_api_key
         if not is_http_base_url(base_url):
             raise EmbeddingConfigError("EMBEDDING_BASE_URL is missing or invalid")
+        try:
+            require_allowed_host(base_url, cfg.model_host_allowlist)
+        except ValueError as exc:
+            raise EmbeddingConfigError(f"EMBEDDING_BASE_URL: {exc}") from None
         if not space.model:
             raise EmbeddingConfigError("EMBEDDING_MODEL is empty")
         if not (key.isascii() and (key.isprintable() or not key)):

@@ -3,6 +3,10 @@
 import ipaddress
 from urllib.parse import SplitResult, urlsplit
 
+import httpx
+
+_ALLOWLIST = "MODEL_HOST_ALLOWLIST"
+
 
 def is_loopback(host: str) -> bool:
     """True for ``localhost``, any 127.0.0.0/8 address and ``::1``."""
@@ -52,3 +56,46 @@ def _has_valid_port(parts: SplitResult) -> bool:
     except ValueError:
         return False
     return True
+
+
+def require_allowed_host(url: str, allowlist: str) -> None:
+    """Refuse a URL whose host is not in ``allowlist`` (``MODEL_HOST_ALLOWLIST``).
+
+    An empty ``allowlist`` allows every host. A list with a bad entry allows none.
+    The host is read with ``httpx``, which also sends the request, so the checked host
+    is the connected one. The message never holds the URL.
+    """
+    if not allowlist:
+        return
+    allowed = {_listed_host(entry.strip()) for entry in allowlist.split(",") if entry.strip()}
+    if not allowed:
+        raise ValueError(f"{_ALLOWLIST} has no host")
+    if _url_host(url) not in allowed:
+        raise ValueError(f"the host of the base URL is not in {_ALLOWLIST}")
+
+
+def _listed_host(entry: str) -> str:
+    """Return one list entry in the form of ``_url_host``; it must be a bare host."""
+    bare = entry[1:-1] if entry.startswith("[") and entry.endswith("]") else entry
+    try:
+        return ipaddress.ip_address(bare).compressed
+    except ValueError:
+        pass
+    if bare != entry or any(char in ":/@?#*%[]\\" or char.isspace() for char in entry):
+        raise ValueError(f"{_ALLOWLIST} has an entry that is not a host name or IP address")
+    return _url_host(f"http://{entry}")
+
+
+def _url_host(url: str) -> str:
+    """Return the host that ``httpx`` connects to: lower case, ASCII, short IP form."""
+    try:
+        host = httpx.URL(url).raw_host.decode("ascii").lower()
+    except (httpx.InvalidURL, UnicodeError):
+        host = ""
+    if not host:
+        # The httpx message can hold the host, so it is not chained or echoed.
+        raise ValueError(f"{_ALLOWLIST}: a host cannot be read")
+    try:
+        return ipaddress.ip_address(host).compressed
+    except ValueError:
+        return host

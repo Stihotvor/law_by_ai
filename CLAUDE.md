@@ -58,7 +58,7 @@ Tenant rules (keep them in every change):
 Open gaps:
 - A caller with no tenant can write and delete every shared row. Only RBAC guards it, RLS allows it.
 - A removed document leaves its old texts in the Git repository. The rule for erasing them needs the owner. The erasure must also delete them from the pack.
-- LLM and embedding clients: no host allowlist. `trust_env=False` ignores proxy variables and `SSL_CERT_FILE` (a private certificate authority goes in `MODEL_CA_BUNDLE`). `src/core/http_deadline.py` sets the private `httpx.HTTPTransport._pool` (a TLS test guards it; check on each httpx upgrade).
+- LLM and embedding clients: the host allowlist (`MODEL_HOST_ALLOWLIST`) is off by default. `trust_env=False` ignores proxy variables and `SSL_CERT_FILE` (a private certificate authority goes in `MODEL_CA_BUNDLE`). `src/core/http_deadline.py` sets the private `httpx.HTTPTransport._pool` (a TLS test guards it; check on each httpx upgrade).
 
 Not built: rerank, LLM-written answers, annotations, page that reads the graph, whole-tenant erasure, export to Grafana Cloud.
 Not measured: search quality and latency with the real embedding model, memory of the local models, the reference CPU.

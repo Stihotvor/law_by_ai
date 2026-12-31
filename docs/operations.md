@@ -159,6 +159,22 @@ and embedding servers only.
   refused.
 - A file that cannot be read or holds no certificate is a configuration error.
 
+### Limit the model servers
+
+Set `MODEL_HOST_ALLOWLIST` to stop the app from sending text to a server that you did not name.
+It is empty by default, which means any host.
+
+- Write host names or IP addresses, separated by commas. No scheme, port, path or `*`.
+  Example: `MODEL_HOST_ALLOWLIST=host.docker.internal,api.example.com`.
+- Write the host exactly as `LLM_BASE_URL`, each `LLM_BASE_URL_<AGENT>` and
+  `EMBEDDING_BASE_URL` write it, for example a Compose service name. A subdomain is another
+  host, and `localhost` must be listed too.
+- A call to another host fails with a configuration error before any connection. A bad entry
+  blocks every model call.
+- The setting does not apply to OCR, Tavily or other services, and it does not check which
+  address a name resolves to.
+- Restart `app` and `celery-worker` after a change.
+
 ### A server on the host
 
 `localhost` in `EMBEDDING_BASE_URL` means the container itself, not your computer. For a server

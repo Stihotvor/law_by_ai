@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from config.settings import Settings
 from core.llm.errors import LLMConfigError, LLMNotConfiguredError
-from core.net import is_http_base_url, is_loopback
+from core.net import is_http_base_url, is_loopback, require_allowed_host
 
 LLM_AGENTS: tuple[str, ...] = (
     "document_fetcher",
@@ -41,6 +41,7 @@ def resolve(settings: Settings, agent_name: str) -> AgentLLMConfig:
         )
     base_url = settings.llm_setting("base_url", agent_name)
     _check_base_url(base_url, agent_name)
+    _check_host(base_url, settings.model_host_allowlist, agent_name)
     api_key = settings.llm_setting("api_key", agent_name)
     _check_api_key(api_key, agent_name)
     _check_key_transport(base_url, api_key, agent_name)
@@ -59,6 +60,14 @@ def _check_base_url(base_url: str, agent_name: str) -> None:
     """
     if not is_http_base_url(base_url):
         raise LLMConfigError(f"invalid or missing LLM base URL for agent {agent_name!r}")
+
+
+def _check_host(base_url: str, allowlist: str, agent_name: str) -> None:
+    """Refuse a host outside ``MODEL_HOST_ALLOWLIST``; the message never holds the URL."""
+    try:
+        require_allowed_host(base_url, allowlist)
+    except ValueError as exc:
+        raise LLMConfigError(f"LLM for agent {agent_name!r}: {exc}") from None
 
 
 def _check_api_key(api_key: str, agent_name: str) -> None:
