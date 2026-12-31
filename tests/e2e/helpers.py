@@ -85,3 +85,11 @@ VERSIONS = [
     ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
     ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
 ]
+
+
+def fill_day(page: Any, label: str, day: date) -> None:
+    """Type a day into a date input: year, month and day are separate boxes."""
+    page.get_by_role("spinbutton", name=f"year, {label}").click()
+    page.keyboard.type(day.strftime("%Y%m%d"))
+    # The value is set when the focus leaves the widget; this also closes the calendar.
+    page.get_by_role("heading", level=1).click()

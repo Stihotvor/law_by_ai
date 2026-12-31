@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import streamlit as st
@@ -25,6 +25,7 @@ from core.documents import (
     MAX_OFFSET,
     DocumentPage,
     DocumentSummary,
+    updated_range,
 )
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
@@ -35,6 +36,7 @@ from plugins.relational_db.postgres import (
     StoreDocumentTextChangedError,
     StoreQueryTimedOutError,
 )
+from ui.components import updated_dates
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_official, show_source
@@ -44,7 +46,7 @@ _log = logging.getLogger(__name__)
 
 _PAGE_SIZE = 20
 _TITLE = "Documents"
-_CAPTION = "Filters: source, status and area of law."
+_CAPTION = "Filters: source, status, area of law and date updated here."
 _UNREADABLE = "Documents cannot be read now."
 _BAD_QUERY = "Search text is not valid."
 _NO_ROWS = "No documents match."
@@ -59,6 +61,8 @@ _QUERY = "documents_query"
 _SOURCE = "documents_source"
 _STATUS = "documents_status"
 _AREA_FILTER = "documents_area_filter"
+_FROM = "documents_updated_from"
+_TO = "documents_updated_to"
 _PAGE = "documents_page"
 _SELECTED = "documents_selected"
 _PENDING = "documents_pending"
@@ -82,12 +86,16 @@ _QUERY_BOX = "documents_query_box"
 _SOURCE_BOX = "documents_source_box"
 _STATUS_BOX = "documents_status_box"
 _AREA_FILTER_BOX = "documents_area_filter_box"
-_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX, _AREA_FILTER_BOX)
+_FROM_BOX = "documents_updated_from_box"
+_TO_BOX = "documents_updated_to_box"
+_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX, _AREA_FILTER_BOX, _FROM_BOX, _TO_BOX)
 _KEYS = (
     _QUERY,
     _SOURCE,
     _STATUS,
     _AREA_FILTER,
+    _FROM,
+    _TO,
     _PAGE,
     _SELECTED,
     _PENDING,
@@ -103,6 +111,8 @@ _DEFAULTS: dict[str, Any] = {
     _SOURCE: None,
     _STATUS: None,
     _AREA_FILTER: None,
+    _FROM: None,
+    _TO: None,
     _PAGE: 0,
     _SELECTED: None,
     _PENDING: None,
@@ -204,6 +214,17 @@ def _area_filter_label(area: str | None) -> str:
     return _ALL if area is None else AREA_LABELS[area]
 
 
+def _day(label: str, applied: date | None, key: str) -> date | None:
+    return st.date_input(
+        label,
+        value=applied,
+        min_value=updated_dates.FIRST_DAY,
+        max_value=updated_dates.LAST_DAY,
+        format="YYYY-MM-DD",
+        key=key,
+    )
+
+
 def _filter_form(sources: list[str]) -> None:
     source_options: list[str | None] = [None, *sources]
     if st.session_state[_SOURCE] not in sources:
@@ -236,8 +257,18 @@ def _filter_form(sources: list[str]) -> None:
             format_func=_area_filter_label,
             key=_AREA_FILTER_BOX,
         )
+        first = _day(updated_dates.FROM_LABEL, st.session_state[_FROM], _FROM_BOX)
+        last = _day(updated_dates.TO_LABEL, st.session_state[_TO], _TO_BOX)
+        st.caption(updated_dates.CAPTION)
         applied = st.form_submit_button("Apply")
     if applied:
+        try:
+            updated_range(first, last)
+        except ValueError:
+            st.error(updated_dates.BAD_ORDER)
+            return
+        st.session_state[_FROM] = first
+        st.session_state[_TO] = last
         st.session_state[_QUERY] = str(query).strip()
         st.session_state[_SOURCE] = None if source is None else str(source)
         st.session_state[_STATUS] = _STATUS_LABELS[str(status)]
@@ -256,12 +287,15 @@ def _last_page(total: int) -> int:
 
 
 def _fetch(store: Any, sources: list[str]) -> DocumentPage:
+    updated_from, updated_before = updated_range(st.session_state[_FROM], st.session_state[_TO])
     try:
         return store.list_documents(
             query=st.session_state[_QUERY],
             source=_effective_source(sources),
             status=st.session_state[_STATUS],
             area=st.session_state[_AREA_FILTER],
+            updated_from=updated_from,
+            updated_before=updated_before,
             offset=st.session_state[_PAGE] * _PAGE_SIZE,
             limit=_PAGE_SIZE,
         )
