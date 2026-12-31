@@ -608,3 +608,88 @@ def test_download_gives_no_end_date_that_is_not_known(
     assert "In force from 2020\\-01\\-01\n" in _file(download)
     assert "The real end date is not known" in _file(download)
     assert "2024\\-12\\-31" not in _file(download)
+
+
+def _linked(world: SimpleNamespace, **params: str) -> AppTest:
+    hit = _hit("22^1", Status.VERIFIED)
+    reader = world.store.law_version_store.return_value
+    reader.in_force.return_value = [InForce(hit.law_key, hit.version, UNTIL, StartBasis.PARSED)]
+    at = AppTest.from_file(PAGE, default_timeout=30)
+    for name, value in {
+        "law": "DU/1964/93",
+        "article": "22^1",
+        "date": "2023-05-01",
+        **params,
+    }.items():
+        at.query_params[name] = value
+    return at.run()
+
+
+def test_a_link_shows_the_article_of_that_date(world: SimpleNamespace) -> None:
+    at = _linked(world)
+
+    assert not at.exception
+    assert "The law as it read on 2023-05-01." in _texts(at)
+    assert "text 22^1" in _texts(at)
+    world.store.law_version_store.return_value.in_force.assert_called_with(
+        [("DU/1964/93", "22^1")], date(2023, 5, 1)
+    )
+    world.search.search.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"law": "x"},
+        {"article": "1; drop"},
+        {"date": "yesterday"},
+        {"date": "1900-01-01"},
+        {"date": "2999-01-01"},
+    ],
+)
+def test_a_link_with_a_bad_value_is_ignored(world: SimpleNamespace, params: dict[str, str]) -> None:
+    at = _linked(world, **params)
+
+    assert not at.exception
+    assert not at.error
+    assert "text 22^1" not in _texts(at)
+    world.store.law_version_store.return_value.in_force.assert_not_called()
+
+
+def test_a_link_to_no_stored_wording_says_so(world: SimpleNamespace) -> None:
+    world.store.law_version_store.return_value.in_force.return_value = []
+    at = AppTest.from_file(PAGE, default_timeout=30)
+    at.query_params.update({"law": "DU/1964/93", "article": "9", "date": "2023-05-01"})
+    at.run()
+
+    assert "No wording of this article is stored for this date." in _texts(at)
+
+
+def test_a_new_question_drops_the_link(world: SimpleNamespace) -> None:
+    at = _linked(world)
+    at.text_area[0].input("Who inherits?")
+    at.date_input[0].set_value(date(2023, 5, 1))
+    next(b for b in at.button if b.label == "Find the law").click().run()
+
+    assert not at.exception
+    assert not at.query_params
+    assert "text 1" in _texts(at)
+
+
+def test_a_card_gives_its_link(world: SimpleNamespace) -> None:
+    at = _ask()
+    next(b for b in at.button if b.label == "Link").click().run()
+
+    assert "?law=DU%2F1964%2F93&article=1&date=2023-05-01" in [c.value for c in at.code]
+
+
+def test_a_link_to_an_article_not_in_the_law_then_says_so(world: SimpleNamespace) -> None:
+    hit = _hit("9", Status.VERIFIED)
+    absent = InForce(hit.law_key, replace(hit.version, text=None), UNTIL, StartBasis.PARSED)
+    world.store.law_version_store.return_value.in_force.return_value = [absent]
+    at = AppTest.from_file(PAGE, default_timeout=30)
+    at.query_params.update({"law": "DU/1964/93", "article": "9", "date": "2023-05-01"})
+    at.run()
+
+    assert not at.exception
+    assert any("was not in the law then" in text for text in _texts(at))
