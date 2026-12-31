@@ -1,4 +1,5 @@
-"""Changes page: recent document changes, the versions of one document and a diff.
+"""Changes page: recent document changes, the versions of one document and a diff, and the
+articles of a law that read differently on two days.
 
 Read-only for every role: the page has no write action. Titles, sources and texts can
 hold markup, so they are shown as plain text or code, never as markdown. Every failure
@@ -8,8 +9,9 @@ the store reads it from the session context.
 
 from __future__ import annotations
 
+import difflib
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import streamlit as st
@@ -24,6 +26,14 @@ from core.document_versions import (
     VersionNotFoundError,
 )
 from core.documents import MAX_OFFSET
+from core.law_versions.build import ArticleVersion, Status
+from core.law_versions.compare import (
+    ArticleChange,
+    ChangeKind,
+    Comparison,
+    NotCoveredError,
+    compare_dates,
+)
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from ui.components.auth import get_current_user, get_redis, get_store
@@ -47,12 +57,41 @@ _SAME = "Select two different versions."
 _NO_DIFF = "The texts of these versions are the same."
 _SHORTENED = "The difference is too long. Only the first part is shown."
 
+_LAW_CAPTION = (
+    "Compares the wording on two days only. A change that was undone in between is not listed."
+)
+_NO_LAWS = "No law texts with dates are stored yet."
+_TWO_DAYS = "Enter the two dates."
+_NO_DIFFERENCE = "No certain difference was found between these days."
+_GROUPS = {
+    ChangeKind.CHANGED: "Changed",
+    ChangeKind.ADDED: "Added",
+    ChangeKind.REPEALED: "Repealed",
+    ChangeKind.REMOVED: "No longer in the text",
+    ChangeKind.UNCERTAIN: "Cannot be told",
+}
+_UNCERTAIN_NOTE = (
+    "The stored history does not show whether these articles read differently on the two days."
+)
+_STATUS = {
+    Status.UNVERIFIED: "Not yet confirmed by a consolidated text.",
+    Status.REVIEW: "This wording is not certain and needs a check.",
+}
+_NO_ROW = "No wording is stored for this day."
+_NO_TEXT = "No text is recorded."
+_NOT_SURE = "These are the recorded texts. They may not be the wording in force on these days."
+_TRANSITIONAL = "Transitional provisions can make another wording apply."
+# The first day that the date boxes accept, as on Law on a date.
+_FIRST_DAY = date(1945, 1, 1)
+
 _PAGE = "changes_page"
 _SELECTED = "changes_selected"
 _OLD = "changes_old"
 _NEW = "changes_new"
 _USER = "changes_user"
-_KEYS = (_PAGE, _SELECTED, _OLD, _NEW)
+# The last comparison: (law name, first day, last day, result).
+_COMPARED = "changes_compared"
+_KEYS = (_PAGE, _SELECTED, _OLD, _NEW, _COMPARED)
 
 
 def _init_state(user: dict[str, Any]) -> None:
@@ -202,6 +241,115 @@ def _show_document(store: Any, selected: dict[str, str]) -> None:
         st.error(_NOT_FOUND)
 
 
+def _day_text(row: ArticleVersion | None) -> str:
+    if row is None:
+        return ""
+    return row.text or ""
+
+
+def _show_side(row: ArticleVersion | None, day: date) -> None:
+    st.text(f"On {day}:")
+    if row is None:
+        st.text(_NO_ROW)
+        return
+    if row.status in _STATUS:
+        st.warning(_STATUS[row.status])
+    if row.source:
+        st.text(f"Wording set by {'; '.join(dict.fromkeys(row.source.split('; ')))}")
+
+
+@st.dialog("Difference", width="large")
+def _article(name: str, change: ArticleChange, start: date, end: date) -> None:
+    st.text(name)
+    st.text(f"Art. {change.article}")
+    if change.kind is ChangeKind.UNCERTAIN:
+        st.warning(_NOT_SURE)
+    st.info(_TRANSITIONAL)
+    _show_side(change.before, start)
+    _show_side(change.after, end)
+    before, after = _day_text(change.before), _day_text(change.after)
+    lines = difflib.unified_diff(
+        before.splitlines(), after.splitlines(), str(start), str(end), lineterm=""
+    )
+    diff = "\n".join(lines)
+    if diff:
+        st.code(diff, language="diff", wrap_lines=True)
+    elif before:
+        st.text(before)
+    else:
+        st.text(_NO_TEXT)
+
+
+def _show_group(
+    name: str, kind: ChangeKind, changes: list[ArticleChange], start: date, end: date
+) -> None:
+    with st.expander(f"{_GROUPS[kind]} ({len(changes)})", expanded=kind != ChangeKind.UNCERTAIN):
+        if kind == ChangeKind.UNCERTAIN:
+            st.text(_UNCERTAIN_NOTE)
+        for change in changes:
+            rows = (change.before, change.after)
+            unconfirmed = any(row and row.status is Status.UNVERIFIED for row in rows)
+            label = f"Art. {change.article}{' (not yet confirmed)' if unconfirmed else ''}"
+            if st.button(label, key=f"changes_article_{change.article}"):
+                _article(name, change, start, end)
+
+
+def _show_comparison(name: str, start: date, end: date, result: Comparison) -> None:
+    st.text(name)
+    st.text(f"Wording on {start} compared with {end}.")
+    groups = {kind: [c for c in result.changes if c.kind is kind] for kind in _GROUPS}
+    unknown = len(groups[ChangeKind.UNCERTAIN])
+    if unknown == len(result.changes):
+        st.text(f"{_NO_DIFFERENCE} Articles that cannot be told: {unknown}.")
+    if result.unconfirmed:
+        st.text(
+            f"Articles not listed that rest on wording not yet confirmed: {result.unconfirmed}."
+        )
+    for kind, changes in groups.items():
+        if changes:
+            _show_group(name, kind, changes, start, end)
+
+
+def _compare_law(store: Any, law_key: str, name: str, start: date, end: date) -> None:
+    build = store.build(law_key)
+    if build is None:
+        st.error(_NO_LAWS)
+        return
+    try:
+        versions, known_until = build
+        result = compare_dates(versions, known_until, start, end)
+    except NotCoveredError as exc:
+        st.error(
+            f"Choose two different days from {exc.first_day} to {exc.known_until}, "
+            "the earlier one first."
+        )
+        return
+    st.session_state[_COMPARED] = (name, start, end, result)
+
+
+def _law_changes() -> None:
+    st.caption(_LAW_CAPTION)
+    store = get_store().law_version_store()
+    laws = {key: f"{title} ({key})" if title else key for key, title, _ in store.loaded()}
+    if not laws:
+        st.caption(_NO_LAWS)
+        return
+    with st.form("changes_law_form"):
+        law_key = st.selectbox("Law", list(laws), format_func=laws.__getitem__)
+        first, last = st.columns(2)
+        start = first.date_input("From date", value=None, min_value=_FIRST_DAY)
+        end = last.date_input("To date", value=None, min_value=_FIRST_DAY)
+        submitted = st.form_submit_button("Compare")
+    if submitted:
+        st.session_state.pop(_COMPARED, None)
+        if not isinstance(start, date) or not isinstance(end, date):
+            st.error(_TWO_DAYS)
+            return
+        _compare_law(store, law_key, laws[law_key], start, end)
+    if compared := st.session_state.get(_COMPARED):
+        _show_comparison(*compared)
+
+
 def _page() -> None:
     user = get_current_user()
     if user is None:
@@ -212,18 +360,27 @@ def _page() -> None:
         st.stop()
     _init_state(user)
     st.title("Changes")
-    st.caption(_CAPTION)
     _check_throttle(str(user["id"]))
-    try:
-        store = get_store().version_store()
-        selected = st.session_state[_SELECTED]
-        if selected is None:
-            offset = st.session_state[_PAGE] * _PAGE_SIZE
-            _show_list(store.list_changes(offset=offset, limit=_PAGE_SIZE))
-        else:
-            _show_document(store, selected)
-    except Exception as exc:
-        _stop_with(_UNREADABLE, exc)
+    documents, law = st.tabs(["Documents", "Law between two dates"])
+    with documents:
+        st.caption(_CAPTION)
+        try:
+            store = get_store().version_store()
+            selected = st.session_state[_SELECTED]
+            if selected is None:
+                offset = st.session_state[_PAGE] * _PAGE_SIZE
+                _show_list(store.list_changes(offset=offset, limit=_PAGE_SIZE))
+            else:
+                _show_document(store, selected)
+        except Exception as exc:
+            _log.error("changes page failed: %s", type(exc).__name__)
+            st.error(_UNREADABLE)
+    with law:
+        try:
+            _law_changes()
+        except Exception as exc:
+            _log.error("law comparison failed: %s", type(exc).__name__)
+            st.error(_UNREADABLE)
 
 
 _page()

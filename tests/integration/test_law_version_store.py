@@ -51,6 +51,16 @@ def test_a_new_build_replaces_the_answer(store: PostgresLawVersionStore) -> None
     assert store.at(LAW, "22^1", UNTIL) == fixed
 
 
+def test_reads_the_newest_build_with_its_last_day(store: PostgresLawVersionStore) -> None:
+    assert store.build(LAW) is None
+    store.save(LAW, [OLD], date(2021, 6, 1))
+    store.save(LAW, [OLD, NEW], UNTIL)
+
+    versions, known_until = store.build(LAW) or ([], date.min)
+    assert sorted(versions, key=lambda v: v.position) == [OLD, NEW]
+    assert known_until == UNTIL
+
+
 def test_an_empty_build_is_refused(store: PostgresLawVersionStore) -> None:
     with pytest.raises(ValueError, match="at least one"):
         store.save(LAW, [], UNTIL)
