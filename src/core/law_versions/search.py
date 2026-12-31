@@ -13,6 +13,7 @@ from datetime import date
 from typing import Protocol
 
 from core.law_versions.build import ArticleVersion
+from core.law_versions.named import named_articles
 
 __all__ = ["InForce", "LawHit", "LawWordingSearch", "Wording", "WordingMatch", "content_hash"]
 
@@ -89,6 +90,14 @@ class VersionReader(Protocol):
         """The wording on *on* of each ``(law_key, article)`` that the newest build covers."""
         ...
 
+    def laws(self, on: date) -> list[tuple[str, str]]:
+        """``(law_key, title)`` of each law with a wording for *on*."""
+        ...
+
+    def loaded(self) -> list[tuple[str, str, date]]:
+        """``(law_key, title, known_until)`` of each stored law."""
+        ...
+
 
 class LawWordingSearch:
     def __init__(
@@ -104,16 +113,41 @@ class LawWordingSearch:
         self._min_similarity = min_similarity
 
     def search(self, query: str, on: date, *, limit: int = 10) -> list[LawHit]:
-        """The articles nearest to *query* as they read on *on*, best first.
+        """The articles that *query* names, then the nearest ones, as they read on *on*.
 
-        An article is a hit only when the wording that matched is the one in force: a match
-        on an older or later wording gives nothing. A day that no build covers gives
-        nothing. The errors of the embedder and of the stores pass through.
+        A named article has similarity 1.0. Otherwise an article is a hit only when the
+        wording that matched is the one in force: a match on an older or later wording gives
+        nothing. A day that no build covers gives nothing from either. The errors of the
+        embedder and of the stores pass through.
         """
         if not query.strip() or len(query) > MAX_QUERY_CHARS or "\x00" in query:
             raise ValueError("query is invalid")
         if not 1 <= limit <= MAX_LIMIT:
             raise ValueError(f"limit must be 1 to {MAX_LIMIT}")
+        hits = {(h.law_key, h.version.article): h for h in self._named(query, on)}
+        for hit in self._near(query, on):
+            hits.setdefault((hit.law_key, hit.version.article), hit)
+        return list(hits.values())[:limit]
+
+    def _named(self, query: str, on: date) -> list[LawHit]:
+        """The articles that *query* names and a law is certain for."""
+        hits: list[LawHit] = []
+        for named in named_articles(query):
+            if named.law_key:
+                keys = [named.law_key]
+            else:
+                keys = [key for key, _, _ in self._versions.loaded()]
+                # A law with no wording for the day may have the number too.
+                if set(keys) - {key for key, _ in self._versions.laws(on)}:
+                    continue
+            rows = self._versions.in_force([(key, named.article) for key in keys], on)
+            # A repealed article (no text) still makes the number belong to two laws.
+            if len(rows) == 1 and rows[0].version.text is not None:
+                row = rows[0]
+                hits.append(LawHit(row.law_key, row.version, row.known_until, 1.0))
+        return hits
+
+    def _near(self, query: str, on: date) -> list[LawHit]:
         vector = self._embedder.embed_query(query)
         matches = [
             match
@@ -136,7 +170,7 @@ class LawWordingSearch:
                     (match.law_key, match.article),
                     LawHit(row.law_key, row.version, row.known_until, match.similarity),
                 )
-        return list(hits.values())[:limit]
+        return list(hits.values())
 
     def read(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         """The wording on *on* of each ``(law_key, article)`` that the newest build covers."""
