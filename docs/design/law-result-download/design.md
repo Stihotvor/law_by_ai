@@ -11,7 +11,7 @@ when articles were found. File name: `law-on-YYYY-MM-DD.md`.
 
 Content, in page order:
 - title, the information-only notice, "The law as it read on <day>."
-- laws searched (title and id), laws left out for the date, the partly-indexed note,
+- laws searched (title, or the id when there is none), laws left out for the date, the partly-indexed note,
   the transitional provisions note
 - each article on screen (the first six, the rest after "Show more", and referred-to ones with
   "Referred to by"): title, article and law id, location, in-force line, "Wording set by",
