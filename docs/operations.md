@@ -360,7 +360,7 @@ A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing dat
 
 The S3 key pair comes from `docker/.env` on each start of the `s3` service. To change it, update `docker/.env` and run `$COMPOSE up -d`.
 
-Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. The app does not let an admin reset their own password: another admin resets it on the Users page.
+Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. Every user changes their own password on the Account page, which needs the current one. A forgotten password is reset by another admin on the Users page.
 
 ## Back up the document versions
 

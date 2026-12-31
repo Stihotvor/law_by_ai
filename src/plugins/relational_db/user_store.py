@@ -430,6 +430,59 @@ class UserStoreMixin:
         with Session(self._engine) as session:
             return session.execute(stmt).scalar_one_or_none()
 
+    def own_credentials(self: _StoreHost, *, email: str) -> tuple[str, str] | None:
+        """(id, password hash) of the active user *email* of the current tenant, else ``None``.
+
+        Only for ``change_own_password``. ``None`` with no tenant set (no SQL).
+        """
+        tenant = get_current_tenant()
+        if not tenant:
+            return None
+        self._ensure_initialized()
+        stmt = select(User.id, User.password_hash).where(
+            User.tenant_id == tenant, User.email == email, User.is_active
+        )
+        with Session(self._engine) as session:
+            row = session.execute(stmt).one_or_none()
+            return None if row is None else (row.id, row.password_hash)
+
+    def change_own_password(
+        self: _StoreHost, *, email: str, old_hash: str, new_hash: str
+    ) -> int | None:
+        """Replace the hash of the active user *email* while it is still *old_hash*.
+
+        The trigger bumps ``session_version``; the new value is returned. A changed row
+        appends a ``reset_password`` audit row whose actor is the target: no admin can
+        reset their own password, so the pair means an own change. ``None`` when no row
+        matched. ``PrincipalRequiredError`` with no tenant (before any SQL).
+        """
+        tenant = _require_tenant()
+        self._ensure_initialized()
+        stmt = (
+            update(User)
+            .where(
+                User.tenant_id == tenant,
+                User.email == email,
+                User.is_active,
+                User.password_hash == old_hash,
+            )
+            .values(password_hash=new_hash)
+            .returning(User.id, User.session_version)
+            .execution_options(synchronize_session=False)
+        )
+        with Session(self._engine) as session, session.begin():
+            row = session.execute(stmt).one_or_none()
+            if row is None:
+                return None
+            _record_action(
+                session,
+                tenant=tenant,
+                actor_id=row.id,
+                action="reset_password",
+                target_id=row.id,
+            )
+            return int(row.session_version)
+
     def deactivate_user(self: _StoreHost, user_id: str, *, actor_id: str) -> bool:
         """Deactivate *user_id* in the current tenant in one transaction.
 

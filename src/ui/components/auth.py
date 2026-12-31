@@ -205,11 +205,16 @@ def login_form(cookie: CookieModel) -> None:
         st.error(_LOGIN_FAILED)
         return
     st.session_state[SESSION_USER_KEY] = _public(row)
-    st.session_state[USERNAME_KEY] = f"{row['email']}|{row['session_version']}"
+    st.session_state.pop(RETURN_BLOCKED_KEY, None)
+    renew_session(row["email"], row["session_version"])
+
+
+def renew_session(email: str, session_version: int) -> NoReturn:
+    """Sign this session in with *session_version*, write the cookie on the next run, rerun."""
+    st.session_state[USERNAME_KEY] = f"{email}|{session_version}"
     expiry = timedelta(days=get_settings().auth_cookie_expiry_days)
     st.session_state[EXPIRES_KEY] = (datetime.now() + expiry).timestamp()
     st.session_state[LOGOUT_KEY] = False
-    st.session_state.pop(RETURN_BLOCKED_KEY, None)
     st.session_state[COOKIE_PENDING_KEY] = "set"
     st.rerun()
 
