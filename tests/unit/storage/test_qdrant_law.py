@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import httpx
 import pytest
 from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import UnexpectedResponse
 
 from config.settings import get_settings
 from storage import qdrant_law
@@ -65,3 +66,19 @@ def test_a_failure_has_no_detail(
     with pytest.raises(VectorStoreError) as error:
         call(store)  # type: ignore[operator]
     assert "secret" not in str(error.value)
+
+
+def test_without_a_collection_everything_is_missing(
+    store: QdrantLawStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(status: int) -> None:
+        def retrieve(*_: object, **__: object) -> None:
+            raise UnexpectedResponse(status, "", b"", httpx.Headers())
+
+        monkeypatch.setattr(store._client, "retrieve", retrieve)
+
+    fail(404)
+    assert store.missing({(LAW, "1", HASH): ""}) == {(LAW, "1", HASH)}
+    fail(500)
+    with pytest.raises(VectorStoreError):
+        store.missing({(LAW, "1", HASH): ""})

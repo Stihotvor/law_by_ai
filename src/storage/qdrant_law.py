@@ -97,12 +97,14 @@ class QdrantLawStore:
     def missing(self, titles: Mapping[tuple[str, str, str], str]) -> set[tuple[str, str, str]]:
         """The wordings of *titles* that have no piece 0 embedded with their title.
 
-        A key is ``(law_key, article, content_hash)``.
+        A key is ``(law_key, article, content_hash)``. Without a collection all are missing.
         """
         ids = {_point_id(*wording, 0): wording for wording in titles}
         try:
             found = self._client.retrieve(self._collection, ids=list(ids), with_payload=True)
-        except _ERRORS:
+        except _ERRORS as exc:
+            if isinstance(exc, UnexpectedResponse) and exc.status_code == 404:
+                return set(titles)
             raise VectorStoreError("retrieve") from None
         return set(titles) - {
             ids[str(record.id)]

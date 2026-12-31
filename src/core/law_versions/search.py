@@ -31,6 +31,7 @@ __all__ = [
     "content_hash",
     "question_words",
     "rank_by_words",
+    "wording_places",
 ]
 
 _log = logging.getLogger(__name__)
@@ -60,6 +61,21 @@ _STOP_WORDS = frozenset(
 def content_hash(text: str) -> str:
     """The identity of a wording inside its article."""
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def wording_places(
+    law_key: str, versions: Sequence[ArticleVersion]
+) -> dict[tuple[str, str, str], str]:
+    """The place in the law of each wording that gets vectors.
+
+    A key is ``(law_key, article, content_hash)``. Blank wordings get no vectors. A text
+    that came back after a move has two places: the later one, in any order of rows.
+    """
+    return {
+        (law_key, v.article, content_hash(v.text)): v.location
+        for v in sorted(versions, key=lambda v: v.valid_from)
+        if v.text and v.text.strip()
+    }
 
 
 @dataclass(frozen=True)

@@ -13,6 +13,7 @@ from core.law_versions.search import (
     content_hash,
     question_words,
     rank_by_words,
+    wording_places,
 )
 from core.search.errors import SearchSourceError
 
@@ -222,3 +223,15 @@ def test_a_hit_keeps_how_the_next_wording_starts(query: str) -> None:
     (hit,) = _search(stores).search(query, DAY)
 
     assert hit.next_start == StartBasis.UNKNOWN
+
+
+def test_wording_places_skips_blank_text_and_keeps_the_later_place() -> None:
+    old = ArticleVersion(
+        "1", 0, date(2019, 1, 1), date(2020, 1, 1), "a", Status.VERIFIED, location="Dział I"
+    )
+    new = replace(old, position=1, valid_from=date(2021, 1, 1), location="Dział II")
+    blank = replace(old, article="2", text="  ")
+
+    assert wording_places("DU/2000/1", [new, old, blank]) == {
+        ("DU/2000/1", "1", content_hash("a")): "Dział II"
+    }

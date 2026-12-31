@@ -47,6 +47,11 @@ def _law_vectors() -> QdrantLawStore:
     return QdrantLawStore()
 
 
+def get_law_vectors() -> QdrantLawStore:
+    """Return the shared client of the article vectors."""
+    return _law_vectors()
+
+
 def get_law_search() -> LawWordingSearch:
     """Return the search of dated article wordings."""
     return LawWordingSearch(

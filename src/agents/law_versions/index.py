@@ -8,7 +8,7 @@ from typing import Protocol
 
 from agents.document_processor import split_text
 from core.law_versions.build import ArticleVersion
-from core.law_versions.search import Wording, content_hash
+from core.law_versions.search import Wording, wording_places
 from storage.qdrant_law import LawPoint
 
 __all__ = ["index_wordings"]
@@ -48,12 +48,7 @@ def index_wordings(
         if v.text and v.text.strip()
         for w in [Wording(law_key, v.article, v.text)]
     }
-    # A text that came back after a move has two places: the later one, in any order of rows.
-    places = {
-        (law_key, v.article, content_hash(v.text)): v.location
-        for v in sorted(versions, key=lambda v: v.valid_from)
-        if v.text
-    }
+    places = wording_places(law_key, versions)
     todo: list[tuple[str, str, str]] = []
     for part in batched(wordings, _LOOKUP, strict=False):
         missing = vectors.missing({key: places[key] for key in part})
