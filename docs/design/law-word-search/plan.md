@@ -34,7 +34,7 @@ flowchart TB
   question has only one), so one common word gives no result. Each word counts
   `ln(1 + articles / articles with the word)`, so rare words count more. Ties: `ts_rank`
   divided by length, then law and article.
-- **Join.** Reciprocal rank fusion (`core.search.ranking.fuse`) of the two article lists,
+- **Join.** Reciprocal rank fusion (`core.search.ranking.fuse`) of the two article lists.
   The first 3 vector hits that need no check keep their places, so words only add to what
   the vectors found. A written answer reads 4 articles: these 3 and one from the joined list.
   A hit found by words only has no similarity (`LawHit.similarity` becomes optional; no
