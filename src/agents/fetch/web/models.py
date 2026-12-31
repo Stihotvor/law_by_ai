@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agents.fetch.contracts import require_aware
 
-SkipReason = Literal["robots_disallowed", "robots_unavailable", "unsupported_content_type"]
+SkipReason = Literal[
+    "robots_disallowed", "robots_unavailable", "unsupported_content_type", "unsupported_encoding"
+]
 
 
 class _Model(BaseModel):

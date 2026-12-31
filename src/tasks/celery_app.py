@@ -14,6 +14,7 @@ settings = get_settings()
 
 BACKFILL_VECTORS = "backfill_document_vectors"
 FETCH_DOCUMENT = "fetch_document"
+FETCH_WEB_PAGE = "fetch_web_page"
 INDEX_DOCUMENT = "index_document"
 PURGE_EXPIRED_ANSWERS = "purge_expired_answers"
 PURGE_EXPIRED_FAILED_TASKS = "purge_expired_failed_tasks"

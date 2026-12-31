@@ -44,7 +44,7 @@ _log = logging.getLogger(__name__)
 
 _PAGE_SIZE = 20
 _TITLE = "Documents"
-_CAPTION = "Filters: source and status. Legal area filters come later."
+_CAPTION = "Filters: source, status and area of law."
 _UNREADABLE = "Documents cannot be read now."
 _BAD_QUERY = "Search text is not valid."
 _NO_ROWS = "No documents match."
@@ -58,6 +58,7 @@ _SEARCH_UNAVAILABLE = "Search unavailable. Try again later."
 _QUERY = "documents_query"
 _SOURCE = "documents_source"
 _STATUS = "documents_status"
+_AREA_FILTER = "documents_area_filter"
 _PAGE = "documents_page"
 _SELECTED = "documents_selected"
 _PENDING = "documents_pending"
@@ -80,11 +81,13 @@ _USER = "documents_user"
 _QUERY_BOX = "documents_query_box"
 _SOURCE_BOX = "documents_source_box"
 _STATUS_BOX = "documents_status_box"
-_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX)
+_AREA_FILTER_BOX = "documents_area_filter_box"
+_BOXES = (_QUERY_BOX, _SOURCE_BOX, _STATUS_BOX, _AREA_FILTER_BOX)
 _KEYS = (
     _QUERY,
     _SOURCE,
     _STATUS,
+    _AREA_FILTER,
     _PAGE,
     _SELECTED,
     _PENDING,
@@ -99,6 +102,7 @@ _DEFAULTS: dict[str, Any] = {
     _QUERY: "",
     _SOURCE: None,
     _STATUS: None,
+    _AREA_FILTER: None,
     _PAGE: 0,
     _SELECTED: None,
     _PENDING: None,
@@ -196,6 +200,10 @@ def _source_label(source: str | None) -> str:
     return f"Source: {source}"
 
 
+def _area_filter_label(area: str | None) -> str:
+    return _ALL if area is None else AREA_LABELS[area]
+
+
 def _filter_form(sources: list[str]) -> None:
     source_options: list[str | None] = [None, *sources]
     if st.session_state[_SOURCE] not in sources:
@@ -220,11 +228,20 @@ def _filter_form(sources: list[str]) -> None:
             index=status_options.index(_status_label()),
             key=_STATUS_BOX,
         )
+        area_options: list[str | None] = [None, *AREA_LABELS]
+        area: Any = st.selectbox(
+            "Area of law",
+            area_options,
+            index=area_options.index(st.session_state[_AREA_FILTER]),
+            format_func=_area_filter_label,
+            key=_AREA_FILTER_BOX,
+        )
         applied = st.form_submit_button("Apply")
     if applied:
         st.session_state[_QUERY] = str(query).strip()
         st.session_state[_SOURCE] = None if source is None else str(source)
         st.session_state[_STATUS] = _STATUS_LABELS[str(status)]
+        st.session_state[_AREA_FILTER] = None if area is None else str(area)
         st.session_state[_PAGE] = 0
         _reset_selection()
 
@@ -244,6 +261,7 @@ def _fetch(store: Any, sources: list[str]) -> DocumentPage:
             query=st.session_state[_QUERY],
             source=_effective_source(sources),
             status=st.session_state[_STATUS],
+            area=st.session_state[_AREA_FILTER],
             offset=st.session_state[_PAGE] * _PAGE_SIZE,
             limit=_PAGE_SIZE,
         )

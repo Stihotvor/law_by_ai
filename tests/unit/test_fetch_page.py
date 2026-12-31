@@ -606,3 +606,20 @@ def test_url_of_a_foreign_host_is_invalid_and_queues_nothing(send_task: MagicMoc
     assert [e.value for e in at.error] == ["Invalid document id for this source."]
     send_task.assert_not_called()
     assert "evil.example" not in _screen(at)
+
+
+def _submit_web(at: AppTest, address: str) -> AppTest:
+    at.selectbox[0].set_value("web")
+    return _submit(at, address)
+
+
+def test_web_page_choice_queues_the_web_task(send_task: MagicMock, pending: MagicMock) -> None:
+    at = _submit_web(_page("admin"), " https://example.pl/a#part ")
+    send_task.assert_called_once_with("fetch_web_page", args=["https://example.pl/a"])
+    assert at.session_state["fetch_source"] == "web"
+
+
+def test_web_page_address_that_is_not_https_queues_nothing(send_task: MagicMock) -> None:
+    at = _submit_web(_page("admin"), "http://example.pl/a")
+    assert [e.value for e in at.error] == ["Enter an https address without a user name or port."]
+    send_task.assert_not_called()

@@ -165,11 +165,13 @@ def check_list_args(
     status: str | None,
     offset: int,
     limit: int,
+    area: str | None = None,
 ) -> None:
     """Raise ``ValueError`` (argument name only) when an argument is bad."""
     _check_query(query)
     _check_source(source)
     _check_status(status)
+    check_area(area)
     check_page_args(offset, limit)
 
 

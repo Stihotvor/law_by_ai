@@ -352,6 +352,9 @@ has no vectors yet. It needs the embedding server. The vectors are in the Qdrant
 fills a new collection; delete the old one by hand. A count `unindexed` in the task result
 means that the versions are saved and the vectors are not.
 
+An admin can start the same run with **Update laws now** on Home, which then shows the counts.
+Only one run works at a time: a second one changes nothing and says so.
+
 Versions built by an older release have no law name, place or official text. An older release
 also embedded the text without the place, in a collection with no `-2` at the end. Run
 `update_law_versions` once after such an upgrade. Until it ends, the page "Law on a date"

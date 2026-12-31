@@ -172,6 +172,16 @@ class PostgresLawVersionStore:
         with Session(self._engine) as session:
             return [_version(row) for row in session.scalars(statement)]
 
+    def build(self, law_key: str) -> tuple[list[ArticleVersion], date] | None:
+        """The versions of the newest build of the law and its last covered day, if any."""
+        check_law_key(law_key)
+        statement = select(LawVersionRow).where(
+            LawVersionRow.law_key == law_key, LawVersionRow.recorded_at == _newest(law_key)
+        )
+        with Session(self._engine) as session:
+            rows = list(session.scalars(statement))
+        return ([_version(row) for row in rows], rows[0].known_until) if rows else None
+
     def history(self, law_key: str, article: str) -> list[InForce]:
         """Every wording of an article in the newest build of its law, oldest first."""
         check_law_key(law_key)

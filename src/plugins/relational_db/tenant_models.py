@@ -263,7 +263,7 @@ class FailedTaskRow(Base):
         UniqueConstraint("task_id", name=conv("uq_failed_tasks_task_id")),
         ForeignKeyConstraint(["tenant_id"], ["tenants.id"], name=conv("failed_tasks_tenant_fk")),
         CheckConstraint(
-            "task_name IN ('fetch_document', 'index_document')",
+            "task_name IN ('fetch_document', 'index_document', 'fetch_web_page')",
             name=conv("ck_failed_tasks_task_name"),
         ),
         CheckConstraint(

@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -25,6 +25,7 @@ from core.document_versions import (
     VersionNotFoundError,
     VersionStoreError,
 )
+from core.law_versions.build import ArticleVersion, Status
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "changes.py")
@@ -62,12 +63,31 @@ class Env:
     redis_error: Exception | None = None
     calls: list[tuple[Any, ...]] = field(default_factory=list)
     links: list[Any] = field(default_factory=list)
+    sources: list[str] = field(default_factory=lambda: ["eli", "s3"])
+    filters: list[tuple[str | None, str | None]] = field(default_factory=list)
+    law_rows: list[ArticleVersion] = field(default_factory=list[ArticleVersion])
+
+    def law_version_store(self) -> Env:
+        return self
+
+    def loaded(self) -> list[tuple[str, str, date]]:
+        return [("DU/1964/93", "Civil Code", date(2024, 1, 1))] if self.law_rows else []
+
+    def build(self, law_key: str) -> tuple[list[ArticleVersion], date] | None:
+        self.calls.append(("build", law_key))
+        return (self.law_rows, date(2024, 1, 1))
 
     def version_store(self) -> Env:
         return self
 
-    def list_changes(self, *, offset: int, limit: int) -> ChangePage:
+    def list_document_sources(self) -> list[str]:
+        return self.sources
+
+    def list_changes(
+        self, *, offset: int, limit: int, source: str | None = None, area: str | None = None
+    ) -> ChangePage:
         self.calls.append(("changes", offset, limit))
+        self.filters.append((source, area))
         if self.error is not None:
             raise self.error
         return self.changes
@@ -298,3 +318,151 @@ def test_another_user_starts_at_the_list(env: Env) -> None:
     at.session_state["user"] = {"id": "u2", "role": "user", "email": "v@x.com"}
     at.run()
     assert "changes_open_id1_2" in _keys(at)
+
+
+def _law_row(article: str, text: str, start: int, end: int | None) -> ArticleVersion:
+    return ArticleVersion(
+        article,
+        0 if end else 1,
+        date(start, 1, 1),
+        date(end, 1, 1) if end else None,
+        text,
+        Status.VERIFIED,
+    )
+
+
+def _compare_law(
+    env: Env, start: date | None, end: date | None, rows: list[ArticleVersion] | None = None
+) -> AppTest:
+    env.law_rows = rows or [
+        _law_row("1", MARKUP, 2020, 2022),
+        _law_row("1", "new wording", 2022, None),
+    ]
+    at = _page()
+    at.date_input[0].set_value(start)
+    at.date_input[1].set_value(end)
+    next(b for b in at.button if b.label == "Compare").click()
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_law_lists_a_changed_article_and_opens_its_diff(env: Env) -> None:
+    at = _compare_law(env, date(2021, 1, 1), date(2023, 1, 1))
+
+    assert "Civil Code (DU/1964/93)" in _texts(at)
+    assert [e.label for e in at.expander] == ["Changed (1)"]
+    at = _click(at, "changes_article_1")
+    (diff,) = [c.value for c in at.code]
+    assert f"-{MARKUP}" in diff
+    assert "+new wording" in diff
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # The first wording ends and nothing says when it really did.
+        [_law_row("1", "old", 2020, 2022)],
+        [
+            ArticleVersion("1", 0, date(2020, 1, 1), None, None, Status.REVIEW),
+        ],
+    ],
+    ids=["unknown-end", "textless-review"],
+)
+def test_law_dialog_does_not_claim_an_uncertain_wording(
+    env: Env, rows: list[ArticleVersion]
+) -> None:
+    at = _compare_law(env, date(2021, 1, 1), date(2023, 1, 1), rows)
+
+    assert [e.label for e in at.expander] == ["Cannot be told (1)"]
+    at = _click(at, "changes_article_1")
+    assert any(w.value.startswith("These are the recorded texts.") for w in at.warning)
+    assert not any("no wording" in t for t in _texts(at))
+
+
+def test_law_says_when_nothing_differs(env: Env) -> None:
+    at = _compare_law(env, date(2022, 1, 1), date(2023, 1, 1))
+
+    assert any(t.startswith("No certain difference") for t in _texts(at))
+    assert not at.expander
+
+
+def test_law_refuses_days_outside_the_history(env: Env) -> None:
+    at = _compare_law(env, date(2019, 1, 1), date(2023, 1, 1))
+
+    assert _errors(at) == [
+        "Choose two different days from 2020-01-01 to 2024-01-01, the earlier one first."
+    ]
+    assert not at.expander
+
+
+def test_law_needs_two_days(env: Env) -> None:
+    at = _compare_law(env, None, date(2023, 1, 1))
+
+    assert _errors(at) == ["Enter the two dates."]
+    assert not [c for c in env.calls if c[0] == "build"]
+
+
+def test_law_tab_without_a_loaded_law(env: Env) -> None:
+    assert "No law texts with dates are stored yet." in [c.value for c in _page().caption]
+
+
+def _choose(at: AppTest, key: str, value: str) -> AppTest:
+    at.selectbox(key=key).select(value)
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_no_filter_is_set_at_first(env: Env) -> None:
+    _page()
+
+    assert env.filters == [(None, None)]
+
+
+def test_filters_combine_and_go_back_to_page_one(env: Env) -> None:
+    at = _page()
+    at.session_state["changes_page"] = 2
+
+    _choose(at, "changes_source_box", "eli")
+
+    assert env.filters[-1] == ("eli", None)
+    assert env.calls[-1] == ("changes", 0, 10)
+
+    at.session_state["changes_page"] = 1
+    _choose(at, "changes_area_box", "taxes")
+
+    assert env.filters[-1] == ("eli", "taxes")
+    assert env.calls[-1] == ("changes", 0, 10)
+
+
+def test_filters_survive_opening_a_document(env: Env) -> None:
+    at = _choose(_choose(_page(), "changes_source_box", "eli"), "changes_area_box", "taxes")
+
+    at = _click(_click(at, "changes_open_id1_2"), "changes_back")
+
+    assert env.filters[-1] == ("eli", "taxes")
+    assert at.selectbox(key="changes_source_box").value == "eli"
+    assert at.selectbox(key="changes_area_box").value == "taxes"
+
+
+def test_empty_filtered_list_says_so(env: Env) -> None:
+    env.changes = ChangePage((), False)
+    at = _page()
+    assert "No changes yet." in _texts(at)
+
+    _choose(at, "changes_area_box", "family")
+
+    assert "No changes match these filters." in _texts(at)
+
+
+def test_a_vanished_source_goes_back_to_all(env: Env) -> None:
+    at = _choose(_page(), "changes_source_box", "s3")
+    at.session_state["changes_page"] = 1
+    env.sources = ["eli"]
+
+    at.run()
+
+    assert not at.exception
+    assert env.filters[-1] == (None, None)
+    assert env.calls[-1] == ("changes", 0, 10)

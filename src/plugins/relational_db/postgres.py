@@ -67,7 +67,7 @@ from core.documents import (
 from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal, tenant_context
-from core.source_url import normalize_source_url
+from core.source_url import MAX_SOURCE_URL_CHARS, WEB_SOURCE, normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.chunks import PostgresChunkStore
 from plugins.relational_db.facets import facet_counts_stmt, filter_predicates
@@ -135,8 +135,6 @@ SOURCE_URL_INDEX = "uq_legal_document_source_url_norm_tenant"
 # Tries of a save by source URL. A second try finds the row that won the first one;
 # a third covers a delete in between.
 UPSERT_ATTEMPTS = 3
-# Longest source URL in characters. It must match the column legal_document.source_url.
-MAX_SOURCE_URL_CHARS = 1024
 
 
 class StoreDocumentNotFoundError(KeyError):
@@ -147,6 +145,10 @@ class StoreDocumentNotFoundError(KeyError):
 
     def __str__(self) -> str:
         return str(self.args[0]) if self.args else ""
+
+
+class StoreDocumentSourceError(Exception):
+    """A web page must not replace a document that a legal source saved."""
 
 
 class StoreDocumentRejectedError(Exception):
@@ -418,7 +420,11 @@ def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
 
 
 def _list_predicates(
-    query: str, source: str | None, status: str | None, tenant: str | None
+    query: str,
+    source: str | None,
+    status: str | None,
+    tenant: str | None,
+    area: str | None = None,
 ) -> list[ColumnElement[bool]]:
     """Filters shared by the list row query and the count query."""
     preds: list[ColumnElement[bool]] = [_readable_by(tenant)]
@@ -432,6 +438,8 @@ def _list_predicates(
         preds.append(LegalDocument.source == source)
     if status is not None:
         preds.append(LegalDocument.status == status)
+    if area is not None:
+        preds.append(LegalDocument.area == area)
     return preds
 
 
@@ -797,6 +805,8 @@ class PostgreSQLStore(UserStoreMixin):
             elif row.content_hash == digest:
                 # Another writer saved this text after the check without a lock.
                 return SavedDocument(doc_id, SaveOutcome.UNCHANGED)
+            elif document["source"] == WEB_SOURCE and row.source != WEB_SOURCE:
+                raise StoreDocumentSourceError("the URL belongs to a document of another source")
             else:
                 outcome = SaveOutcome.UPDATED
                 texts.append((row.content, row.last_updated))
@@ -913,6 +923,7 @@ class PostgreSQLStore(UserStoreMixin):
         query: str = "",
         source: str | None = None,
         status: str | None = None,
+        area: str | None = None,
         offset: int = 0,
         limit: int = 20,
         tenant_id: str | None = None,
@@ -926,10 +937,10 @@ class PostgreSQLStore(UserStoreMixin):
         never leaks to another query on the pooled connection. A server-side
         cancellation (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
         """
-        check_list_args(query, source, status, offset, limit)
+        check_list_args(query, source, status, offset, limit, area)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
-        preds = _list_predicates(query, source, status, tenant)
+        preds = _list_predicates(query, source, status, tenant, area)
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
             with tenant_context(tenant), Session(self._engine) as session, session.begin():
