@@ -9,9 +9,13 @@ from core.law_versions.search import (
     InForce,
     LawWordingSearch,
     WordingMatch,
+    WordMatches,
     content_hash,
+    question_words,
+    rank_by_words,
     wording_places,
 )
+from core.search.errors import SearchSourceError
 
 LAW = "DU/2000/1"
 DAY = date(2023, 1, 1)
@@ -31,6 +35,7 @@ class Stores:
         self.matches, self.rows = matches, rows
         self.asked: list[tuple[str, str]] = []
         self.stored = self.covered = [LAW]
+        self.words = WordMatches(0, [])
 
     def embed_query(self, query: str) -> list[float]:
         return [1.0]
@@ -41,6 +46,9 @@ class Stores:
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         self.asked = list(articles)
         return [r for r in self.rows if (r.law_key, r.version.article) in self.asked]
+
+    def word_matches(self, words: Sequence[tuple[str, ...]], on: date) -> WordMatches:
+        return self.words
 
     def laws(self, on: date) -> list[tuple[str, str]]:
         return [(key, "") for key in self.covered]
@@ -101,7 +109,7 @@ def _laws(rows: list[InForce], matches: list[WordingMatch] | None = None) -> Sto
     return stores
 
 
-def _found(stores: Stores, query: str) -> list[tuple[str, str, float]]:
+def _found(stores: Stores, query: str) -> list[tuple[str, str, float | None]]:
     hits = _search(stores).search(query, DAY)
     return [(h.law_key, h.version.article, h.similarity) for h in hits]
 
@@ -130,6 +138,96 @@ def test_an_article_that_is_not_there_falls_back_to_search(query: str) -> None:
     stores = _laws([_row(CIVIL, "5", None), _row(CIVIL, "118"), _row(FAMILY, "2", "f")], [near])
 
     assert _found(stores, query) == [(FAMILY, "2", 0.8)]
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["How do I go to a court on my own", "Czy to jest na pewno tak, że on może?"],
+)
+def test_short_and_stop_words_are_no_question_words(query: str) -> None:
+    words = {word for forms in question_words(query) for word in forms}
+
+    assert words.isdisjoint({"a", "i", "do", "to", "on", "my", "być", "móc", "że", "na"})
+
+
+def test_property_is_a_question_word_and_a_repeated_word_counts_once() -> None:
+    assert any("mienie" in forms for forms in question_words("Czym jest mienie?"))
+    assert len(question_words("roszczenie i inne roszczenia")) == len(
+        question_words("roszczenie inne")
+    )
+
+
+def test_a_question_of_stop_words_asks_the_vectors_only() -> None:
+    stores = Stores([_match("1", "a", 0.9)], [_in_force("1", "a")])
+
+    assert [h.version.article for h in _search(stores).search("czy to jest", DAY)] == ["1"]
+
+
+def _rows(*held: tuple[str, set[int]], articles: int = 100) -> WordMatches:
+    return WordMatches(articles, [((LAW, a), frozenset(words)) for a, words in held])
+
+
+def test_an_article_needs_two_words_and_rare_words_count_more() -> None:
+    matches = _rows(
+        ("1", {0}), ("2", {0, 1}), ("3", {0, 2}), *[(str(n), {1}) for n in range(9, 30)]
+    )
+
+    assert rank_by_words(matches, 3) == [(LAW, "3"), (LAW, "2")]
+    assert rank_by_words(_rows(("1", {0})), 1) == [(LAW, "1")]
+
+
+def _words_found(stores: Stores, *held: tuple[str, set[int]]) -> Stores:
+    stores.words = _rows(*held)
+    return stores
+
+
+QUESTION = "przedawnienie roszczenia"
+
+
+def test_words_move_no_article_above_the_first_vector_hits() -> None:
+    rows = [_in_force(a, a) for a in "123456"]
+    stores = Stores([_match(a, a, 0.9 - int(a) / 100) for a in "12345"], rows)
+    _words_found(stores, ("5", {0, 1}), ("6", {0, 1}))
+
+    hits = _search(stores).search(QUESTION, DAY)
+
+    assert [h.version.article for h in hits] == ["1", "2", "3", "5", "6", "4"]
+    assert hits[4].similarity is None  # found by its words only
+
+
+def test_an_uncertain_vector_hit_takes_no_kept_place() -> None:
+    doubt = _in_force("1", "1")
+    doubt = replace(doubt, version=replace(doubt.version, status=Status.REVIEW))
+    rows = [doubt, *[_in_force(a, a) for a in "2345"]]
+    stores = Stores([_match(a, a, 0.9 - int(a) / 100) for a in "12345"], rows)
+    _words_found(stores, ("5", {0, 1}))
+
+    hits = _search(stores).search(QUESTION, DAY)
+
+    assert [h.version.article for h in hits] == ["1", "2", "3", "4", "5"]
+
+
+class Down(Stores):
+    def embed_query(self, query: str) -> list[float]:
+        raise SearchSourceError("down")
+
+
+def test_the_words_answer_when_the_vectors_are_down() -> None:
+    stores = _words_found(Down([], [_in_force("3", "c")]), ("3", {0, 1}))
+
+    assert [h.version.article for h in _search(stores).search(QUESTION, DAY)] == ["3"]
+
+
+def test_vectors_down_and_no_word_hit_is_not_an_empty_result() -> None:
+    with pytest.raises(SearchSourceError):
+        _search(Down([], [])).search(QUESTION, DAY)
+
+
+def test_a_named_article_survives_vectors_that_are_down() -> None:
+    stores = Down([], [_row(CIVIL, "118")])
+    stores.stored = stores.covered = [CIVIL]
+
+    assert _found(stores, "art. 118 KC") == [(CIVIL, "118", 1.0)]
 
 
 @pytest.mark.parametrize("query", ["pytanie", "art. 118 KC"])  # a near and a named hit

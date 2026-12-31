@@ -545,3 +545,13 @@ command builds it again.
 Revision `e8a4b17c3f20` follows revision `c5f0a82d9b17`. It replaces the function of the
 `graph_sync` triggers only. A change of an approved law now also queues the other approved
 copies of that law in the same tenant, so that the next one gets its links.
+
+## Search vector of article versions
+
+Revision `a6c3e9f1b5d8` follows revision `f1b4c8d2a6e9`. It adds
+`law_version.search_vector` (Polish base forms of the location and the text of an article)
+and fills it for the stored rows. No other column changes. Stop `app` and `celery-worker`
+before the upgrade and start them on the new code. An old worker adds rows with no vector,
+which the word search does not find, and an equal build is not saved again. A change of the
+rules of `core.polish_text` needs a new migration that fills the column again. Offline mode
+(`--sql`) adds the column only.

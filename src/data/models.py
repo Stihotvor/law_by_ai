@@ -342,6 +342,8 @@ class LawVersionRow(Base):
     law_title: Mapped[str] = mapped_column(Text, server_default="")
     location: Mapped[str] = mapped_column(Text, server_default="")
     printed_in: Mapped[str] = mapped_column(String(32), server_default="")
+    # Base forms of the location (weight A) and the text (weight D); NULL with no text.
+    search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
 
 
 class GraphSyncRow(Base):

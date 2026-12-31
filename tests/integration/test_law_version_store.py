@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
 from core.law_versions.build import ArticleVersion, StartBasis, Status
-from core.law_versions.search import InForce
+from core.law_versions.search import InForce, question_words
 from plugins.relational_db.law_versions import PostgresLawVersionStore
 
 pytestmark = pytest.mark.integration
@@ -166,6 +166,25 @@ def test_the_history_of_an_article_comes_from_the_newest_build(
         InForce(LAW, fixed, later, None),
     ]
     assert store.history(LAW, "5") == []
+
+
+def test_finds_articles_of_the_day_by_their_words(store: PostgresLawVersionStore) -> None:
+    old = replace(OLD, text="Roszczenie przedawnia się po dziesięciu latach.")
+    new = replace(NEW, text="Termin przedawnienia roszczeń wynosi sześć lat.")
+    store.save(LAW, [old, new], UNTIL)
+    words = question_words("roszczenia a lata")
+
+    def found(on: date) -> list[frozenset[int]]:
+        rows = store.word_matches(words, on).rows
+        return [held for (law, _), held in rows if law == LAW]
+
+    assert found(date(2020, 6, 1)) == [frozenset({0, 1})]
+    assert found(date(2021, 6, 1)) == [frozenset({0, 1})]
+    assert found(date(2019, 6, 1)) == []
+
+    store.save(LAW, [old, replace(new, text="Inny przepis.")], UNTIL)
+
+    assert found(date(2021, 6, 1)) == []  # the newest build only
 
 
 @pytest.mark.parametrize(

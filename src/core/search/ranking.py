@@ -3,7 +3,7 @@
 The score is provisional. No evaluation has checked it, so it is no probability.
 """
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 
 from core.polish_text import query_groups, word_forms
 
@@ -12,17 +12,17 @@ from core.polish_text import query_groups, word_forms
 RRF_K = 60
 
 
-def fuse(*rankings: Sequence[str]) -> list[str]:
-    """Join rankings of document ids by reciprocal rank fusion, best first.
+def fuse[Key: Hashable](*rankings: Sequence[Key]) -> list[Key]:
+    """Join rankings of ids by reciprocal rank fusion, best first.
 
     A document gets ``1 / (RRF_K + rank)`` from each ranking that holds it. A tie keeps the
     order of the arguments.
     """
-    scores: dict[str, float] = {}
+    scores: dict[Key, float] = {}
     for ranking in rankings:
-        for rank, document_id in enumerate(ranking, start=1):
-            scores[document_id] = scores.get(document_id, 0.0) + 1.0 / (RRF_K + rank)
-    return sorted(scores, key=lambda document_id: -scores[document_id])
+        for rank, key in enumerate(ranking, start=1):
+            scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_K + rank)
+    return sorted(scores, key=lambda key: -scores[key])
 
 
 def word_share(query: str, text: str) -> float:

@@ -1,0 +1,66 @@
+{
+ "day": "2024-01-01",
+ "law": "DU/1964/93",
+ "questions": {
+  "10": {
+   "pl": "Od którego roku życia jestem pełnoletni?",
+   "en": "At what age do I become an adult under the law?",
+   "uk": "З якого віку людина вважається повнолітньою?"
+  },
+  "23": {
+   "pl": "Jakie dobra osobiste chroni prawo?",
+   "en": "Which personal rights does the law protect, such as my name and image?",
+   "uk": "Які особисті немайнові блага захищає закон?"
+  },
+  "118": {
+   "pl": "Po ilu latach przedawnia się roszczenie?",
+   "en": "After how many years does a claim become time-barred?",
+   "uk": "Через скільки років спливає позовна давність?"
+  },
+  "415": {
+   "pl": "Ktoś z własnej winy zniszczył mi rower. Czy musi za to zapłacić?",
+   "en": "Someone damaged my bicycle through their own fault. Do they have to pay?",
+   "uk": "Хтось зі своєї вини зламав мій велосипед. Чи має він заплатити?"
+  },
+  "481": {
+   "pl": "Dłużnik spóźnia się z zapłatą. Czy należą mi się odsetki?",
+   "en": "The debtor pays late. Am I entitled to interest?",
+   "uk": "Боржник платить із запізненням. Чи маю я право на відсотки?"
+  },
+  "556": {
+   "pl": "Kupiona rzecz ma wadę. Czy sprzedawca za nią odpowiada?",
+   "en": "The thing I bought is defective. Is the seller liable?",
+   "uk": "Куплена річ має дефект. Чи відповідає за це продавець?"
+  },
+  "673": {
+   "pl": "Jak wypowiedzieć najem zawarty na czas nieoznaczony?",
+   "en": "How can I end a lease made for an indefinite time?",
+   "uk": "Як розірвати договір найму, укладений на невизначений строк?"
+  },
+  "888": {
+   "pl": "Czym jest umowa darowizny?",
+   "en": "What is a contract of donation?",
+   "uk": "Що таке договір дарування?"
+  },
+  "898": {
+   "pl": "Czy mogę odwołać darowiznę z powodu rażącej niewdzięczności?",
+   "en": "Can I take back a gift if the person was grossly ungrateful?",
+   "uk": "Чи можу я скасувати дарування через грубу невдячність?"
+  },
+  "941": {
+   "pl": "W jakiej formie można sporządzić testament?",
+   "en": "In what forms can I make a will?",
+   "uk": "У якій формі можна скласти заповіт?"
+  },
+  "991": {
+   "pl": "Komu należy się zachowek i ile wynosi?",
+   "en": "Who is entitled to a reserved share of an estate and how much is it?",
+   "uk": "Хто має право на обов'язкову частку спадщини і яка вона?"
+  },
+  "1015": {
+   "pl": "Ile mam czasu na odrzucenie spadku?",
+   "en": "How long do I have to reject an inheritance?",
+   "uk": "Скільки часу я маю, щоб відмовитися від спадщини?"
+  }
+ }
+}
