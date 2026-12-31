@@ -29,7 +29,7 @@ saved checklist cannot be removed.
   (user id, item) in the session. After a delete the page drops the checklist kept in the
   session only when it is the same procedure, and reruns. Every query, also the "other answer"
   check and the tick delete, filters by tenant and user.
-- Log: action and whether a row went. No question, title or slug.
+- Log: the kind of item and, for an answer, whether a row went. No question, title or slug.
 
 Known limit: two tabs that delete the last two answers of one procedure at the same moment can
 both keep the ticks. They then still show under "Saved checklists" and can be deleted there.

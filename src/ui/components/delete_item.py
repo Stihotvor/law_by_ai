@@ -22,12 +22,12 @@ FAILED = "The deletion failed. Try again later."
 
 def _run(kind: str, delete: Callable[[], object]) -> bool:
     try:
-        delete()
+        removed = delete()
     except Exception as exc:
         _log.error("delete failed: kind=%s %s", kind, type(exc).__name__)
         st.session_state[FLASH_KEY] = ("error", FAILED)
         return False
-    _log.info("user deleted stored item: kind=%s", kind)
+    _log.info("user deleted stored item: kind=%s row=%s", kind, removed)
     st.session_state[FLASH_KEY] = ("success", DELETED)
     return True
 

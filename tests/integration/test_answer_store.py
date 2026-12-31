@@ -476,6 +476,7 @@ def test_another_user_and_another_tenant_delete_nothing(
     other_tenant, (stranger,) = world.tenant()
     slug = _procedure(engine)
     answer = _save_for(store, tenant, user, slug)
+    _save_for(store, tenant, colleague, slug)  # must not keep the user's ticks alive
     for who, where in ((user, tenant), (colleague, tenant), (stranger, other_tenant)):
         _tick_step(engine, where, who, slug)
 
