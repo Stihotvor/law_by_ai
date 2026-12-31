@@ -136,7 +136,7 @@ def apply_changes(store: ProgressStore, user_id: str, changes: Iterable[StepChan
     return problem
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """One line of Markdown that reads as *text*: no new block, link or HTML."""
     line = " ".join(text.split()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return _MARKUP.sub(r"\\\1", line)
@@ -146,7 +146,7 @@ def _link(url: str) -> str:
     """The rule of ``show_source``: link an ``https`` URL, else plain text."""
     if urlparse(url).scheme.lower() == "https":
         return f"[Source]({url_quote(url, safe=':/?#[]@!$&*+,;=%~-._')})"
-    return f"Source: {_plain(url)}"
+    return f"Source: {plain(url)}"
 
 
 def _saved_office(citation: Citation) -> list[str]:
@@ -154,8 +154,8 @@ def _saved_office(citation: Citation) -> list[str]:
     if citation.verify_with_office is None or citation.last_checked is None:
         return []
     return [
-        f"Verify with the office: {_plain(citation.verify_with_office)}",
-        f"Last checked: {_plain(citation.last_checked.isoformat())}",
+        f"Verify with the office: {plain(citation.verify_with_office)}",
+        f"Last checked: {plain(citation.last_checked.isoformat())}",
     ]
 
 
@@ -168,7 +168,7 @@ def show_saved_office(citation: Citation) -> None:
 
 
 def _document(title: str, notice: str, header: list[str], steps: list[list[str]]) -> str:
-    blocks = [f"# {_plain(title)}", notice, PROCEDURE_DRAFT_NOTICE]
+    blocks = [f"# {plain(title)}", notice, PROCEDURE_DRAFT_NOTICE]
     blocks.append("\n".join(f"- {line}" for line in header))
     for number, lines in enumerate(steps, start=1):
         marker = f"{number}. "
@@ -183,15 +183,15 @@ def checklist_markdown(
     """The download of a new checklist."""
     header = [
         f"Date: {asked_on.isoformat()}",
-        f"Question: {_plain(question)}",
+        f"Question: {plain(question)}",
         f"Confidence: {confidence:.2f}",
     ]
     body = [
         [
-            _plain(step.text),
+            plain(step.text),
             _link(step.source_url),
-            f"Verify with the office: {_plain(step.verify_with_office)}",
-            f"Last checked: {_plain(step.last_checked.isoformat())}",
+            f"Verify with the office: {plain(step.verify_with_office)}",
+            f"Last checked: {plain(step.last_checked.isoformat())}",
         ]
         for step in steps
     ]
@@ -209,13 +209,13 @@ def saved_answer_markdown(
     revision: int | None,
 ) -> str:
     """The download of a saved answer: the stored steps only, not the current procedure."""
-    header = [f"Date: {answered_on.isoformat()}", f"Question: {_plain(question)}"]
+    header = [f"Date: {answered_on.isoformat()}", f"Question: {plain(question)}"]
     header.append(f"Confidence: {confidence:.2f}")
     if slug is not None:
         header.append(f"Procedure: {slug}, revision {revision}")
-    body = [[_plain(c.quote), _link(c.source_url), *_saved_office(c)] for c in citations]
+    body = [[plain(c.quote), _link(c.source_url), *_saved_office(c)] for c in citations]
     title = f"Checklist {slug}" if slug else "Checklist"
-    return _document(title, _plain(notice), header, body)
+    return _document(title, plain(notice), header, body)
 
 
 def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:
