@@ -378,7 +378,7 @@ law covers the date. With this line that is 2024-02-06 to 2024-06-10, while the 
 alone works on each of its days.
 
 The first run makes about 1,600 requests to the Sejm API, one each `SEJM_MIN_INTERVAL` seconds,
-so it waits at least 13 minutes before any embedding. Embedding the wordings takes longer and
+so the requests alone add up to at least 13 minutes. Embedding the wordings takes longer and
 was not measured for all these laws. Home stops waiting after 30 minutes and says that there is
 no result yet, while the run goes on.
 

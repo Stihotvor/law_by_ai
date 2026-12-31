@@ -6,6 +6,7 @@ not parsed becomes an ``UNPARSED`` operation, so that a person can review the ar
 
 from __future__ import annotations
 
+import itertools
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -180,7 +181,15 @@ def _leaf(unit: Unit, path: tuple[tuple[str, str], ...], base: _Base) -> list[Op
             )
     elif _DELETE_BEFORE.search(text):
         found.append(Operation(Kind.DELETE, _extend(path, text), **op))
-    for old, new in _WORDS.findall(text):
+    changes = list(_WORDS.finditer(text))
+    # "w ust. 1 ... a w ust. 2 ...": a later change names its own target, which the one
+    # path of the instruction cannot give it. Each named target then waits for review.
+    between = [text[a.end() : b.start()] for a, b in itertools.pairwise(changes)]
+    if targets := [part for part in between if _LOCATOR.search(re.sub(r'"[^"]*"', "", part))]:
+        paths = dict.fromkeys([path, *(_extend(path, part) for part in targets)])
+        return [Operation(Kind.UNPARSED, target, **op) for target in paths]
+    for change in changes:
+        old, new = change.groups()
         found.append(Operation(Kind.WORDS, path, old=old, new=new, **op))
     return found or [Operation(Kind.UNPARSED, path, **op)]
 
