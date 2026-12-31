@@ -14,11 +14,11 @@ __all__ = ["NamedArticle", "named_articles"]
 
 _I: Final = re.IGNORECASE
 
-_ARTICLE: Final = re.compile(r"(?<!\w)(?:art\.|art(?!\w)|artyku\w+|article|стат\w+|ст\.)\s*", _I)
+_ARTICLE: Final = re.compile(r"(?<!\w)(?:art\.|art(?!\w)|artyku\w+|article|стат\w+|ст\.) ?", _I)
 # A whole number only: whatever could continue it makes the reference unreadable.
 _NUMBER: Final = re.compile(
     r"(\d{1,5}[a-z]{0,4})(\^\d{1,3}|[⁰¹²³⁴⁵⁶⁷⁸⁹]{1,3})?"
-    r"(?![\w^⁰¹²³⁴⁵⁶⁷⁸⁹(]|[-–./]\d|\s+(?![iowz]\b)[a-z](?![\w.])|\s+ze\s+zn)",
+    r"(?![\w^⁰¹²³⁴⁵⁶⁷⁸⁹(]|[-–./]\d| (?![iowz]\b)[a-z](?![\w.])| ze zn)",
     _I,
 )
 _POWERS: Final = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
@@ -27,52 +27,52 @@ _POWERS: Final = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 _CODES: Final[tuple[tuple[str, str], ...]] = (
     (
         "DU/1964/296",
-        r"kpc|k\.\s?p\.\s?c\.?|kodeks\w*\s+postępowania\s+cywilnego"
-        r"|code\s+of\s+civil\s+procedure|civil\s+procedure\s+code"
-        r"|цивільн\w+\s+процесуальн\w+\s+кодекс\w*|цпк",
+        r"kpc|k\. ?p\. ?c\.?|kodeks\w* postępowania cywilnego"
+        r"|code of civil procedure|civil procedure code"
+        r"|цивільн\w+ процесуальн\w+ кодекс\w*|цпк",
     ),
     (
         "DU/1997/555",
-        r"kpk|k\.\s?p\.\s?k\.?|kodeks\w*\s+postępowania\s+karnego"
-        r"|code\s+of\s+criminal\s+procedure|criminal\s+procedure\s+code",
+        r"kpk|k\. ?p\. ?k\.?|kodeks\w* postępowania karnego"
+        r"|code of criminal procedure|criminal procedure code",
     ),
     (
         "DU/1960/168",
-        r"kpa|k\.\s?p\.\s?a\.?|kodeks\w*\s+postępowania\s+administracyjnego"
-        r"|code\s+of\s+administrative\s+procedure|administrative\s+procedure\s+code",
+        r"kpa|k\. ?p\. ?a\.?|kodeks\w* postępowania administracyjnego"
+        r"|code of administrative procedure|administrative procedure code",
     ),
     (
         "DU/1964/59",
-        r"kro|k\.\s?r\.\s?o\.?|kodeks\w*\s+rodzinn\w+\s+i\s+opiekuńcz\w+"
-        r"|family\s+and\s+guardianship\s+code|family\s+code|сімейн\w+\s+кодекс\w*",
+        r"kro|k\. ?r\. ?o\.?|kodeks\w* rodzinn\w+ i opiekuńcz\w+"
+        r"|family and guardianship code|family code|сімейн\w+ кодекс\w*",
     ),
     (
         "DU/1964/93",
-        r"kc|k\.\s?c\.?|kodeks\w*\s+cywiln\w+|civil\s+code|цивільн\w+\s+кодекс\w*",
+        r"kc|k\. ?c\.?|kodeks\w* cywiln\w+|civil code|цивільн\w+ кодекс\w*",
     ),
     (
         "DU/1997/553",
-        r"kk|k\.\s?k\.?|kodeks\w*\s+karn\w+|criminal\s+code|penal\s+code"
-        r"|кримінальн\w+\s+кодекс\w*",
+        r"kk|k\. ?k\.?|kodeks\w* karn\w+|criminal code|penal code"
+        r"|кримінальн\w+ кодекс\w*",
     ),
     (
         "DU/1974/141",
-        r"kp|k\.\s?p\.?|kodeks\w*\s+pracy|labou?r\s+code"
-        r"|кодекс\w*\s+(?:законів\s+про\s+)?прац\w+|трудов\w+\s+кодекс\w*",
+        r"kp|k\. ?p\.?|kodeks\w* pracy|labou?r code"
+        r"|кодекс\w* (?:законів про )?прац\w+|трудов\w+ кодекс\w*",
     ),
-    ("DU/1997/926", r"ordynacj\w+\s+podatkow\w+|tax\s+ordinance"),
+    ("DU/1997/926", r"ordynacj\w+ podatkow\w+|tax ordinance"),
     ("DU/1997/483", r"konstytucj\w+|constitution|конституці\w+"),
 )
 _NAME: Final = "|".join(f"(?P<law{n}>{names})" for n, (_, names) in enumerate(_CODES))
 # Between the number and the name: a paragraph or point, more numbers of a list, "of the".
 _AFTER_NUMBER: Final = re.compile(
-    r"(?:\s*(?:§|ust\.|pkt|para(?:graph)?\.?|ч\.|п\.)\s*\d+[a-z]?)*"
-    r"(?:\s*(?:,|i|oraz|and|та|і)\s*\d+[a-z]?(?!\w))*"
-    r"\s*(?:,\s*)?(?:(?:of|in|under|z|w)\s+)?(?:the\s+)?(?:(?:polish|polsk\w+|польськ\w+)\s+)?",
+    r"(?: ?(?:§|ust\.|pkt|para(?:graph)?\.?|ч\.|п\.) ?\d+[a-z]?)*"
+    r"(?: ?(?:,|i|oraz|and|та|і) ?\d+[a-z]?(?!\w))*"
+    r" ?(?:, ?)?(?:(?:of|in|under|z|w) )?(?:the )?(?:(?:polish|polsk\w+|польськ\w+) )?",
     _I,
 )
 _LAW_AFTER: Final = re.compile(rf"(?:{_NAME})(?!\w)", _I)
-_LAW_BEFORE: Final = re.compile(rf"(?<![\w.])(?:{_NAME})\s*(?:[,:]\s*)?$", _I)
+_LAW_BEFORE: Final = re.compile(rf"(?<![\w.])(?:{_NAME}) ?(?:[,:] ?)?$", _I)
 _WORD: Final = re.compile(r"[^\W\d_]+(?:['’ʼ][^\W\d_]+)*")
 # Words that name no act. A question with any other word needs the law named.
 _NEUTRAL: Final = frozenset(
@@ -95,9 +95,9 @@ _FOLLOW: Final = frozenset(
     """.split()  # noqa: SIM905
 )
 # Poland, after the name of a code.
-_POLAND: Final = re.compile(r"\W*(?:of\s+)?(?:poland|polski|polska|польщі)(?!\w)", _I)
+_POLAND: Final = re.compile(r"\W*(?:of )?(?:poland|polski|polska|польщі)(?!\w)", _I)
 _NEXT: Final = re.compile(r"[\W_]*([^\W_]*)")
-_PARAGRAPH: Final = re.compile(r"(?:\s*(?:§|ust\.|pkt|para(?:graph)?\.?|ч\.|п\.)\s*\d+[a-z]?)*", _I)
+_PARAGRAPH: Final = re.compile(r"(?: ?(?:§|ust\.|pkt|para(?:graph)?\.?|ч\.|п\.) ?\d+[a-z]?)*", _I)
 
 
 @dataclass(frozen=True)
@@ -141,6 +141,9 @@ def named_articles(question: str) -> list[NamedArticle]:
 
     An article with no law is returned only when the rest of the question is neutral.
     """
+    # One space between words, so that no pattern repeats over spaces: a long run of them
+    # must not slow the search down.
+    question = " ".join(question.split())
     found: list[NamedArticle] = []
     spans: list[tuple[int, int]] = []
     for word in _ARTICLE.finditer(question):
