@@ -205,8 +205,9 @@ def _show_guidance() -> None:
             st.text(_NO_LAWS)
             return
         st.text(_LAW_PAGE_HAS)
-        for key, title, _ in laws:
-            st.text(f"{title} ({key})" if title else key)
+        for key, title, until in laws:
+            name = f"{title} ({key})" if title else key
+            st.text(f"{name}: amendments included up to {until}")
         st.text(_NOT_COVERED)
     st.page_link("views/law.py", label="Law on a date")
 

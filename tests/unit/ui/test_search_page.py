@@ -376,7 +376,7 @@ def test_no_answer_lists_the_loaded_laws_and_links_law_on_a_date(
     at = _search(_page(), "wniosek")
     texts = _texts(at)
     assert "Search looks only in approved documents." in texts
-    assert "**Civil Code** (DU/1964/93)" in texts
+    assert "**Civil Code** (DU/1964/93): amendments included up to 2026-01-01" in texts
     assert _NOT_COVERED in texts
     assert env.links == _LINK
     assert not at.markdown
@@ -408,4 +408,4 @@ def test_an_unreadable_law_list_keeps_the_link(env: Env, caplog: pytest.LogCaptu
 
 def test_a_law_without_a_title_shows_its_key(env: Env) -> None:
     env.hits, env.laws = [], [("DU/1964/93", "", date(2026, 1, 1))]
-    assert "DU/1964/93" in _texts(_search(_page(), "wniosek"))
+    assert "DU/1964/93: amendments included up to 2026-01-01" in _texts(_search(_page(), "wniosek"))

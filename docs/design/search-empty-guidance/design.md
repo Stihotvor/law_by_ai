@@ -7,7 +7,7 @@ they need is loaded at all.
 ## Decision
 Under either message the Search page shows:
 - that Search looks only in approved documents,
-- the laws that "Law on a date" has, and that an unlisted law is not covered by it,
+- the laws that "Law on a date" has, each with the date its amendments reach, and that an unlisted law is not covered by it,
 - a link to "Law on a date".
 
 The list comes from the store call that Home and Law on a date already use. It is shared data

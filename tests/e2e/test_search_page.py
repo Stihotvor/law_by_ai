@@ -96,7 +96,9 @@ def test_each_of_several_searches_counts(
     expect(box).to_have_value("helikopter")
 
 
-def test_zero_hits_show_no_results(page: Any, make_user: Callable[[str], tuple[str, str]]) -> None:
+def test_zero_hits_show_no_results(
+    page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
+) -> None:
     _open(page, make_user)
     _search(page, "helikopter")
     expect(page.get_by_text("No results.", exact=True)).to_be_visible(timeout=WAIT_MS)

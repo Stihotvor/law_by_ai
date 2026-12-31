@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import Page, Response
 
 from agents.document_indexer import DocumentIndexer
+from agents.law_versions.index import index_wordings
 from config.settings import Settings
 from core.content_hash import text_digest
 from core.embeddings import EmbeddingClient
@@ -24,7 +25,10 @@ from core.security import ADMIN, RequestPrincipal, principal_context, tenant_con
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.git_versions import GitVersionRepository
 from storage.qdrant import QdrantStore
+from storage.qdrant_law import QdrantLawStore
 from tasks.celery_app import app as celery_app
+
+from .helpers import LAW, UNTIL, VERSIONS
 
 READY_TIMEOUT_S = 120
 # One more try for a failed browser test. Each retry is recorded, see below.
@@ -238,6 +242,15 @@ SEARCH_DOCS = (
     ("e2e-search-taxes", "E2E tax act", "Ulga na dziecko w podatku dochodowym.", "taxes"),
     ("e2e-search-review", "E2E draft act", "Zasiłek na dziecko, projekt ustawy.", None),
 )
+
+
+@pytest.fixture
+def dated_law(store: PostgreSQLStore) -> None:
+    """The law saved and indexed as the weekly job does it."""
+    store.law_version_store().save(LAW, VERSIONS, UNTIL)
+    with QdrantLawStore() as vectors, EmbeddingClient() as embedder:
+        vectors.ensure_collection()
+        index_wordings(LAW, VERSIONS, embedder, vectors)
 
 
 @pytest.fixture

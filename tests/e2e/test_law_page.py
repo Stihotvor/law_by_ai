@@ -1,44 +1,16 @@
 """Browser check of the "Law on a date" page against the Docker stack (fake embedding server)."""
 
 from collections.abc import Callable
-from datetime import date
 from typing import Any
 
 import pytest
 from playwright.sync_api import expect
 
-from agents.law_versions.index import index_wordings
-from core.embeddings import EmbeddingClient
-from core.law_versions.build import ArticleVersion, Status
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from plugins.relational_db.postgres import PostgreSQLStore
-from storage.qdrant_law import QdrantLawStore
 
-from .helpers import WAIT_MS, login, wait_idle
+from .helpers import LAW, NEW, OLD, REFERRED, WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
-
-# A made-up law. The stored versions cannot be deleted; the stack is removed after the run.
-LAW = "ZZ/2000/9"
-CHANGED, UNTIL = date(2021, 1, 1), date(2025, 1, 1)
-OLD = "Termin przedawnienia roszczeń wynosi dziesięć lat."
-NEW = "Termin przedawnienia roszczeń wynosi sześć lat, z zastrzeżeniem art. 2."
-# It shares no word with the question, so only the reference from art. 1 can show it.
-REFERRED = "Bieg rozpoczyna się w dniu wymagalności."
-VERSIONS = [
-    ArticleVersion("1", 0, date(2019, 1, 1), CHANGED, OLD, Status.VERIFIED),
-    ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
-    ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
-]
-
-
-@pytest.fixture
-def dated_law(store: PostgreSQLStore) -> None:
-    """The law saved and indexed as the weekly job does it."""
-    store.law_version_store().save(LAW, VERSIONS, UNTIL)
-    with QdrantLawStore() as vectors, EmbeddingClient() as embedder:
-        vectors.ensure_collection()
-        index_wordings(LAW, VERSIONS, embedder, vectors)
 
 
 def _ask(page: Any, on: str) -> None:
