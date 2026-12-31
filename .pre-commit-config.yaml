@@ -16,6 +16,7 @@ repos:
     hooks:
       - id: pyright
         types: [python]
+        pass_filenames: false  # the [tool.pyright] scope, as in CI
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -23,7 +24,8 @@ repos:
         exclude: ^data/eval/corpus/
       - id: end-of-file-fixer
       - id: check-yaml
-        exclude: docs/mkdocs.yml
+        # !reset and !override are Compose tags that a YAML parser does not know.
+        exclude: ^(docs/mkdocs\.yml|docker/docker-compose\.(e2e|smoke)\.yml)$
       - id: check-added-large-files
         args: [--maxkb=1024]
         exclude: ^data/eval/corpus/  # two of the law texts are larger
