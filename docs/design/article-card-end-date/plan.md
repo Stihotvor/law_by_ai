@@ -34,5 +34,5 @@ With these it approves the plan.
 The stored dates and which wording is found for a day.
 
 ## Tests (first)
-- Integration: `in_force` gives `next_start` for each of the four rows, from the newest build only.
-- Unit: search copies it; the card shows each of the four rows.
+- Integration: `in_force` gives `next_start` for each of these cases, from the newest build only.
+- Unit: search copies it; the card shows each row of the table.

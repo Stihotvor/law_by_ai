@@ -180,7 +180,6 @@ def test_the_history_of_an_article_comes_from_the_newest_build(
 def test_says_how_the_start_of_the_next_wording_is_known(
     store: PostgresLawVersionStore, following: ArticleVersion, expected: StartBasis | None
 ) -> None:
-    # A newer build without the next wording must not borrow the one of the older build.
     store.save(LAW, [OLD, following], UNTIL)
 
     (row,) = store.in_force([(LAW, "22^1")], date(2020, 6, 1))
@@ -191,6 +190,7 @@ def test_says_how_the_start_of_the_next_wording_is_known(
 def test_the_next_wording_of_an_older_build_does_not_count(
     store: PostgresLawVersionStore,
 ) -> None:
+    # A newer build without the next wording must not borrow the one of the older build.
     store.save(LAW, [OLD, NEW], UNTIL)
     store.save(LAW, [OLD], UNTIL)
 
