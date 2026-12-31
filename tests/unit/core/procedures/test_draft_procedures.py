@@ -1,0 +1,79 @@
+"""Draft procedures wait for the owner: they must upload cleanly and never be seeded."""
+
+from datetime import UTC, date, datetime
+from pathlib import Path
+from unittest.mock import Mock
+from urllib.parse import urlsplit
+
+import pytest
+
+from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
+from bootstrap.init_stack import PROCEDURES_DIR
+from core.procedures import ProcedureService, ProcedureSummary, parse_procedure_yaml
+from core.procedures.service import check_caps
+
+DRAFTS_DIR = PROCEDURES_DIR / "drafts"
+DRAFTS = sorted(DRAFTS_DIR.glob("*.yaml"))
+OFFICIAL_HOSTS = {"www.gov.pl", "www.zus.pl"}
+SEEDED_SLUGS = {path.stem for path in PROCEDURES_DIR.glob("*.yaml")}
+
+
+@pytest.mark.parametrize("path", DRAFTS, ids=lambda p: p.stem)
+def test_draft_parses_and_cites_official_pages(path: Path) -> None:
+    procedure = parse_procedure_yaml(path.read_text(encoding="utf-8"), date.today())
+    check_caps(procedure, path.name)
+
+    assert procedure.slug == path.stem
+    assert procedure.slug not in SEEDED_SLUGS
+    assert procedure.aliases
+    assert {urlsplit(step.source_url).hostname for step in procedure.steps} <= OFFICIAL_HOSTS
+    # Polish step text needs the owner's review first.
+    assert all(step.text_pl is None for step in procedure.steps)
+
+
+def test_child_benefit_draft_exists() -> None:
+    assert DRAFTS_DIR / "child-benefit.yaml" in DRAFTS
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How do I get the child benefit?",
+        "Jak złożyć wniosek o 800 plus?",
+        "Komu przysługuje świadczenie wychowawcze?",
+        "800+ for foreigners",
+        "800plus",
+    ],
+)
+def test_child_benefit_aliases_match_the_questions_people_ask(question: str) -> None:
+    assert _child_benefit_score(question) > 0.5
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "zasiłek opiekuńczy na chore dziecko",
+        "zasiłek rodzinny na dziecko",
+        "dodatek z tytułu urodzenia dziecka",
+    ],
+)
+def test_child_benefit_aliases_ignore_other_benefits(question: str) -> None:
+    assert _child_benefit_score(question) == 0
+
+
+def _child_benefit_score(question: str) -> float:
+    draft = parse_procedure_yaml(
+        (DRAFTS_DIR / "child-benefit.yaml").read_text(encoding="utf-8"), date.today()
+    )
+    service = Mock(spec=ProcedureService)
+    service.list_procedures.return_value = [
+        ProcedureSummary(
+            slug=draft.slug,
+            title=draft.title,
+            revision=1,
+            updated_at=datetime.now(UTC),
+            aliases=draft.aliases,
+        )
+    ]
+
+    return LexicalRetriever(service).search(question, 1)[0].score
