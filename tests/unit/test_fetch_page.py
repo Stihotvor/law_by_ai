@@ -680,7 +680,11 @@ def test_upload_frees_the_slot_when_the_send_fails(
 def test_upload_reports_a_redis_outage(send_task: MagicMock, slot: dict[str, MagicMock]) -> None:
     slot["put"].side_effect = RedisConnectionError()
 
-    assert OUTAGE in _screen(_upload(_page("admin")))
+    with patch("core.upload.take_upload", side_effect=RedisConnectionError) as take:
+        assert OUTAGE in _screen(_upload(_page("admin")))
+
+    # The reply to the SET may be lost, so the page frees its own bytes.
+    take.assert_called_once_with(digest_of(b"tekst"))
     send_task.assert_not_called()
 
 

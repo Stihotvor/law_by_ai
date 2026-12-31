@@ -10,6 +10,8 @@ import hashlib
 from functools import lru_cache
 
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 from config.settings import get_settings
 
@@ -32,6 +34,8 @@ def _client() -> redis.Redis:
         get_settings().redis_url,
         socket_timeout=_TIMEOUT_SECONDS,
         socket_connect_timeout=_TIMEOUT_SECONDS,
+        # A repeated SET NX would report this upload's own bytes as another upload.
+        retry=Retry(NoBackoff(), 0),
     )
 
 
