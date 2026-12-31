@@ -184,18 +184,27 @@ def _words_found(stores: Stores, *held: tuple[str, set[int]]) -> Stores:
 QUESTION = "przedawnienie roszczenia"
 
 
-def test_joins_the_word_ranking_with_the_vector_ranking() -> None:
-    rows = [_in_force("1", "a"), _in_force("2", "b"), _in_force("3", "c")]
-    stores = Stores([_match("1", "a", 0.9), _match("2", "b", 0.8)], rows)
-    _words_found(stores, ("2", {0, 1}), ("3", {0, 1}))
+def test_words_move_no_article_above_the_first_vector_hits() -> None:
+    rows = [_in_force(a, a) for a in "123456"]
+    stores = Stores([_match(a, a, 0.9 - int(a) / 100) for a in "12345"], rows)
+    _words_found(stores, ("5", {0, 1}), ("6", {0, 1}))
 
     hits = _search(stores).search(QUESTION, DAY)
 
-    assert [(h.version.article, h.similarity) for h in hits] == [
-        ("2", 0.8),
-        ("1", 0.9),
-        ("3", None),
-    ]
+    assert [h.version.article for h in hits] == ["1", "2", "3", "5", "6", "4"]
+    assert hits[4].similarity is None  # found by its words only
+
+
+def test_an_uncertain_vector_hit_takes_no_kept_place() -> None:
+    doubt = _in_force("1", "1")
+    doubt = replace(doubt, version=replace(doubt.version, status=Status.REVIEW))
+    rows = [doubt, *[_in_force(a, a) for a in "2345"]]
+    stores = Stores([_match(a, a, 0.9 - int(a) / 100) for a in "12345"], rows)
+    _words_found(stores, ("5", {0, 1}))
+
+    hits = _search(stores).search(QUESTION, DAY)
+
+    assert [h.version.article for h in hits] == ["1", "2", "3", "4", "5"]
 
 
 class Down(Stores):

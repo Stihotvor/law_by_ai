@@ -12,19 +12,16 @@ from core.polish_text import query_groups, word_forms
 RRF_K = 60
 
 
-def fuse[Key: Hashable](
-    *rankings: Sequence[Key], weights: Sequence[float] | None = None
-) -> list[Key]:
+def fuse[Key: Hashable](*rankings: Sequence[Key]) -> list[Key]:
     """Join rankings of ids by reciprocal rank fusion, best first.
 
-    A document gets ``weight / (RRF_K + rank)`` from each ranking that holds it; the weight
-    is 1 unless *weights* gives one for each ranking. A tie keeps the
+    A document gets ``1 / (RRF_K + rank)`` from each ranking that holds it. A tie keeps the
     order of the arguments.
     """
     scores: dict[Key, float] = {}
-    for ranking, weight in zip(rankings, weights or [1.0] * len(rankings), strict=True):
+    for ranking in rankings:
         for rank, key in enumerate(ranking, start=1):
-            scores[key] = scores.get(key, 0.0) + weight / (RRF_K + rank)
+            scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_K + rank)
     return sorted(scores, key=lambda key: -scores[key])
 
 

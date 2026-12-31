@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
-from core.law_versions.build import ArticleVersion, StartBasis
+from core.law_versions.build import ArticleVersion, StartBasis, Status
 from core.law_versions.named import named_articles
 from core.polish_text import query_groups
 from core.search.errors import SearchSourceError
@@ -44,9 +44,9 @@ MAX_LIMIT = 50
 CANDIDATES = 100
 # Different question words that an article needs, so that one common word gives no result.
 MIN_WORDS = 2
-# Weight of the word ranking against 1 of the vector ranking. At 1, art. 118 left the first
-# six for a Polish question (docs/design/law-word-search/plan.md).
-WORD_WEIGHT = 0.5
+# Certain vector hits that keep their places, so that words cannot push down what the vectors
+# found (docs/design/law-word-search/plan.md).
+KEPT_VECTOR_HITS = 3
 # Polish words that say nothing about the subject, and the short words that English shares
 # with Polish (a, i, do, to, on, my). A word is dropped when any base form is listed.
 _STOP_WORDS = frozenset(
@@ -224,13 +224,25 @@ class LawWordingSearch:
         return list(hits.values())[:limit]
 
     def _join(self, near: list[LawHit], query: str, on: date) -> list[LawHit]:
-        """The hits of both rankings, best first."""
+        """The first vector hits as they are, then both rankings joined, best first.
+
+        The first ``KEPT_VECTOR_HITS`` hits of *near* that need no check, and the hits
+        before them, keep their places.
+        """
         words = question_words(query)
         if not words:
             return near
         by_key = {(hit.law_key, hit.version.article): hit for hit in near}
         texts = rank_by_words(self._versions.word_matches(words, on), len(words))
-        ranked = fuse(list(by_key), texts, weights=(1.0, WORD_WEIGHT))[:CANDIDATES]
+        head: list[tuple[str, str]] = []
+        certain = 0
+        for key, hit in by_key.items():
+            if certain == KEPT_VECTOR_HITS:
+                break
+            head.append(key)
+            certain += hit.version.status != Status.REVIEW
+        rest = [key for key in fuse(list(by_key), texts) if key not in head]
+        ranked = (head + rest)[:CANDIDATES]
         missing = [key for key in ranked if key not in by_key]
         if missing:
             for row in self._versions.in_force(missing, on):
