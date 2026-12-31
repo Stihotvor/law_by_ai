@@ -249,6 +249,10 @@ Then run the downgrade again.
 
 ## Answer and citation tables
 
+Revision `f1b4c8d2a6e9` adds `citation.verify_with_office` and `citation.last_checked`. Old
+rows keep both empty. The upgrade can run again after a lock timeout. The downgrade stops
+while a row holds a value.
+
 Revision `e5a3c91d7b24` adds the tables `answer` and `citation`, with forced
 row level security, and the function `purge_expired_answers`. It follows
 revision `11728fef4f4a`.
