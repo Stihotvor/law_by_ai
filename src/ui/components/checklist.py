@@ -24,6 +24,7 @@ import streamlit as st
 
 from core.citations import Citation
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.procedures import Procedure
 from core.progress import Progress, ProgressStore, ProgressStoreError, StepTick
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
@@ -143,7 +144,10 @@ def plain(text: str) -> str:
 
 
 def _link(url: str) -> str:
-    """The rule of ``show_source``: link an ``https`` URL, else plain text."""
+    """The rule of ``show_source``: link an ``https`` URL, else plain text.
+
+    Parentheses are percent-encoded: a ``)`` would end the link and start new Markdown.
+    """
     if urlparse(url).scheme.lower() == "https":
         return f"[Source]({url_quote(url, safe=':/?#[]@!$&*+,;=%~-._')})"
     return f"Source: {plain(url)}"
@@ -216,6 +220,22 @@ def saved_answer_markdown(
     body = [[plain(c.quote), _link(c.source_url), *_saved_office(c)] for c in citations]
     title = f"Checklist {slug}" if slug else "Checklist"
     return _document(title, plain(notice), header, body)
+
+
+def procedure_markdown(procedure: Procedure) -> str:
+    """The download of a procedure: its steps as the reader sees them. Aliases are left out."""
+    header = [f"Procedure: {procedure.slug}, revision {procedure.revision}"]
+    body = [
+        [
+            plain(step.text),
+            *([f"Polish: {plain(step.text_pl)}"] if step.text_pl is not None else []),
+            _link(step.source_url),
+            f"Verify with the office: {plain(step.verify_with_office)}",
+            f"Last checked: {plain(step.last_checked.isoformat())}",
+        ]
+        for step in procedure.steps
+    ]
+    return _document(procedure.title, NOT_LEGAL_ADVICE_NOTICE, header, body)
 
 
 def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:

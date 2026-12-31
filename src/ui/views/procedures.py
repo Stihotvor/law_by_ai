@@ -36,6 +36,7 @@ from core.procedures import (
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
 from ui.components.auth import admin_only, get_current_user, get_store
+from ui.components.checklist import procedure_markdown
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
 _log = logging.getLogger(__name__)
@@ -321,6 +322,9 @@ def _show_steps(procedure: Procedure) -> None:
     for step in procedure.steps:
         st.text(step.key)
         st.text(step.text)
+        if step.text_pl is not None:
+            st.text("Polish:")
+            st.text(step.text_pl)
         st.text(f"Office note: {step.verify_with_office}")
         st.text(f"Last checked: {step.last_checked.isoformat()}")
         show_source(step.source_url)
@@ -337,6 +341,14 @@ def _show_detail(service: ProcedureService, slug: str) -> None:
         st.warning(_NOT_FOUND)
         return
     _show_steps(procedure)
+    st.download_button(
+        "Download as Markdown",
+        data=procedure_markdown(procedure),
+        file_name=f"procedure-{procedure.slug}-r{procedure.revision}.md",
+        mime="text/markdown",
+        key=f"download {procedure.slug} {procedure.revision}",
+        on_click="ignore",
+    )
 
 
 def _select_slug(summaries: list[ProcedureSummary]) -> str:
