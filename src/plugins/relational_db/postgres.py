@@ -92,6 +92,7 @@ from plugins.relational_db.user_store import UserStoreMixin
 
 if TYPE_CHECKING:
     from plugins.relational_db.answers import PostgresAnswerStore
+    from plugins.relational_db.document_links import PostgresLawLinkReader
     from plugins.relational_db.document_versions import PostgresVersionStore
     from plugins.relational_db.failed_tasks import PostgresFailedTaskStore
     from plugins.relational_db.law_versions import PostgresLawVersionStore
@@ -630,6 +631,17 @@ class PostgreSQLStore(UserStoreMixin):
         if self._engine is None:
             raise RuntimeError("PostgreSQLStore engine is not initialized")
         return PostgresProgressStore(self._engine)
+
+    def law_link_reader(self) -> PostgresLawLinkReader:
+        """Return a related-laws reader on this store's engine (not cached)."""
+        from plugins.relational_db.document_links import (
+            PostgresLawLinkReader,
+        )  # local import, like the other readers
+
+        self._ensure_initialized()
+        if self._engine is None:
+            raise RuntimeError("PostgreSQLStore engine is not initialized")
+        return PostgresLawLinkReader(self._engine)
 
     def failed_task_store(self) -> PostgresFailedTaskStore:
         """Return a failed-task store on this store's engine (not cached, like ``answer_store``)."""
