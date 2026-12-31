@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import difflib
 import logging
+import re
 from datetime import date, timedelta
 
 import streamlit as st
@@ -18,6 +19,7 @@ import streamlit as st
 from agents.law_versions.answer import (
     LANGUAGES,
     DatedAnswer,
+    Linked,
     Step,
     Unwritten,
     answer_on_date,
@@ -30,6 +32,7 @@ from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security.actor_throttle import ActorThrottle
 from ui.components.auth import get_current_user, get_redis, get_store
+from ui.components.checklist import plain
 from ui.search_service import get_law_search
 
 _log = logging.getLogger(__name__)
@@ -75,6 +78,7 @@ _UNCHANGED = "The text is the same as in the wording before."
 _RECORDED = "Difference between the recorded texts. It does not show one amendment or its date."
 _NO_TEXT = "No text is recorded."
 _ABSENT = "The article was not in the law then, as far as the loaded texts show."
+_NO_ANSWER_IN_FILE = "The written answer on the page is not included."
 _STATUS = {
     Status.UNVERIFIED: "Not yet confirmed by a consolidated text.",
     Status.REVIEW: "This wording is not certain and needs a check.",
@@ -159,23 +163,32 @@ def _in_force(version: ArticleVersion) -> str:
     return f"In force {_since(version)}{_until(version)}"
 
 
-def _set_by(version: ArticleVersion) -> None:
-    if version.source:
-        acts = "; ".join(dict.fromkeys(version.source.split("; ")))
-        st.text(f"Wording set by {acts}")
+def _set_by(version: ArticleVersion) -> str:
+    """Who set the wording, or nothing when it is not recorded."""
+    if not version.source:
+        return ""
+    acts = "; ".join(dict.fromkeys(version.source.split("; ")))
+    return f"Wording set by {acts}"
+
+
+def _detail_lines(hit: LawHit | InForce) -> list[str]:
+    """The law, the article and its place, and the dates of this wording."""
+    version = hit.version
+    lines = [
+        _name(hit.law_key, version.law_title),
+        f"Art. {version.article}, {hit.law_key}",
+        version.location,
+        _in_force(version),
+        _set_by(version),
+    ]
+    return [line for line in lines if line]
 
 
 def _details(hit: LawHit | InForce) -> None:
-    """The law, the article and its place, and the dates of this wording."""
-    version = hit.version
-    st.text(_name(hit.law_key, version.law_title))
-    st.text(f"Art. {version.article}, {hit.law_key}")
-    if version.location:
-        st.text(version.location)
-    st.text(_in_force(version))
-    _set_by(version)
-    if version.status in _STATUS:
-        st.warning(_STATUS[version.status])
+    for line in _detail_lines(hit):
+        st.text(line)
+    if hit.version.status in _STATUS:
+        st.warning(_STATUS[hit.version.status])
 
 
 @st.dialog("Local version", width="large")
@@ -218,7 +231,8 @@ def _wording(
     if absent:
         st.text(_NO_TEXT if version.status == Status.REVIEW else _ABSENT)
     else:
-        _set_by(version)
+        if set_by := _set_by(version):
+            st.text(set_by)
         _changes(None if gap else before, version)
 
 
@@ -284,13 +298,69 @@ def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
         st.caption(what)
 
 
-def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: list[str]) -> None:
-    st.text(f"The law as it read on {on}.")
+def _scope_lines(on: date, laws: list[tuple[str, str]], left_out: list[str]) -> list[str]:
+    """The day asked about and what was searched for it."""
     names = "; ".join(_name(key, title) for key, title in laws)
-    st.text(f"Searched only: {names}. Other laws may apply.")
+    lines = [f"The law as it read on {on}.", f"Searched only: {names}. Other laws may apply."]
     if left_out:
-        st.text(f"Not searched for this date: {'; '.join(left_out)}.")
-    st.text(_PARTLY)
+        lines.append(f"Not searched for this date: {'; '.join(left_out)}.")
+    return [*lines, _PARTLY]
+
+
+def _fenced(text: str) -> str:
+    """*text* as it is, in a code block that no backticks inside it can close."""
+    longest = max((len(run) for run in re.findall("`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}text\n{text}\n{fence}"
+
+
+def _article_markdown(hit: LawHit | InForce, via: str = "") -> list[str]:
+    name, *details = _detail_lines(hit)
+    act, what = _official(hit)
+    blocks = [f"## {plain(name)}", *(plain(line) for line in details)]
+    blocks.append(plain(f"Amendments included up to {hit.known_until}"))
+    if hit.version.status in _STATUS:
+        blocks.append(f"**Warning:** {plain(_STATUS[hit.version.status])}")
+    if via:
+        blocks.append(plain(via))
+    blocks.append(_fenced(hit.version.text or ""))
+    blocks.append(plain(what))
+    if act:
+        links = f"[Official source]({_ACTS}{act}/text.html) · [PDF]({_ACTS}{act}/text.pdf)"
+        blocks.append(links)
+    return blocks
+
+
+def _markdown(
+    result: DatedAnswer,
+    on: date,
+    laws: list[tuple[str, str]],
+    left_out: list[str],
+    show_more: bool,
+) -> str:
+    """The result on screen as a file. The question and the written text are left out."""
+    blocks = ["# Law on a date", plain(NOT_LEGAL_ADVICE_NOTICE)]
+    blocks += [plain(line) for line in _scope_lines(on, laws, left_out)]
+    blocks.append(plain(_TRANSITIONAL))
+    if result.text is not None:
+        blocks.append(plain(_NO_ANSWER_IN_FILE))
+    if result.more and not show_more:
+        count = len(result.more)
+        blocks.append(plain(f"{count} more articles were found and are not in this file."))
+    for hit in [*result.hits, *(result.more if show_more else ())]:
+        blocks += _article_markdown(hit)
+    for item in result.linked:
+        blocks += _article_markdown(item.wording, _referred(item))
+    return "\n\n".join(blocks) + "\n"
+
+
+def _referred(item: Linked) -> str:
+    return f"Referred to by Art. {item.via_article}, {item.via_law}"
+
+
+def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: list[str]) -> None:
+    for line in _scope_lines(on, laws, left_out):
+        st.text(line)
     if not result.hits:
         st.text(_NOTHING)
         return
@@ -301,6 +371,14 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
     elif result.unwritten is not None and result.unwritten in _UNWRITTEN:
         st.warning(_UNWRITTEN[result.unwritten])
     st.info(_TRANSITIONAL)
+    st.download_button(
+        "Download as Markdown",
+        data=_markdown(result, on, laws, left_out, bool(st.session_state.get(_MORE))),
+        file_name=f"law-on-{on.isoformat()}.md",
+        mime="text/markdown",
+        key="law_download",
+        on_click="ignore",
+    )
     for hit in result.hits:
         _show_hit(hit)
     if result.more:
@@ -316,7 +394,7 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
     if result.linked:
         st.subheader("Articles they refer to")
     for item in result.linked:
-        _show_hit(item.wording, f"Referred to by Art. {item.via_article}, {item.via_law}")
+        _show_hit(item.wording, _referred(item))
 
 
 def _page() -> None:

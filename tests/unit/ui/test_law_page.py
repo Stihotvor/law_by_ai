@@ -447,3 +447,99 @@ def test_history_with_nothing_or_no_database(
 
     assert not at.exception
     assert any(shown in e.value for e in [*at.text, *at.error])
+
+
+@pytest.fixture
+def download() -> Iterator[MagicMock]:
+    with patch("streamlit.download_button") as button:
+        yield button
+
+
+def _file(download: MagicMock) -> str:
+    return download.call_args.kwargs["data"]
+
+
+def test_download_holds_what_the_page_shows(world: SimpleNamespace, download: MagicMock) -> None:
+    world.store.law_version_store.return_value.loaded.return_value = [
+        ("DU/1964/93", "Kodeks cywilny", UNTIL),
+        ("DU/1997/553", "Kodeks karny", date(2022, 1, 1)),
+    ]
+
+    _ask("My secret question?")
+
+    data = _file(download)
+    for part in (
+        "general information, not legal advice",
+        "The law as it read on 2023\\-05\\-01",
+        "Searched only: Kodeks cywilny\\. Other laws may apply",
+        "Not searched for this date: Kodeks karny",
+        "In force from 2020\\-01\\-01 to 2024\\-12\\-31",
+        "Amendments included up to 2024\\-01\\-01",
+        "```text\ntext 1\n```",
+        "**Warning:** This wording is not certain",
+        "[Official source](https://api.sejm.gov.pl/eli/acts/DU/1964/93/text.html)",
+        "[PDF](https://api.sejm.gov.pl/eli/acts/DU/1964/93/text.pdf)",
+    ):
+        assert part in data
+    assert data.index("text 1") < data.index("text 2")
+    assert "secret question" not in data
+    assert download.call_args.kwargs["file_name"] == "law-on-2023-05-01.md"
+
+
+def test_download_is_safe_markdown(world: SimpleNamespace, download: MagicMock) -> None:
+    version = replace(
+        _hit("1", Status.UNVERIFIED).version,
+        law_title="",
+        location="<b>[x](y)</b>",
+        text="1) one\n```\n# not a heading",
+    )
+    world.search.search.return_value = [LawHit("DU/1964/93", version, UNTIL, 0.9)]
+
+    _ask()
+
+    data = _file(download)
+    assert "<b>" not in data
+    assert "````text\n1) one\n```\n# not a heading\n````" in data
+    assert "Not yet confirmed by a consolidated text" in data
+    assert "The official text of this wording is not recorded yet" in data
+    assert "](https" not in data
+
+
+def test_download_says_what_it_leaves_out_and_follows_show_more(
+    world: SimpleNamespace, download: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LAW_ANSWERS_WRITTEN", "true")
+    world.search.search.return_value = [_hit(str(n), Status.VERIFIED) for n in range(1, 10)]
+    at = _ask()
+
+    assert "The written answer on the page is not included" in _file(download)
+    assert "3 more articles were found and are not in this file" in _file(download)
+    assert "Written" not in _file(download).replace("written", "")
+    assert "text 7" not in _file(download)
+
+    next(b for b in at.button if b.label == "Show more (3)").click().run()
+
+    assert "text 9" in _file(download)
+    assert "more articles" not in _file(download)
+
+
+def test_download_marks_the_referred_articles(world: SimpleNamespace, download: MagicMock) -> None:
+    first = _hit("1", Status.VERIFIED)
+    world.search.search.return_value = [
+        replace(first, version=replace(first.version, text="See art. 5."))
+    ]
+    version = ArticleVersion("5", 0, date(2020, 1, 1), None, "text five", Status.VERIFIED)
+    world.search.read.return_value = [InForce("DU/1964/93", version, UNTIL)]
+
+    _ask()
+
+    assert "Referred to by Art\\. 1, DU/1964/93" in _file(download)
+    assert "text five" in _file(download)
+
+
+def test_no_download_when_nothing_is_found(world: SimpleNamespace, download: MagicMock) -> None:
+    world.search.search.return_value = []
+
+    _ask()
+
+    download.assert_not_called()
