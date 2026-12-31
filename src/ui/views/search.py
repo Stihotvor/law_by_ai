@@ -180,6 +180,8 @@ def _show_hit(number: int, citation: Citation, documents: dict[str, FoundDocumen
             # The id is in the key: a click on a result that moved opens no other document.
             key = f"search_local:{number}:{document.document_id}"
             if local.button("Local version", key=key):
+                # The Documents page starts at the article that holds this quote.
+                st.session_state["documents_found"] = (document.document_id, citation.quote)
                 query = {"document": document.document_id}
                 st.switch_page("views/documents.py", query_params=query)
         show_official(citation.source_url, official, pdf)

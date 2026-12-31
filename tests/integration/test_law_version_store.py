@@ -137,6 +137,14 @@ def test_an_ended_wording_does_not_count_as_searched(store: PostgresLawVersionSt
     assert (LAW, "") not in store.laws(date(2021, 1, 1))
 
 
+def test_an_article_with_no_text_does_not_count_as_searched(
+    store: PostgresLawVersionStore,
+) -> None:
+    store.save(LAW, [replace(OLD, valid_to=None, text=None)], UNTIL)
+
+    assert (LAW, "") not in store.laws(UNTIL)
+
+
 def test_lists_each_loaded_law_from_its_newest_build(store: PostgresLawVersionStore) -> None:
     store.save(LAW, [replace(OLD, law_title="Old title"), NEW], UNTIL)
     renamed = [replace(v, law_title="Title") for v in (OLD, NEW)]

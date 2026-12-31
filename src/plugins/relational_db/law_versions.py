@@ -181,6 +181,8 @@ class PostgresLawVersionStore:
             select(LawVersionRow.law_key, func.max(LawVersionRow.law_title))
             .where(
                 LawVersionRow.recorded_at == newest,
+                # NULL content means the article did not exist then; search skips it.
+                LawVersionRow.content.is_not(None),
                 LawVersionRow.valid_from <= on,
                 LawVersionRow.known_until >= on,
                 (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),

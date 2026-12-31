@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Any
 
 import streamlit as st
 from redis.exceptions import RedisError
 
+from agents.document_processor import OVERLAP_CHARS
 from config.settings import get_settings
 from core.content_hash import text_digest
 from core.documents import (
@@ -66,6 +68,10 @@ _CHANGED = "documents_changed"
 _PICK = "documents_pick"
 # Query parameter with the id of one document to show, as "Local version" of Search sets it.
 _OPEN = "document"
+# (id, quote) of the search result that was opened, as "Local version" of Search sets it.
+_FOUND = "documents_found"
+# The first line of an article. A reference inside a sentence is written "art.".
+_ARTICLE = re.compile(r"^[ \t]*Art\.[ \t\xa0]*\d", re.MULTILINE)
 _AREA = "documents_area"
 _USER = "documents_user"
 # Fixed keys: without one, a new default value makes a new widget, and the browser drops the
@@ -379,6 +385,25 @@ def _area_label(area: str | None) -> str:
     return _NO_AREA if area is None else AREA_LABELS.get(area, area)
 
 
+def _article_start(text: str, doc_id: str) -> int:
+    """Where to start the opened text: the article that holds the found quote, else 0."""
+    found = st.session_state.get(_FOUND)
+    if found is None or found[0] != doc_id:
+        return 0
+    at = text.find(found[1])
+    if at < 0:
+        return 0
+    start = text.rfind("\n", 0, at) + 1
+    # A chunk opens with the last characters of the one before it, often the end of the
+    # previous article. A heading that close after the start is the article of the quote.
+    last = at + min(OVERLAP_CHARS, len(found[1]) - 1)
+    for heading in _ARTICLE.finditer(text):
+        if heading.start() > last:
+            break
+        start = heading.start()
+    return start
+
+
 def _show_detail(doc: dict[str, Any], *, opened: bool = False) -> None:
     st.text(str(doc["title"]))
     st.text(f"Source: {doc['source']}")
@@ -402,9 +427,12 @@ def _show_detail(doc: dict[str, Any], *, opened: bool = False) -> None:
         st.code(meta, language="json")
     text = str(doc["content"])
     limit = _MAX_OPENED_TEXT if opened else _MAX_TEXT
+    start = _article_start(text, str(doc["id"])) if opened else 0
+    if start and st.toggle("Show from the start of the document", key="documents_from_start"):
+        start = 0
     with st.container(height=400):
-        st.text(text[:limit])
-    if len(text) > limit:
+        st.text(text[start : start + limit])
+    if len(text) - start > limit:
         st.text(_SHORTENED)
 
 
@@ -543,6 +571,7 @@ def _show_opened(store: Any, doc_id: str) -> None:
     """Show one document read-only, with a way back to the list."""
     if st.button("All documents", key="documents_all"):
         st.query_params.clear()
+        st.session_state.pop(_FOUND, None)
         st.rerun()
     doc = _read_document(store, doc_id)
     if doc is None:
