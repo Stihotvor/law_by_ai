@@ -63,6 +63,8 @@ class Env:
     redis_error: Exception | None = None
     calls: list[tuple[Any, ...]] = field(default_factory=list)
     links: list[Any] = field(default_factory=list)
+    sources: list[str] = field(default_factory=lambda: ["eli", "s3"])
+    filters: list[tuple[str | None, str | None]] = field(default_factory=list)
     law_rows: list[ArticleVersion] = field(default_factory=list[ArticleVersion])
 
     def law_version_store(self) -> Env:
@@ -78,8 +80,14 @@ class Env:
     def version_store(self) -> Env:
         return self
 
-    def list_changes(self, *, offset: int, limit: int) -> ChangePage:
+    def list_document_sources(self) -> list[str]:
+        return self.sources
+
+    def list_changes(
+        self, *, offset: int, limit: int, source: str | None = None, area: str | None = None
+    ) -> ChangePage:
         self.calls.append(("changes", offset, limit))
+        self.filters.append((source, area))
         if self.error is not None:
             raise self.error
         return self.changes
@@ -397,3 +405,64 @@ def test_law_needs_two_days(env: Env) -> None:
 
 def test_law_tab_without_a_loaded_law(env: Env) -> None:
     assert "No law texts with dates are stored yet." in [c.value for c in _page().caption]
+
+
+def _choose(at: AppTest, key: str, value: str) -> AppTest:
+    at.selectbox(key=key).select(value)
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_no_filter_is_set_at_first(env: Env) -> None:
+    _page()
+
+    assert env.filters == [(None, None)]
+
+
+def test_filters_combine_and_go_back_to_page_one(env: Env) -> None:
+    at = _page()
+    at.session_state["changes_page"] = 2
+
+    _choose(at, "changes_source_box", "eli")
+
+    assert env.filters[-1] == ("eli", None)
+    assert env.calls[-1] == ("changes", 0, 10)
+
+    at.session_state["changes_page"] = 1
+    _choose(at, "changes_area_box", "taxes")
+
+    assert env.filters[-1] == ("eli", "taxes")
+    assert env.calls[-1] == ("changes", 0, 10)
+
+
+def test_filters_survive_opening_a_document(env: Env) -> None:
+    at = _choose(_choose(_page(), "changes_source_box", "eli"), "changes_area_box", "taxes")
+
+    at = _click(_click(at, "changes_open_id1_2"), "changes_back")
+
+    assert env.filters[-1] == ("eli", "taxes")
+    assert at.selectbox(key="changes_source_box").value == "eli"
+    assert at.selectbox(key="changes_area_box").value == "taxes"
+
+
+def test_empty_filtered_list_says_so(env: Env) -> None:
+    env.changes = ChangePage((), False)
+    at = _page()
+    assert "No changes yet." in _texts(at)
+
+    _choose(at, "changes_area_box", "family")
+
+    assert "No changes match these filters." in _texts(at)
+
+
+def test_a_vanished_source_goes_back_to_all(env: Env) -> None:
+    at = _choose(_page(), "changes_source_box", "s3")
+    at.session_state["changes_page"] = 1
+    env.sources = ["eli"]
+
+    at.run()
+
+    assert not at.exception
+    assert env.filters[-1] == (None, None)
+    assert env.calls[-1] == ("changes", 0, 10)

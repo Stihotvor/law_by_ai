@@ -170,6 +170,24 @@ def test_list_changes_cuts_the_extra_row(monkeypatch: pytest.MonkeyPatch) -> Non
     assert not reader.list_changes(limit=2).has_more
 
 
+def test_list_changes_filters_next_to_the_read_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    reader, session = _reader(monkeypatch, [])
+
+    reader.list_changes(source="eli", area="taxes", tenant_id="t-1")
+
+    where = session.sql.split("WHERE", 1)[1]
+    assert "legal_document.tenant_id IS NULL" in where
+    assert "legal_document.source =" in where
+    assert "legal_document.area =" in where
+    assert {"eli", "taxes"} <= set(session.params.values())
+
+    reader.list_changes(tenant_id="t-1")
+
+    where = session.sql.split("WHERE", 1)[1]
+    assert "legal_document.source =" not in where
+    assert "legal_document.area =" not in where
+
+
 def test_list_changes_refuses_a_bad_page(monkeypatch: pytest.MonkeyPatch) -> None:
     reader, session = _reader(monkeypatch, [])
     with pytest.raises(ValueError, match="limit out of range"):

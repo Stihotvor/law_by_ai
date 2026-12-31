@@ -26,6 +26,8 @@ def test_user_opens_a_change_and_sees_the_diff(
     expect(page.get_by_text(changed_document, exact=True)).to_have_count(2, timeout=WAIT_MS)
     expect(page.get_by_text("Updated", exact=True).first).to_be_visible()
     expect(page.get_by_text("New", exact=True).first).to_be_visible()
+    for label in ("Source", "Area"):
+        expect(page.get_by_role("combobox", name=label)).to_be_visible()
 
     page.get_by_role("button", name="Open", exact=True).first.click()
 
