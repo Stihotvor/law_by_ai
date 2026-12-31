@@ -25,7 +25,9 @@ def _hit(article: str, status: Status, basis: StartBasis = StartBasis.PARSED) ->
     version = ArticleVersion(
         article, 0, date(2020, 1, 1), date(2025, 1, 1), f"text {article}", status, "", basis
     )
-    return LawHit("DU/1964/93", replace(version, law_title="Kodeks cywilny"), UNTIL, 0.9)
+    return LawHit(
+        "DU/1964/93", replace(version, law_title="Kodeks cywilny"), UNTIL, 0.9, StartBasis.PARSED
+    )
 
 
 @pytest.fixture
@@ -162,7 +164,7 @@ def test_shows_the_referred_articles(world: SimpleNamespace) -> None:
         replace(first, version=replace(first.version, text="See art. 5."))
     ]
     version = ArticleVersion("5", 0, date(2020, 1, 1), None, "text five", Status.VERIFIED)
-    world.search.read.return_value = [InForce("DU/1964/93", version, UNTIL)]
+    world.search.read.return_value = [InForce("DU/1964/93", version, UNTIL, None)]
 
     at = _ask()
 
@@ -183,8 +185,8 @@ def test_each_article_says_what_it_is_and_where_to_read_it(world: SimpleNamespac
         _hit("2", Status.UNVERIFIED).version, source="DU/2025/1 art. 1; DU/2025/2 art. 3"
     )
     world.search.search.return_value = [
-        LawHit("DU/1964/93", printed, UNTIL, 0.9),
-        LawHit("DU/1964/93", recent, UNTIL, 0.8),
+        LawHit("DU/1964/93", printed, UNTIL, 0.9, None),
+        LawHit("DU/1964/93", recent, UNTIL, 0.8, None),
     ]
 
     at = _ask()
@@ -248,7 +250,7 @@ def test_an_unreadable_list_of_laws_shows_no_result(world: SimpleNamespace) -> N
 
 def test_a_wording_built_earlier_claims_no_official_text(world: SimpleNamespace) -> None:
     old = replace(_hit("1", Status.VERIFIED).version, law_title="")
-    world.search.search.return_value = [LawHit("DU/1964/93", old, UNTIL, 0.9)]
+    world.search.search.return_value = [LawHit("DU/1964/93", old, UNTIL, 0.9, None)]
 
     at = _ask()
 
@@ -337,10 +339,58 @@ def test_says_a_listed_law_may_be_partly_searchable(world: SimpleNamespace) -> N
     assert _texts(_ask()).count(note) == 2  # the form and the result
 
 
+@pytest.mark.parametrize(
+    ("end", "following", "dates", "said"),
+    [
+        (None, None, "from 2020-01-01", ""),
+        (date(2025, 1, 1), StartBasis.PARSED, "from 2020-01-01 to 2024-12-31", ""),
+        (date(2025, 1, 1), StartBasis.CHECKED, "from 2020-01-01 to 2024-12-31", ""),
+        (
+            date(2025, 1, 1),
+            StartBasis.UNKNOWN,
+            "from 2020-01-01",
+            "found in the text of 2025-01-01",
+        ),
+        (date(2025, 1, 1), None, "from 2020-01-01", "of 2025-01-01 does not have this article"),
+    ],
+)
+def test_a_card_claims_an_end_date_only_when_it_is_known(
+    world: SimpleNamespace,
+    end: date | None,
+    following: StartBasis | None,
+    dates: str,
+    said: str,
+) -> None:
+    hit = _hit("1", Status.VERIFIED)
+    world.search.search.return_value = [
+        replace(hit, version=replace(hit.version, valid_to=end), next_start=following)
+    ]
+
+    texts = _texts(_ask())
+
+    assert f"In force {dates}" in texts
+    assert [t for t in texts if "real" in t] == (
+        [] if not said else [t for t in texts if said in t]
+    )
+
+
+def test_history_reads_a_missing_article_as_no_next_wording(world: SimpleNamespace) -> None:
+    at = _history(
+        world,
+        _wording(2019, 2021, "ten years"),
+        _wording(2021, None, None, basis=StartBasis.UNKNOWN),
+    )
+
+    assert "The text of 2021-01-01 does not have this article. The real end date is not known." in (
+        _texts(at)
+    )
+    assert not any("found in the text of" in t for t in _texts(at))
+
+
 def _history(world: SimpleNamespace, *versions: ArticleVersion) -> AppTest:
     """Ask, then open the history of art. 1 with the stored *versions*."""
     reader = world.store.law_version_store.return_value.history
-    reader.return_value = [InForce("DU/1964/93", v, UNTIL) for v in versions]
+    reader.return_value = [InForce("DU/1964/93", v, UNTIL, None) for v in versions]
     at = _ask()
     return at.button(key="law_history:DU/1964/93:1").click().run()
 

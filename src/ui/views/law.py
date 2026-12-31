@@ -24,7 +24,7 @@ from agents.law_versions.answer import (
 )
 from config.settings import get_settings
 from core.answers import MAX_QUESTION_LENGTH
-from core.law_versions.build import ArticleVersion, StartBasis, Status
+from core.law_versions.build import ArticleVersion, StartBasis, Status, next_start
 from core.law_versions.search import InForce, LawHit
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
@@ -155,8 +155,25 @@ def _until(version: ArticleVersion) -> str:
     return f" to {version.valid_to - timedelta(days=1)}" if version.valid_to else ""
 
 
-def _in_force(version: ArticleVersion) -> str:
-    return f"In force {_since(version)}{_until(version)}"
+def _end_note(version: ArticleVersion, following: StartBasis | None) -> str:
+    """Why the card or the history gives no end date; empty when the end date holds.
+
+    ``following`` is ``next_start`` of the wording. When the next start is not known, its
+    day is the day of a consolidated text, not the day of the change.
+    """
+    if version.valid_to is None:
+        return ""
+    if following is None:
+        return (
+            f"The text of {version.valid_to} does not have this article. "
+            "The real end date is not known."
+        )
+    if following is StartBasis.UNKNOWN:
+        return (
+            f"The next wording was found in the text of {version.valid_to}. "
+            "The real date of the change is not known."
+        )
+    return ""
 
 
 def _set_by(version: ArticleVersion) -> None:
@@ -172,7 +189,10 @@ def _details(hit: LawHit | InForce) -> None:
     st.text(f"Art. {version.article}, {hit.law_key}")
     if version.location:
         st.text(version.location)
-    st.text(_in_force(version))
+    note = _end_note(version, hit.next_start)
+    st.text(f"In force {_since(version)}{'' if note else _until(version)}")
+    if note:
+        st.text(note)
     _set_by(version)
     if version.status in _STATUS:
         st.warning(_STATUS[version.status])
@@ -187,32 +207,17 @@ def _local(hit: LawHit | InForce) -> None:
 def _wording(
     before: ArticleVersion | None, version: ArticleVersion, after: ArticleVersion | None
 ) -> None:
-    """One wording of the history, with what changed since the one before it.
-
-    The end date is shown only when the next wording starts on it and that start is known.
-    Otherwise it is the day of a consolidated text, not the day of the change.
-    """
+    """One wording of the history, with what changed since the one before it."""
     gap = before is not None and before.valid_to != version.valid_from
     if before is not None and gap and before.valid_to is not None:
         last = version.valid_from - timedelta(days=1)
         st.text(f"No wording is recorded from {before.valid_to} to {last}.")
-    closed = version.valid_to is not None
-    touches = after is not None and version.valid_to == after.valid_from
-    found_later = touches and after is not None and after.start_basis == StartBasis.UNKNOWN
-    lost = closed and not touches
+    note = _end_note(version, next_start(version, after))
     absent = version.text is None
-    period = f"{_since(version)}{'' if found_later or lost else _until(version)}"
+    period = f"{_since(version)}{'' if note else _until(version)}"
     st.subheader(f"{'No wording' if absent else 'In force'} {period}", anchor=False)
-    if found_later:
-        st.text(
-            f"The next wording was found in the text of {version.valid_to}. "
-            "The real date of the change is not known."
-        )
-    if lost:
-        st.text(
-            f"The text of {version.valid_to} does not have this article. "
-            "The real end date is not known."
-        )
+    if note:
+        st.text(note)
     if version.status in _STATUS:
         st.warning(_STATUS[version.status])
     if absent:

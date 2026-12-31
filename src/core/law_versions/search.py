@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
-from core.law_versions.build import ArticleVersion
+from core.law_versions.build import ArticleVersion, StartBasis
 from core.law_versions.named import named_articles
 
 __all__ = ["InForce", "LawHit", "LawWordingSearch", "Wording", "WordingMatch", "content_hash"]
@@ -60,6 +60,8 @@ class InForce:
     law_key: str
     version: ArticleVersion
     known_until: date
+    # ``next_start`` of core.law_versions.build: an end date holds only when it is known.
+    next_start: StartBasis | None
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class LawHit:
     version: ArticleVersion
     known_until: date
     similarity: float
+    next_start: StartBasis | None
 
 
 class QueryEmbedder(Protocol):
@@ -144,7 +147,7 @@ class LawWordingSearch:
             # A repealed article (no text) still makes the number belong to two laws.
             if len(rows) == 1 and rows[0].version.text is not None:
                 row = rows[0]
-                hits.append(LawHit(row.law_key, row.version, row.known_until, 1.0))
+                hits.append(LawHit(row.law_key, row.version, row.known_until, 1.0, row.next_start))
         return hits
 
     def _near(self, query: str, on: date) -> list[LawHit]:
@@ -168,7 +171,13 @@ class LawWordingSearch:
             if row:
                 hits.setdefault(
                     (match.law_key, match.article),
-                    LawHit(row.law_key, row.version, row.known_until, match.similarity),
+                    LawHit(
+                        row.law_key,
+                        row.version,
+                        row.known_until,
+                        match.similarity,
+                        row.next_start,
+                    ),
                 )
         return list(hits.values())
 

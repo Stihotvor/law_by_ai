@@ -10,7 +10,7 @@ from enum import StrEnum
 from core.law_keys import check_law_key
 from core.law_versions.replay import Replay
 
-__all__ = ["ArticleVersion", "StartBasis", "Status", "build_versions"]
+__all__ = ["ArticleVersion", "StartBasis", "Status", "build_versions", "next_start"]
 
 
 class StartBasis(StrEnum):
@@ -44,6 +44,19 @@ class ArticleVersion:
     location: str = ""
     # The consolidated text (ELI id) that prints this wording; empty when none does.
     printed_in: str = ""
+
+
+def next_start(version: ArticleVersion, following: ArticleVersion | None) -> StartBasis | None:
+    """How the start of the wording that begins where *version* ends is known.
+
+    ``None``: no wording begins there. A row with no text and an unknown start does not
+    count, because it only says that the text of that day lacks the article.
+    """
+    if following is None or version.valid_to != following.valid_from:
+        return None
+    if following.text is None and following.start_basis is StartBasis.UNKNOWN:
+        return None
+    return following.start_basis
 
 
 def build_versions(

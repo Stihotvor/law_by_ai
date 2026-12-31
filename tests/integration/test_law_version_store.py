@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
-from core.law_versions.build import ArticleVersion, Status
+from core.law_versions.build import ArticleVersion, StartBasis, Status
 from core.law_versions.search import InForce
 from plugins.relational_db.law_versions import PostgresLawVersionStore
 
@@ -85,8 +85,8 @@ def test_reads_several_articles_of_a_day_from_the_newest_build(
     found = store.in_force([(LAW, "22^1"), (LAW, "5"), (LAW, "9")], UNTIL)
 
     assert sorted(found, key=lambda row: row.version.article) == [
-        InForce(LAW, replace(NEW, text="fixed"), UNTIL),
-        InForce(LAW, other, UNTIL),
+        InForce(LAW, replace(NEW, text="fixed"), UNTIL, None),
+        InForce(LAW, other, UNTIL, None),
     ]
     assert store.in_force([(LAW, "5")], date(2022, 1, 2)) == []
     assert store.in_force([], UNTIL) == []
@@ -161,5 +161,39 @@ def test_the_history_of_an_article_comes_from_the_newest_build(
     later = date(2023, 1, 1)
     store.save(LAW, [OLD, fixed], later)
 
-    assert store.history(LAW, "22^1") == [InForce(LAW, OLD, later), InForce(LAW, fixed, later)]
+    assert store.history(LAW, "22^1") == [
+        InForce(LAW, OLD, later, StartBasis.PARSED),
+        InForce(LAW, fixed, later, None),
+    ]
     assert store.history(LAW, "5") == []
+
+
+@pytest.mark.parametrize(
+    ("following", "expected"),
+    [
+        (replace(NEW, start_basis=StartBasis.PARSED), StartBasis.PARSED),
+        (replace(NEW, start_basis=StartBasis.UNKNOWN), StartBasis.UNKNOWN),
+        (replace(NEW, text=None, start_basis=StartBasis.UNKNOWN), None),
+        (replace(NEW, valid_from=date(2021, 6, 1)), None),
+    ],
+)
+def test_says_how_the_start_of_the_next_wording_is_known(
+    store: PostgresLawVersionStore, following: ArticleVersion, expected: StartBasis | None
+) -> None:
+    store.save(LAW, [OLD, following], UNTIL)
+
+    (row,) = store.in_force([(LAW, "22^1")], date(2020, 6, 1))
+
+    assert row.next_start == expected
+
+
+def test_the_next_wording_of_an_older_build_does_not_count(
+    store: PostgresLawVersionStore,
+) -> None:
+    # A newer build without the next wording must not borrow the one of the older build.
+    store.save(LAW, [OLD, NEW], UNTIL)
+    store.save(LAW, [OLD], UNTIL)
+
+    (row,) = store.in_force([(LAW, "22^1")], date(2020, 6, 1))
+
+    assert row.next_start is None
