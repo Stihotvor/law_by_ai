@@ -898,6 +898,7 @@ def _app(role: str) -> Iterator[AppTest]:
         patch("ui.components.auth.current_user", lambda cookie: user),
         patch("ui.components.auth.set_current_tenant"),
         patch("ui.components.health_status._cached_health", lambda: {"status": "ok"}),
+        patch("ui.components.health_status._cached_model_health", lambda: {"status": "ok"}),
     ):
         yield at.run()
 

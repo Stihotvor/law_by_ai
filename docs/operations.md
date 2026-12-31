@@ -270,6 +270,14 @@ need to change a setting or restart. A new installation does not need this step.
 
 ## Check health and resources
 
+The sidebar of the app shows an admin the state of the services and the model servers:
+`embedding`, and `llm` when `LAW_ANSWERS_WRITTEN=true`. Another user sees a line only when a
+model server is down, and it says what they cannot do now. It shows no address or key.
+
+The check asks the server for `<base URL>/models` and uses no tokens. `up` means that the
+server answers. It does not mean that the model is loaded or that a call works. A status of
+403, 404 or 405 also counts as up, so a wrong path in the base URL can show as up.
+
 ```bash
 $COMPOSE ps
 docker stats --no-stream

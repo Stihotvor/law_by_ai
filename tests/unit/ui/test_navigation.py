@@ -69,6 +69,7 @@ def spy(login_env: LoginEnv) -> Iterator[Spy]:
         patch.object(auth, "require_admin", require_admin),
         patch("core.users.UserService", users_stub),
         patch("ui.components.health_status._cached_health", lambda: {"status": "ok"}),
+        patch("ui.components.health_status._cached_model_health", lambda: {"status": "ok"}),
     ):
         yield spy
 
