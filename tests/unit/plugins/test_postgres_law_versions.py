@@ -50,6 +50,8 @@ class FakeSession:
         return UNTIL
 
     def execute(self, statement: object, _params: object = None) -> Any:
+        if [c["name"] for c in statement.column_descriptions] == ["article", "location"]:  # type: ignore[attr-defined]
+            return [("10", ""), ("2", "Tytuł I")]
         # in_force selects the row and how the next wording starts; loaded three columns.
         if len(statement.column_descriptions) == 2:  # type: ignore[attr-defined]
             return [(ROW, None)]
@@ -65,6 +67,7 @@ def test_maps_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     assert store.in_force([], UNTIL) == []
     assert store.known_until() == UNTIL
     assert store.loaded() == [(LAW, "Title", UNTIL)]
+    assert store.contents(LAW, UNTIL) == [("2", "Tytuł I"), ("10", "")]
 
 
 class WriteSession(FakeSession):
