@@ -325,3 +325,10 @@ def test_a_date_that_no_law_covers_is_refused_without_a_search(world: SimpleName
 
     assert [e.value for e in at.error] == ["No loaded law has a wording for this date."]
     world.search.search.assert_not_called()
+
+
+def test_says_a_listed_law_may_be_partly_searchable(world: SimpleNamespace) -> None:
+    note = "A loaded law can be only partly searchable while its index is not finished."
+
+    assert note in _texts(AppTest.from_file(PAGE, default_timeout=30).run())
+    assert _texts(_ask()).count(note) == 2  # the form and the result

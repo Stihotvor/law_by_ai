@@ -46,6 +46,8 @@ _ONLY_LOADED = (
     "Only these laws are loaded. The page cannot tell which law your question needs, "
     "so check that it is listed."
 )
+# A build is saved before it is indexed, so a listed law can be missing from the search.
+_PARTLY = "A loaded law can be only partly searchable while its index is not finished."
 _NONE_FOR_DATE = "No loaded law has a wording for this date."
 # The session entry of the last result: (user id, result, day, laws searched, laws left out).
 _LAST = "law_last_result"
@@ -179,6 +181,7 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
     st.text(f"Searched only: {names}. Other laws may apply.")
     if left_out:
         st.text(f"Not searched for this date: {'; '.join(left_out)}.")
+    st.text(_PARTLY)
     if not result.hits:
         st.text(_NOTHING)
         return
@@ -225,6 +228,7 @@ def _page() -> None:
         st.text(_NO_VERSIONS)
         return
     st.text(_ONLY_LOADED)
+    st.text(_PARTLY)
     for key, title, until in loaded:
         name = f"{title} ({key})" if title else key
         st.text(f"{name}: amendments included up to {until}")
