@@ -194,7 +194,13 @@ def _walk(unit: Unit, path: tuple[tuple[str, str], ...], base: _Base) -> list[Op
 
 def operations(articles: list[Unit], law_title: str, published: date) -> list[Operation]:
     """The operations on one law, named by its title, ``Ustawa z dnia ... r. - ...``."""
-    name = re.escape(normalize(law_title).removeprefix("Ustawa ").rstrip("."))
+    title = normalize(law_title).removeprefix("Ustawa ").rstrip(".")
+    day, year_mark, subject = title.partition(" r. ")
+    # The dash after the year is not in every title: the Labour Code is listed without
+    # it, and its amending acts write it.
+    name = re.escape(title)
+    if year_mark:
+        name = rf"{re.escape(day)} r\. (?:- )?{re.escape(subject.removeprefix('- '))}"
     dates = effective_dates(articles, published)
     found: list[Operation] = []
     for article in articles:

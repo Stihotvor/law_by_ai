@@ -352,6 +352,36 @@ has no vectors yet. It needs the embedding server. The vectors are in the Qdrant
 fills a new collection; delete the old one by hand. A count `unindexed` in the task result
 means that the versions are saved and the vectors are not.
 
+`docker/.env.example` has a ready `LAW_VERSIONS` line for the laws of the four areas. A trial
+build on 2026-12-31 gave the numbers below. They change as the Sejm publishes new acts.
+
+| Law | First text | Covered from | Covered to | Articles | In review |
+| --- | --- | --- | --- | --- | --- |
+| Civil Code | DU/2022/1360 | 2022-06-02 | 2025-07-12 | 1301 | 22 |
+| Family and Guardianship Code | DU/2020/1359 | 2020-07-14 | 2025-10-07 | 247 | 7 |
+| Labour Code | DU/2023/1465 | 2023-06-13 | 2024-08-08 | 513 | 3 |
+| Personal income tax | DU/2024/226 | 2024-02-06 | 2024-06-10 | 269 | 28 |
+| Act on foreigners | DU/2023/519 | 2023-01-24 | 2024-08-08 | 626 | 155 |
+| Equal treatment | DU/2023/970 | 2023-05-09 | 2025-05-31 | 27 | 11 |
+
+No law reaches the present day. A build stops before the first later amendment that has no
+HTML text, or that the rules cannot date or tie to an article. The page accepts a date up to
+the latest day that any loaded law covers, and lists a law that ends earlier as not searched
+for that date. Once a build is saved, its first text cannot be moved later.
+
+The Tax Ordinance (`DU/1997/926`) is not in the line. From `DU/2022/2651` it covers only
+2022-11-30 to 2022-12-20; from `DU/2021/1540` it covers 2021-07-07 to 2022-12-20 with 168 of
+730 articles in review.
+
+An article that a question names without its law ("art. 415") is found only when every loaded
+law covers the date. With this line that is 2024-02-06 to 2024-06-10, while the Civil Code
+alone works on each of its days.
+
+The first run makes about 1,600 requests to the Sejm API, one each `SEJM_MIN_INTERVAL` seconds,
+so it waits at least 13 minutes before any embedding. Embedding the wordings takes longer and
+was not measured for all these laws. Home stops waiting after 30 minutes and says that there is
+no result yet, while the run goes on.
+
 An admin can start the same run with **Update laws now** on Home, which then shows the counts.
 Only one run works at a time: a second one changes nothing and says so.
 
