@@ -101,7 +101,6 @@ class WebFetcher:
         token = call_deadline.set(time.monotonic() + settings.fetch_total_timeout)
         try:
             current = url
-            limit = min(settings.fetch_max_bytes, MAX_PAGE_BYTES)
             for _ in range(MAX_REDIRECTS + 1):
                 outcome = self._hop(
                     current, deadline, min(settings.fetch_max_bytes, MAX_PAGE_BYTES)
