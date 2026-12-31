@@ -323,8 +323,10 @@ def _law_row(article: str, text: str, start: int, end: int | None) -> ArticleVer
     )
 
 
-def _compare_law(env: Env, start: date | None, end: date | None) -> AppTest:
-    env.law_rows = [
+def _compare_law(
+    env: Env, start: date | None, end: date | None, rows: list[ArticleVersion] | None = None
+) -> AppTest:
+    env.law_rows = rows or [
         _law_row("1", MARKUP, 2020, 2022),
         _law_row("1", "new wording", 2022, None),
     ]
@@ -346,6 +348,28 @@ def test_law_lists_a_changed_article_and_opens_its_diff(env: Env) -> None:
     (diff,) = [c.value for c in at.code]
     assert f"-{MARKUP}" in diff
     assert "+new wording" in diff
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # The first wording ends and nothing says when it really did.
+        [_law_row("1", "old", 2020, 2022)],
+        [
+            ArticleVersion("1", 0, date(2020, 1, 1), None, None, Status.REVIEW),
+        ],
+    ],
+    ids=["unknown-end", "textless-review"],
+)
+def test_law_dialog_does_not_claim_an_uncertain_wording(
+    env: Env, rows: list[ArticleVersion]
+) -> None:
+    at = _compare_law(env, date(2021, 1, 1), date(2023, 1, 1), rows)
+
+    assert [e.label for e in at.expander] == ["Cannot be told (1)"]
+    at = _click(at, "changes_article_1")
+    assert any(w.value.startswith("These are the recorded texts.") for w in at.warning)
+    assert not any("no wording" in t for t in _texts(at))
 
 
 def test_law_says_when_nothing_differs(env: Env) -> None:

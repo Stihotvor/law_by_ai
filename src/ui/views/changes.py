@@ -78,7 +78,9 @@ _STATUS = {
     Status.REVIEW: "This wording is not certain and needs a check.",
 }
 _NO_ROW = "No wording is stored for this day."
-_NO_WORDING = "The article has no wording on this day."
+_NO_TEXT = "No text is recorded."
+_NOT_SURE = "These are the recorded texts. They may not be the wording in force on these days."
+_TRANSITIONAL = "Transitional provisions can make another wording apply."
 # The first day that the date boxes accept, as on Law on a date.
 _FIRST_DAY = date(1945, 1, 1)
 
@@ -260,6 +262,9 @@ def _show_side(row: ArticleVersion | None, day: date) -> None:
 def _article(name: str, change: ArticleChange, start: date, end: date) -> None:
     st.text(name)
     st.text(f"Art. {change.article}")
+    if change.kind is ChangeKind.UNCERTAIN:
+        st.warning(_NOT_SURE)
+    st.info(_TRANSITIONAL)
     _show_side(change.before, start)
     _show_side(change.after, end)
     before, after = _day_text(change.before), _day_text(change.after)
@@ -272,7 +277,7 @@ def _article(name: str, change: ArticleChange, start: date, end: date) -> None:
     elif before:
         st.text(before)
     else:
-        st.text(_NO_WORDING)
+        st.text(_NO_TEXT)
 
 
 def _show_group(
