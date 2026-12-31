@@ -15,8 +15,8 @@ one as a draft that an admin uploads, checks and approves in the app.
 ## To check in the app before approval
 - The pages on who reports, foreign documents and paternity recognition from Warsaw describe the
   Warsaw office. Other offices may differ.
-- The 3 months for the mother to confirm paternity come from the gov.pl page. The Warsaw page does
-  not mention them.
+- The two pages differ on paternity: gov.pl allows the mother 3 months to confirm, and the Warsaw
+  page takes both declarations together. The draft says both.
 - The residence steps are narrow. The MOS pages do not say how a newborn's stay counts before an
   application, or how EU registration works for a child born in Poland.
 - Not covered: a child born abroad, a child of a parent with temporary protection (Ukraine), Polish

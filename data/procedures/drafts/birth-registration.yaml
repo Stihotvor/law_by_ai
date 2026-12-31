@@ -23,12 +23,12 @@ steps:
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
   - key: father-not-married
-    text: "If the parents are not married to each other, the father cannot report the birth until he has formally recognised paternity. He declares it at a civil registry office and the mother confirms it, at once or within 3 months. This can be done before the birth. A person under 18 or without full legal capacity has to do it before a court. A foreign mother brings her civil status records with a sworn translation, and a foreigner who does not speak Polish comes with an interpreter. There is no fee. If the mother's husband is not the father, different rules apply and a court case may be needed: ask the office."
+    text: "If the parents are not married to each other, the father cannot report the birth until he has formally recognised paternity. He declares it at a civil registry office and the mother confirms it. The Warsaw office takes both declarations at one appointment; the gov.pl page allows the mother 3 months to confirm. The 21-day deadline still runs, and the mother can report the birth herself. Recognition can be done before the birth. A person under 18 or without full legal capacity has to do it before a court. A foreign mother brings her civil status records with a sworn translation, and a foreigner who does not speak Polish comes with an interpreter. There is no fee. If the mother's husband is not the father, different rules apply and a court case may be needed: ask the office."
     source_url: https://warszawa19115.pl/en/-/przyjecie-oswiadczenia-o-uznaniu-ojcostwa-dziecka-narodzonego-lub-dziecka-poczetego
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
   - key: foreign-documents
-    text: "Foreigners whose civil status records are not in the Polish register bring originals of the foreign documents that show the mother's marital status, with sworn translations into Polish. Ask the office which documents it needs in your case."
+    text: "Foreigners whose civil status records are not in the Polish register bring originals of the foreign documents that show the mother's marital status, with sworn translations into Polish. A power of attorney costs 17 PLN stamp duty, but is free for a spouse, parent, grandparent, child or sibling. Ask the office which documents it needs in your case."
     source_url: https://warszawa19115.pl/en/-/zgloszenie-urodzenia-dziecka
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
@@ -38,12 +38,12 @@ steps:
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
   - key: choose-names
-    text: "You may give the child at most 2 first names. The office refuses a name that is diminutive, ridiculous, indecent or does not show the child's sex. Foreign names are allowed. You can change the child's first name by a declaration within 6 months from the day the birth record is made."
+    text: "You may give the child at most 2 first names. The office refuses a name that is diminutive, ridiculous, indecent or does not show the child's sex, and then chooses a name itself. A name that does not show the sex is allowed if it is commonly given to that sex. Foreign names are allowed. You can change the child's first name by a declaration within 6 months from the day the birth record is made."
     source_url: https://eli.gov.pl/api/acts/DU/2026/393/text/O/D20260393.pdf
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
   - key: report-online-or-in-person
-    text: "Report the birth in person at the civil registry office for the place of birth, with your identity card or passport. Or report it online with a trusted profile, e-dowód or qualified signature; since 1 January 2026 gov.pl handles online matters through e-Delivery (e-Doręczenia). The service is free. A power of attorney can carry 17 PLN stamp duty, and close relatives are exempt."
+    text: "Report the birth in person at the civil registry office for the place of birth, with your identity card or passport. Or report it online with a trusted profile, e-dowód or qualified signature; since 1 January 2026 the online matter is handled only through e-Delivery (e-Doręczenia), and the confirmation goes to your e-Delivery mailbox. The service is free."
     source_url: https://www.gov.pl/web/gov/zglos-urodzenie-dziecka
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
@@ -68,12 +68,12 @@ steps:
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
   - key: residence-eu-citizens
-    text: "EU, EEA and Swiss families: a stay of over 3 months is registered with the voivode, and a child can register as a family member with the birth certificate, proof of the family tie and a copy of the parent's registration certificate. Foreign documents need a sworn translation. Ask the voivodship office how this applies to a child born in Poland."
+    text: "If the child is an EU, EEA or Swiss citizen: a stay of over 3 months is registered with the voivode, and a child can register as a family member with the birth certificate, proof of the family tie and a copy of the parent's registration certificate. Foreign documents need a sworn translation. Ask the voivodship office how this applies to a child born in Poland. If the child has another citizenship, ask it which procedure applies."
     source_url: https://mos.cudzoziemcy.gov.pl/kategorie-informacji/mozliwosci-legalizacji/posiadam-obywatelstwo-ue-no-li-is-ch-i-cz-onkow-ich-rodzin/pobyt-tymczasowy-90-dni/rejestracja-pobytu-obywatela-ue/
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
   - key: residence-non-eu
-    text: "Non-EU citizens: the registration of the birth does not give the child a residence permit. If a parent stays on a national visa or temporary residence permit and the child was born while it was valid, the parent can apply for a temporary residence permit for the child. Apply soon after the birth; if the child has a right to stay, no later than its last day. The child needs a travel document (passport), a photo, health insurance, enough means and a place to live, and the fee is 340 PLN. Other parents' statuses, including temporary protection for Ukrainians, have other rules that are not covered here: ask the voivodship office."
+    text: "Non-EU citizens: the registration of the birth does not give the child a residence permit. If a parent stays on a national visa or temporary residence permit and the child was born while it was valid, the parent can apply for a temporary residence permit for the child. The parent must still be staying on that visa or permit when the decision is made. The child's permit lasts only until the parent's document expires and is granted once. Apply soon after the birth; if the child has a right to stay, no later than its last day. The child needs a travel document (passport), or, if one cannot be obtained, another identity document with proof that you tried, a photo, health insurance, enough means and a place to live, and the fee is 340 PLN. Other parents' statuses, including temporary protection for Ukrainians, have other rules that are not covered here: ask the voivodship office."
     source_url: https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/mozliwosci-legalizacji/spoza-ue-kontynuacja-pobytu/zezwolenie-czasowy/pobyt-z-rodzina/dziecko-cudzoziemca-urodzone-w-pl/
     last_checked: 2026-12-31
     verify_with_office: "Verify with the office before you act."
