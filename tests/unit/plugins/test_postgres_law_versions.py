@@ -46,7 +46,10 @@ class FakeSession:
     def scalar(self, _statement: object) -> date:
         return UNTIL
 
-    def execute(self, _statement: object) -> list[tuple[str, str, date]]:
+    def execute(self, statement: object) -> list[tuple]:
+        # in_force selects the row and how the next wording starts; loaded three columns.
+        if len(statement.column_descriptions) == 2:  # type: ignore[attr-defined]
+            return [(ROW, None)]
         return [(LAW, "Title", UNTIL)]
 
 
@@ -55,7 +58,7 @@ def test_maps_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     store = PostgresLawVersionStore(None)  # type: ignore[arg-type]
 
     assert store.newest(LAW) == [VERSION]
-    assert store.in_force([(LAW, "1")], UNTIL) == [InForce(LAW, VERSION, UNTIL)]
+    assert store.in_force([(LAW, "1")], UNTIL) == [InForce(LAW, VERSION, UNTIL, None)]
     assert store.in_force([], UNTIL) == []
     assert store.known_until() == UNTIL
     assert store.loaded() == [(LAW, "Title", UNTIL)]
