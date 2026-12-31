@@ -46,7 +46,13 @@ from core.users import (
     create_input_problems,
     password_problems,
 )
-from ui.components.auth import get_current_user, get_redis, get_store, require_admin
+from ui.components.auth import (
+    STEP_UP_KEY_PREFIX,
+    get_current_user,
+    get_redis,
+    get_store,
+    require_admin,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -67,7 +73,6 @@ CLEAR_PANEL_CRED_KEY = "users_clear_panel_cred"
 # Own password of the acting admin: one field in the create form, one in the confirm panel.
 CREATE_OWN_CRED_KEY = "users_create_own_cred"
 PANEL_OWN_CRED_KEY = "users_panel_own_cred"
-STEP_UP_KEY_PREFIX = "user:stepup:"
 # Users of one page: Streamlit draws every row again on each click.
 _PAGE_SIZE = 20
 SEARCH_KEY = "users_search"

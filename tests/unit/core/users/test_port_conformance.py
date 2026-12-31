@@ -61,6 +61,7 @@ def test_port_declares_expected_methods() -> None:
     assert port_methods() == [
         "activate_user",
         "admin_password_hash",
+        "change_own_password",
         "deactivate_user",
         "erase_own_data",
         "erase_user_data",
@@ -68,6 +69,7 @@ def test_port_declares_expected_methods() -> None:
         "find_user",
         "insert_user",
         "list_users",
+        "own_credentials",
         "reset_password",
         "set_role",
     ]
@@ -80,6 +82,10 @@ def test_signatures_match(impl: type) -> None:
 
 
 class _RenamedParamStore:
+    def own_credentials(self, *, email: str) -> tuple[str, str] | None: ...
+
+    def change_own_password(self, *, email: str, old_hash: str, new_hash: str) -> int | None: ...
+
     def find_active_admin(self, email: str) -> UserRecord | None: ...
 
     def admin_password_hash(self, user_id: str) -> str | None: ...

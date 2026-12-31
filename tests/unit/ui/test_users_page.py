@@ -929,6 +929,7 @@ def test_user_has_no_users_page(service: FakeService) -> None:
         "Law on a date",
         "Documents",
         "Changes",
+        "Account",
     ]
     assert service.repos == []
 

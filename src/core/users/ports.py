@@ -41,6 +41,24 @@ class UserRepository(Protocol):
         """
         ...
 
+    def own_credentials(self, *, email: str) -> tuple[str, str] | None:
+        """Return (id, password hash) of the active user with exactly *email*, else ``None``.
+
+        Only for ``change_own_password``; the hash never leaves the service. Returns
+        ``None`` with no tenant set. Raises no domain error.
+        """
+        ...
+
+    def change_own_password(self, *, email: str, old_hash: str, new_hash: str) -> int | None:
+        """Replace *old_hash* with *new_hash*; return the new session version.
+
+        Returns ``None``, and changes nothing, when the tenant has no active user with
+        exactly *email* and *old_hash*.
+
+        Raises ``PrincipalRequiredError`` when no tenant is set (before any SQL).
+        """
+        ...
+
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str
     ) -> UserRecord:
