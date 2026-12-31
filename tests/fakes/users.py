@@ -42,6 +42,14 @@ class FakeRepo:
             return None
         return hash_password(self.admin_password)
 
+    def own_credentials(self, *, email: str) -> tuple[str, str] | None:
+        self.calls.append(("own_credentials", {"email": email}))
+        return None
+
+    def change_own_password(self, *, email: str, old_hash: str, new_hash: str) -> int | None:
+        self.writes.append(("change_own_password", {"email": email}))
+        return None
+
     def insert_user(
         self, *, email: str, password_hash: str, role: str, name: str, actor_id: str
     ) -> UserRecord:

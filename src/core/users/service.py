@@ -303,6 +303,50 @@ def erase_own_data(repo: UserRepository) -> bool:
     return changed
 
 
+def change_own_password(
+    repo: UserRepository, limiter: StepUpLimiter, *, current: str, new: str
+) -> int:
+    """Change the password of the signed-in user; return the new session version.
+
+    Takes no user id: the user comes from the request principal. The other sessions of
+    the user end. Order: own row, password rule (not counted), throttle, current
+    password, hash, store.
+
+    Raises:
+        PrincipalRequiredError: no tenant or principal, or the user is not active, or
+            the password changed while this call ran.
+        UserCreateRefusedError: the new password breaks the rule or equals the current one.
+        StepUpThrottledError: over the attempt limit (also with the right password).
+        StepUpFailedError: the current password is wrong.
+        RedisError: the limiter is unreachable (fail closed, nothing is changed).
+    """
+    with _RefusalLog("change_own_password") as refusal:
+        principal = get_principal()
+        if not get_current_tenant() or principal is None or not principal.email.strip():
+            raise PrincipalRequiredError("no tenant or no request principal is set")
+        email = normalise_email(principal.email)
+        found = repo.own_credentials(email=email)
+        if found is None:
+            raise PrincipalRequiredError("request principal is not an active user")
+        user_id, stored = found
+        refusal.actor_id = user_id
+        problems = password_problems(new)
+        if problems or new == current:
+            raise UserCreateRefusedError("; ".join(problems) or "the new password is the same")
+        if not limiter.hit(user_id):
+            raise StepUpThrottledError("too many password attempts, try again later")
+        if not check_password(current, stored):
+            raise StepUpFailedError("the current password is wrong")
+        limiter.reset(user_id)
+        version = repo.change_own_password(
+            email=email, old_hash=stored, new_hash=hash_password(new)
+        )
+        if version is None:
+            raise PrincipalRequiredError("the user changed during the password change")
+    _audit(user_id, user_id, "change_own_password", changed=True)
+    return version
+
+
 def _audit(
     actor_id: str, target_id: str, action: str, *, changed: bool, role: str | None = None
 ) -> None:
