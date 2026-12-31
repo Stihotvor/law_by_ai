@@ -36,6 +36,7 @@ import ipaddress
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from urllib.parse import urlsplit
 
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
@@ -64,6 +65,8 @@ class ScoredHit:
     article: str | None = None
     paragraph: str | None = None
     document_id: str | None = None
+    verify_with_office: str | None = None
+    last_checked: date | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,8 @@ class Citation:
     article: str | None = None
     paragraph: str | None = None
     document_id: str | None = None
+    verify_with_office: str | None = None
+    last_checked: date | None = None
 
 
 @dataclass(frozen=True)
@@ -190,6 +195,8 @@ def _to_citation(hit: ScoredHit, confidence: float) -> Citation:
         article=hit.article,
         paragraph=hit.paragraph,
         document_id=hit.document_id,
+        verify_with_office=hit.verify_with_office,
+        last_checked=hit.last_checked,
     )
 
 

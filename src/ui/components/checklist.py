@@ -149,6 +149,24 @@ def _link(url: str) -> str:
     return f"Source: {_plain(url)}"
 
 
+def _saved_office(citation: Citation) -> list[str]:
+    """The stored office note and check date; nothing for an answer saved without them."""
+    if citation.verify_with_office is None or citation.last_checked is None:
+        return []
+    return [
+        f"Verify with the office: {_plain(citation.verify_with_office)}",
+        f"Last checked: {_plain(citation.last_checked.isoformat())}",
+    ]
+
+
+def show_saved_office(citation: Citation) -> None:
+    """The same two lines on the page, as plain text."""
+    if citation.verify_with_office is None or citation.last_checked is None:
+        return
+    st.text("Verify with the office: " + citation.verify_with_office)
+    st.text(f"Last checked: {citation.last_checked.isoformat()}")
+
+
 def _document(title: str, notice: str, header: list[str], steps: list[list[str]]) -> str:
     blocks = [f"# {_plain(title)}", notice, PROCEDURE_DRAFT_NOTICE]
     blocks.append("\n".join(f"- {line}" for line in header))
@@ -195,7 +213,7 @@ def saved_answer_markdown(
     header.append(f"Confidence: {confidence:.2f}")
     if slug is not None:
         header.append(f"Procedure: {slug}, revision {revision}")
-    body = [[_plain(c.quote), _link(c.source_url)] for c in citations]
+    body = [[_plain(c.quote), _link(c.source_url), *_saved_office(c)] for c in citations]
     title = f"Checklist {slug}" if slug else "Checklist"
     return _document(title, _plain(notice), header, body)
 

@@ -12,7 +12,10 @@ import logging
 import time
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -49,7 +52,7 @@ def _alembic_config() -> Config:
     return cfg
 
 
-def _citation(index: int = 0, **extra: str | None) -> Citation:
+def _citation(index: int = 0, **extra: Any) -> Citation:
     return Citation(
         source_url=f"https://example.gov.pl/{index}",
         quote=f"{SECRET_QUOTE} {index}",
@@ -141,6 +144,20 @@ def test_save_get_list_round_trip_in_position_order(
     assert (got.id, got.user_id, got.question) == (saved.id, user, SECRET_QUESTION)
     assert [item.id for item in listed] == [saved.id]
     assert world.count(tenant, "citation") == 10
+
+
+def test_office_note_and_check_date_round_trip(store: PostgresAnswerStore, world: World) -> None:
+    tenant, (user,) = world.tenant()
+    citations = (
+        replace(_citation(0), verify_with_office="Ask.", last_checked=date(2026, 11, 1)),
+        _citation(1),
+    )
+    saved = _save(store, tenant, user, Answer(citations, 0.9, NOTICE))
+    with tenant_context(tenant):
+        got = store.get(saved.id, user)
+    assert got is not None
+    assert isinstance(got.result, Answer)
+    assert got.result.citations == citations
 
 
 def test_no_reliable_answer_round_trip(store: PostgresAnswerStore, world: World) -> None:

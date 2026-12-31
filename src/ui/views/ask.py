@@ -55,6 +55,7 @@ from ui.components.checklist import (
     checklist_markdown,
     saved_answer_markdown,
     show_download,
+    show_saved_office,
     show_steps,
 )
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation
@@ -314,6 +315,7 @@ def _show_entry(entry: StoredAnswer) -> None:
                 st.text(f"Procedure: {entry.procedure.slug}, revision {entry.procedure.revision}")
             for citation in result.citations:
                 show_citation(citation)
+                show_saved_office(citation)
         st.text(result.notice)
         if isinstance(result, Answer):
             _show_saved_download(entry, result)

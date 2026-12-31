@@ -117,6 +117,8 @@ def _citation_rows(
             "article": citation.article,
             "paragraph": citation.paragraph,
             "document_id": citation.document_id,
+            "verify_with_office": citation.verify_with_office,
+            "last_checked": citation.last_checked,
         }
         for position, citation in enumerate(citations)
     ]
@@ -131,6 +133,8 @@ def _to_citation(row: CitationRow) -> Citation:
         article=row.article,
         paragraph=row.paragraph,
         document_id=row.document_id,
+        verify_with_office=row.verify_with_office,
+        last_checked=row.last_checked,
     )
 
 

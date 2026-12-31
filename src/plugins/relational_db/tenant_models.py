@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     TIMESTAMP,
     BigInteger,
     CheckConstraint,
+    Date,
     Double,
     ForeignKeyConstraint,
     Identity,
@@ -178,6 +179,12 @@ class CitationRow(Base):
         CheckConstraint("char_length(article) <= 200", name=conv("ck_citation_article")),
         CheckConstraint("char_length(paragraph) <= 200", name=conv("ck_citation_paragraph")),
         CheckConstraint("confidence BETWEEN 0 AND 1", name=conv("ck_citation_confidence")),
+        CheckConstraint(
+            "(verify_with_office IS NULL AND last_checked IS NULL) OR "
+            "(verify_with_office IS NOT NULL AND last_checked IS NOT NULL "
+            "AND btrim(verify_with_office) <> '')",
+            name=conv("ck_citation_office"),
+        ),
     )
 
     answer_id: Mapped[uuid.UUID] = mapped_column(Uuid)
@@ -190,6 +197,8 @@ class CitationRow(Base):
     article: Mapped[str | None] = mapped_column(Text)
     paragraph: Mapped[str | None] = mapped_column(Text)
     document_id: Mapped[str | None] = mapped_column(String(64))
+    verify_with_office: Mapped[str | None] = mapped_column(Text)
+    last_checked: Mapped[date | None] = mapped_column(Date)
 
 
 class ProgressRow(Base):

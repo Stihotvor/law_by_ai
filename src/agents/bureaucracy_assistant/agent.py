@@ -162,6 +162,8 @@ class BureaucracyAssistantAgent:
                 retrieval_score=candidate.score,
                 rerank_score=None,
                 document_id=step.key,
+                verify_with_office=step.verify_with_office,
+                last_checked=step.last_checked,
             )
             for step in procedure.steps
         ]

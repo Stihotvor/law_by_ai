@@ -1,7 +1,7 @@
 """The answer error type and the procedure validation rules on validate_answer."""
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import pytest
@@ -219,3 +219,14 @@ def test_list_limit_bounds_are_ok(limit: int) -> None:
 def test_list_limit_out_of_range(limit: int) -> None:
     with pytest.raises(ValueError, match=r"^limit must be between 1 and 100$"):
         validate_list_limit(limit)
+
+
+@pytest.mark.parametrize(
+    ("note", "checked"), [("Call", None), (None, date(2026, 1, 2)), ("  ", date(2026, 1, 2))]
+)
+def test_a_half_or_blank_office_note_is_rejected(note: str | None, checked: date | None) -> None:
+    citation = Citation(
+        "https://example.org/a", "q", 0.9, verify_with_office=note, last_checked=checked
+    )
+    with pytest.raises(ValueError, match="verify_with_office"):
+        validate_answer("q", Answer((citation,), 0.9, "notice"))
