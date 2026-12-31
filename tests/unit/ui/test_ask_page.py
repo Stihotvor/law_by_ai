@@ -1100,3 +1100,23 @@ def test_saved_download_has_the_stored_notice_and_keeps_step_ten_in_its_item(env
     data = env.downloads[0]["data"]
     assert "Old notice" in data
     assert "10. Step 10\n\n    [Source]" in data
+
+
+def test_saved_answer_shows_and_downloads_the_office_note_and_check_date(env: Env) -> None:
+    citation = replace(_citation(), verify_with_office="**Call** <b>", last_checked=WHEN.date())
+    env.answers.entries = [_stored(QUESTION, Answer((citation,), 0.8, NOT_LEGAL_ADVICE_NOTICE))]
+    at = _page()
+    assert "Verify with the office: **Call** <b>" in _texts(at)
+    assert "Last checked: 2026-01-02" in _texts(at)
+    (button,) = env.downloads
+    assert "Verify with the office: \\*\\*Call\\*\\* &lt;b&gt;" in button["data"]
+    assert "Last checked: 2026\\-01\\-02" in button["data"]
+
+
+def test_old_saved_answer_has_no_office_note_or_check_date(env: Env) -> None:
+    env.answers.entries = [_stored(QUESTION, _answer())]
+    at = _page()
+    assert not [t for t in _texts(at) if t.startswith(("Verify with the office:", "Last checked"))]
+    (button,) = env.downloads
+    assert "Last checked" not in button["data"]
+    assert "Verify with the office:" not in button["data"]

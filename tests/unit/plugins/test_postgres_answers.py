@@ -230,6 +230,7 @@ def _citation_row(aid: UUID, n: int) -> Any:
     return SimpleNamespace(
         answer_id=aid, source_url=f"https://x/{n}", quote=f"q{n}", confidence=0.5,
         law="L", article="A", paragraph="P", document_id="D",
+        verify_with_office=None, last_checked=None,
     )  # fmt: skip
 
 

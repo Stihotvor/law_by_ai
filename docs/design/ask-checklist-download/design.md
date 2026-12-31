@@ -10,7 +10,7 @@ A reader takes a checklist away from the Ask page as a Markdown file, for exampl
 | Title | the procedure title | the procedure slug and revision |
 | Question, confidence | yes | yes |
 | Steps with a source link | yes | yes (the stored citations) |
-| "Verify with the office", "Last checked" | yes | no, they are not stored |
+| "Verify with the office", "Last checked" | yes | yes, if the answer was saved with them |
 | "Not legal advice" and "drafted by an AI" notices | yes | yes |
 
 A refusal has no download.

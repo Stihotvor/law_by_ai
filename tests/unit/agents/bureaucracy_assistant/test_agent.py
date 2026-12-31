@@ -170,6 +170,9 @@ def test_good_match_gives_checklist() -> None:
     assert result.title == "Get a PESEL"
     assert [s.text for s in result.steps] == ["Text of first", "Text of second", "Text of third"]
     assert {s.verify_with_office for s in result.steps} == {"Urzad"}
+    assert [(c.verify_with_office, c.last_checked) for c in result.answer.citations] == [
+        ("Urzad", date(2025, 1, 1))
+    ] * 3
     assert chat.calls == 0
 
 

@@ -11,7 +11,7 @@ import math
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import cast
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -80,7 +80,7 @@ def _hit(
     retrieval: float = 0.8,
     rerank: float | None = None,
     quote: str = "q",
-    **optional: str,
+    **optional: Any,
 ) -> ScoredHit:
     return ScoredHit(url, quote, retrieval, rerank, **optional)
 
@@ -334,7 +334,7 @@ def test_qa_039_input_list_not_changed() -> None:
 
 
 def test_qa_040_optional_fields_kept() -> None:
-    fields = {
+    fields: dict[str, Any] = {
         "law": "Kodeks rodzinny i opiekunczy",
         "article": "135",
         "paragraph": "1",

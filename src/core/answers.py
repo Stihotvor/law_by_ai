@@ -109,6 +109,14 @@ def _check_citation(citation: Citation) -> None:
     _check_text(citation.article, "article", MAX_LABEL_LENGTH)
     _check_text(citation.paragraph, "paragraph", MAX_LABEL_LENGTH)
     _check_text(citation.document_id, "document_id", MAX_DOCUMENT_ID_LENGTH)
+    _check_office(citation)
+
+
+def _check_office(citation: Citation) -> None:
+    """The note and its check date come together. No length cap: a procedure has none."""
+    note = citation.verify_with_office
+    if (note is None) != (citation.last_checked is None) or (note is not None and not note.strip()):
+        raise ValueError("verify_with_office and last_checked must both be set or both be empty")
 
 
 def _check_result(result: Answer | NoReliableAnswer) -> None:
