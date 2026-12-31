@@ -15,6 +15,7 @@ from streamlit.delta_generator import DeltaGenerator
 from agents.fetch.errors import InvalidReferenceError
 from agents.fetch.sources.sejm_eli import SejmEliSource
 from core.citations import Citation
+from core.source_url import UPLOAD_NOTE, is_upload_url
 
 PROCEDURE_DRAFT_NOTICE = (
     "These procedures were drafted by an AI and wait for the owner review. "
@@ -37,6 +38,8 @@ def show_source(url: str) -> None:
     link = _link(url)
     if link:
         st.markdown(f"[Source]({link})")
+    elif is_upload_url(url):
+        st.text(UPLOAD_NOTE)
     else:
         st.text(f"Source: {url}")
 
@@ -47,6 +50,9 @@ def show_official(url: str, official: DeltaGenerator, pdf: DeltaGenerator) -> No
     A Sejm address of an act opens the readable text of that act. Any other ``https``
     address opens as it is; any other value shows as plain text.
     """
+    if is_upload_url(url):
+        official.text(UPLOAD_NOTE)
+        return
     try:
         act = SejmEliSource.id_from_url(url)
     except InvalidReferenceError:

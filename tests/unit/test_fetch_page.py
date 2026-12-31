@@ -17,6 +17,8 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
 from agents.fetch.sources import SOURCES
+from core.source_url import upload_url
+from core.upload import MAX_UPLOAD_BYTES, digest_of
 from tasks.celery_app import FETCH_DOCUMENT
 
 PAGE = str(Path(__file__).resolve().parents[2] / "src" / "ui" / "views" / "fetch.py")
@@ -623,3 +625,111 @@ def test_web_page_address_that_is_not_https_queues_nothing(send_task: MagicMock)
     at = _submit_web(_page("admin"), "http://example.pl/a")
     assert [e.value for e in at.error] == ["Enter an https address without a user name or port."]
     send_task.assert_not_called()
+
+
+def _upload(at: AppTest, name: str = "pismo.txt", data: bytes = b"tekst") -> AppTest:
+    at.file_uploader[0].set_value((name, data, "text/plain"))
+    next(b for b in at.button if b.label == "Upload").click()
+    return at.run()
+
+
+@pytest.fixture
+def slot() -> Iterator[dict[str, MagicMock]]:
+    with (
+        patch("core.upload.put_upload", return_value=True) as put,
+        patch("core.upload.free_upload") as free,
+    ):
+        yield {"put": put, "free": free}
+
+
+def test_upload_queues_the_digest_not_the_bytes(
+    send_task: MagicMock, pending: MagicMock, slot: dict[str, MagicMock]
+) -> None:
+    at = _upload(_page("admin"))
+
+    slot["put"].assert_called_once_with(b"tekst")
+    args, options = send_task.call_args
+    assert args == ("save_upload",)
+    assert options["args"] == ["pismo.txt", digest_of(b"tekst")]
+    assert options["expires"] == 900
+    assert "pismo" not in options["argsrepr"]
+    slot["free"].assert_not_called()
+    assert "Task `task-1`: **PENDING**" in _screen(at)
+
+
+def test_upload_waits_for_the_slot(send_task: MagicMock, slot: dict[str, MagicMock]) -> None:
+    slot["put"].return_value = False
+
+    at = _upload(_page("admin"))
+
+    assert "Another upload is waiting. Try again shortly." in _screen(at)
+    send_task.assert_not_called()
+
+
+def test_upload_frees_the_slot_when_the_send_fails(
+    send_task: MagicMock, slot: dict[str, MagicMock]
+) -> None:
+    send_task.side_effect = OperationalError()
+
+    at = _upload(_page("admin"))
+
+    assert OUTAGE in _screen(at)
+    slot["free"].assert_called_once_with()
+
+
+def test_upload_reports_a_redis_outage(send_task: MagicMock, slot: dict[str, MagicMock]) -> None:
+    slot["put"].side_effect = RedisConnectionError()
+
+    assert OUTAGE in _screen(_upload(_page("admin")))
+    send_task.assert_not_called()
+
+
+def test_upload_needs_a_file(send_task: MagicMock) -> None:
+    at = _page("admin")
+    next(b for b in at.button if b.label == "Upload").click()
+
+    assert "Choose a file first." in _screen(at.run())
+    send_task.assert_not_called()
+
+
+def test_a_failed_upload_offers_no_retry_of_an_earlier_fetch(
+    send_task: MagicMock, slot: dict[str, MagicMock]
+) -> None:
+    with _async_result("FAILURE", RuntimeError("x")):
+        at = _submit(_page("admin"), EID)
+        assert "Retry" in [b.label for b in at.button]
+        at = _upload(at)
+
+    assert "Retry" not in [b.label for b in at.button]
+
+
+def test_a_saved_upload_shows_no_address(send_task: MagicMock) -> None:
+    url = upload_url("a" * 64)
+    with _async_result("SUCCESS", {"status": "saved", "document_id": 7, "source_url": url}):
+        at = _status_page(0)
+        at.run()
+
+    assert "Saved. Document id: 7. Source: uploaded file (no public link)." in _screen(at)
+
+
+@pytest.mark.parametrize(
+    ("name", "size", "text"),
+    [
+        ("page.html", 1, "This kind of file is not read."),
+        ("big.txt", MAX_UPLOAD_BYTES + 1, "The file is larger than 2 MB."),
+    ],
+)
+def test_upload_checks_the_file_itself(
+    send_task: MagicMock, slot: dict[str, MagicMock], name: str, size: int, text: str
+) -> None:
+    # The widget has limits of its own, but they are not a control.
+    with (
+        patch("streamlit.file_uploader") as uploader,
+        patch("streamlit.form_submit_button", side_effect=lambda label: label == "Upload"),
+    ):
+        uploader.return_value = MagicMock(size=size)
+        uploader.return_value.name = name
+        at = _page("admin")
+
+    assert text in _screen(at)
+    slot["put"].assert_not_called()

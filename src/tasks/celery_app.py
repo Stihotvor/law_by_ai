@@ -23,6 +23,7 @@ REBUILD_GRAPH = "rebuild_graph"
 PURGE_EXPIRED_PROGRESS = "purge_expired_progress"
 REBUILD_VECTORS = "rebuild_document_vectors"
 PACK_VERSIONS = "pack_document_versions"
+SAVE_UPLOAD = "save_upload"
 UPDATE_LAW_VERSIONS = "update_law_versions"
 
 app = Celery(

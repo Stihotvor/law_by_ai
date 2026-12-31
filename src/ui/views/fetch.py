@@ -1,8 +1,10 @@
-"""Fetch page: an admin queues one document fetch and checks the task status."""
+"""Fetch page: an admin queues one document fetch or file upload and checks its status."""
 
 from __future__ import annotations
 
 import time
+from pathlib import PurePosixPath
+from typing import Any
 
 import streamlit as st
 from celery.backends.asynchronous import E_RETRY_LIMIT_EXCEEDED
@@ -15,7 +17,16 @@ from agents.fetch.errors import InvalidReferenceError
 from agents.fetch.sources import SOURCES
 from agents.fetch.web.urls import canonical_web_url
 from core.security.tenant import get_current_tenant
-from tasks.celery_app import FETCH_DOCUMENT, FETCH_WEB_PAGE, app
+from core.upload import (
+    MAX_UPLOAD_BYTES,
+    MAX_UPLOAD_MB,
+    SLOT_SECONDS,
+    UPLOAD_SUFFIXES,
+    digest_of,
+    free_upload,
+    put_upload,
+)
+from tasks.celery_app import FETCH_DOCUMENT, FETCH_WEB_PAGE, SAVE_UPLOAD, app
 from ui.components.auth import admin_only, require_admin
 from ui.components.fetch_status import POLL_SECONDS, failure_text, result_text, wait_text
 
@@ -28,6 +39,41 @@ STOPPED_KEY = "fetch_poll_stopped"
 RETRY_KEY = "fetch_retry"
 _OUTAGE_ERRORS = (OperationalError, RedisConnectionError, RedisTimeoutError)
 _STATUS_DOWN = "Task status is not available. Try again later."
+_QUEUE_DOWN = "Task queue is not available. Try again later."
+_BUSY = "Another upload is waiting. Try again shortly."
+_UPLOAD_NOTICE = (
+    "Everyone who uses this server can read the file after it is approved, so it must hold "
+    "no personal data. Its text stays in the version history also after a rejection or a "
+    "delete. A scan is sent to Mistral when this server reads scans with it."
+)
+
+
+def _send(name: str, args: list[str], **options: Any) -> str | None:
+    """Send a task and return its id; show an error and return None if the queue is down."""
+    tenant = get_current_tenant()
+    # The header lets the failure hook file the failure under this tenant.
+    if tenant:
+        options["headers"] = {"tenant_id": tenant}
+    try:
+        result = app.send_task(name, args=args, **options)
+    except _OUTAGE_ERRORS:
+        st.error(_QUEUE_DOWN)
+    except RuntimeError as exc:
+        # Celery raises a bare RuntimeError with this message when send_task
+        # cannot reconnect to the Redis result backend; any other one is a bug.
+        if str(exc) != E_RETRY_LIMIT_EXCEEDED:
+            raise
+        st.error("Task result store is not reachable. Restart the Celery services.")
+    else:
+        return str(result.id)
+    return None
+
+
+def _follow(task_id: str) -> None:
+    """Show the status of *task_id* from now on."""
+    st.session_state[TASK_KEY] = task_id
+    st.session_state[STARTED_KEY] = time.monotonic()
+    st.session_state[STOPPED_KEY] = False
 
 
 @admin_only
@@ -36,34 +82,75 @@ def _queue(source: str, external_id: str) -> bool:
 
     Return False and show an error if the queue is down.
     """
-    try:
-        tenant = get_current_tenant()
-        # The header lets the failure hook file the failure under this tenant.
-        headers = {"tenant_id": tenant} if tenant else None
-        if source == WEB_PAGE:
-            name, args = FETCH_WEB_PAGE, [external_id]
-        else:
-            name, args = FETCH_DOCUMENT, [source, external_id]
-        if headers is None:
-            result = app.send_task(name, args=args)
-        else:
-            result = app.send_task(name, args=args, headers=headers)
-    except _OUTAGE_ERRORS:
-        st.error("Task queue is not available. Try again later.")
+    if source == WEB_PAGE:
+        task_id = _send(FETCH_WEB_PAGE, [external_id])
+    else:
+        task_id = _send(FETCH_DOCUMENT, [source, external_id])
+    if task_id is None:
         return False
-    except RuntimeError as exc:
-        # Celery raises a bare RuntimeError with this message when send_task
-        # cannot reconnect to the Redis result backend; any other one is a bug.
-        if str(exc) != E_RETRY_LIMIT_EXCEEDED:
-            raise
-        st.error("Task result store is not reachable. Restart the Celery services.")
-        return False
-    st.session_state[TASK_KEY] = result.id
     st.session_state[SOURCE_KEY] = source
     st.session_state[EXTERNAL_ID_KEY] = external_id
-    st.session_state[STARTED_KEY] = time.monotonic()
-    st.session_state[STOPPED_KEY] = False
+    _follow(task_id)
     return True
+
+
+@admin_only
+def _queue_upload(name: str, data: bytes) -> bool:
+    """Put the file in the upload slot and send its task. False and an error when it cannot."""
+    try:
+        if not put_upload(data):
+            st.error(_BUSY)
+            return False
+        sent = False
+        try:
+            # The file name stays out of the worker log and the task events.
+            task_id = _send(
+                SAVE_UPLOAD,
+                [name, digest_of(data)],
+                expires=SLOT_SECONDS,
+                argsrepr="('<upload>',)",
+                kwargsrepr="{}",
+            )
+            sent = task_id is not None
+        finally:
+            if not sent:
+                free_upload()
+    except (RedisConnectionError, RedisTimeoutError):
+        st.error(_QUEUE_DOWN)
+        return False
+    if task_id is None:
+        return False
+    # The bytes are gone after the task, so an upload has no Retry.
+    st.session_state.pop(SOURCE_KEY, None)
+    st.session_state.pop(EXTERNAL_ID_KEY, None)
+    _follow(task_id)
+    return True
+
+
+def _submit_upload() -> bool:
+    """Show the upload form and queue the file on submit. True only when queuing failed."""
+    with st.form("upload"):
+        st.subheader("Upload a file")
+        file = st.file_uploader(
+            "PDF, Word (.docx), text or image file",
+            type=[suffix.lstrip(".") for suffix in UPLOAD_SUFFIXES],
+            max_upload_size=MAX_UPLOAD_MB,
+        )
+        st.caption(_UPLOAD_NOTICE)
+        submitted = st.form_submit_button("Upload")
+    if not submitted:
+        return False
+    if file is None:
+        st.error("Choose a file first.")
+        return True
+    # The widget limits are not a control: check before the bytes are read.
+    if PurePosixPath(file.name).suffix.lower() not in UPLOAD_SUFFIXES:
+        st.error(result_text({"status": "upload_format"})[0])
+        return True
+    if file.size > MAX_UPLOAD_BYTES:
+        st.error(result_text({"status": "upload_too_big"})[0])
+        return True
+    return not _queue_upload(file.name, file.getvalue())
 
 
 def _retry_if_asked() -> bool:
@@ -168,6 +255,7 @@ st.title("Fetch a document")
 require_admin()
 _queue_failed = _retry_if_asked()
 _queue_failed = _submit_form() or _queue_failed
+_queue_failed = _submit_upload() or _queue_failed
 if TASK_KEY in st.session_state:
     if not _queue_failed:
         _stopped = st.session_state.get(STOPPED_KEY) is True

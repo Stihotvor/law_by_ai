@@ -14,10 +14,11 @@ def _runtime_stage() -> str:
     return text[start : start + 1 + nxt.start()] if nxt else text[start:]
 
 
-def test_max_upload_size_is_one_mb() -> None:
+def test_max_upload_size_leaves_room_for_one_upload() -> None:
     with (_ROOT / ".streamlit" / "config.toml").open("rb") as fh:
         config = tomllib.load(fh)
-    assert config["server"]["maxUploadSize"] == 1
+    # A 2 MB file plus the multipart framing; each uploader has its own lower limit.
+    assert config["server"]["maxUploadSize"] == 3
 
 
 def test_runtime_stage_copies_streamlit_config() -> None:

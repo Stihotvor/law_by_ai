@@ -152,3 +152,21 @@ def test_failed_fetch_shows_reason_and_retry_and_polling_stops(
     expect(reason).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_role("button", name="Retry", exact=True)).to_be_visible()
     _expect_no_refresh(page, sockets[-1], reason)
+
+
+def test_fetch_page_upload_saves_a_document(
+    page: Any, admin_credentials: tuple[str, str], tmp_path: Any
+) -> None:
+    """A file above 1 MB passes the server limit and reaches the worker."""
+    path = tmp_path / "Pismo testowe.txt"
+    # Mostly spaces: the parser drops none, and the content is new in each run.
+    path.write_text(f"Przesłane pismo {time.time_ns()}.\n" + " " * 1_500_000, encoding="utf-8")
+    _open_fetch(page, admin_credentials)
+
+    page.locator('[data-testid="stFileUploader"] input[type="file"]').set_input_files(str(path))
+    expect(page.get_by_text("Pismo testowe.txt")).to_be_visible(timeout=WAIT_MS)
+    page.get_by_role("button", name="Upload", exact=True).click()
+
+    saved = page.get_by_text(re.compile(r"^Saved: Pismo testowe\. Document id: \S+\. "))
+    expect(saved).to_be_visible(timeout=WAITING_TIMEOUT_MS)
+    expect(saved).to_contain_text("uploaded file (no public link)")

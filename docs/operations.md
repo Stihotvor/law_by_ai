@@ -313,6 +313,13 @@ docker inspect -f '{{.State.OOMKilled}}' <container>
 
 `true` means an out-of-memory kill. Increase the limit of that service.
 
+## Upload a file
+
+An admin uploads a PDF, DOCX, text or image file of at most 2 MB on the Fetch page. The file waits
+in one Redis slot (`upload:slot`, at most 15 minutes) until the worker reads it, so only one upload
+waits at a time. Only the text is saved. The document is shared, waits for review and has no source
+link. A scan needs `OCR_ENABLED=true`. With `OCR_PROVIDER=mistral` the scan leaves the server.
+
 ## Graph of laws
 
 The graph in Memgraph is a copy. PostgreSQL holds the source. Each approve, reject, delete

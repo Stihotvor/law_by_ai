@@ -12,6 +12,10 @@ from urllib.parse import SplitResult, urlsplit
 # Longest source URL in characters. It must match the column legal_document.source_url.
 MAX_SOURCE_URL_CHARS = 1024
 WEB_SOURCE = "web"  # legal_document.source of a fetched web page
+UPLOAD_SOURCE = "upload"  # legal_document.source of an uploaded file
+# The only form an uploaded file has for an address: the SHA-256 of its bytes. No link.
+_UPLOAD_URL = re.compile(r"upload://file/[0-9a-f]{64}")
+UPLOAD_NOTE = "Source: uploaded file (no public link)"
 _DEFAULT_PORTS: dict[str, int] = {"http": 80, "https": 443}
 _TRACKING_KEYS: frozenset[str] = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 _PERCENT_TRIPLET = re.compile(r"%[0-9a-fA-F]{2}")
@@ -70,6 +74,15 @@ def _normalize_once(url: str) -> str:
     if not parts.scheme or not host:
         return trimmed
     return _normalize_valid(parts, port)
+
+
+def upload_url(digest: str) -> str:
+    """The source URL of an uploaded file with the SHA-256 *digest*."""
+    return f"upload://file/{digest}"
+
+
+def is_upload_url(url: str) -> bool:
+    return _UPLOAD_URL.fullmatch(url) is not None
 
 
 def normalize_source_url(url: str) -> str:
