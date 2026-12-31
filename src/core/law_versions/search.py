@@ -124,7 +124,9 @@ class WordMatches:
 
 def question_words(query: str) -> list[tuple[str, ...]]:
     """The base forms of each word of *query* that can tell one article from another."""
-    return [forms for forms in query_groups(query) if _STOP_WORDS.isdisjoint(forms)]
+    # "mienie" (property) is also a form of "mieć", which is a stop word.
+    groups = [f for f in query_groups(query) if "mienie" in f or _STOP_WORDS.isdisjoint(f)]
+    return list(dict.fromkeys(groups))  # two forms of one word are one word
 
 
 def rank_by_words(matches: WordMatches, words: int) -> list[tuple[str, str]]:

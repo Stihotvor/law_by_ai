@@ -149,6 +149,13 @@ def test_short_and_stop_words_are_no_question_words(query: str) -> None:
     assert words.isdisjoint({"a", "i", "do", "to", "on", "my", "być", "móc", "że", "na"})
 
 
+def test_property_is_a_question_word_and_a_repeated_word_counts_once() -> None:
+    assert any("mienie" in forms for forms in question_words("Czym jest mienie?"))
+    assert len(question_words("roszczenie i inne roszczenia")) == len(
+        question_words("roszczenie inne")
+    )
+
+
 def _rows(*held: tuple[str, set[int]], articles: int = 100) -> WordMatches:
     return WordMatches(articles, [((LAW, a), frozenset(words)) for a, words in held])
 

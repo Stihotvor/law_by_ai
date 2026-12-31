@@ -43,6 +43,8 @@ flowchart TB
   "cannot be searched" and not "nothing found". Named articles still come first.
 
 ## Limits
+A hit found by words passes no similarity cut, so two common words can give a result where
+the page said "nothing found" before.
 English and Ukrainian questions get no help: the words are Polish.
 Morfeusz does not join the verb `przedawniać` with the noun `przedawnienie`, so art. 118 is
 not certain to gain. No synonym list here.
@@ -59,16 +61,18 @@ and 2 or 3 off-topic questions.
 
 ## Result
 Civil Code on 2024-01-01 (1308 wordings), EmbeddingGemma 2 8-bit, the questions of
-`questions.json`. Expected article in the first 6 and first 15, of 36 (pl, en, uk):
+`questions.json`. Expected article of 36 (pl, en, uk) in the first 4 (what a written answer reads), 6 (what
+the page shows) and 15:
 
-| Search | First 6 | First 15 | Art. 118 rank pl, en, uk |
-| --- | --- | --- | --- |
-| Vectors only (before) | 27 (10, 8, 9) | 31 (11, 9, 11) | 3, not in 50, 3 |
-| Words at weight 1 | 27 (10, 8, 9) | 32 (12, 9, 11) | 7, not in 50, 3 |
-| Words at weight 0.5 (chosen) | 28 (11, 8, 9) | 32 (12, 9, 11) | 5, not in 50, 3 |
+| Search | First 4 | First 6 | First 15 | Art. 118 rank pl, en, uk |
+| --- | --- | --- | --- | --- |
+| Vectors only (before) | 23 (8, 6, 9) | 27 (10, 8, 9) | 31 (11, 9, 11) | 3, not in 50, 3 |
+| Words at weight 1 | not measured | 27 (10, 8, 9) | 32 (12, 9, 11) | 7, not in 50, 3 |
+| Words at weight 0.5 (chosen) | 24 (9, 6, 9) | 28 (11, 8, 9) | 32 (12, 9, 11) | 5, not in 50, 3 |
 
 **The word search does not help art. 118**: the Polish rank goes from 3 to 5. The question
-shares only `rok` and `roszczenie` with the article (`przedawnia` is not `przedawnienie`).
+So with written answers on, the Polish question no longer gives art. 118 to the model as one
+of its first 4 sources, and the same holds for art. 415. The question shares only `rok` and `roszczenie` with the article (`przedawnia` is not `przedawnienie`).
 It helps other Polish questions (art. 556, 673, 941, 991). Art. 415 goes from 2 to 5.
 The four off-topic questions give the same articles as before.
 
