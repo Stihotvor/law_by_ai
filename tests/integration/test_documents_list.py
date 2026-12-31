@@ -68,6 +68,7 @@ def add_doc(store: PostgreSQLStore, owner_sql: Any) -> Iterator[AddDoc]:
         status: str = "needs_review",
         minutes: int = 0,
         doc_id: str | None = None,
+        area: str | None = None,
     ) -> str:
         new_id = doc_id or uuid.uuid4().hex
         store.save_document(
@@ -83,9 +84,10 @@ def add_doc(store: PostgreSQLStore, owner_sql: Any) -> Iterator[AddDoc]:
         ids.append(new_id)
         owner_sql(
             "x",
-            "UPDATE legal_document SET status = :s, last_updated = :t WHERE id = :id",
+            "UPDATE legal_document SET status = :s, last_updated = :t, area = :a WHERE id = :id",
             s=status,
             t=BASE_TIME + timedelta(minutes=minutes),
+            a=area,
             id=new_id,
         )
         return new_id
@@ -377,3 +379,57 @@ def test_caller_without_tenant_sees_shared_only(
     assert page.total == 1
     assert f"{prefix}-a-only" not in sources
     assert sources == _expected_sources(owner_sql, None)
+
+
+def test_area_filter_combines_with_search_source_and_status(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str
+):
+    hit = add_doc(prefix, area="taxes", status="approved", title="Ulga", minutes=1)
+    other_word = add_doc(prefix, area="taxes", status="approved", title="Inne", minutes=2)
+    in_review = add_doc(prefix, area="taxes", title="Ulga", minutes=3)
+    add_doc(prefix, area="family", status="approved", title="Ulga", minutes=4)
+    add_doc(prefix, status="approved", title="Ulga", minutes=5)
+    add_doc(f"{prefix}-other", area="taxes", status="approved", title="Ulga", minutes=6)
+
+    by_area = store.list_documents(source=prefix, area="taxes")
+    combined = store.list_documents(query="Ulga", source=prefix, status="approved", area="taxes")
+    paged = store.list_documents(source=prefix, area="taxes", offset=1, limit=1)
+    past_end = store.list_documents(source=prefix, area="taxes", offset=10)
+
+    assert _ids(by_area) == [in_review, other_word, hit]
+    assert (_ids(combined), combined.total) == ([hit], 1)
+    assert (_ids(paged), paged.total) == ([other_word], 3)
+    assert (_ids(past_end), past_end.total) == ([], 3)
+
+
+def test_document_back_in_review_keeps_its_area(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str
+):
+    doc_id = add_doc(prefix, area="taxes", status="approved")
+
+    store.save_document(
+        {
+            "id": doc_id,
+            "title": "Title",
+            "content": "New text",
+            "source": prefix,
+            "source_url": f"https://example.invalid/{doc_id}",
+        }
+    )
+    page = store.list_documents(source=prefix, status="needs_review", area="taxes")
+
+    assert _ids(page) == [doc_id]
+
+
+def test_area_filter_hides_another_tenants_rows(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str, tenant_b: str
+):
+    shared = add_doc(prefix, area="taxes", minutes=1)
+    own = add_doc(prefix, tenant=tenant_a, area="taxes", minutes=2)
+    add_doc(prefix, tenant=tenant_b, area="taxes", minutes=3)
+
+    with tenant_context(tenant_a):
+        page = store.list_documents(source=prefix, area="taxes")
+
+    assert _ids(page) == [own, shared]
+    assert page.total == 2

@@ -158,7 +158,7 @@ def test_list_shows_page_line_total_and_table(env: Env) -> None:
     assert list(frame["Scope"]) == ["Shared", "Tenant"]
     assert frame["Updated"][0] == "2026-01-02 03:04 UTC"
     assert env.store.list_calls() == [
-        {"query": "", "source": None, "status": None, "offset": 0, "limit": 20}
+        {"query": "", "source": None, "status": None, "area": None, "offset": 0, "limit": 20}
     ]
 
 
@@ -171,9 +171,7 @@ def test_list_shows_caption_and_flash_once(env: Env) -> None:
     assert [s.value for s in at.success] == ["Document approved."]
     at.run()
     assert len(at.success) == 0
-    assert "Filters: source and status. Legal area filters come later." in [
-        c.value for c in at.caption
-    ]
+    assert "Filters: source, status and area of law." in [c.value for c in at.caption]
 
 
 def test_empty_result_shows_page_line_and_no_match(env: Env) -> None:
@@ -202,6 +200,7 @@ def test_filter_apply_passes_stripped_values_and_resets_page(env: Env) -> None:
         "query": "pesel",
         "source": "src-b",
         "status": "needs_review",
+        "area": None,
         "offset": 0,
         "limit": 20,
     }
@@ -233,6 +232,21 @@ def test_filter_all_and_blank_search_pass_none_and_empty(env: Env) -> None:
     _apply(at)
     last = env.store.list_calls()[-1]
     assert (last["query"], last["source"], last["status"]) == ("", None, None)
+
+
+def test_area_filter_is_passed_kept_and_cleared_by_all(env: Env) -> None:
+    env.store.total = 100
+    at = _page(page=2)
+    assert at.selectbox[2].label == "Area of law"
+    at.selectbox[2].select("Taxes")
+    _apply(at)
+    assert env.store.list_calls()[-1]["area"] == "taxes"
+    assert env.store.list_calls()[-1]["offset"] == 0
+    _apply(at)
+    assert env.store.list_calls()[-1]["area"] == "taxes"
+    at.selectbox[2].select("All")
+    _apply(at)
+    assert env.store.list_calls()[-1]["area"] is None
 
 
 def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> None:
@@ -763,6 +777,17 @@ def test_approve_click_asks_then_confirm_recheck_before_write(renv: Env) -> None
     assert at.session_state["documents_pending"] is None
     at.run()
     assert len(at.success) == 0
+
+
+def test_starting_an_approval_keeps_the_area_filter(renv: Env) -> None:
+    at = _open("admin")
+    at.selectbox[2].select("Taxes")
+    _apply(at)
+    at.selectbox(key="documents_pick").set_value("id1")
+    at.run()
+    _click(at, "documents_approve")
+    assert at.session_state["documents_area_filter"] == "taxes"
+    assert renv.store.list_calls()[-1]["area"] == "taxes"
 
 
 @pytest.mark.parametrize("area", [None, "taxes"])

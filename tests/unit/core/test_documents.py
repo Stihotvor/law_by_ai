@@ -74,6 +74,13 @@ def test_status() -> None:
         _ok(status="rejected")
 
 
+def test_area() -> None:
+    for area in documents.ALLOWED_AREAS:
+        _ok(area=area)
+    with pytest.raises(ValueError, match="area"):
+        _ok(area="topsecretarea")
+
+
 def test_allowed_statuses_match_enum() -> None:
     assert set(documents.ALLOWED_STATUSES) == {s.value for s in DocumentStatus}
 

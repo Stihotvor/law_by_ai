@@ -418,7 +418,11 @@ def _rejected_by_norm_stmt(norm: str) -> Select[Any]:
 
 
 def _list_predicates(
-    query: str, source: str | None, status: str | None, tenant: str | None
+    query: str,
+    source: str | None,
+    status: str | None,
+    tenant: str | None,
+    area: str | None = None,
 ) -> list[ColumnElement[bool]]:
     """Filters shared by the list row query and the count query."""
     preds: list[ColumnElement[bool]] = [_readable_by(tenant)]
@@ -432,6 +436,8 @@ def _list_predicates(
         preds.append(LegalDocument.source == source)
     if status is not None:
         preds.append(LegalDocument.status == status)
+    if area is not None:
+        preds.append(LegalDocument.area == area)
     return preds
 
 
@@ -913,6 +919,7 @@ class PostgreSQLStore(UserStoreMixin):
         query: str = "",
         source: str | None = None,
         status: str | None = None,
+        area: str | None = None,
         offset: int = 0,
         limit: int = 20,
         tenant_id: str | None = None,
@@ -926,10 +933,10 @@ class PostgreSQLStore(UserStoreMixin):
         never leaks to another query on the pooled connection. A server-side
         cancellation (SQLSTATE 57014) raises :class:`StoreQueryTimedOutError`.
         """
-        check_list_args(query, source, status, offset, limit)
+        check_list_args(query, source, status, offset, limit, area)
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
-        preds = _list_predicates(query, source, status, tenant)
+        preds = _list_predicates(query, source, status, tenant, area)
         timeout_ms = get_settings().documents_search_statement_timeout_ms
         try:
             with tenant_context(tenant), Session(self._engine) as session, session.begin():
