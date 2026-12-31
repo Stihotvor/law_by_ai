@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from core.search.article_label import article_label
@@ -70,7 +72,19 @@ def test_an_unclosed_quotation_mark_hides_nothing() -> None:
 
 def test_a_number_out_of_order_gives_no_label() -> None:
     # a PDF prints "Art. 22¹" as "Art. 221"
-    text = _text("Art. 22.", "a", _FILL, "Art. 221.", "Konsument.", _FILL, "Art. 23.", "Dobra.")
+    text = _text(
+        "Art. 22.",
+        "a",
+        _FILL,
+        "Art. 221.",
+        "Konsument.",
+        _FILL,
+        "Art. 23.",
+        "Dobra.",
+        _FILL,
+        "Art. 24.",
+        "b",
+    )
     assert article_label(text, "Konsument.") is None
     assert article_label(text, "Dobra.") == "Art. 23"
 
@@ -105,3 +119,46 @@ def test_an_annex_ends_the_last_article() -> None:
 def test_an_annex_before_the_first_article_blocks_nothing() -> None:
     text = _text("Załącznik do obwieszczenia", "Art. 1.", "Treść.")
     assert article_label(text, "Treść.") == "Art. 1"
+
+
+def test_publisher_notes_end_the_last_article() -> None:
+    text = _text("Art. 1.", "Treść.", "13)", "Zmiany tekstu jednolitego ogłoszono.")
+    assert article_label(text, "ogłoszono.") is None
+
+
+@pytest.mark.parametrize("close", ["", '".'], ids=["no closing mark", "ascii closing mark"])
+def test_new_wording_without_its_closing_mark_is_not_an_article(close: str) -> None:
+    text = _text(
+        "Art. 29.",
+        "a",
+        "Art. 30.",
+        "b",
+        "Art. 31.",
+        "dodaje się: „Art. 5a. c",
+        "Art. 5b.",
+        _FILL,
+        f"Nowy przepis.{close}",
+        "Art. 32.",
+        "x",
+    )
+    assert article_label(text, "Nowy przepis.") in (None, "Art. 31")
+
+
+@pytest.mark.parametrize(
+    "line", ["Dział II. Umowy", "Rozdział 2. Umowy", "DZIAŁ II PRZEPISY", "Dział II - Umowy"]
+)
+def test_an_unit_heading_that_is_not_read_hides_the_older_unit(line: str) -> None:
+    text = _text("Dział I", "Art. 1.", "x", line, "Art. 2.", "Treść.")
+    assert article_label(text, "Treść.") == "Art. 2"
+
+
+def test_the_sixteenth_chapter_is_a_unit() -> None:
+    text = _text("Rozdział szesnasty", "Art. 1.", "Treść.")
+    assert article_label(text, "Treść.") == "Art. 1 (Rozdział szesnasty)"
+
+
+def test_a_long_law_is_labelled_fast() -> None:
+    text = "".join(f"Art. {n}.\nPrzepis {n}.\n" for n in range(1, 30_001))
+    started = time.monotonic()
+    assert article_label(text, "Przepis 30000.") == "Art. 30000"
+    assert time.monotonic() - started < 2

@@ -7,6 +7,8 @@ A wrong article is worse than none, so every doubt gives no label. The rules are
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass
 
 # Characters that two neighbour chunks share (agents.document_processor.OVERLAP_CHARS).
@@ -18,15 +20,20 @@ _ARTICLE = re.compile(
 )
 _ORDINAL = (
     r"(?:(?:dwudziest|trzydziest)[ayi] )?(?:pierwsz|drug|trzec|czwart|piąt|szóst|siódm|ósm"
-    r"|dziewiąt|dziesiąt|jedenast|dwunast|trzynast|czternast|piętnast|dwudziest)(?:a|y|i|ia)"
+    r"|dziewiąt|dziesiąt|jedenast|dwunast|trzynast|czternast|piętnast|szesnast|siedemnast"
+    r"|osiemnast|dziewiętnast|dwudziest)(?:a|y|i|ia)"
 )
-_UNIT = re.compile(
-    r"^[^\S\n]*((?:CZĘŚĆ|Część|KSIĘGA|Księga|TYTUŁ|Tytuł|DZIAŁ|Dział|ROZDZIAŁ|Rozdział"
-    r"|ODDZIAŁ|Oddział)[^\S\n]+(?:(?:[IVXLCDM]+|\d+)[A-Za-z]{0,2}[⁰¹²³⁴⁵⁶⁷⁸⁹]{0,3}"
-    rf"|(?i:{_ORDINAL})))[^\S\n]*$",
-    re.MULTILINE,
+_UNIT_WORD = (
+    r"(?:CZĘŚĆ|Część|KSIĘGA|Księga|TYTUŁ|Tytuł|DZIAŁ|Dział|ROZDZIAŁ|Rozdział|ODDZIAŁ|Oddział)"
 )
-_ANNEX = re.compile(r"^[^\S\n]*(?:Załącznik|ZAŁĄCZNIK)", re.MULTILINE)
+_NUMBERED = rf"(?:(?:[IVXLCDM]+|\d+)[A-Za-z]{{0,2}}[⁰¹²³⁴⁵⁶⁷⁸⁹]{{0,3}}|(?i:{_ORDINAL}))"
+_UNIT = re.compile(rf"^[^\S\n]*({_UNIT_WORD}[^\S\n]+{_NUMBERED})[^\S\n]*$", re.MULTILINE)
+# A unit heading in a form that is not read, such as "Dział II. Umowy".
+_ANY_UNIT = re.compile(rf"^[^\S\n]*{_UNIT_WORD}[^\S\n]+{_NUMBERED}(?!\w)", re.MULTILINE)
+# Where the articles end: an annex, or the publisher's notes ("13)", then "Zmiany tekstu …").
+_END = re.compile(
+    r"^[^\S\n]*(?:Załącznik|ZAŁĄCZNIK|\d+\)[^\S\n]*\n(?:Niniejsz|Zmiany ))", re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -41,7 +48,7 @@ def _quoted(text: str) -> list[tuple[int, int]]:
     """Spans inside matched „…”, the new wording in an amending law. An unpaired mark is ignored."""
     opened: list[int] = []
     spans: list[tuple[int, int]] = []
-    for mark in re.finditer("[„”]", text):
+    for mark in re.finditer('[„”"]', text):
         if mark.group() == "„":
             opened.append(mark.start())
         elif opened:
@@ -51,6 +58,30 @@ def _quoted(text: str) -> list[tuple[int, int]]:
 
 def _outside(at: int, spans: list[tuple[int, int]]) -> bool:
     return not any(start < at < end for start, end in spans)
+
+
+def _in_order(numbers: list[int]) -> list[bool]:
+    """True for a number that is on every longest non-decreasing run of *numbers*.
+
+    A law numbers its articles upwards. A number off that run is quoted wording without
+    marks, or "Art. 22¹" printed as "Art. 221".
+    """
+
+    def lengths(values: list[int]) -> list[int]:
+        tails: list[int] = []
+        found: list[int] = []
+        for value in values:
+            place = bisect_right(tails, value)
+            tails[place : place + 1] = [value]
+            found.append(place + 1)
+        return found
+
+    up = lengths(numbers)
+    down = lengths([-n for n in reversed(numbers)])[::-1]
+    longest = max(up, default=0)
+    used = [u + d - 1 == longest for u, d in zip(up, down, strict=True)]
+    at_level = Counter(u for u, on in zip(up, used, strict=True) if on)
+    return [on and at_level[u] == 1 for u, on in zip(up, used, strict=True)]
 
 
 def article_label(text: str, quote: str) -> str | None:
@@ -73,18 +104,20 @@ def article_label(text: str, quote: str) -> str | None:
     if not covered:
         return None
     first, last = covered[0], covered[-1]
-    # An annex after an article ends it; one before every article says nothing.
-    if any(_ANNEX.search(text, h.end, end) for h in headings if h.start <= first.start):
+    if _END.search(text, headings[0].end, end):
         return None
-    # "Art. 22¹" printed as "Art. 221", or wording that is quoted without marks.
-    for heading in (first, last):
-        if any(h.start > heading.start and h.number < heading.number for h in headings):
-            return None
+    trusted = _in_order([h.number for h in headings])
+    if not all(trusted[headings.index(h)] for h in (first, last)):
+        return None
     label = f"Art. {first.label}"
     if last is not first:
         label = f"{label}-{last.label}"
     units = [m for m in _UNIT.finditer(text, 0, last.start) if _outside(m.start(1), quoted)]
     above = [m for m in units if m.start() < first.start]
-    if above and len(above) == len(units):
+    stale = above and any(
+        _outside(m.end() - 1, quoted) and not _UNIT.match(text, m.start())
+        for m in _ANY_UNIT.finditer(text, above[-1].end(), last.start)
+    )
+    if above and len(above) == len(units) and not stale:
         label = f"{label} ({above[-1].group(1)})"
     return label

@@ -22,11 +22,15 @@ A wrong article is worse than none, so every doubt gives no label.
   are a table of contents. A range that crosses into another unit names none.
 - Headings and units inside matched „…” are new wording of an amending law and do not count.
   An unpaired mark is ignored.
-- No label when a later article has a lower number (a PDF prints `Art. 22¹` as `Art. 221`),
-  when the quote occurs twice, after an annex that follows an article, when there is no
+- A law numbers its articles upwards. No label for a heading off the longest upward run
+  (a PDF prints `Art. 22¹` as `Art. 221`; new wording with no closing mark).
+- No unit when a heading in a form that is not read (`Dział II. Umowy`) lies after it.
+- No label when the quote occurs twice, after an annex or the publisher's notes, when there is no
   article (preamble), or when the text cannot be read. The search never fails for a label.
 
-## Limit
+## Limits
+A stray `„` closed by a later stray `”` hides the headings between them.
+
 Each search reads the text of up to 10 documents.
 
 ## Tests
