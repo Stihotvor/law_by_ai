@@ -63,3 +63,27 @@ def test_get_answer_service_joins_the_shared_parts(monkeypatch: pytest.MonkeyPat
     assert search._reader is store.search_reader.return_value
     assert (search._embedder, search._vectors) == (embedder, vectors)
     assert search._min_similarity == get_settings().search_min_similarity
+
+
+@pytest.mark.parametrize(
+    ("read", "expected"),
+    [({"content": "Art. 1."}, "Art. 1."), (None, None), (RuntimeError("secret"), None)],
+)
+def test_the_answer_service_reads_the_text_for_the_label(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    read: object,
+    expected: str | None,
+) -> None:
+    store = MagicMock()
+    if isinstance(read, Exception):
+        store.get_document.side_effect = read
+    else:
+        store.get_document.return_value = read
+    monkeypatch.setattr(search_service, "get_store", lambda: store)
+    monkeypatch.setattr(search_service, "_embedder", MagicMock())
+    monkeypatch.setattr(search_service, "_vectors", MagicMock())
+    service = search_service.get_answer_service()
+    assert service._texts is not None
+    assert service._texts("d") == expected
+    assert "secret" not in caplog.text

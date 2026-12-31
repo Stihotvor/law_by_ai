@@ -6,12 +6,14 @@ text here. The confidence is the provisional score of the search (``core.search.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
 from core.answers import MAX_LABEL_LENGTH, AnswerStore, StoredAnswer
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
 from core.documents import DocumentFilters
+from core.search.article_label import article_label
 from core.search.hybrid import SearchHit, SearchResult
 
 
@@ -40,13 +42,14 @@ def _label(title: str) -> str:
     return title[: MAX_LABEL_LENGTH - 1].rstrip() + "…"
 
 
-def _scored(hit: SearchHit) -> ScoredHit:
+def _scored(hit: SearchHit, article: str | None) -> ScoredHit:
     return ScoredHit(
         source_url=hit.document.source_url,
         quote=hit.quote,
         retrieval_score=hit.score,
         rerank_score=None,
         law=_label(hit.document.title),
+        article=article,
         document_id=hit.document.document_id,
     )
 
@@ -54,7 +57,15 @@ def _scored(hit: SearchHit) -> ScoredHit:
 class CitedAnswerService:
     """Answers a question with quotes, or refuses."""
 
-    def __init__(self, search: DocumentSearch, store: AnswerStore, min_confidence: float) -> None:
+    def __init__(
+        self,
+        search: DocumentSearch,
+        store: AnswerStore,
+        min_confidence: float,
+        texts: Callable[[str], str | None] | None = None,
+    ) -> None:
+        """*texts* gives the text of a readable document, to name the article of a quote."""
+        self._texts = texts
         self._search = search
         self._store = store
         self._min_confidence = min_confidence
@@ -68,9 +79,12 @@ class CitedAnswerService:
         every source is down. When one source is down, ``found.unavailable`` names it.
         """
         found = self._search.search(question, filters=filters, limit=limit)
-        return CitedAnswer(
-            decide([_scored(hit) for hit in found.hits], self._min_confidence), found
-        )
+        scored = [_scored(hit, self._article(hit)) for hit in found.hits]
+        return CitedAnswer(decide(scored, self._min_confidence), found)
+
+    def _article(self, hit: SearchHit) -> str | None:
+        text = self._texts(hit.document.document_id) if self._texts else None
+        return article_label(text, hit.quote) if text else None
 
     def save(self, user_id: str, question: str, answer: CitedAnswer) -> StoredAnswer:
         """Save the answer or the refusal for the current tenant and *user_id*.
