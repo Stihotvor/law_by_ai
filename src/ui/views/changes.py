@@ -36,6 +36,7 @@ from core.law_versions.compare import (
 )
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
+from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.no_access import render_no_access
 
@@ -48,6 +49,8 @@ _THROTTLE_PREFIX = "changes:view:"
 
 _CAPTION = "New and updated documents, newest first."
 _EMPTY = "No changes yet."
+_NO_MATCH = "No changes match these filters."
+_ALL = "All"
 _UNREADABLE = "Changes cannot be read now."
 _THROTTLED = "Too many requests in a short time. Try again later."
 _UNAVAILABLE = "Changes unavailable. Try again later."
@@ -91,7 +94,12 @@ _NEW = "changes_new"
 _USER = "changes_user"
 # The last comparison: (law name, first day, last day, result).
 _COMPARED = "changes_compared"
-_KEYS = (_PAGE, _SELECTED, _OLD, _NEW, _COMPARED)
+# The filters have their own keys: Streamlit drops a widget value while a document is open.
+_SOURCE = "changes_source"
+_AREA = "changes_area"
+_SOURCE_BOX = "changes_source_box"
+_AREA_BOX = "changes_area_box"
+_KEYS = (_PAGE, _SELECTED, _OLD, _NEW, _COMPARED, _SOURCE, _AREA, _SOURCE_BOX, _AREA_BOX)
 
 
 def _init_state(user: dict[str, Any]) -> None:
@@ -101,6 +109,8 @@ def _init_state(user: dict[str, Any]) -> None:
         st.session_state[_USER] = user["id"]
     st.session_state.setdefault(_PAGE, 0)
     st.session_state.setdefault(_SELECTED, None)
+    st.session_state.setdefault(_SOURCE, None)
+    st.session_state.setdefault(_AREA, None)
 
 
 def _stop_with(text: str, exc: Exception) -> None:
@@ -168,10 +178,40 @@ def _turn(step: int) -> None:
     st.session_state[_PAGE] += step
 
 
+def _choose(key: str, box: str) -> None:
+    st.session_state[key] = st.session_state[box]
+    st.session_state[_PAGE] = 0
+
+
+def _filter_box(label: str, key: str, box: str, names: dict[str, str]) -> None:
+    options: list[str | None] = [None, *names]
+    st.selectbox(
+        label,
+        options,
+        index=options.index(st.session_state[key]),
+        format_func=lambda value: _ALL if value is None else names[value],
+        key=box,
+        on_change=_choose,
+        args=(key, box),
+    )
+
+
+def _show_filters(sources: list[str]) -> None:
+    if st.session_state[_SOURCE] not in (None, *sources):
+        st.session_state[_SOURCE] = None
+        st.session_state[_PAGE] = 0
+    source, area = st.columns(2)
+    with source:
+        _filter_box("Source", _SOURCE, _SOURCE_BOX, {name: name for name in sources})
+    with area:
+        _filter_box("Area", _AREA, _AREA_BOX, AREA_LABELS)
+
+
 def _show_list(page: ChangePage) -> None:
     number = st.session_state[_PAGE]
     if not page.rows:
-        st.text(_EMPTY)
+        filtered = st.session_state[_SOURCE] is not None or st.session_state[_AREA] is not None
+        st.text(_NO_MATCH if filtered else _EMPTY)
     for change in page.rows:
         _show_change(change)
     if number == 0 and not page.has_more:
@@ -368,8 +408,15 @@ def _page() -> None:
             store = get_store().version_store()
             selected = st.session_state[_SELECTED]
             if selected is None:
+                _show_filters(get_store().list_document_sources())
                 offset = st.session_state[_PAGE] * _PAGE_SIZE
-                _show_list(store.list_changes(offset=offset, limit=_PAGE_SIZE))
+                changes = store.list_changes(
+                    offset=offset,
+                    limit=_PAGE_SIZE,
+                    source=st.session_state[_SOURCE],
+                    area=st.session_state[_AREA],
+                )
+                _show_list(changes)
             else:
                 _show_document(store, selected)
         except Exception as exc:

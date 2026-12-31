@@ -289,6 +289,38 @@ def test_changes_show_own_and_shared_documents_only(
     assert (by_id[own].shared, by_id[shared].shared) == (False, True)
 
 
+def test_changes_filter_by_source_and_area_with_paging(
+    store: PostgreSQLStore, versions: PostgresVersionStore, url: str, owner_sql: OwnerSql
+) -> None:
+    source = f"src-{uuid.uuid4().hex[:8]}"
+    tenants = [f"t-{uuid.uuid4().hex[:8]}" for _ in range(2)]
+
+    def save(path: str, day: int, area: str, tenant: str | None = None, src: str = source) -> str:
+        document = _doc(url + path, path) | {
+            "source": src,
+            "last_updated": f"2999-03-{day:02d}T00:00:00+00:00",
+        }
+        doc_id = store.upsert_document_by_source_url(document, tenant).document_id
+        owner_sql("", "UPDATE legal_document SET area = :a WHERE id = :i", a=area, i=doc_id)
+        return doc_id
+
+    old = save("/old", 1, "taxes")
+    own = save("/own", 2, "taxes", tenants[0])
+    save("/foreign", 3, "taxes", tenants[1])
+    save("/area", 4, "family")
+    save("/source", 5, "taxes", src=source + "-b")
+
+    def page(offset: int) -> tuple[list[str], bool]:
+        found = versions.list_changes(
+            offset=offset, limit=1, source=source, area="taxes", tenant_id=tenants[0]
+        )
+        return [c.document_id for c in found.rows], found.has_more
+
+    assert page(0) == ([own], True)
+    assert page(1) == ([old], False)
+    assert page(2) == ([], False)
+
+
 @pytest.mark.parametrize(("offset", "limit"), [(0, 0), (0, 51), (-1, 20)])
 def test_changes_refuse_a_bad_page(versions: PostgresVersionStore, offset: int, limit: int) -> None:
     with pytest.raises(ValueError, match="out of range"):

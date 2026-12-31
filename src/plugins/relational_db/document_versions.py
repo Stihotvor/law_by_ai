@@ -21,9 +21,10 @@ from core.document_versions import (
     VersionNotFoundError,
     VersionRepository,
 )
-from core.documents import check_page_args
+from core.documents import DocumentFilters, check_page_args
 from core.security.tenant import tenant_context
 from data.models import LegalDocument, LegalDocumentVersion
+from plugins.relational_db.facets import filter_predicates
 from plugins.relational_db.postgres import _readable_by, _resolve_tenant
 
 # Most versions of one document that a call returns, newest first; bounds the timeline.
@@ -106,14 +107,27 @@ class PostgresVersionStore:
             return [_to_version(row) for row in session.execute(stmt).scalars()]
 
     def list_changes(
-        self, *, offset: int = 0, limit: int = 20, tenant_id: str | None = None
+        self,
+        *,
+        offset: int = 0,
+        limit: int = 20,
+        source: str | None = None,
+        area: str | None = None,
+        tenant_id: str | None = None,
     ) -> ChangePage:
         """Versions of all readable documents, newest first.
 
-        Raises ``ValueError`` for a page argument out of range (``core.documents``).
+        ``source`` and ``area`` are exact matches on the document as it is now; ``None``
+        means no filter.
+
+        Raises ``ValueError`` for a page argument out of range or an unknown ``area``
+        (``core.documents``).
         """
         check_page_args(offset, limit)
         tenant = _resolve_tenant(tenant_id)
+        filters = filter_predicates(DocumentFilters(area=area))
+        if source is not None:
+            filters.append(LegalDocument.source == source)
         stmt = (
             select(
                 LegalDocument.id,
@@ -124,7 +138,7 @@ class PostgresVersionStore:
                 LegalDocumentVersion.created_at,
             )
             .join(LegalDocument, LegalDocument.id == LegalDocumentVersion.document_id)
-            .where(_readable_by(tenant))
+            .where(_readable_by(tenant), *filters)
             .order_by(LegalDocumentVersion.created_at.desc(), LegalDocumentVersion.id.desc())
             .offset(offset)
             .limit(limit + 1)  # one more row tells whether an older page exists
