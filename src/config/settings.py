@@ -41,6 +41,9 @@ Variable                          Purpose                             Default
 ``LLM_TIMEOUT``                   seconds per LLM request             ``60.0``
 ``LLM_TIMEOUT_<AGENT>``           per-agent timeout override          ``(LLM_TIMEOUT)``
                                   (``llm_agent_timeout``)
+``MODEL_CA_BUNDLE``               PEM file of extra certificate     *(empty)*
+                                  authorities for the LLM and
+                                  embedding servers
 ``EMBEDDING_BASE_URL``            embedding provider base URL         ``http://localhost:1234/v1``
 ``EMBEDDING_API_KEY``             embedding API key (empty for        ``(empty)``
                                   local)
@@ -502,6 +505,11 @@ class Settings:
         """Seconds per LLM request (``LLM_TIMEOUT``, positive, default 60)."""
         name = self.llm_var_name("timeout", None)
         return positive_float(name, os.getenv(name, ""), 60.0)
+
+    @property
+    def model_ca_bundle(self) -> str:
+        """PEM file of extra authorities for the model servers (``MODEL_CA_BUNDLE``)."""
+        return os.getenv("MODEL_CA_BUNDLE", "")
 
     @property
     def embedding_base_url(self) -> str:

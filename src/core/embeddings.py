@@ -174,9 +174,12 @@ class EmbeddingClient:
         self._headers = {"Accept-Encoding": "identity"}
         if key:
             self._headers["Authorization"] = f"Bearer {key}"
-        self._http = httpx.Client(
-            follow_redirects=False, trust_env=False, transport=transport or deadline_transport()
-        )
+        if transport is None:
+            try:
+                transport = deadline_transport(cfg.model_ca_bundle)
+            except ValueError as exc:
+                raise EmbeddingConfigError(str(exc)) from None
+        self._http = httpx.Client(follow_redirects=False, trust_env=False, transport=transport)
 
     @property
     def dimension(self) -> int:

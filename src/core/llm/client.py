@@ -16,7 +16,7 @@ from core.http_deadline import HTTPX_PHASES
 from core.http_deadline import call_deadline as _deadline
 from core.http_deadline import deadline_transport as _deadline_transport
 from core.llm.config import resolve
-from core.llm.errors import LLMError, LLMTimeoutError
+from core.llm.errors import LLMConfigError, LLMError, LLMTimeoutError
 
 __all__ = ["LLMClient"]
 
@@ -122,10 +122,14 @@ class LLMClient:
 
     def _http(self) -> httpx.Client:
         if self._client is None:
+            transport = self._transport
+            if transport is None:
+                try:
+                    transport = _deadline_transport(self._settings.model_ca_bundle)
+                except ValueError as exc:
+                    raise LLMConfigError(str(exc)) from None
             self._client = httpx.Client(
-                follow_redirects=False,
-                trust_env=False,
-                transport=self._transport or _deadline_transport(),
+                follow_redirects=False, trust_env=False, transport=transport
             )
         return self._client
 
