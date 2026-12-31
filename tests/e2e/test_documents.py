@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -11,7 +11,7 @@ from playwright.sync_api import expect
 
 from plugins.relational_db.postgres import PostgreSQLStore
 
-from .helpers import WAIT_MS, login, open_select, wait_idle
+from .helpers import WAIT_MS, fill_day, login, open_select, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -75,6 +75,24 @@ def test_each_of_several_filters_counts(
         apply.click()
         expect(page.get_by_text(f"{total} documents.")).to_be_visible(timeout=WAIT_MS)
         expect(box).to_have_value(text)
+
+
+def test_date_filter_combines_with_the_status(
+    page: Any, make_user: Callable[[str], tuple[str, str]], seeded_documents: tuple[str, ...]
+) -> None:
+    _open_documents(page, *make_user("user"))
+    apply = page.get_by_role("button", name="Apply", exact=True)
+    today = datetime.now(UTC).date()
+
+    fill_day(page, "Updated here from", today + timedelta(days=1))
+    apply.click()
+    expect(page.get_by_text("0 documents.")).to_be_visible(timeout=WAIT_MS)
+    fill_day(page, "Updated here from", today - timedelta(days=1))
+    status = page.get_by_test_id("stSelectbox").filter(has_text="Status")
+    status.get_by_role("combobox").click()
+    page.get_by_role("option", name="Needs review", exact=True).click()
+    apply.click()
+    expect(page.get_by_text("3 documents.")).to_be_visible(timeout=WAIT_MS)
 
 
 def test_admin_must_read_a_text_that_changed_before_confirm(

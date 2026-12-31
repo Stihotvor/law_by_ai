@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from datetime import UTC
+from datetime import UTC, date
 from typing import Any
 
 import streamlit as st
@@ -20,13 +20,14 @@ from redis.exceptions import RedisError
 
 from config.settings import get_settings
 from core.citations import Citation, NoReliableAnswer
-from core.documents import DocumentFilters, FacetCount
+from core.documents import DocumentFilters, FacetCount, updated_range
 from core.search.cited_answers import CitedAnswer, CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import FoundDocument
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from data.models import DocumentStatus
+from ui.components import updated_dates
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.citations import show_citation, show_official
@@ -61,6 +62,8 @@ _QUERY = "search_query"
 # text that the user types next.
 _BOX = "search_box"
 _USER = "search_user"
+_FROM = "search_updated_from"
+_TO = "search_updated_to"
 _FACET_LABELS = {"area": "Area of law", "jurisdiction": "Jurisdiction", "doc_type": "Document type"}
 
 
@@ -71,7 +74,7 @@ def _facet_key(field: str) -> str:
 def _init_state(user_id: str) -> None:
     """Drop the search of another user who used this browser session."""
     if st.session_state.get(_USER) != user_id:
-        for key in (_QUERY, _BOX, *map(_facet_key, _FACET_LABELS)):
+        for key in (_QUERY, _BOX, _FROM, _TO, *map(_facet_key, _FACET_LABELS)):
             st.session_state.pop(key, None)
         st.session_state[_USER] = user_id
 
@@ -119,14 +122,38 @@ def _facet(field: str, counts: Iterable[FacetCount]) -> str | None:
     return None if value is None else str(value)
 
 
-def _filters() -> DocumentFilters:
+def _day(label: str, key: str) -> date | None:
+    return st.date_input(
+        label,
+        value=None,
+        min_value=updated_dates.FIRST_DAY,
+        max_value=updated_dates.LAST_DAY,
+        format="YYYY-MM-DD",
+        key=key,
+    )
+
+
+def _filters() -> DocumentFilters | None:
+    """The chosen facets and dates; ``None`` when the dates are in the wrong order."""
     counts = _counts()
     with st.sidebar:
         values = {field: _facet(field, counts) for field in _FACET_LABELS}
         if counts:
             st.caption(_FILTER_HINT)
+        first = _day(updated_dates.FROM_LABEL, _FROM)
+        last = _day(updated_dates.TO_LABEL, _TO)
+        st.caption(updated_dates.CAPTION)
+    try:
+        updated_from, updated_before = updated_range(first, last)
+    except ValueError:
+        st.error(updated_dates.BAD_ORDER)
+        return None
     return DocumentFilters(
-        area=values["area"], jurisdiction=values["jurisdiction"], doc_type=values["doc_type"]
+        area=values["area"],
+        jurisdiction=values["jurisdiction"],
+        doc_type=values["doc_type"],
+        updated_from=updated_from,
+        updated_before=updated_before,
     )
 
 
@@ -268,7 +295,7 @@ def _page() -> None:
     submitted = _form()
     filters = _filters()
     query = st.session_state.get(_QUERY, "")
-    if not query or not _allowed(user_id):
+    if filters is None or not query or not _allowed(user_id):
         return
     try:
         service = get_answer_service()

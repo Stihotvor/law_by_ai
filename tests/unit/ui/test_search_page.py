@@ -199,6 +199,30 @@ def test_a_facet_choice_changes_the_results_without_a_new_submit(env: Env) -> No
     assert (query, filters.area, filters.doc_type) == ("wniosek", "taxes", None)
 
 
+def test_dates_narrow_the_search_together_with_a_facet(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    at.sidebar.selectbox[0].select("taxes")
+    at.date_input[0].set_value(date(2026, 1, 2))
+    at.date_input[1].set_value(date(2026, 1, 3))
+    _run(at)
+    filters = env.searches[-1][1]
+    assert filters.area == "taxes"
+    assert filters.updated_from == datetime(2026, 1, 2, tzinfo=UTC)
+    assert filters.updated_before == datetime(2026, 1, 4, tzinfo=UTC)
+    assert len(env.saved) == 1
+    assert "Not the date of the law." in [c.value for c in at.sidebar.caption][-1]
+
+
+def test_dates_in_the_wrong_order_run_no_search(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    at.date_input[0].set_value(date(2026, 1, 3))
+    at.date_input[1].set_value(date(2026, 1, 2))
+    before = len(env.searches)
+    _run(at)
+    assert _errors(at) == ["The first date must not be after the last date."]
+    assert len(env.searches) == before
+
+
 def test_a_chosen_facet_stays_when_its_count_is_gone(env: Env) -> None:
     at = _page()
     at.sidebar.selectbox[0].select("taxes")
@@ -342,6 +366,15 @@ def test_another_user_does_not_see_the_last_search(env: Env) -> None:
     _run(at)
     assert env.searches == []
     assert at.sidebar.selectbox[0].value is None
+
+
+def test_another_user_does_not_get_the_dates(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    at.date_input[0].set_value(date(2026, 1, 2))
+    _run(at)
+    at.session_state["user"] = {"id": "u2", "role": "user", "email": "v@x.com"}
+    _run(at)
+    assert at.date_input[0].value is None
 
 
 def test_no_user_or_no_tenant_shows_nothing(env: Env) -> None:
