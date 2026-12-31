@@ -6,7 +6,7 @@ never leaves the store. Errors name the argument, never its value.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 
 from data.models import DocumentStatus, LegalArea
@@ -107,6 +107,20 @@ class FacetCount:
     field: str
     value: str
     count: int
+
+
+def updated_range(first: date | None, last: date | None) -> tuple[datetime | None, datetime | None]:
+    """``updated_from`` and ``updated_before`` for two optional UTC days, *last* included.
+
+    A first day after the last day raises ``ValueError``.
+    """
+    if first is not None and last is not None and first > last:
+        raise ValueError("first day must not be after the last day")
+    if last == date.max:
+        raise ValueError("last day is out of range")
+    start = None if first is None else datetime.combine(first, time(), tzinfo=UTC)
+    end = None if last is None else datetime.combine(last + timedelta(days=1), time(), tzinfo=UTC)
+    return start, end
 
 
 def _check_text(name: str, value: object, max_chars: int) -> None:

@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -10,7 +11,7 @@ from playwright.sync_api import expect
 from config.settings import Settings
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
-from .helpers import WAIT_MS, login, wait_idle
+from .helpers import WAIT_MS, fill_day, login, wait_idle
 
 pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("searchable_documents")]
 
@@ -54,6 +55,28 @@ def test_user_searches_and_narrows_by_area(
     page.get_by_role("option", name="Taxes (1)", exact=True).click()
     expect(family).to_have_count(0, timeout=WAIT_MS)
     expect(taxes).to_be_visible(timeout=WAIT_MS)
+
+
+def test_user_narrows_by_date_together_with_the_area(
+    page: Any, make_user: Callable[[str], tuple[str, str]]
+) -> None:
+    _open(page, make_user)
+    _search(page, "dzieci")
+    family = page.get_by_text("E2E alimony act", exact=True)
+    taxes = page.get_by_text("E2E tax act", exact=True)
+    expect(taxes).to_be_visible(timeout=WAIT_MS)
+    today = datetime.now(UTC).date()
+
+    fill_day(page, "Updated here from", today + timedelta(days=1))
+    expect(page.get_by_text("No results.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    fill_day(page, "Updated here from", today - timedelta(days=1))
+    expect(taxes).to_be_visible(timeout=WAIT_MS)
+    expect(family).to_be_visible()
+    area = page.get_by_test_id("stSelectbox").filter(has_text="Area of law")
+    area.get_by_role("combobox").click()
+    page.get_by_role("option", name="Taxes (1)", exact=True).click()
+    expect(family).to_have_count(0, timeout=WAIT_MS)
+    expect(taxes).to_be_visible()
 
 
 def test_local_version_opens_the_document(

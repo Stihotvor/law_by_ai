@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -158,7 +158,16 @@ def test_list_shows_page_line_total_and_table(env: Env) -> None:
     assert list(frame["Scope"]) == ["Shared", "Tenant"]
     assert frame["Updated"][0] == "2026-01-02 03:04 UTC"
     assert env.store.list_calls() == [
-        {"query": "", "source": None, "status": None, "area": None, "offset": 0, "limit": 20}
+        {
+            "query": "",
+            "source": None,
+            "status": None,
+            "area": None,
+            "updated_from": None,
+            "updated_before": None,
+            "offset": 0,
+            "limit": 20,
+        }
     ]
 
 
@@ -171,7 +180,9 @@ def test_list_shows_caption_and_flash_once(env: Env) -> None:
     assert [s.value for s in at.success] == ["Document approved."]
     at.run()
     assert len(at.success) == 0
-    assert "Filters: source, status and area of law." in [c.value for c in at.caption]
+    assert "Filters: source, status, area of law and date updated here." in [
+        c.value for c in at.caption
+    ]
 
 
 def test_empty_result_shows_page_line_and_no_match(env: Env) -> None:
@@ -201,6 +212,8 @@ def test_filter_apply_passes_stripped_values_and_resets_page(env: Env) -> None:
         "source": "src-b",
         "status": "needs_review",
         "area": None,
+        "updated_from": None,
+        "updated_before": None,
         "offset": 0,
         "limit": 20,
     }
@@ -247,6 +260,48 @@ def test_area_filter_is_passed_kept_and_cleared_by_all(env: Env) -> None:
     at.selectbox[2].select("All")
     _apply(at)
     assert env.store.list_calls()[-1]["area"] is None
+
+
+def test_date_filter_is_passed_kept_and_cleared(env: Env) -> None:
+    env.store.total = 100
+    at = _page(page=2)
+    at.date_input[0].set_value(date(2026, 1, 2))
+    at.date_input[1].set_value(date(2026, 1, 3))
+    at.selectbox[2].select("Taxes")
+    _apply(at)
+    last = env.store.list_calls()[-1]
+    assert last["updated_from"] == datetime(2026, 1, 2, tzinfo=UTC)
+    assert last["updated_before"] == datetime(2026, 1, 4, tzinfo=UTC)
+    assert (last["area"], last["offset"]) == ("taxes", 0)
+    at.run()
+    assert env.store.list_calls()[-1]["updated_from"] == datetime(2026, 1, 2, tzinfo=UTC)
+    at.date_input[0].set_value(None)
+    at.date_input[1].set_value(None)
+    _apply(at)
+    last = env.store.list_calls()[-1]
+    assert (last["updated_from"], last["updated_before"]) == (None, None)
+
+
+def test_date_filter_in_the_wrong_order_applies_nothing(env: Env) -> None:
+    env.store.total = 100
+    at = _page(page=2)
+    at.text_input[0].input("pesel")
+    at.date_input[0].set_value(date(2026, 1, 3))
+    at.date_input[1].set_value(date(2026, 1, 2))
+    _apply(at)
+    assert [e.value for e in at.error] == ["The first date must not be after the last date."]
+    last = env.store.list_calls()[-1]
+    assert (last["query"], last["updated_from"], last["offset"]) == ("", None, 40)
+
+
+def test_another_user_does_not_get_the_dates(env: Env) -> None:
+    at = _page()
+    at.date_input[0].set_value(date(2026, 1, 2))
+    _apply(at)
+    at.session_state["user"] = {"id": "u2", "role": "user", "email": "v@x.com"}
+    at.run()
+    assert env.store.list_calls()[-1]["updated_from"] is None
+    assert at.date_input[0].value is None
 
 
 def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> None:

@@ -402,6 +402,31 @@ def test_area_filter_combines_with_search_source_and_status(
     assert (_ids(past_end), past_end.total) == ([], 3)
 
 
+def test_date_bounds_combine_with_area_and_status(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str
+):
+    add_doc(prefix, area="taxes", status="approved", minutes=1)
+    at_from = add_doc(prefix, area="taxes", status="approved", minutes=2)
+    add_doc(prefix, area="family", status="approved", minutes=3)
+    add_doc(prefix, area="taxes", status="approved", minutes=4)
+    everything = store.list_documents(source=prefix)
+    bounds = {r.id: r.last_updated for r in everything.rows}
+    first = bounds[at_from]
+    before = max(bounds.values())
+
+    page = store.list_documents(
+        source=prefix,
+        area="taxes",
+        status="approved",
+        updated_from=first,
+        updated_before=before,
+    )
+    past_end = store.list_documents(source=prefix, updated_from=first, offset=10)
+
+    assert (_ids(page), page.total) == ([at_from], 1)
+    assert past_end.total == 3
+
+
 def test_document_back_in_review_keeps_its_area(
     store: PostgreSQLStore, add_doc: AddDoc, prefix: str
 ):

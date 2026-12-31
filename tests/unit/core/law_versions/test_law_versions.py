@@ -250,6 +250,35 @@ def test_a_second_sentence_is_found_after_a_citation() -> None:
     assert (failed, found["1"].text) == ([], "Zob. (Dz. U. Nr 1). Nowe.")
 
 
+@pytest.mark.parametrize(
+    ("listed", "written"),
+    [
+        ("r. Kodeks testowy", "r. - Kodeks testowy"),
+        ("r. - Kodeks testowy", "r. Kodeks testowy"),
+    ],
+)
+def test_the_dash_after_the_year_of_a_title_is_optional(listed: str, written: str) -> None:
+    head = f"W ustawie z dnia 1 marca 2000 {written} wprowadza się następujące zmiany:"
+    point = unit("pint", "1", "uchyla się art. 3;")
+    acts = list(arts(unit("arti", "1", head, point)).values())
+    found = operations(acts, f"Ustawa z dnia 1 marca 2000 {listed}.", PUBLISHED)
+    assert [op.article for op in found] == ["3"]
+
+
+def test_changes_that_name_their_own_targets_wait_for_review() -> None:
+    point = (
+        'w art. 2 w § 1 wyrazy "10 lat" zastępuje się wyrazami "6 lat", '
+        'a w § 2 wyrazy "Drugi" zastępuje się wyrazem "Trzeci";'
+    )
+
+    found = operations(amending(unit("pint", "1", point)), TITLE, PUBLISHED)
+
+    assert [(op.kind, op.path) for op in found] == [
+        (Kind.UNPARSED, (("arti", "2"), ("para", "1"))),
+        (Kind.UNPARSED, (("arti", "2"), ("para", "2"))),
+    ]
+
+
 def test_a_title_with_a_typographic_dash_matches() -> None:
     ops = operations(
         amending(unit("pint", "1", "uchyla się art. 1.")),

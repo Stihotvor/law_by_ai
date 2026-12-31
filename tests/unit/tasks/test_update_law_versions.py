@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 from contextlib import AbstractContextManager, nullcontext
 from datetime import date
+from typing import ClassVar
 
 import pytest
 
@@ -12,10 +15,14 @@ indexed: list[str] = []
 
 
 class FakeSource:
-    closed = False
+    made: ClassVar[list[FakeSource]] = []
+
+    def __init__(self) -> None:
+        self.closed = False
+        FakeSource.made.append(self)
 
     def close(self) -> None:
-        FakeSource.closed = True
+        self.closed = True
 
 
 class FakeStore:
@@ -52,6 +59,7 @@ def _index(law: str, versions: list) -> None:
 def _patch(monkeypatch: pytest.MonkeyPatch, laws: str) -> None:
     monkeypatch.setenv("LAW_VERSIONS", laws)
     get_settings.cache_clear()
+    FakeSource.made = []
     monkeypatch.setattr(task, "SejmActSource", FakeSource)
     monkeypatch.setattr(task, "PostgresLawVersionStore", FakeStore)
     monkeypatch.setattr(task, "create_engine", lambda *_, **__: FakeEngine())
@@ -71,7 +79,8 @@ def test_counts_what_happened_to_each_law(monkeypatch: pytest.MonkeyPatch) -> No
         "unindexed": 1,
         "busy": 0,
     }
-    assert FakeSource.closed
+    # A source keeps what it read, so each law has its own and gives it up.
+    assert [source.closed for source in FakeSource.made] == [True, True, True]
     # The law whose new build failed gets its stored build indexed too.
     assert indexed == ["DU/2000/1", "DU/2000/2", "DU/2000/3"]
 

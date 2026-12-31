@@ -63,8 +63,12 @@ def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("EMBEDDING_MODEL", "fake")
     get_settings.cache_clear()
     monkeypatch.setattr(task, "EmbeddingClient", _embedder)
-    client = httpx.Client(transport=httpx.MockTransport(_sejm))
-    monkeypatch.setattr(task, "SejmActSource", lambda: SejmActSource(client))
+    # Each law closes its source, and the client with it.
+    monkeypatch.setattr(
+        task,
+        "SejmActSource",
+        lambda: SejmActSource(httpx.Client(transport=httpx.MockTransport(_sejm))),
+    )
     yield
     cfg = get_settings()
     qdrant = QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key or None)

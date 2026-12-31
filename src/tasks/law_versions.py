@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import closing
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -87,16 +88,14 @@ def update_law_versions() -> dict[str, int]:
 
 def _update_all(engine: Engine, laws: list[tuple[str, str]], counts: dict[str, int]) -> None:
     today = datetime.now(ZoneInfo("Europe/Warsaw")).date()
-    source = SejmActSource()
-    try:
-        store = PostgresLawVersionStore(engine)
-        for law, first in laws:
+    store = PostgresLawVersionStore(engine)
+    for law, first in laws:
+        # One source a law: it keeps every act it read, too much for all laws together.
+        with closing(SejmActSource()) as source:
             _update(store, source, law, first, today, counts)
-            # From the stored build, so that vectors recover when a new build fails.
-            try:
-                _index(law, store.newest(law))
-            except Exception as error:  # search catches up with the next run
-                counts["unindexed"] += 1
-                _log.error("law index failed: law=%s error=%s", law, type(error).__name__)
-    finally:
-        source.close()
+        # From the stored build, so that vectors recover when a new build fails.
+        try:
+            _index(law, store.newest(law))
+        except Exception as error:  # search catches up with the next run
+            counts["unindexed"] += 1
+            _log.error("law index failed: law=%s error=%s", law, type(error).__name__)

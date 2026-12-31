@@ -34,6 +34,7 @@ def test_reads_metadata_and_units_once() -> None:
     assert source.units("DU/2000/1")[0].number == "1"
     source.close()
 
+    assert not source._read  # the bytes are given up before the wordings are embedded
     assert asked == [
         "https://api.sejm.gov.pl/eli/acts/DU/2000/1",
         "https://api.sejm.gov.pl/eli/acts/DU/2000/1/text.html",
