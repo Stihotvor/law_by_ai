@@ -109,6 +109,9 @@ def article_label(text: str, quote: str) -> str | None:
     trusted = _in_order([h.number for h in headings])
     if not all(trusted[headings.index(h)] for h in (first, last)):
         return None
+    # The longest run can be the new wording itself, so a later lower number also counts.
+    if any(h.start > x.start and h.number < x.number for x in (first, last) for h in headings):
+        return None
     label = f"Art. {first.label}"
     if last is not first:
         label = f"{label}-{last.label}"

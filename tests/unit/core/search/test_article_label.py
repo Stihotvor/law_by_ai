@@ -162,3 +162,22 @@ def test_a_long_law_is_labelled_fast() -> None:
     started = time.monotonic()
     assert article_label(text, "Przepis 30000.") == "Art. 30000"
     assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing"), [('"', '"'), ("„", "”")], ids=["ascii marks", "ascii mark inside"]
+)
+def test_long_new_wording_is_not_an_article(opening: str, closing: str) -> None:
+    text = _text(
+        "Art. 1.",
+        "dodaje się:",
+        f'{opening}Art. 5a. Zwrot "x" to y',
+        "Art. 5b.",
+        _FILL,
+        "Nowy przepis.",
+        "Art. 5c.",
+        f"b{closing}.",
+        "Art. 2.",
+        "x",
+    )
+    assert article_label(text, "Nowy przepis.") in (None, "Art. 1")
