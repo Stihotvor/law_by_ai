@@ -151,3 +151,15 @@ def test_lists_each_loaded_law_from_its_newest_build(store: PostgresLawVersionSt
     store.save(LAW, renamed, date(2021, 6, 1), may_retract=True)
 
     assert [row for row in store.loaded() if row[0] == LAW] == [(LAW, "Title", date(2021, 6, 1))]
+
+
+def test_the_history_of_an_article_comes_from_the_newest_build(
+    store: PostgresLawVersionStore,
+) -> None:
+    store.save(LAW, [OLD, NEW, replace(NEW, article="5", position=0)], UNTIL)
+    fixed = replace(NEW, text="fixed")
+    later = date(2023, 1, 1)
+    store.save(LAW, [OLD, fixed], later)
+
+    assert store.history(LAW, "22^1") == [InForce(LAW, OLD, later), InForce(LAW, fixed, later)]
+    assert store.history(LAW, "5") == []

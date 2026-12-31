@@ -78,3 +78,8 @@ def test_the_date_picks_the_wording_and_its_references(
     page.keyboard.press("Escape")
     expect(window).to_have_count(0)
     expect(new).to_be_visible()
+
+    page.get_by_role("button", name="History").first.click()
+    window = page.get_by_role("dialog")
+    expect(window.get_by_text(f"-{OLD}")).to_be_visible(timeout=WAIT_MS)
+    expect(window.get_by_text(f"+{NEW}")).to_be_visible()

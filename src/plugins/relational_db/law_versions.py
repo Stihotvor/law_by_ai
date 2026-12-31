@@ -134,6 +134,24 @@ class PostgresLawVersionStore:
         with Session(self._engine) as session:
             return [_version(row) for row in session.scalars(statement)]
 
+    def history(self, law_key: str, article: str) -> list[InForce]:
+        """Every wording of an article in the newest build of its law, oldest first."""
+        check_law_key(law_key)
+        statement = (
+            select(LawVersionRow)
+            .where(
+                LawVersionRow.law_key == law_key,
+                LawVersionRow.recorded_at == _newest(law_key),
+                LawVersionRow.article == article,
+            )
+            .order_by(LawVersionRow.valid_from, LawVersionRow.position)
+        )
+        with Session(self._engine) as session:
+            return [
+                InForce(row.law_key, _version(row), row.known_until)
+                for row in session.scalars(statement)
+            ]
+
     def known_until(self) -> date | None:
         """The last day that any law's newest build covers, or ``None`` with no build."""
         build = aliased(LawVersionRow)

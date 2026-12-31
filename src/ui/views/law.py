@@ -9,6 +9,7 @@ The log holds class names only, never the question.
 
 from __future__ import annotations
 
+import difflib
 import logging
 from datetime import date, timedelta
 
@@ -23,7 +24,7 @@ from agents.law_versions.answer import (
 )
 from config.settings import get_settings
 from core.answers import MAX_QUESTION_LENGTH
-from core.law_versions.build import StartBasis, Status
+from core.law_versions.build import ArticleVersion, StartBasis, Status
 from core.law_versions.search import InForce, LawHit
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
@@ -67,6 +68,13 @@ _UNWRITTEN = {
     Unwritten.FAILED: "The model did not answer. The articles are below.",
     Unwritten.UNCITED: "The model text did not cite the articles, so it is not shown.",
 }
+_STARTS = "The history starts at the first loaded text. Earlier wordings are not shown."
+_DOUBT = "A wording needs a check, so changes can be missing here and dates can be wrong."
+_NO_HISTORY = "No wording of this article is stored."
+_UNCHANGED = "The text is the same as in the wording before."
+_RECORDED = "Difference between the recorded texts. It does not show one amendment or its date."
+_NO_TEXT = "No text is recorded."
+_ABSENT = "The article was not in the law then, as far as the loaded texts show."
 _STATUS = {
     Status.UNVERIFIED: "Not yet confirmed by a consolidated text.",
     Status.REVIEW: "This wording is not certain and needs a check.",
@@ -136,22 +144,36 @@ def _official(hit: LawHit | InForce) -> tuple[str, str]:
     return hit.law_key, f"Original act {hit.law_key}. No loaded text prints exactly this wording."
 
 
+def _since(version: ArticleVersion) -> str:
+    if version.start_basis == StartBasis.UNKNOWN:
+        return f"already on {version.valid_from}"
+    return f"from {version.valid_from}"
+
+
+def _until(version: ArticleVersion) -> str:
+    # valid_to is the first day of the next wording.
+    return f" to {version.valid_to - timedelta(days=1)}" if version.valid_to else ""
+
+
+def _in_force(version: ArticleVersion) -> str:
+    return f"In force {_since(version)}{_until(version)}"
+
+
+def _set_by(version: ArticleVersion) -> None:
+    if version.source:
+        acts = "; ".join(dict.fromkeys(version.source.split("; ")))
+        st.text(f"Wording set by {acts}")
+
+
 def _details(hit: LawHit | InForce) -> None:
     """The law, the article and its place, and the dates of this wording."""
     version = hit.version
-    since = f"from {version.valid_from}"
-    if version.start_basis == StartBasis.UNKNOWN:
-        since = f"already on {version.valid_from}"
-    # valid_to is the first day of the next wording.
-    until = f" to {version.valid_to - timedelta(days=1)}" if version.valid_to else ""
     st.text(_name(hit.law_key, version.law_title))
     st.text(f"Art. {version.article}, {hit.law_key}")
     if version.location:
         st.text(version.location)
-    st.text(f"In force {since}{until}")
-    if version.source:
-        acts = "; ".join(dict.fromkeys(version.source.split("; ")))
-        st.text(f"Wording set by {acts}")
+    st.text(_in_force(version))
+    _set_by(version)
     if version.status in _STATUS:
         st.warning(_STATUS[version.status])
 
@@ -162,6 +184,86 @@ def _local(hit: LawHit | InForce) -> None:
     st.text(hit.version.text or "")
 
 
+def _wording(
+    before: ArticleVersion | None, version: ArticleVersion, after: ArticleVersion | None
+) -> None:
+    """One wording of the history, with what changed since the one before it.
+
+    A wording that follows with an unknown start begins on the day of a consolidated text,
+    so that day is not claimed as the end of this one.
+    """
+    gap = before is not None and before.valid_to != version.valid_from
+    if before is not None and gap and before.valid_to is not None:
+        last = version.valid_from - timedelta(days=1)
+        st.text(f"No wording is recorded from {before.valid_to} to {last}.")
+    found_later = (
+        after is not None
+        and after.start_basis == StartBasis.UNKNOWN
+        and version.valid_to == after.valid_from
+    )
+    absent = version.text is None
+    period = f"{_since(version)}{'' if found_later else _until(version)}"
+    st.subheader(f"{'No wording' if absent else 'In force'} {period}", anchor=False)
+    if found_later:
+        st.text(
+            f"The next wording was found in the text of {version.valid_to}. "
+            "The real date of the change is not known."
+        )
+    if version.status in _STATUS:
+        st.warning(_STATUS[version.status])
+    if absent:
+        st.text(_NO_TEXT if version.status == Status.REVIEW else _ABSENT)
+    else:
+        _set_by(version)
+        _changes(None if gap else before, version)
+    if after is None and version.valid_to is not None:
+        st.text(f"Nothing is recorded after {version.valid_to - timedelta(days=1)}.")
+
+
+def _changes(before: ArticleVersion | None, version: ArticleVersion) -> None:
+    """The diff against the neighbour before, else the full text."""
+    text = version.text or ""
+    if before is None or before.text is None:
+        st.text(text)
+        return
+    lines = difflib.unified_diff(
+        before.text.splitlines(), text.splitlines(), "before", "after", lineterm=""
+    )
+    diff = "\n".join(lines)
+    if not diff:
+        st.text(_UNCHANGED)
+    else:
+        if version.start_basis == StartBasis.UNKNOWN:
+            st.text(_RECORDED)
+        st.code(diff, language="diff", wrap_lines=True)
+    with st.expander("Full text"):
+        st.text(text)
+
+
+@st.dialog("History", width="large")
+def _history(law_key: str, article: str) -> None:
+    try:
+        history = get_store().law_version_store().history(law_key, article)
+    except Exception as exc:
+        _log.error("article history unreadable: %s", type(exc).__name__)
+        st.error(_UNAVAILABLE)
+        return
+    if not history:
+        st.text(_NO_HISTORY)
+        return
+    versions = [item.version for item in history]
+    st.text(_name(law_key, versions[-1].law_title))
+    st.text(f"Art. {article}, {law_key}")
+    st.text(f"Amendments included up to {history[0].known_until}")
+    st.text(_STARTS)
+    if any(v.status == Status.REVIEW for v in versions):
+        st.warning(_DOUBT)
+    for before, version, after in zip(
+        [None, *versions], versions, [*versions[1:], None], strict=False
+    ):
+        _wording(before, version, after)
+
+
 def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
     with st.container(border=True):
         _details(hit)
@@ -169,9 +271,11 @@ def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
             st.text(via)
         st.text(hit.version.text or "")
         act, what = _official(hit)
-        local, official, pdf = st.columns(3)
+        local, history, official, pdf = st.columns(4)
         if local.button("Local version", key=f"law_local:{hit.law_key}:{hit.version.article}"):
             _local(hit)
+        if history.button("History", key=f"law_history:{hit.law_key}:{hit.version.article}"):
+            _history(hit.law_key, hit.version.article)
         if act:
             official.link_button("Official source", f"{_ACTS}{act}/text.html")
             pdf.link_button("PDF", f"{_ACTS}{act}/text.pdf")
