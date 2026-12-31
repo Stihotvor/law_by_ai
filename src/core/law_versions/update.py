@@ -15,7 +15,14 @@ from typing import Any, Protocol
 
 from core.law_keys import check_law_key
 from core.law_versions.amendments import Operation, operations
-from core.law_versions.build import ArticleVersion, StartBasis, Status, build_versions
+from core.law_versions.build import (
+    PRINTED_EARLY,
+    ArticleVersion,
+    StartBasis,
+    Status,
+    build_versions,
+    join_reasons,
+)
 from core.law_versions.html import Unit, normalize
 from core.law_versions.replay import (
     UNCHANGED,
@@ -125,13 +132,17 @@ def _join(
         head = after[0] if after else None
         if head and open_ and _same(last.text, head.text):
             status = min(last.status, head.status, key=_RANK.__getitem__)
-            history[-1] = replace(last, valid_to=head.valid_to, status=status)
+            doubt = join_reasons(last.doubt, head.doubt)
+            history[-1] = replace(last, valid_to=head.valid_to, status=status, doubt=doubt)
             history.extend(after[1:])
             continue
         if open_ and last.valid_from >= at:  # it would be in force for no day at all
             history.pop()
             if last.status is Status.REVIEW:
-                after = [replace(row, status=Status.REVIEW) for row in after]
+                after = [
+                    replace(row, status=Status.REVIEW, doubt=join_reasons(last.doubt, row.doubt))
+                    for row in after
+                ]
         elif open_:
             history[-1] = replace(last, valid_to=at)
         history.extend(after)
@@ -259,7 +270,7 @@ def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBui
         printed = [op.article for op, why in ahead.failed if why == UNCHANGED]
         # The next text can print a later wording instead of the one in force.
         unprinted = verify(result.articles, checkpoint)
-        period = build_versions(law_id, result, after, [*differing, *printed], unprinted)
+        period = build_versions(law_id, result, after, differing, unprinted, printed)
         rows = _join(rows, period, after) if rows else period
         _log.info("law period built: law=%s until=%s differing=%d", law_id, until, len(differing))
         base = checkpoint
@@ -270,7 +281,9 @@ def build_law(source: ActSource, law_id: str, first: str, today: date) -> LawBui
     # A replacement the newest text already prints: its wording before the date is not known.
     printed = {op.article.replace("_", "^") for op, why in ahead.failed if why == UNCHANGED}
     tail = [
-        replace(row, status=Status.REVIEW) if row.article in printed else row
+        replace(row, status=Status.REVIEW, doubt=join_reasons(row.doubt, PRINTED_EARLY))
+        if row.article in printed
+        else row
         for row in build_versions(law_id, result, newest, None)
     ]
     rows = _join(rows, tail, newest) if rows else tail

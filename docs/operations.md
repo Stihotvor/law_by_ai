@@ -364,6 +364,9 @@ cannot search. Then delete the old collection by hand.
 $COMPOSE exec celery-worker celery -A tasks.celery_app call update_law_versions
 ```
 
+Admins see the wordings that need review on the page "Wordings to review". A wording built by
+an older release shows no reason there until the next run.
+
 The page "Law on a date" shows these articles for the date that the reader enters. By default it
 shows the quoted articles only. `LAW_ANSWERS_WRITTEN=true` also lets the model
 `LLM_MODEL_LEGAL_RESEARCH` write a short text above them. Then the question is sent to the

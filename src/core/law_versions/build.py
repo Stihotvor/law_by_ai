@@ -10,7 +10,19 @@ from enum import StrEnum
 from core.law_keys import check_law_key
 from core.law_versions.replay import Replay
 
-__all__ = ["ArticleVersion", "StartBasis", "Status", "build_versions", "next_start"]
+__all__ = [
+    "PRINTED_EARLY",
+    "ArticleVersion",
+    "StartBasis",
+    "Status",
+    "build_versions",
+    "join_reasons",
+    "next_start",
+]
+
+# Why a wording needs review, besides the reason of a change that failed.
+_DIFFERS = "differs from the next consolidated text"
+PRINTED_EARLY = "the consolidated text already prints a later replacement"
 
 
 class StartBasis(StrEnum):
@@ -44,6 +56,14 @@ class ArticleVersion:
     location: str = ""
     # The consolidated text (ELI id) that prints this wording; empty when none does.
     printed_in: str = ""
+    # Why the wording needs review; empty for another status and for older builds.
+    doubt: str = ""
+
+
+def join_reasons(*reasons: str) -> str:
+    """Each reason once, in the order given, so that equal builds compare equal."""
+    parts = (part for reason in reasons for part in reason.split("; ") if part)
+    return "; ".join(dict.fromkeys(parts))
 
 
 def next_start(version: ArticleVersion, following: ArticleVersion | None) -> StartBasis | None:
@@ -65,6 +85,7 @@ def build_versions(
     since: date,
     differing: Collection[str] | None,
     unprinted: Collection[str] = (),
+    printed: Collection[str] = (),
 ) -> list[ArticleVersion]:
     """Versions of every article of *result*, which starts from the text of *since*.
 
@@ -72,12 +93,21 @@ def build_versions(
     ``None`` when there is no such text. Only a wording of the first text and the last
     compared wording are ``verified``; nothing else is checked. ``unprinted`` lists the
     articles whose last wording the next text does not print, only a later change of it.
+    ``printed`` lists those whose later replacement the next text already prints.
+    ``differing`` and ``printed`` must have a fixed order.
     """
     check_law_key(law_key)
-    doubtful = {op.article for op, _ in result.failed} | set(differing or ())
+    reasons: dict[str, list[str]] = {}
+    for op, why in result.failed:
+        reasons.setdefault(op.article, []).append(f"{op.source}: {why}" if op.source else why)
+    for number in differing or ():
+        reasons.setdefault(number, []).append(_DIFFERS)
+    for number in printed:
+        reasons.setdefault(number, []).append(PRINTED_EARLY)
     rows: list[ArticleVersion] = []
-    for number in sorted(result.versions.keys() | (doubtful - {""})):
-        status = Status.REVIEW if number in doubtful else Status.VERIFIED
+    for number in sorted(result.versions.keys() | (reasons.keys() - {""})):
+        status = Status.REVIEW if number in reasons else Status.VERIFIED
+        doubt = join_reasons(*reasons.get(number, ()))
         history = result.versions.get(number, [])
         kept = [v for v in history if v.valid_to is None or v.valid_to > since]
         article = number.replace("_", "^")
@@ -103,10 +133,20 @@ def build_versions(
                     trust,
                     v.source,
                     StartBasis.UNKNOWN if first else StartBasis.PARSED,
+                    doubt=doubt,
                 )
             )
         if not kept:  # only the second text has it: nothing is known but the doubt
             rows.append(
-                ArticleVersion(article, 0, since, None, None, Status.REVIEW, "", StartBasis.UNKNOWN)
+                ArticleVersion(
+                    article,
+                    0,
+                    since,
+                    None,
+                    None,
+                    Status.REVIEW,
+                    start_basis=StartBasis.UNKNOWN,
+                    doubt=doubt,
+                )
             )
     return rows

@@ -31,7 +31,7 @@ configure_telemetry()
 st.set_page_config(page_title="Law by AI")
 
 # url_path of each page that needs the wide layout; every other page is centered.
-_WIDE_PAGES = frozenset({"users"})
+_WIDE_PAGES = frozenset({"users", "law-review"})
 
 
 def _gated(view: str, title: str, url_path: str, *, allowed: bool) -> st.Page:
@@ -57,6 +57,12 @@ def _page_list(role: str | None) -> list[st.Page]:
         _gated("views/account.py", "Account", "account", allowed=anonymous or reader),
         _gated("views/fetch.py", "Fetch a document", "fetch", allowed=anonymous or admin),
         _gated("views/failed_tasks.py", "Failed tasks", "failed-tasks", allowed=anonymous or admin),
+        _gated(
+            "views/law_review.py",
+            "Wordings to review",
+            "law-review",
+            allowed=anonymous or admin,
+        ),
         _gated("views/users.py", "Users", "users", allowed=anonymous or admin),
     ]
 

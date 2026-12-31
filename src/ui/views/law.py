@@ -35,6 +35,7 @@ from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security.actor_throttle import ActorThrottle
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.checklist import plain
+from ui.components.law_source import ACTS, FIRST_DAY, LINK_PARAMS, official, set_by
 from ui.search_service import get_law_search
 
 _log = logging.getLogger(__name__)
@@ -61,11 +62,6 @@ _NONE_FOR_DATE = "No loaded law has a wording for this date."
 # The session entry of the last result: (user id, result, day, laws searched, laws left out).
 _LAST = "law_last_result"
 _MORE = "law_show_more"
-_ACTS = "https://api.sejm.gov.pl/eli/acts/"
-# The first day that the date box and a link accept.
-_FIRST_DAY = date(1945, 1, 1)
-# The query parameters of a link to one article on one day. The question is never in them.
-_LINK = ("law", "article", "date")
 _NOT_STORED = "No wording of this article is stored for this date."
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
@@ -138,23 +134,6 @@ def _name(law_key: str, title: str) -> str:
     return title or law_key
 
 
-def _official(hit: LawHit | InForce) -> tuple[str, str]:
-    """The act whose official text to open for this wording, and what that act is.
-
-    No act for a wording built before the sources were recorded.
-    """
-    version = hit.version
-    if not version.law_title:
-        return "", "The official text of this wording is not recorded yet."
-    if version.printed_in:
-        return version.printed_in, f"Consolidated text {version.printed_in}"
-    changed_by = version.source.split(";")[-1].split()
-    if changed_by:
-        act = changed_by[0]
-        return act, f"Amending act {act}. No consolidated text loaded has this wording."
-    return hit.law_key, f"Original act {hit.law_key}. No loaded text prints exactly this wording."
-
-
 def _since(version: ArticleVersion) -> str:
     if version.start_basis == StartBasis.UNKNOWN:
         return f"already on {version.valid_from}"
@@ -187,14 +166,6 @@ def _end_note(version: ArticleVersion, following: StartBasis | None) -> str:
     return ""
 
 
-def _set_by(version: ArticleVersion) -> str:
-    """Who set the wording, or nothing when it is not recorded."""
-    if not version.source:
-        return ""
-    acts = "; ".join(dict.fromkeys(version.source.split("; ")))
-    return f"Wording set by {acts}"
-
-
 def _detail_lines(hit: LawHit | InForce) -> list[str]:
     """The law, the article and its place, and the dates of this wording."""
     version = hit.version
@@ -205,7 +176,7 @@ def _detail_lines(hit: LawHit | InForce) -> list[str]:
         version.location,
         f"In force {_since(version)}{'' if note else _until(version)}",
         note,
-        _set_by(version),
+        set_by(version),
     ]
     return [line for line in lines if line]
 
@@ -242,8 +213,8 @@ def _wording(
     if absent:
         st.text(_NO_TEXT if version.status == Status.REVIEW else _ABSENT)
     else:
-        if set_by := _set_by(version):
-            st.text(set_by)
+        if by := set_by(version):
+            st.text(by)
         _changes(None if gap else before, version)
 
 
@@ -293,20 +264,20 @@ def _history(law_key: str, article: str) -> None:
 
 @st.dialog("Link to this article", width="large")
 def _link(law_key: str, article: str, on: date) -> None:
-    query = urlencode(dict(zip(_LINK, (law_key, article, on.isoformat()), strict=True)))
+    query = urlencode(dict(zip(LINK_PARAMS, (law_key, article, on.isoformat()), strict=True)))
     st.text("Copy this address to share or bookmark the article as it read on that day.")
     st.code(f"{st.context.url or ''}?{query}", language=None, wrap_lines=True)
 
 
 def _linked_article(known_until: date) -> tuple[str, str, date] | None:
     """``(law_key, article, day)`` of the address, or ``None`` when any part is bad."""
-    law_key, article, day = (st.query_params.get(name, "") for name in _LINK)
+    law_key, article, day = (st.query_params.get(name, "") for name in LINK_PARAMS)
     try:
         article_key(law_key, article)
         on = date.fromisoformat(day)
     except ValueError:
         return None
-    return (law_key, article, on) if _FIRST_DAY <= on <= known_until else None
+    return (law_key, article, on) if FIRST_DAY <= on <= known_until else None
 
 
 def _show_linked(law_key: str, article: str, on: date) -> None:
@@ -335,8 +306,8 @@ def _show_hit(hit: LawHit | InForce, on: date, via: str = "") -> None:
         if via:
             st.text(via)
         st.text(hit.version.text or "")
-        act, what = _official(hit)
-        local, history, link, official, pdf = st.columns(5)
+        act, what = official(hit)
+        local, history, link, source, pdf = st.columns(5)
         if local.button("Local version", key=f"law_local:{hit.law_key}:{hit.version.article}"):
             _local(hit)
         if history.button("History", key=f"law_history:{hit.law_key}:{hit.version.article}"):
@@ -344,8 +315,8 @@ def _show_hit(hit: LawHit | InForce, on: date, via: str = "") -> None:
         if link.button("Link", key=f"law_link:{hit.law_key}:{hit.version.article}"):
             _link(hit.law_key, hit.version.article, on)
         if act:
-            official.link_button("Official source", f"{_ACTS}{act}/text.html")
-            pdf.link_button("PDF", f"{_ACTS}{act}/text.pdf")
+            source.link_button("Official source", f"{ACTS}{act}/text.html")
+            pdf.link_button("PDF", f"{ACTS}{act}/text.pdf")
         st.caption(what)
 
 
@@ -367,7 +338,7 @@ def _fenced(text: str) -> str:
 
 def _article_markdown(hit: LawHit | InForce, via: str = "") -> list[str]:
     name, *details = _detail_lines(hit)
-    act, what = _official(hit)
+    act, what = official(hit)
     blocks = [f"## {plain(name)}", *(plain(line) for line in details)]
     blocks.append(plain(f"Amendments included up to {hit.known_until}"))
     if hit.version.status in _STATUS:
@@ -377,7 +348,7 @@ def _article_markdown(hit: LawHit | InForce, via: str = "") -> list[str]:
     blocks.append(_fenced(hit.version.text or ""))
     blocks.append(plain(what))
     if act:
-        links = f"[Official source]({_ACTS}{act}/text.html) · [PDF]({_ACTS}{act}/text.pdf)"
+        links = f"[Official source]({ACTS}{act}/text.html) · [PDF]({ACTS}{act}/text.pdf)"
         blocks.append(links)
     return blocks
 
@@ -480,7 +451,7 @@ def _page() -> None:
     with st.form("law_form"):
         question = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
         on = st.date_input(
-            "Date of the case", value=None, min_value=_FIRST_DAY, max_value=known_until
+            "Date of the case", value=None, min_value=FIRST_DAY, max_value=known_until
         )
         language = "pl"
         if written:

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, aliased
 
 from core.law_keys import check_law_key
 from core.law_versions.build import ArticleVersion, StartBasis, Status, next_start
+from core.law_versions.replay import article_order
 from core.law_versions.search import InForce, WordMatches
 from data.models import LawVersionRow
 from plugins.relational_db.search import any_word_query, search_vector, terms_of
@@ -50,6 +51,33 @@ def _version(row: LawVersionRow) -> ArticleVersion:
         row.law_title,
         row.location,
         row.printed_in,
+        row.doubt,
+    )
+
+
+def _following():
+    """The start of the wording of the same build that begins where the row's one ends.
+
+    The rows that count are those of core.law_versions.build.next_start.
+    """
+    after = aliased(LawVersionRow)
+    return (
+        select(after.start_basis)
+        .where(
+            after.law_key == LawVersionRow.law_key,
+            after.recorded_at == LawVersionRow.recorded_at,
+            after.article == LawVersionRow.article,
+            after.valid_from == LawVersionRow.valid_to,
+            or_(after.content.is_not(None), after.start_basis != StartBasis.UNKNOWN.value),
+        )
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
+def _with_following(row: LawVersionRow, basis: str | None) -> InForce:
+    return InForce(
+        row.law_key, _version(row), row.known_until, StartBasis(basis) if basis else None
     )
 
 
@@ -111,6 +139,7 @@ class PostgresLawVersionStore:
                     "law_title": v.law_title,
                     "location": v.location,
                     "printed_in": v.printed_in,
+                    "doubt": v.doubt,
                     "search_vector": vector,
                 }
                 for v, vector in zip(versions, vectors, strict=True)
@@ -286,22 +315,7 @@ class PostgresLawVersionStore:
             .where(build.law_key == LawVersionRow.law_key)
             .scalar_subquery()
         )
-        # The start of the wording of the same build that begins where this one ends.
-        # The rows that count are those of core.law_versions.build.next_start.
-        after = aliased(LawVersionRow)
-        following = (
-            select(after.start_basis)
-            .where(
-                after.law_key == LawVersionRow.law_key,
-                after.recorded_at == LawVersionRow.recorded_at,
-                after.article == LawVersionRow.article,
-                after.valid_from == LawVersionRow.valid_to,
-                or_(after.content.is_not(None), after.start_basis != StartBasis.UNKNOWN.value),
-            )
-            .limit(1)
-            .scalar_subquery()
-        )
-        statement = select(LawVersionRow, following).where(
+        statement = select(LawVersionRow, _following()).where(
             tuple_(LawVersionRow.law_key, LawVersionRow.article).in_(list(articles)),
             LawVersionRow.recorded_at == newest,
             LawVersionRow.valid_from <= on,
@@ -309,12 +323,25 @@ class PostgresLawVersionStore:
             (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
         )
         with Session(self._engine) as session:
-            return [
-                InForce(
-                    row.law_key,
-                    _version(row),
-                    row.known_until,
-                    StartBasis(basis) if basis else None,
-                )
-                for row, basis in session.execute(statement)
-            ]
+            return [_with_following(row, basis) for row, basis in session.execute(statement)]
+
+    def under_review(self) -> list[InForce]:
+        """Every wording that needs review in the newest build of each law.
+
+        Ordered by law, article number and start.
+        """
+        build = aliased(LawVersionRow)
+        newest = (
+            select(func.max(build.recorded_at))
+            .where(build.law_key == LawVersionRow.law_key)
+            .scalar_subquery()
+        )
+        statement = select(LawVersionRow, _following()).where(
+            LawVersionRow.recorded_at == newest, LawVersionRow.status == Status.REVIEW.value
+        )
+        with Session(self._engine) as session:
+            found = [_with_following(row, basis) for row, basis in session.execute(statement)]
+        return sorted(
+            found,
+            key=lambda i: (i.law_key, article_order(i.version.article), i.version.valid_from),
+        )
