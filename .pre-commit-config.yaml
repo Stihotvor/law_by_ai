@@ -23,6 +23,8 @@ repos:
       - id: trailing-whitespace
         exclude: ^data/eval/corpus/
       - id: end-of-file-fixer
+        # OCR reference texts: scripts/eval_ocr.py writes and scores them without a newline.
+        exclude: ^data/eval/ocr/
       - id: check-yaml
         # !reset and !override are Compose tags that a YAML parser does not know.
         exclude: ^(docs/mkdocs\.yml|docker/docker-compose\.(e2e|smoke)\.yml)$
