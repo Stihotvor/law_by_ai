@@ -216,3 +216,30 @@ def test_the_next_wording_of_an_older_build_does_not_count(
     (row,) = store.in_force([(LAW, "22^1")], date(2020, 6, 1))
 
     assert row.next_start is None
+
+
+def test_lists_the_wordings_to_review_of_the_newest_build(
+    store: PostgresLawVersionStore,
+) -> None:
+    def row(article: str, status: Status, doubt: str = "") -> ArticleVersion:
+        return replace(NEW, article=article, position=0, status=status, doubt=doubt)
+
+    store.save(LAW, [row("99", Status.REVIEW, "gone")], UNTIL)
+    build = [
+        row("10", Status.REVIEW, "why"),
+        row("2a", Status.REVIEW),
+        replace(OLD, article="2", status=Status.REVIEW),
+        replace(row("2", Status.VERIFIED), position=1),
+        row("3", Status.UNVERIFIED),
+        row("2^1", Status.REVIEW),
+    ]
+
+    assert store.save(LAW, build, UNTIL)
+    assert not store.save(LAW, build, UNTIL)
+
+    mine = [item for item in store.under_review() if item.law_key == LAW]
+    assert [item.version.article for item in mine] == ["2", "2^1", "2a", "10"]
+    assert mine[0].next_start is StartBasis.PARSED
+    assert mine[-1].version.doubt == "why"
+    build[0] = replace(build[0], doubt="another")
+    assert store.save(LAW, build, UNTIL)

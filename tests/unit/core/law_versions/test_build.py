@@ -62,3 +62,18 @@ def test_a_wording_between_two_texts_is_not_verified() -> None:
         StartBasis.PARSED,
         StartBasis.PARSED,
     ]
+
+
+def test_a_doubtful_article_keeps_every_reason_once_in_a_fixed_order() -> None:
+    result = _replay(failed="5")
+    result.failed.append(result.failed[0])
+
+    rows = build_versions("DU/1964/93", result, SINCE, ["5", "7"], printed=["5"])
+    doubts = {r.article: r.doubt for r in rows}
+
+    assert doubts["5"] == (
+        "art. 2: instruction not parsed; differs from the next consolidated text; "
+        "the consolidated text already prints a later replacement"
+    )
+    assert doubts["7"] == "differs from the next consolidated text"  # only the second text
+    assert all(bool(r.doubt) == (r.status is Status.REVIEW) for r in rows)

@@ -72,3 +72,14 @@ def test_a_link_opens_the_article_after_sign_in(
     address = page.get_by_role("dialog").locator("code")
     expect(address).to_contain_text("/law?law=ZZ%2F", timeout=WAIT_MS)
     assert "article=1&date=2020-06-01" in address.inner_text()
+
+
+def test_an_admin_sees_the_wordings_to_review(
+    page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
+) -> None:
+    login(page, *make_user("admin"))
+    page.goto("/law-review")
+    wait_idle(page, page.get_by_role("heading", name="Wordings to review", exact=True))
+    expect(page.get_by_text("These wordings are not certain", exact=False)).to_be_visible(
+        timeout=WAIT_MS
+    )

@@ -38,7 +38,8 @@ led to fixes (number words in dates, repeal of a sentence), so neither is a clea
 `core.law_versions.build` gives each wording a status. `verified` means that the wording is
 in the first consolidated text, or is the last one and agrees with the next text. A wording
 between them is `unverified`. `review` marks an article with a failed change, a replacement
-that changed nothing, an unknown date or a difference. `start_basis` is `unknown` for a
+that changed nothing, an unknown date or a difference; `doubt` keeps which of these it was, and
+admins read the list on the page "Wordings to review". `start_basis` is `unknown` for a
 wording of the first text and `parsed` for a date read from an amending act. No date is
 `checked` yet. `PostgresLawVersionStore.at` answers nothing for a day before the first text
 or after `known_until`.

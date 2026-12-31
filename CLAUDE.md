@@ -36,7 +36,7 @@ Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (P
 Each part has a design record in `docs/design/`. Read it before you change the part.
 
 Built:
-- **UI** (`src/ui/`): Home, Search, Procedures, Ask, Documents and Changes for every signed-in user. Fetch, Failed tasks and Users for admins only. Pages are gated in `src/ui/app.py`. The sidebar shows the health of the services.
+- **UI** (`src/ui/`): Home, Search, Procedures, Ask, Documents and Changes for every signed-in user. Fetch, Failed tasks, Wordings to review and Users for admins only. Pages are gated in `src/ui/app.py`. The sidebar shows the health of the services.
 - **Auth and users**: login throttle, signed cookie checked against `users.session_version`, roles. Each admin action on the Users page needs the admin's own password (`UserService`, `admin-step-up`). A user can erase their own answers and ticks, and an admin those of a user of the tenant (`user-data-erasure`).
 - **Fetch** (`src/agents/fetch/`): Sejm ELI, S3, REST API and Tavily, pdf/docx/text/image formats, local Tesseract OCR (Mistral is an option; `OCR_ENABLED` is off by default). The web page fetcher in `src/agents/fetch/web/` (robots.txt, rate limit) has no caller yet. The UI queues a fetch with no tenant, so every UI fetch saves shared rows.
 - **Documents**: one row per normalised source URL and tenant (at most 1,024 characters), unchanged text is skipped, a new text from a fetch goes back to `needs_review`, status `needs_review` or `approved`, `area` is set at approval, append-only `document_review_audit`. `approve` needs the hash of the text that the admin read (`expected_hash`).

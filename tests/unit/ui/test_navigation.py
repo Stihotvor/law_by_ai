@@ -112,7 +112,7 @@ def test_user_menu(spy: Spy) -> None:
         "Documents",
         "Changes",
     ]
-    assert spy.hidden() == ["Fetch a document", "Failed tasks", "Users"]
+    assert spy.hidden() == ["Fetch a document", "Failed tasks", "Wordings to review", "Users"]
     assert spy.calls[0][1]["position"] == "sidebar"
 
 
@@ -129,6 +129,7 @@ def test_admin_menu(spy: Spy) -> None:
         "Changes",
         "Fetch a document",
         "Failed tasks",
+        "Wordings to review",
         "Users",
     ]
     assert spy.hidden() == []
@@ -148,6 +149,7 @@ def test_unknown_or_missing_role(spy: Spy, role: str | None) -> None:
         "Changes",
         "Fetch a document",
         "Failed tasks",
+        "Wordings to review",
         "Users",
     ]
 
@@ -239,6 +241,7 @@ def test_login_redirect_comes_before_the_cookie_write(spy: Spy) -> None:
         (ADMIN, "changes", "centered"),
         (ADMIN, "fetch", "centered"),
         (ADMIN, "failed-tasks", "centered"),
+        (ADMIN, "law-review", "wide"),
         (USER, "users", "centered"),
     ],
 )

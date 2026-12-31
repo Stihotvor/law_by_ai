@@ -265,3 +265,21 @@ def test_a_hidden_paragraph_is_no_part_of_a_heading() -> None:
     html = _chapter("").replace("<p>Tytuł I</p>", '<p class="xHidden">Ukryte</p><p>Tytuł I</p>')
 
     assert parse_act(html)[0].heading == "Tytuł I: Zasady"
+
+
+def test_a_join_merges_the_reasons_of_one_wording() -> None:
+    at = date(2021, 1, 1)
+    earlier = replace(_row(date(2020, 1, 1), "same", Status.REVIEW), doubt="one")
+    later = replace(_row(at, "same", Status.REVIEW), doubt="two; one")
+
+    assert [row.doubt for row in _join([earlier], [later], at)] == ["one; two"]
+
+
+def test_a_dropped_doubtful_wording_passes_its_reason_on() -> None:
+    at = date(2021, 1, 1)
+    earlier = replace(_row(at, "a", Status.REVIEW), doubt="one")
+    later = replace(_row(at, "b", Status.REVIEW), doubt="two")
+
+    rows = _join([earlier], [later], at)
+
+    assert [(row.status, row.doubt) for row in rows] == [(Status.REVIEW, "one; two")]

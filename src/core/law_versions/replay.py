@@ -74,8 +74,8 @@ def places_of(units: list[Unit], trail: tuple[str, ...] = ()) -> dict[str, str]:
     return found
 
 
-def _key(number: str) -> list[tuple[int, str]]:
-    """Order of unit numbers: 2 < 2_1 < 2a < 3."""
+def article_order(number: str) -> list[tuple[int, str]]:
+    """Order of unit and article numbers: 2 < 2_1 (or 2^1) < 2a < 3."""
     return [
         (int(digits or 0), letters)
         for digits, letters in re.findall(r"(\d*)([a-z]*)", number)
@@ -92,7 +92,7 @@ def _insert(siblings: list[Unit], unit: Unit) -> None:
         (
             i
             for i, u in enumerate(siblings)
-            if u.kind == unit.kind and _key(u.number) > _key(unit.number)
+            if u.kind == unit.kind and article_order(u.number) > article_order(unit.number)
         ),
         len(siblings),
     )
@@ -271,5 +271,5 @@ def verify(
             for n in result.keys() | checkpoint.keys()
             if wording(checkpoint, n) not in {wording(result, n), wording(ahead or result, n)}
         ),
-        key=_key,
+        key=article_order,
     )
