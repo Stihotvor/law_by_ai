@@ -1236,3 +1236,12 @@ def test_related_laws_that_cannot_be_read_keep_the_page(env: Env) -> None:
     assert "Related laws cannot be read now." in _texts(at)
     assert "body" in _texts(at)
     assert SECRET not in _all_text(at)
+
+
+def test_related_laws_say_when_a_list_is_empty_or_cut(env: Env) -> None:
+    many = tuple(RelatedLaw(f"DU/2000/{n}", ("CITES",), None, None) for n in range(101))
+    at = _opened_related(env, RelatedLaws(many, ()))
+    assert "DU/2000/99 (cites), not loaded" in _texts(at)
+    assert "DU/2000/100 (cites), not loaded" not in _texts(at)
+    assert "Only the first 100 laws are shown." in _texts(at)
+    assert "No links found." in _texts(at)
