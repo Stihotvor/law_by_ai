@@ -10,15 +10,22 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from sqlalchemy import Engine, delete, insert, select, text
+from sqlalchemy import ColumnElement, Engine, delete, func, insert, or_, select, text
 from sqlalchemy.orm import Session
 
-from core.document_links import DocumentLink, IncomingLink, LawDocument
+from core.document_links import (
+    DocumentLink,
+    IncomingLink,
+    LawDocument,
+    RelatedLaw,
+    RelatedLaws,
+)
 from core.law_keys import is_law_key, law_of
 from core.security import tenant_context
+from core.security.tenant import get_current_tenant
 from data.models import DocumentLinkRow, DocumentStatus, LegalDocument
 
-__all__ = ["PostgresDocumentLinkStore"]
+__all__ = ["PostgresDocumentLinkStore", "PostgresLawLinkReader"]
 
 # Rows of one INSERT: keeps the statement far below the limit of 65,535 parameters.
 _INSERT_ROWS = 1000
@@ -31,6 +38,10 @@ _LINKS_INTO = text(
     "FROM public.links_into_law(:law, :tenant)"
 )
 _ELI = LegalDocument.metadata_["eli"].astext
+# The law of the article that a link starts in. A link with another law than the ELI id of
+# its document is from an older text.
+_SOURCE_LAW = func.split_part(DocumentLinkRow.source_key, "#", 1)
+_APPROVED = LegalDocument.status == DocumentStatus.APPROVED.value
 
 
 class PostgresDocumentLinkStore:
@@ -148,3 +159,114 @@ class PostgresDocumentLinkStore:
                 DocumentLink(r.source_key, r.relationship, r.target_key, r.reason, r.quote)
                 for r in session.execute(stmt).scalars()
             ]
+
+
+class PostgresLawLinkReader:
+    """The related laws of a document, for a user request.
+
+    It reads as the tenant of the context only: own and shared rows, by the filter here and
+    by row level security.
+    """
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def related(self, document_id: str) -> RelatedLaws | None:
+        """``None`` when the document is not readable, not approved or not a law."""
+        tenant = get_current_tenant() or None
+        readable: ColumnElement[bool] = LegalDocument.tenant_id.is_(None)
+        if tenant is not None:
+            readable = or_(LegalDocument.tenant_id == tenant, readable)
+        with tenant_context(tenant), Session(self._engine) as session:
+            opened = session.execute(
+                select(_ELI, LegalDocument.tenant_id).where(
+                    LegalDocument.id == document_id, _APPROVED, readable
+                )
+            ).one_or_none()
+            if opened is None or not is_law_key(opened[0]):
+                return None
+            law: str = opened[0]
+            return RelatedLaws(
+                self._outgoing(session, law, opened[1], readable),
+                self._incoming(session, law, readable),
+            )
+
+    def _outgoing(
+        self, session: Session, law: str, owner: str | None, readable: ColumnElement[bool]
+    ) -> tuple[RelatedLaw, ...]:
+        # Only the newest approved copy of a tenant keeps its links.
+        current = (
+            select(LegalDocument.id)
+            .where(_ELI == law, LegalDocument.tenant_id.is_not_distinct_from(owner), _APPROVED)  # noqa: SIM300
+            .order_by(LegalDocument.last_updated.desc(), LegalDocument.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        rows = session.execute(
+            select(DocumentLinkRow.target_law, DocumentLinkRow.relationship)
+            .where(
+                DocumentLinkRow.document_id == current,
+                DocumentLinkRow.target_law != law,
+                _SOURCE_LAW == law,  # noqa: SIM300
+            )
+            .distinct()
+        )
+        links: dict[str, set[str]] = {}
+        for target, relationship in rows:
+            if target is not None:  # "!=" above leaves out NULL, the type does not know
+                links.setdefault(target, set()).add(relationship)
+        return _related(links, self._copies(session, list(links), readable))
+
+    def _incoming(
+        self, session: Session, law: str, readable: ColumnElement[bool]
+    ) -> tuple[RelatedLaw, ...]:
+        rows = session.execute(
+            select(_ELI, DocumentLinkRow.document_id, DocumentLinkRow.relationship)
+            .join(LegalDocument, LegalDocument.id == DocumentLinkRow.document_id)
+            .where(
+                DocumentLinkRow.target_law == law,
+                _SOURCE_LAW == _ELI,
+                _ELI != law,  # noqa: SIM300
+                _APPROVED,
+                readable,
+            )
+            .distinct()
+        ).all()
+        copies = self._copies(session, list({row[0] for row in rows}), readable)
+        links: dict[str, set[str]] = {}
+        for source, document_id, relationship in rows:
+            # A link of another copy than the shown one does not count.
+            if source in copies and copies[source][0] == document_id:
+                links.setdefault(source, set()).add(relationship)
+        return _related(links, copies)
+
+    def _copies(
+        self, session: Session, laws: list[str], readable: ColumnElement[bool]
+    ) -> dict[str, tuple[str, str]]:
+        """Id and title of the copy to show of each loaded law: own first, then the newest."""
+        if not laws:
+            return {}
+        rows = session.execute(
+            select(_ELI, LegalDocument.id, LegalDocument.title)
+            .where(_ELI.in_(laws), _APPROVED, readable)
+            .order_by(
+                LegalDocument.tenant_id.is_(None),
+                LegalDocument.last_updated.desc(),
+                LegalDocument.id.desc(),
+            )
+        )
+        copies: dict[str, tuple[str, str]] = {}
+        for law, document_id, title in rows:
+            copies.setdefault(law, (document_id, title))
+        return copies
+
+
+def _related(
+    links: dict[str, set[str]], copies: dict[str, tuple[str, str]]
+) -> tuple[RelatedLaw, ...]:
+    """Loaded laws first, by title, then the others by key."""
+    found = [
+        RelatedLaw(law, tuple(sorted(kinds)), *copies.get(law, (None, None)))
+        for law, kinds in links.items()
+    ]
+    return tuple(sorted(found, key=lambda r: (r.title is None, r.title or "", r.law_key)))

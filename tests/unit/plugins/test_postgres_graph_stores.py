@@ -9,11 +9,21 @@ from typing import Any
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from core.document_links import DocumentLink, IncomingLink, LawDocument
-from core.security import get_current_tenant
+from core.document_links import (
+    DocumentLink,
+    IncomingLink,
+    LawDocument,
+    RelatedLaw,
+    RelatedLaws,
+)
+from core.security import get_current_tenant, tenant_context
 from plugins.relational_db import document_links, graph_sync
-from plugins.relational_db.document_links import PostgresDocumentLinkStore
+from plugins.relational_db.document_links import (
+    PostgresDocumentLinkStore,
+    PostgresLawLinkReader,
+)
 from plugins.relational_db.graph_sync import PostgresGraphSyncQueue, QueueItem
+from plugins.relational_db.postgres import PostgreSQLStore
 
 KEY = "DU/2024/2"
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
@@ -177,3 +187,55 @@ def test_queue_add_and_counts(queue: PostgresGraphSyncQueue, session: FakeSessio
     assert queue.pending() == 4
     session.rows = [NOW]
     assert queue.now() == NOW
+
+
+def test_related_laws_are_read_as_the_tenant_of_the_context(session: FakeSession) -> None:
+    other, own, absent = "DU/2024/3", "DU/2024/4", "DU/2024/5"
+    session.replies = [
+        [(KEY, "A")],  # the opened document
+        [(other, "CITES"), (other, "AMENDS"), (absent, "CITES")],
+        [(other, "d-other", "Other")],  # copies of the targets
+        [(own, "old", "REPEALS"), (own, "new", "CITES")],  # incoming links
+        [(own, "new", "Own"), (own, "old", "Own, old")],  # the first copy wins
+    ]
+    engine: Any = None
+    with tenant_context("A"):
+        found = PostgresLawLinkReader(engine).related("d")
+    assert found == RelatedLaws(
+        (
+            RelatedLaw(other, ("AMENDS", "CITES"), "d-other", "Other"),
+            RelatedLaw(absent, ("CITES",), None, None),
+        ),
+        (RelatedLaw(own, ("CITES",), "new", "Own"),),
+    )
+    assert session.tenants == ["A"] * 5
+    for sql in session.sql:
+        assert "legal_document.tenant_id" in sql
+
+
+@pytest.mark.parametrize("opened", [[], [(None, None)]])
+def test_a_document_that_is_not_a_readable_law_has_no_related_laws(
+    session: FakeSession, opened: list[Any]
+) -> None:
+    session.rows = opened
+    engine: Any = None
+    assert PostgresLawLinkReader(engine).related("d") is None
+    assert len(session.sql) == 1
+
+
+def test_a_law_without_links_reads_no_copies(session: FakeSession) -> None:
+    session.replies = [[(KEY, None)], [], []]
+    engine: Any = None
+    assert PostgresLawLinkReader(engine).related("d") == RelatedLaws((), ())
+    assert len(session.sql) == 3
+
+
+def test_the_store_makes_a_related_laws_reader_on_its_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = PostgreSQLStore()
+    monkeypatch.setattr(store, "_ensure_initialized", lambda: None)
+    with pytest.raises(RuntimeError, match="engine is not initialized"):
+        store.law_link_reader()
+    monkeypatch.setattr(store, "_engine", object())
+    assert isinstance(store.law_link_reader(), PostgresLawLinkReader)

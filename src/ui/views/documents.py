@@ -20,6 +20,7 @@ from redis.exceptions import RedisError
 from agents.document_processor import OVERLAP_CHARS
 from config.settings import get_settings
 from core.content_hash import text_digest
+from core.document_links import RelatedLaw
 from core.documents import (
     MAX_OFFSET,
     DocumentPage,
@@ -326,6 +327,13 @@ _QUESTIONS = {
     _REJECT: "Reject this document? The document is deleted.",
 }
 _NO_AREA = "Not set"
+_RELATED_UNREADABLE = "Related laws cannot be read now."
+_NOT_LOADED = "not loaded"
+_NO_LINKS = "No links found."
+_RELATIONS = {"CITES": "cites", "AMENDS": "amends", "REPEALS": "repeals"}
+# Entries in one list of related laws: each one is a button, so this protects the browser.
+_MAX_RELATED = 100
+_RELATED_CUT = f"Only the first {_MAX_RELATED} laws are shown."
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
 
@@ -434,6 +442,39 @@ def _show_detail(doc: dict[str, Any], *, opened: bool = False) -> None:
         st.text(text[start : start + limit])
     if len(text) - start > limit:
         st.text(_SHORTENED)
+
+
+def _related_list(heading: str, direction: str, laws: tuple[RelatedLaw, ...]) -> None:
+    st.subheader(heading)
+    if not laws:
+        st.text(_NO_LINKS)
+    for law in laws[:_MAX_RELATED]:
+        how = ", ".join(_RELATIONS.get(kind, kind) for kind in law.relationships)
+        if law.document_id is None:
+            st.text(f"{law.law_key} ({how}), {_NOT_LOADED}")
+            continue
+        st.text(f"{law.title} ({how})")
+        # A law can be in both lists, so the key holds the list too.
+        if st.button(f"Open {law.law_key}", key=f"documents_{direction}_{law.law_key}"):
+            st.query_params[_OPEN] = law.document_id
+            st.session_state.pop(_FOUND, None)
+            st.rerun()
+    if len(laws) > _MAX_RELATED:
+        st.text(_RELATED_CUT)
+
+
+def _show_related(store: Any, doc_id: str) -> None:
+    """The laws that this law refers to and that refer to it. A failure keeps the page."""
+    try:
+        related = store.law_link_reader().related(doc_id)
+    except Exception as exc:
+        _log.error("documents related laws failed: %s", type(exc).__name__)
+        st.text(_RELATED_UNREADABLE)
+        return
+    if related is None:
+        return
+    _related_list("This law refers to", "out", related.outgoing)
+    _related_list("Laws that refer to this law", "in", related.incoming)
 
 
 def _text_changed(doc_id: str, marker: str) -> None:
@@ -555,6 +596,7 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
         return
     if not is_admin(user["role"]):
         _show_detail(doc)
+        _show_related(store, doc_id)
         return
     shown = (doc_id, text_digest(str(doc["content"])))
     was_shown = st.session_state[_SHOWN] == shown
@@ -565,6 +607,7 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     # After the text: a run that a click stops earlier did not show it.
     st.session_state[_SHOWN] = shown
     _review(store, user, doc, shown[1], was_shown=was_shown)
+    _show_related(store, doc_id)
 
 
 def _show_opened(store: Any, doc_id: str) -> None:
@@ -578,6 +621,7 @@ def _show_opened(store: Any, doc_id: str) -> None:
         st.error(_NOT_FOUND)
         return
     _show_detail(doc, opened=True)
+    _show_related(store, doc_id)
 
 
 def _page() -> None:
