@@ -68,11 +68,11 @@ _NAME: Final = "|".join(f"(?P<law{n}>{names})" for n, (_, names) in enumerate(_C
 _AFTER_NUMBER: Final = re.compile(
     r"(?:\s*(?:§|ust\.|pkt|para(?:graph)?\.?|ч\.|п\.)\s*\d+[a-z]?)*"
     r"(?:\s*(?:,|i|oraz|and|та|і)\s*\d+[a-z]?(?!\w))*"
-    r"\s*,?\s*(?:(?:of|in|under|z|w)\s+)?(?:the\s+)?(?:(?:polish|polsk\w+|польськ\w+)\s+)?",
+    r"\s*(?:,\s*)?(?:(?:of|in|under|z|w)\s+)?(?:the\s+)?(?:(?:polish|polsk\w+|польськ\w+)\s+)?",
     _I,
 )
 _LAW_AFTER: Final = re.compile(rf"(?:{_NAME})(?!\w)", _I)
-_LAW_BEFORE: Final = re.compile(rf"(?<![\w.])(?:{_NAME})\s*[,:]?\s*$", _I)
+_LAW_BEFORE: Final = re.compile(rf"(?<![\w.])(?:{_NAME})\s*(?:[,:]\s*)?$", _I)
 _WORD: Final = re.compile(r"[^\W\d_]+(?:['’ʼ][^\W\d_]+)*")
 # Words that name no act. A question with any other word needs the law named.
 _NEUTRAL: Final = frozenset(

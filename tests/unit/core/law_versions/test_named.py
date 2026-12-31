@@ -2,6 +2,8 @@
 
 # ruff: noqa: RUF001  # Cyrillic letters and dashes are meant
 
+import time
+
 import pytest
 
 from core.law_versions.named import NamedArticle, named_articles
@@ -96,3 +98,12 @@ def test_reads_each_article_with_its_own_law() -> None:
 )
 def test_picks_nothing_in_doubt(question: str) -> None:
     assert named_articles(question) == []
+
+
+@pytest.mark.parametrize("head", ["art. 1", "KC", "art. 1 KC"])
+def test_a_long_run_of_spaces_stays_fast(head: str) -> None:
+    started = time.perf_counter()
+
+    named_articles(head + " " * 4000 + "x art. 2" + " " * 4000 + "x")
+
+    assert time.perf_counter() - started < 1
