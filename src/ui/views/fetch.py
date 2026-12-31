@@ -24,9 +24,8 @@ from core.upload import (
     SLOT_SECONDS,
     UPLOAD_SUFFIXES,
     digest_of,
-    free_upload,
     put_upload,
-    take_upload,
+    release_upload,
 )
 from tasks.celery_app import FETCH_DOCUMENT, FETCH_WEB_PAGE, SAVE_UPLOAD, app
 from ui.components.auth import admin_only, require_admin
@@ -116,11 +115,11 @@ def _queue_upload(name: str, data: bytes) -> bool:
             sent = task_id is not None
         finally:
             if not sent:
-                free_upload()
+                release_upload(data)
     except (RedisConnectionError, RedisTimeoutError):
         # Redis may have taken the bytes and lost the reply. Only these bytes are freed.
         with contextlib.suppress(RedisConnectionError, RedisTimeoutError):
-            take_upload(digest_of(data))
+            release_upload(data)
         st.error(_QUEUE_DOWN)
         return False
     if task_id is None:

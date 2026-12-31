@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from agents.fetch.formats._safety import EncryptedDocumentError, NoTextLayerError
-from agents.fetch.formats.base import TextLimitError
+from agents.fetch.formats.base import TextLimitError, UnsupportedFormatError
 from agents.fetch.ocr.errors import (
     OcrConfigError,
     OcrDisabledError,
@@ -131,6 +131,7 @@ def test_rejection_during_the_save_is_reported(store: MagicMock) -> None:
     ("error", "status"),
     [
         (EncryptedDocumentError("x"), "upload_encrypted"),
+        (UnsupportedFormatError("x"), "upload_ole"),
         (TextLimitError("x"), "upload_too_long"),
         (NoTextLayerError("x"), "upload_empty"),
         (OcrDisabledError("x"), "upload_scan_off"),

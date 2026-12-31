@@ -25,8 +25,12 @@ class _FakeRedis:
     def get(self, key: str) -> bytes | None:
         return self.data.get(key)
 
-    def delete(self, key: str) -> None:
-        self.data.pop(key, None)
+    def eval(self, script: str, keys: int, key: str, value: bytes) -> int:
+        """The compare-and-delete script; the real one runs in the integration test."""
+        if self.data.get(key) != value:
+            return 0
+        del self.data[key]
+        return 1
 
 
 @pytest.fixture(autouse=True)
@@ -54,7 +58,8 @@ def test_take_leaves_other_bytes_in_the_slot(fake: _FakeRedis) -> None:
 
     assert upload.take_upload(upload.digest_of(b"two")) is None
     assert fake.data[upload.SLOT_KEY] == b"one"
-    upload.free_upload()
+    assert not upload.release_upload(b"two")
+    assert upload.release_upload(b"one")
     assert not fake.data
 
 

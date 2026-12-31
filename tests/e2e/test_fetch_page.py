@@ -158,15 +158,30 @@ def test_fetch_page_upload_saves_a_document(
     page: Any, admin_credentials: tuple[str, str], tmp_path: Any
 ) -> None:
     """A file above 1 MB passes the server limit and reaches the worker."""
-    path = tmp_path / "Pismo testowe.txt"
+    title = f"Pismo {time.time_ns() % 10**8}"  # short: the uploader cuts long names
+    path = tmp_path / f"{title}.txt"
     # Mostly spaces: the parser drops none, and the content is new in each run.
     path.write_text(f"Przesłane pismo {time.time_ns()}.\n" + " " * 1_500_000, encoding="utf-8")
     _open_fetch(page, admin_credentials)
 
     page.locator('[data-testid="stFileUploader"] input[type="file"]').set_input_files(str(path))
-    expect(page.get_by_text("Pismo testowe.txt")).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text(path.name)).to_be_visible(timeout=WAIT_MS)
     page.get_by_role("button", name="Upload", exact=True).click()
 
-    saved = page.get_by_text(re.compile(r"^Saved: Pismo testowe\. Document id: \S+\. "))
+    saved = page.get_by_text(re.compile(rf"^Saved: {title}\. Document id: \S+\. "))
     expect(saved).to_be_visible(timeout=WAITING_TIMEOUT_MS)
     expect(saved).to_contain_text("uploaded file (no public link)")
+
+    page.goto("/documents")
+    wait_idle(page, page.get_by_role("heading", name="Documents"))
+    page.get_by_role("textbox", name="Search", exact=True).fill(title)
+    page.get_by_role("button", name="Apply", exact=True).click()
+    wait_idle(page, page.get_by_text("1 documents."))
+    page.get_by_test_id("stSelectbox").filter(has_text="Document").get_by_role("combobox").click()
+    page.get_by_role("option", name=re.compile(title)).click()
+    expect(page.get_by_text("Source: uploaded file (no public link)")).to_be_visible(
+        timeout=WAIT_MS
+    )
+    page.get_by_role("button", name="Approve", exact=True).click()
+    page.get_by_role("button", name="Confirm", exact=True).click()
+    expect(page.get_by_text("Status: approved")).to_be_visible(timeout=WAIT_MS)

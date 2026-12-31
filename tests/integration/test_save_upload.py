@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, text
 from config.settings import get_settings
 from core.security import ADMIN, RequestPrincipal, principal_context
 from core.source_url import upload_url
-from core.upload import digest_of, free_upload, put_upload, take_upload
+from core.upload import SLOT_KEY, _client, digest_of, put_upload, release_upload, take_upload
 from plugins.relational_db.postgres import PostgreSQLStore
 from tasks import fetch
 
@@ -25,9 +25,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("eager_celery")]
 @pytest.fixture
 def data(postgres_url: str) -> Iterator[bytes]:
     value = f"Art. 1. Przesłane pismo {uuid.uuid4().hex}.".encode()
-    free_upload()
+    _client().delete(SLOT_KEY)
     yield value
-    free_upload()
+    _client().delete(SLOT_KEY)
     engine = create_engine(get_settings().postgres_owner_url, future=True)
     url = upload_url(digest_of(value))
     with engine.begin() as conn:
@@ -55,6 +55,7 @@ def test_upload_is_saved_for_review_and_the_slot_is_freed(
 ) -> None:
     assert put_upload(data)
     assert not put_upload(b"another")
+    assert not release_upload(b"another")
 
     result = _run(data)
 

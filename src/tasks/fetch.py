@@ -37,7 +37,11 @@ from agents.fetch.formats._safety import (
     EncryptedDocumentError,
     NoTextLayerError,
 )
-from agents.fetch.formats.base import BinaryContentError, TextLimitError
+from agents.fetch.formats.base import (
+    BinaryContentError,
+    TextLimitError,
+    UnsupportedFormatError,
+)
 from agents.fetch.ocr.errors import OcrConfigError, OcrDisabledError, OcrInputError
 from agents.fetch.web import WebPage, WebSkip, build_web_fetcher
 from agents.fetch.web.urls import canonical_web_url
@@ -72,6 +76,7 @@ UPLOAD_HARD_LIMIT = UPLOAD_SOFT_LIMIT + 60
 # Result status for a file that could not be read; the first class that matches wins.
 _UNREADABLE: tuple[tuple[type[Exception], str], ...] = (
     (EncryptedDocumentError, "upload_encrypted"),
+    (UnsupportedFormatError, "upload_ole"),  # a .docx that is an OLE container
     (CorruptDocumentError, "upload_damaged"),
     (BinaryContentError, "upload_damaged"),
     (TextLimitError, "upload_too_long"),

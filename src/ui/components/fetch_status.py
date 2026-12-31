@@ -43,6 +43,7 @@ _PLAIN_TEXTS: dict[object, tuple[str, bool]] = {
     "upload_too_big": (f"The file is larger than {MAX_UPLOAD_MB} MB.", True),
     "upload_rejected": ("An admin rejected this file before. It was not saved.", False),
     "upload_encrypted": ("The file is protected with a password, so it cannot be read.", True),
+    "upload_ole": ("The file has a password or is an old Word file, so it cannot be read.", True),
     "upload_damaged": ("The file is damaged or is not of the kind its name says.", True),
     "upload_too_long": ("The text of the file is too long.", True),
     "upload_empty": ("The file has no text to save.", True),
