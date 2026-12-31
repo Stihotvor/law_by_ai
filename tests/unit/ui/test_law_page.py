@@ -40,6 +40,9 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
     ]
     search.read.return_value = []
     store.law_version_store.return_value.laws.return_value = [("DU/1964/93", "Kodeks cywilny")]
+    store.law_version_store.return_value.loaded.return_value = [
+        ("DU/1964/93", "Kodeks cywilny", UNTIL)
+    ]
     llm.__enter__.return_value = llm
     llm.chat.return_value = "Written [1]."
     with (
@@ -282,3 +285,43 @@ def test_show_more_lists_the_rest_without_a_new_search(world: SimpleNamespace) -
 
 def test_no_button_when_there_is_nothing_more(world: SimpleNamespace) -> None:
     assert not [b for b in _ask().button if b.label.startswith("Show more")]
+
+
+def test_says_which_laws_are_loaded_before_a_question(world: SimpleNamespace) -> None:
+    world.store.law_version_store.return_value.loaded.return_value = [
+        ("DU/1964/93", "Kodeks cywilny", UNTIL),
+        ("DU/1997/553", "", date(2022, 1, 1)),
+    ]
+
+    at = AppTest.from_file(PAGE, default_timeout=30).run()
+
+    texts = _texts(at)
+    assert "Kodeks cywilny (DU/1964/93): amendments included up to 2024-01-01" in texts
+    assert "DU/1997/553: amendments included up to 2022-01-01" in texts
+    assert any("cannot tell which law your question needs" in t for t in texts)
+
+
+def test_names_the_loaded_laws_left_out_for_the_date(world: SimpleNamespace) -> None:
+    world.store.law_version_store.return_value.loaded.return_value = [
+        ("DU/1964/93", "Kodeks cywilny", UNTIL),
+        ("DU/1997/553", "Kodeks karny", date(2022, 1, 1)),
+    ]
+
+    at = _ask()
+
+    assert "Not searched for this date: Kodeks karny." in _texts(at)
+
+
+def test_no_law_left_out_says_nothing_about_it(world: SimpleNamespace) -> None:
+    at = _ask()
+
+    assert not any(t.startswith("Not searched") for t in _texts(at))
+
+
+def test_a_date_that_no_law_covers_is_refused_without_a_search(world: SimpleNamespace) -> None:
+    world.store.law_version_store.return_value.laws.return_value = []
+
+    at = _ask()
+
+    assert [e.value for e in at.error] == ["No loaded law has a wording for this date."]
+    world.search.search.assert_not_called()
