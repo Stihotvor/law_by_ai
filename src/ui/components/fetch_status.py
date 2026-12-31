@@ -22,6 +22,20 @@ _FAILURE_TEXTS: dict[str, str] = {
     "SourceConfigError": "The source is not configured.",
 }
 
+# Results with one fixed text; True marks an error.
+_PLAIN_TEXTS: dict[object, tuple[str, bool]] = {
+    "invalid": ("Invalid document id for this source.", True),
+    "unsupported": ("This source does not support fetch by id.", True),
+    "skipped": ("An admin rejected this document before. It was not fetched again.", False),
+    "invalid_url": ("Enter an https address without a user name or port.", True),
+    "blocked": ("This address is not on the public internet, so it is not fetched.", True),
+    "robots_disallowed": ("The site does not allow this page to be fetched.", True),
+    "robots_unavailable": ("The rules of the site could not be read. Try again later.", True),
+    "unsupported_content_type": ("The address is not a web page.", True),
+    "unsupported_encoding": ("The site sends the page compressed, which is not read.", True),
+    "empty": ("The page has no text to save.", True),
+}
+
 _SAVED_TEXTS: dict[object, str] = {
     "saved": "Saved",
     "updated": "Updated the document that was saved before",
@@ -57,12 +71,8 @@ def _field(payload: Mapping[str, object], key: str) -> object:
 def result_text(payload: Mapping[str, object]) -> tuple[str, bool]:
     """Return a plain result text and True when the text is an error."""
     status = payload.get("status")
-    if status == "invalid":
-        return "Invalid document id for this source.", True
-    if status == "unsupported":
-        return "This source does not support fetch by id.", True
-    if status == "skipped":
-        return "An admin rejected this document before. It was not fetched again.", False
+    if status in _PLAIN_TEXTS:
+        return _PLAIN_TEXTS[status]
     if status in _SAVED_TEXTS:
         document_id = _field(payload, "document_id")
         source_url = _field(payload, "source_url")

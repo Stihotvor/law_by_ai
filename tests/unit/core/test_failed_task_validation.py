@@ -56,7 +56,7 @@ def test_error_class_length_boundary() -> None:
 
 def test_args_key_outside_allowlist_raises() -> None:
     with pytest.raises(ValueError, match="allowlist"):
-        validate_args({"url": "x"})
+        validate_args({"content": "x"})
 
 
 def test_args_non_string_value_raises() -> None:

@@ -67,7 +67,7 @@ from core.documents import (
 from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal, tenant_context
-from core.source_url import normalize_source_url
+from core.source_url import MAX_SOURCE_URL_CHARS, normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.chunks import PostgresChunkStore
 from plugins.relational_db.facets import facet_counts_stmt, filter_predicates
@@ -135,8 +135,6 @@ SOURCE_URL_INDEX = "uq_legal_document_source_url_norm_tenant"
 # Tries of a save by source URL. A second try finds the row that won the first one;
 # a third covers a delete in between.
 UPSERT_ATTEMPTS = 3
-# Longest source URL in characters. It must match the column legal_document.source_url.
-MAX_SOURCE_URL_CHARS = 1024
 
 
 class StoreDocumentNotFoundError(KeyError):

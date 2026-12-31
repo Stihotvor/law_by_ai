@@ -53,21 +53,29 @@ def _is_global(address: str) -> bool:
     return ip.is_global
 
 
-def check_public_host(host: str, *, allow_private: bool) -> None:
-    """Resolve ``host`` and reject it unless every address is globally routable.
+def public_addresses(host: str) -> list[str]:
+    """Resolve ``host``; return its addresses when every one is globally routable.
 
     Raises ``FetchTransportError`` when the lookup fails and ``SourceConfigError``
-    when an address is not public (the source points at an internal host).
-    The resolver also reads legacy forms such as ``2130706433`` or ``127.1``.
-    Addresses that embed IPv4 (mapped, NAT64, 6to4) count as public only if the
-    embedded IPv4 is. Connections are not pinned to the checked address, so a
-    DNS rebinding window remains between check and connect.
+    when an address is not public. The resolver also reads legacy forms such as
+    ``2130706433`` or ``127.1``. Addresses that embed IPv4 (mapped, NAT64, 6to4)
+    count as public only if the embedded IPv4 is.
     """
-    if allow_private:
-        return
     try:
         infos = _getaddrinfo(host, None, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
         raise FetchTransportError("host does not resolve") from None
-    if not infos or not all(_is_global(str(info[4][0])) for info in infos):
+    addresses = [str(info[4][0]) for info in infos]
+    if not addresses or not all(_is_global(address) for address in addresses):
         raise SourceConfigError("host is not public")
+    return list(dict.fromkeys(addresses))
+
+
+def check_public_host(host: str, *, allow_private: bool) -> None:
+    """Reject ``host`` unless ``public_addresses`` accepts it.
+
+    A connection made after this check resolves the name again, so a DNS rebinding
+    window remains. ``agents.fetch.web.transport`` closes it for web pages.
+    """
+    if not allow_private:
+        public_addresses(host)
