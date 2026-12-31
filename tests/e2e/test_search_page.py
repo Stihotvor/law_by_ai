@@ -100,6 +100,8 @@ def test_zero_hits_show_no_results(page: Any, make_user: Callable[[str], tuple[s
     _open(page, make_user)
     _search(page, "helikopter")
     expect(page.get_by_text("No results.", exact=True)).to_be_visible(timeout=WAIT_MS)
+    main = page.get_by_test_id("stMain")
+    expect(main.get_by_role("link", name="Law on a date")).to_be_visible()
     # The notice is the only box: no error and no warning.
     expect(page.get_by_test_id("stAlert")).to_have_count(1)
     expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True)).to_be_visible()

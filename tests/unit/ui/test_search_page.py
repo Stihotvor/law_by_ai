@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -57,6 +57,22 @@ class Env:
     redis_error: Exception | None = None
     saved: list[tuple[str, str, Any]] = field(default_factory=list)
     save_error: Exception | None = None
+    laws: list[tuple[str, str, date]] = field(
+        default_factory=lambda: [("DU/1964/93", "**Civil Code**", date(2026, 1, 1))]
+    )
+    laws_error: Exception | None = None
+    links: list[tuple[str, str]] = field(default_factory=list)
+
+    def law_version_store(self) -> Env:
+        return self
+
+    def loaded(self) -> list[tuple[str, str, date]]:
+        if self.laws_error is not None:
+            raise self.laws_error
+        return self.laws
+
+    def page_link(self, page: str, *, label: str) -> None:
+        self.links.append((page, label))
 
     def service(self) -> CitedAnswerService:
         store: Any = self
@@ -98,6 +114,7 @@ def env() -> Iterator[Env]:
         patch("ui.search_service.get_answer_service", state.service),
         patch("core.security.tenant.get_current_tenant", lambda: state.tenant),
         patch("core.security.actor_throttle.ActorThrottle", lambda *_: state),
+        patch("streamlit.page_link", state.page_link),
     ):
         yield state
 
@@ -345,3 +362,50 @@ def test_local_version_opens_the_document_of_the_result(env: Env) -> None:
     document_id, quote = at.session_state["documents_found"]
     assert document_id == "b"
     assert quote
+
+
+_LINK = [("views/law.py", "Law on a date")]
+_NOT_COVERED = "A law that is not listed here is not covered by Law on a date."
+
+
+@pytest.mark.parametrize("hits", [[], [_hit("a", score=0.2)]])
+def test_no_answer_lists_the_loaded_laws_and_links_law_on_a_date(
+    env: Env, hits: list[SearchHit]
+) -> None:
+    env.hits = hits
+    at = _search(_page(), "wniosek")
+    texts = _texts(at)
+    assert "Search looks only in approved documents." in texts
+    assert "**Civil Code** (DU/1964/93)" in texts
+    assert _NOT_COVERED in texts
+    assert env.links == _LINK
+    assert not at.markdown
+
+
+def test_an_answer_shows_no_guidance(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    assert _NOT_COVERED not in _texts(at)
+    assert env.links == []
+
+
+def test_no_loaded_law_is_said_and_not_linked(env: Env) -> None:
+    env.hits, env.laws = [], []
+    at = _search(_page(), "wniosek")
+    assert "No law texts with dates are stored yet." in _texts(at)
+    assert env.links == []
+    assert not at.error
+
+
+def test_an_unreadable_law_list_keeps_the_link(env: Env, caplog: pytest.LogCaptureFixture) -> None:
+    env.hits, env.laws_error = [], RuntimeError("secret")
+    at = _search(_page(), "wniosek")
+    assert "The list of laws cannot be read now." in _texts(at)
+    assert _NOT_COVERED not in _texts(at)
+    assert env.links == _LINK
+    assert _notices(at) == [NOT_LEGAL_ADVICE_NOTICE]
+    assert "secret" not in caplog.text
+
+
+def test_a_law_without_a_title_shows_its_key(env: Env) -> None:
+    env.hits, env.laws = [], [("DU/1964/93", "", date(2026, 1, 1))]
+    assert "DU/1964/93" in _texts(_search(_page(), "wniosek"))

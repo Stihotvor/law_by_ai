@@ -50,6 +50,11 @@ _PARTIAL = "One part of the search is not available now. Some results can be mis
 _THROTTLED = "Too many searches in a short time. Try again later."
 _NO_COUNTS = "Filters cannot be read now."
 _FILTER_HINT = "The numbers count all approved documents with this value."
+_APPROVED_ONLY = "Search looks only in approved documents."
+_LAW_PAGE_HAS = "Law on a date has these laws:"
+_NOT_COVERED = "A law that is not listed here is not covered by Law on a date."
+_NO_LAWS = "No law texts with dates are stored yet."
+_LAWS_DOWN = "The list of laws cannot be read now."
 
 _QUERY = "search_query"
 # A fixed key: without one, a new default value makes a new widget, and the browser drops the
@@ -187,6 +192,25 @@ def _show_hit(number: int, citation: Citation, documents: dict[str, FoundDocumen
         show_official(citation.source_url, official, pdf)
 
 
+def _show_guidance() -> None:
+    """After no results or a refusal: list the loaded laws and link to Law on a date."""
+    st.text(_APPROVED_ONLY)
+    try:
+        laws = get_store().law_version_store().loaded()
+    except Exception as exc:
+        _log.error("law list unreadable: %s", type(exc).__name__)
+        st.text(_LAWS_DOWN)
+    else:
+        if not laws:
+            st.text(_NO_LAWS)
+            return
+        st.text(_LAW_PAGE_HAS)
+        for key, title, _ in laws:
+            st.text(f"{title} ({key})" if title else key)
+        st.text(_NOT_COVERED)
+    st.page_link("views/law.py", label="Law on a date")
+
+
 def _show_answer(answer: CitedAnswer) -> None:
     """Show every citation with its score, or a refusal without sources; always the notice."""
     if answer.found.unavailable:
@@ -194,9 +218,11 @@ def _show_answer(answer: CitedAnswer) -> None:
     documents = {hit.document.document_id: hit.document for hit in answer.found.hits}
     if not answer.found.hits:
         st.text(_NO_RESULTS)
+        _show_guidance()
     elif isinstance(answer.result, NoReliableAnswer):
         st.text(_REFUSAL)
         st.text(_REFUSAL_HINT)
+        _show_guidance()
     else:
         for number, citation in enumerate(answer.result.citations):
             _show_hit(number, citation, documents)
