@@ -98,3 +98,9 @@ def test_banner_is_not_shown_to_another_user(change: Any) -> None:
     at.session_state["user"] = dict(USER, id="u2")
     at.run()
     assert not at.success
+
+
+def test_without_a_user_there_is_no_form(change: Any) -> None:
+    at = AppTest.from_file(PAGE, default_timeout=10).run()
+    assert not at.exception
+    assert not at.text_input
