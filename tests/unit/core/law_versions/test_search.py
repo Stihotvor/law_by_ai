@@ -157,6 +157,12 @@ def test_property_is_a_question_word_and_a_repeated_word_counts_once() -> None:
     )
 
 
+def test_a_question_of_stop_words_asks_the_vectors_only() -> None:
+    stores = Stores([_match("1", "a", 0.9)], [_in_force("1", "a")])
+
+    assert [h.version.article for h in _search(stores).search("czy to jest", DAY)] == ["1"]
+
+
 def _rows(*held: tuple[str, set[int]], articles: int = 100) -> WordMatches:
     return WordMatches(articles, [((LAW, a), frozenset(words)) for a, words in held])
 
