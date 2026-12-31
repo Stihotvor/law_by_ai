@@ -312,6 +312,16 @@ def test_docs_workflow_triggers_on_build_inputs():
         assert expected <= set(wf[True][event]["paths"])
 
 
+def test_required_check_covers_every_ci_job():
+    """Check that `ci-ok`, the required check, waits for every job on every PR."""
+    wf = _workflows()["ci.yml"]
+    gate = wf["jobs"]["ci-ok"]
+    assert gate["if"] == "always()"
+    assert set(gate["needs"]) == set(wf["jobs"]) - {"ci-ok"}
+    pull_request = wf[True]["pull_request"] or {}
+    assert not {"paths", "paths-ignore"} & set(pull_request)
+
+
 def test_coverage_floors_are_enforced():
     """Check that the coverage floors are set and enforced in CI."""
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())

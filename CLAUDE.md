@@ -79,7 +79,7 @@ The MVP planning date is 2027-02-28. Rerank is local (Cohere dropped), and an ev
 - Design gate for an issue that crosses a module boundary: the issue has a "Contract" section (inputs, outputs and errors of each call, checked against the validation of the callee). The `solution-architect` agent reviews the interface before any code. When the issue is picked, the architect reads it again against the current code and updates the issue text before the branch is created.
 - When the owner changes a decision at the design gate, update the issue text in the same step. CodeRabbit checks the PR against the linked issue.
 - CodeRabbit does not review this repo automatically. Post `@coderabbitai review` on each new PR.
-- Merge only after every check is complete. `integration-test` is not a required check, so `gh pr merge --auto` can merge before it ends.
+- Merge only after every check is complete. `main` requires one check, `ci-ok`, which waits for every `ci` job. A new CI job goes into its `needs`.
 - Each Celery task has at least one integration test with production collaborators. Mock only the network edge.
 - Quality gate before a task is done: ruff check, ruff format --check, pyright, pytest.
 - CI runs the browser smoke tests on each PR (job `browser-test`). Run `scripts/e2e.sh` before a task is done when the change touches `src/ui/` or `src/core/security/`, or check that job where Docker is missing. See the "Browser smoke tests (e2e)" section of CONTRIBUTING.md.

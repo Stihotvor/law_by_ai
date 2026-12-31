@@ -170,9 +170,9 @@ module, in the same package or in another package.
   (e.g., `docs/revised-architecture-plan`).
 - A new ADR goes in its own PR on an `adr/` branch (e.g., `adr/local-reranker`). The PR title starts with `ADR: ` (e.g., `ADR: use a local reranker`).
 - Reference the issue in the PR body: `Closes #N` or `Refs #N`.
-- CI runs two workflows on every PR: `ci` (lint, typecheck, security, unit +
-  integration tests, outside `docs/`) and `docs` (docs build, on `docs/`
-  changes). The PR must be green before merging.
+- CI runs the `ci` workflow on every PR, and the `docs` workflow also on
+  `docs/` changes. `main` requires the `ci-ok` check, which passes only when
+  every `ci` job passed.
 
 ## Architecture decisions
 

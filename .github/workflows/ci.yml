@@ -6,9 +6,8 @@ on:
       - main
     paths-ignore:
       - 'docs/**'
+  # No path filter: `ci-ok` is a required check, so every PR must report it.
   pull_request:
-    paths-ignore:
-      - 'docs/**'
 
 permissions:
   contents: read
@@ -244,3 +243,43 @@ jobs:
         run: sed -i "s/=change-me.*/=$(openssl rand -hex 16)/" docker/.env
       - name: Run the browser tests
         run: bash scripts/e2e.sh
+
+  # docs.yml skips PRs that do not touch the docs. This build is part of `ci-ok`.
+  docs-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: lint
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Build the docs
+        run: uv run --locked --extra docs mkdocs build --strict -f docs/mkdocs.yml
+
+  # The one required check on main. A new job goes into `needs` (a test guards it).
+  ci-ok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs:
+      - lint
+      - unit-test
+      - mutation
+      - typecheck
+      - security
+      - integration-test
+      - smoke-test
+      - browser-test
+      - docs-build
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
