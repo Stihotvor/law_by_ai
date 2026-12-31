@@ -42,7 +42,7 @@ def test_user_searches_and_narrows_by_area(
     expect(taxes).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_text("E2E draft act")).to_have_count(0)
     expect(page.get_by_text(PARTIAL)).to_have_count(0)
-    link = page.get_by_role("link", name="Official source", exact=True).first
+    link = page.get_by_role("link", name="Source", exact=True).first
     expect(link).to_have_attribute("href", re.compile(r"^https://example\.org/e2e-search-"))
 
     expect(page.get_by_text("Alimenty na dziecko ustala sąd rodzinny.")).to_be_visible()

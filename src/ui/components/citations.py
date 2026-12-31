@@ -52,7 +52,7 @@ def show_official(url: str, official: DeltaGenerator, pdf: DeltaGenerator) -> No
     except InvalidReferenceError:
         link = _link(url)
         if link:
-            official.link_button("Official source", link)
+            official.link_button("Source", link)
         else:
             official.text(f"Source: {url}")
         return

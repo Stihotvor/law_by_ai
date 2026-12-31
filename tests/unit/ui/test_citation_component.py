@@ -123,7 +123,7 @@ def test_a_sejm_act_opens_the_readable_official_text(url: str) -> None:
 
 def test_another_https_address_opens_as_it_is() -> None:
     at = _official("https://example.org/a")
-    assert _buttons(at) == [("Official source", "https://example.org/a")]
+    assert _buttons(at) == [("Source", "https://example.org/a")]
 
 
 @pytest.mark.parametrize("url", ["http://example.org/a", "javascript:alert(1)"])

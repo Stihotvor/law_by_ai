@@ -1099,11 +1099,15 @@ class _OneDocument(FakeStore):
         }
 
 
-def _opened(env: Env, content: str | None, role: str = "admin") -> AppTest:
+def _opened(
+    env: Env, content: str | None, role: str = "admin", found: tuple[str, str] | None = None
+) -> AppTest:
     env.store = _OneDocument(content)
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
     at.query_params["document"] = "id7"
+    if found is not None:
+        at.session_state["documents_found"] = found
     at.run()
     assert not at.exception
     return at
@@ -1116,6 +1120,43 @@ def test_an_opened_document_shows_its_full_text_read_only(env: Env) -> None:
     assert [b.label for b in at.button] == ["All documents"]
     assert [b.proto.label for b in at.get("link_button")] == ["Official source", "PDF"]
     assert env.store.list_calls() == []
+
+
+_LAW = "Ustawa\nArt. 1. Pierwszy.\nArt. 2. Drugi przepis.\n§ 2. Dalej o terminie.\nArt. 3. Trzeci."
+
+
+@pytest.mark.parametrize(
+    ("content", "quote", "shown_from"),
+    [
+        (_LAW, "o terminie.", "Art. 2."),
+        (_LAW, "Art. 3. Trzeci.", "Art. 3."),
+        # The quote begins with the tail of Art. 1, as a chunk with overlap does.
+        (_LAW, "Pierwszy.\nArt. 2. Drugi przepis.", "Art. 2."),
+        (f"Wstęp\nArt. 1. {'x' * 300}\nArt. 2. Drugi.", f"{'x' * 200}\nArt. 2. Drugi.", "Art. 1."),
+        ("Wstęp\nPierwszy akapit.\nDrugi o terminie.", "o terminie.", "Drugi"),
+    ],
+)
+def test_an_opened_result_starts_at_its_article(
+    env: Env, content: str, quote: str, shown_from: str
+) -> None:
+    at = _opened(env, content, found=("id7", quote))
+    assert content[content.index(shown_from) :] in _texts(at)
+    assert content not in _texts(at)
+    at.toggle[0].set_value(True)
+    at.run()
+    assert not at.exception
+    assert content in _texts(at)
+
+
+@pytest.mark.parametrize(
+    "found", [("id7", "not in the text"), ("other", "Trzeci."), ("id7", "Ustawa")]
+)
+def test_an_opened_result_without_a_place_starts_at_the_top(
+    env: Env, found: tuple[str, str]
+) -> None:
+    at = _opened(env, _LAW, found=found)
+    assert _LAW in _texts(at)
+    assert not at.toggle
 
 
 def test_an_opened_document_that_cannot_be_read_is_not_found(env: Env) -> None:
