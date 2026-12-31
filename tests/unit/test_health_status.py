@@ -1,4 +1,4 @@
-"""Admin-only sidebar health line: role gate, rendered text and the 10 s cache."""
+"""Sidebar health line: role gate, rendered text and the 10 s cache."""
 
 from __future__ import annotations
 
@@ -29,8 +29,10 @@ def _script() -> None:
 @pytest.fixture(autouse=True)
 def _clear_cache() -> Iterator[None]:
     health_status._cached_health.clear()
+    health_status._cached_model_health.clear()
     yield
     health_status._cached_health.clear()
+    health_status._cached_model_health.clear()
 
 
 def _run(role: str | None, mock: MagicMock, times: int = 1) -> AppTest:
@@ -57,11 +59,41 @@ def test_admin_sees_status() -> None:
     assert "postgres" not in text
 
 
-def test_non_admin_sees_nothing() -> None:
-    mock = MagicMock(return_value=DEGRADED)
+def test_user_sees_nothing_while_the_model_servers_answer() -> None:
+    mock = MagicMock(return_value={"embedding": "up", "status": "ok"})
     at = _run("user", mock)
     assert len(at.sidebar.caption) == 0
-    mock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("result", "expected"),
+    [
+        (
+            {"embedding": "down", "status": "degraded"},
+            "Search is partial: only the word search works now.",
+        ),
+        (
+            {"embedding": "up", "llm": "down", "status": "degraded"},
+            "No written answers now: only the articles are shown.",
+        ),
+    ],
+)
+def test_user_sees_what_is_lost_and_no_server_name(result: dict[str, str], expected: str) -> None:
+    at = _run("user", MagicMock(return_value=result))
+    assert _text(at) == expected
+
+
+def test_user_probes_only_the_model_servers() -> None:
+    mock = MagicMock(return_value={"embedding": "up", "status": "ok"})
+    _run("user", mock)
+    assert set(mock.call_args.args[0]) <= {"embedding", "llm"}
+
+
+def test_admin_probes_services_and_model_servers_in_one_call() -> None:
+    mock = MagicMock(return_value=DEGRADED)
+    _run("admin", mock)
+    mock.assert_called_once()
+    assert {"postgres", "redis", "qdrant", "memgraph", "embedding"} <= set(mock.call_args.args[0])
 
 
 def test_anonymous_sees_nothing() -> None:
