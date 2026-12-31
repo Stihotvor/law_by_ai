@@ -36,6 +36,7 @@ class SejmActSource:
 
     def close(self) -> None:
         self._client.close()
+        self._read.clear()
 
     def _get(self, path: str) -> bytes:
         if path not in self._read:

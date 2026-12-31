@@ -6,6 +6,7 @@ not parsed becomes an ``UNPARSED`` operation, so that a person can review the ar
 
 from __future__ import annotations
 
+import itertools
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -180,7 +181,15 @@ def _leaf(unit: Unit, path: tuple[tuple[str, str], ...], base: _Base) -> list[Op
             )
     elif _DELETE_BEFORE.search(text):
         found.append(Operation(Kind.DELETE, _extend(path, text), **op))
-    for old, new in _WORDS.findall(text):
+    changes = list(_WORDS.finditer(text))
+    # "w ust. 1 ... a w ust. 2 ...": a later change names its own target, which the one
+    # path of the instruction cannot give it. Each named target then waits for review.
+    between = [text[a.end() : b.start()] for a, b in itertools.pairwise(changes)]
+    if targets := [part for part in between if _LOCATOR.search(re.sub(r'"[^"]*"', "", part))]:
+        paths = dict.fromkeys([path, *(_extend(path, part) for part in targets)])
+        return [Operation(Kind.UNPARSED, target, **op) for target in paths]
+    for change in changes:
+        old, new = change.groups()
         found.append(Operation(Kind.WORDS, path, old=old, new=new, **op))
     return found or [Operation(Kind.UNPARSED, path, **op)]
 
@@ -194,7 +203,13 @@ def _walk(unit: Unit, path: tuple[tuple[str, str], ...], base: _Base) -> list[Op
 
 def operations(articles: list[Unit], law_title: str, published: date) -> list[Operation]:
     """The operations on one law, named by its title, ``Ustawa z dnia ... r. - ...``."""
-    name = re.escape(normalize(law_title).removeprefix("Ustawa ").rstrip("."))
+    title = normalize(law_title).removeprefix("Ustawa ").rstrip(".")
+    day, year_mark, subject = title.partition(" r. ")
+    # The dash after the year is not in every title: the Labour Code is listed without
+    # it, and its amending acts write it.
+    name = re.escape(title)
+    if year_mark:
+        name = rf"{re.escape(day)} r\. (?:- )?{re.escape(subject.removeprefix('- '))}"
     dates = effective_dates(articles, published)
     found: list[Operation] = []
     for article in articles:
