@@ -28,6 +28,7 @@ class Stores:
     def __init__(self, matches: list[WordingMatch], rows: list[InForce]) -> None:
         self.matches, self.rows = matches, rows
         self.asked: list[tuple[str, str]] = []
+        self.stored = self.covered = [LAW]
 
     def embed_query(self, query: str) -> list[float]:
         return [1.0]
@@ -37,7 +38,13 @@ class Stores:
 
     def in_force(self, articles: Sequence[tuple[str, str]], on: date) -> list[InForce]:
         self.asked = list(articles)
-        return self.rows
+        return [r for r in self.rows if (r.law_key, r.version.article) in self.asked]
+
+    def laws(self, on: date) -> list[tuple[str, str]]:
+        return [(key, "") for key in self.covered]
+
+    def loaded(self) -> list[tuple[str, str, date]]:
+        return [(key, "", DAY) for key in self.stored]
 
 
 def _search(stores: Stores) -> LawWordingSearch:
@@ -77,3 +84,47 @@ def test_no_near_piece_asks_nothing_of_the_database() -> None:
 def test_refuses_a_bad_argument(query: str, limit: int) -> None:
     with pytest.raises(ValueError, match=r"query is invalid|limit must be"):
         _search(Stores([], [])).search(query, DAY, limit=limit)
+
+
+CIVIL, FAMILY = "DU/1964/93", "DU/1964/59"
+
+
+def _row(law: str, article: str, text: str | None = "t") -> InForce:
+    return InForce(law, _in_force(article, text).version, date(2024, 1, 1))
+
+
+def _laws(rows: list[InForce], matches: list[WordingMatch] | None = None) -> Stores:
+    stores = Stores(matches or [], rows)
+    stores.stored = stores.covered = [CIVIL, FAMILY]
+    return stores
+
+
+def _found(stores: Stores, query: str) -> list[tuple[str, str, float]]:
+    hits = _search(stores).search(query, DAY)
+    return [(h.law_key, h.version.article, h.similarity) for h in hits]
+
+
+def test_puts_the_named_article_first_even_with_no_near_piece() -> None:
+    near = WordingMatch(FAMILY, "2", content_hash("f"), 0.8)
+    stores = _laws([_row(CIVIL, "118"), _row(FAMILY, "118"), _row(FAMILY, "2", "f")], [near])
+
+    assert _found(stores, "art. 118 KC") == [(CIVIL, "118", 1.0), (FAMILY, "2", 0.8)]
+    stores.matches = []
+    assert _found(stores, "article 118 of the Civil Code") == [(CIVIL, "118", 1.0)]
+
+
+def test_picks_the_law_only_when_one_has_the_number() -> None:
+    assert _found(_laws([_row(CIVIL, "118")]), "art. 118") == [(CIVIL, "118", 1.0)]
+    assert _found(_laws([_row(CIVIL, "118"), _row(FAMILY, "118")]), "art. 118") == []
+    assert _found(_laws([_row(CIVIL, "118"), _row(FAMILY, "118", None)]), "art. 118") == []
+    stores = _laws([_row(CIVIL, "118")])
+    stores.covered = [CIVIL]  # the other law may have the number on that day
+    assert _found(stores, "art. 118") == []
+
+
+@pytest.mark.parametrize("query", ["art. 999 KC", "art. 5 KC", "art. 118 KPC"])
+def test_an_article_that_is_not_there_falls_back_to_search(query: str) -> None:
+    near = WordingMatch(FAMILY, "2", content_hash("f"), 0.8)
+    stores = _laws([_row(CIVIL, "5", None), _row(CIVIL, "118"), _row(FAMILY, "2", "f")], [near])
+
+    assert _found(stores, query) == [(FAMILY, "2", 0.8)]
