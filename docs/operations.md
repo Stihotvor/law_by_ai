@@ -351,6 +351,9 @@ shows the quoted articles only. `LAW_ANSWERS_WRITTEN=true` also lets the model
 server of that model. The model must pass the measurement in `evals/hosted-llm.md`, and the terms
 of a hosted service must allow your users.
 
+The **Link** button of an article gives an address with the law, the article and the date. A
+signed-in user who opens it sees that article as it read on that day. The question is not in it.
+
 ## Change a password
 
 A change to `POSTGRES_PASSWORD` in `docker/.env` does not change an existing database. Do one of these:

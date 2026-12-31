@@ -8,7 +8,7 @@ from playwright.sync_api import expect
 
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
-from .helpers import LAW, NEW, OLD, REFERRED, UNTIL, WAIT_MS, login, wait_idle
+from .helpers import LAW, NEW, OLD, REFERRED, UNTIL, WAIT_MS, login, submit_login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -57,3 +57,18 @@ def test_the_date_picks_the_wording_and_its_references(
     window = page.get_by_role("dialog")
     expect(window.get_by_text(f"-{OLD}")).to_be_visible(timeout=WAIT_MS)
     expect(window.get_by_text(f"+{NEW}")).to_be_visible()
+
+
+def test_a_link_opens_the_article_after_sign_in(
+    page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
+) -> None:
+    email, password = make_user("user")
+    page.goto(f"/law?law={LAW}&article=1&date=2020-06-01")
+    submit_login(page, email, password)
+    expect(page.get_by_text(OLD, exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text(NEW, exact=True)).to_have_count(0)
+
+    page.get_by_role("button", name="Link", exact=True).click()
+    address = page.get_by_role("dialog").locator("code")
+    expect(address).to_contain_text("/law?law=ZZ%2F", timeout=WAIT_MS)
+    assert "article=1&date=2020-06-01" in address.inner_text()

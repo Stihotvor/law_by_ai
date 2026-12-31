@@ -13,6 +13,7 @@ import difflib
 import logging
 import re
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 import streamlit as st
 
@@ -26,6 +27,7 @@ from agents.law_versions.answer import (
 )
 from config.settings import get_settings
 from core.answers import MAX_QUESTION_LENGTH
+from core.law_keys import article_key
 from core.law_versions.build import ArticleVersion, StartBasis, Status, next_start
 from core.law_versions.search import InForce, LawHit
 from core.llm.client import LLMClient
@@ -60,6 +62,11 @@ _NONE_FOR_DATE = "No loaded law has a wording for this date."
 _LAST = "law_last_result"
 _MORE = "law_show_more"
 _ACTS = "https://api.sejm.gov.pl/eli/acts/"
+# The first day that the date box and a link accept.
+_FIRST_DAY = date(1945, 1, 1)
+# The query parameters of a link to one article on one day. The question is never in them.
+_LINK = ("law", "article", "date")
+_NOT_STORED = "No wording of this article is stored for this date."
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
     Step.FOLLOWING: "Following the references to other articles",
@@ -284,18 +291,53 @@ def _history(law_key: str, article: str) -> None:
         _wording(before, version, after)
 
 
-def _show_hit(hit: LawHit | InForce, via: str = "") -> None:
+@st.dialog("Link to this article", width="large")
+def _link(law_key: str, article: str, on: date) -> None:
+    query = urlencode(dict(zip(_LINK, (law_key, article, on.isoformat()), strict=True)))
+    st.text("Copy this address to share or bookmark the article as it read on that day.")
+    st.code(f"{st.context.url or ''}?{query}", language=None, wrap_lines=True)
+
+
+def _linked_article(known_until: date) -> tuple[str, str, date] | None:
+    """``(law_key, article, day)`` of the address, or ``None`` when any part is bad."""
+    law_key, article, day = (st.query_params.get(name, "") for name in _LINK)
+    try:
+        article_key(law_key, article)
+        on = date.fromisoformat(day)
+    except ValueError:
+        return None
+    return (law_key, article, on) if _FIRST_DAY <= on <= known_until else None
+
+
+def _show_linked(law_key: str, article: str, on: date) -> None:
+    try:
+        found = get_store().law_version_store().in_force([(law_key, article)], on)
+    except Exception as exc:
+        _log.error("linked article unreadable: %s", type(exc).__name__)
+        st.error(_UNAVAILABLE)
+        return
+    st.text(f"The law as it read on {on}.")
+    if not found or found[0].version.text is None:
+        st.text(_NOT_STORED)
+        return
+    st.info(_TRANSITIONAL)
+    _show_hit(found[0], on)
+
+
+def _show_hit(hit: LawHit | InForce, on: date, via: str = "") -> None:
     with st.container(border=True):
         _details(hit)
         if via:
             st.text(via)
         st.text(hit.version.text or "")
         act, what = _official(hit)
-        local, history, official, pdf = st.columns(4)
+        local, history, link, official, pdf = st.columns(5)
         if local.button("Local version", key=f"law_local:{hit.law_key}:{hit.version.article}"):
             _local(hit)
         if history.button("History", key=f"law_history:{hit.law_key}:{hit.version.article}"):
             _history(hit.law_key, hit.version.article)
+        if link.button("Link", key=f"law_link:{hit.law_key}:{hit.version.article}"):
+            _link(hit.law_key, hit.version.article, on)
         if act:
             official.link_button("Official source", f"{_ACTS}{act}/text.html")
             pdf.link_button("PDF", f"{_ACTS}{act}/text.pdf")
@@ -384,11 +426,11 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
         on_click="ignore",
     )
     for hit in result.hits:
-        _show_hit(hit)
+        _show_hit(hit, on)
     if result.more:
         if st.session_state.get(_MORE):
             for hit in result.more:
-                _show_hit(hit)
+                _show_hit(hit, on)
         else:
             # A callback, so that the run after the click already shows the articles.
             st.button(
@@ -398,7 +440,7 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
     if result.linked:
         st.subheader("Articles they refer to")
     for item in result.linked:
-        _show_hit(item.wording, _referred(item))
+        _show_hit(item.wording, on, _referred(item))
 
 
 def _page() -> None:
@@ -424,20 +466,24 @@ def _page() -> None:
         name = f"{title} ({key})" if title else key
         st.text(f"{name}: amendments included up to {until}")
     st.caption(f"Dates up to {known_until} can be asked.")
+    linked = _linked_article(known_until)
+    if linked:
+        _show_linked(*linked)
     written = get_settings().law_answers_written
     if written:
         st.caption(_SENT)
     with st.form("law_form"):
         question = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
         on = st.date_input(
-            "Date of the case", value=None, min_value=date(1945, 1, 1), max_value=known_until
+            "Date of the case", value=None, min_value=_FIRST_DAY, max_value=known_until
         )
         language = "pl"
         if written:
             language = st.selectbox(
                 "Answer language", list(LANGUAGES), format_func=lambda code: LANGUAGES[code]
             )
-        submitted = st.form_submit_button("Find the law")
+        # The address then no longer names what is on the screen, so it is cleared.
+        submitted = st.form_submit_button("Find the law", on_click=st.query_params.clear)
     if submitted:
         st.session_state.pop(_LAST, None)
         st.session_state.pop(_MORE, None)
@@ -461,7 +507,7 @@ def _page() -> None:
         searched = {key for key, _ in laws}
         left_out = [_name(key, title) for key, title, _ in loaded if key not in searched]
         st.session_state[_LAST] = (str(user["id"]), result, on, laws, left_out)
-    last = st.session_state.get(_LAST)
+    last = None if linked else st.session_state.get(_LAST)
     if last is not None and last[0] == str(user["id"]):
         _show(last[1], last[2], last[3], last[4])
 
