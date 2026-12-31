@@ -317,8 +317,13 @@ def _show_linked(law_key: str, article: str, on: date) -> None:
         st.error(_UNAVAILABLE)
         return
     st.text(f"The law as it read on {on}.")
-    if not found or found[0].version.text is None:
+    if not found:
         st.text(_NOT_STORED)
+        return
+    version = found[0].version
+    if version.text is None:
+        st.text(f"Art. {article}, {law_key}")
+        st.text(_NO_TEXT if version.status == Status.REVIEW else _ABSENT)
         return
     st.info(_TRANSITIONAL)
     _show_hit(found[0], on)

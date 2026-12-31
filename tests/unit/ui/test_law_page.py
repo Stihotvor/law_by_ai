@@ -681,3 +681,15 @@ def test_a_card_gives_its_link(world: SimpleNamespace) -> None:
     next(b for b in at.button if b.label == "Link").click().run()
 
     assert "?law=DU%2F1964%2F93&article=1&date=2023-05-01" in [c.value for c in at.code]
+
+
+def test_a_link_to_an_article_not_in_the_law_then_says_so(world: SimpleNamespace) -> None:
+    hit = _hit("9", Status.VERIFIED)
+    absent = InForce(hit.law_key, replace(hit.version, text=None), UNTIL, StartBasis.PARSED)
+    world.store.law_version_store.return_value.in_force.return_value = [absent]
+    at = AppTest.from_file(PAGE, default_timeout=30)
+    at.query_params.update({"law": "DU/1964/93", "article": "9", "date": "2023-05-01"})
+    at.run()
+
+    assert not at.exception
+    assert any("was not in the law then" in text for text in _texts(at))
