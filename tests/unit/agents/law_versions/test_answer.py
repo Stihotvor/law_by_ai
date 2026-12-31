@@ -15,7 +15,7 @@ ON = date(2023, 5, 1)
 
 def _hit(article: str, status: Status = Status.VERIFIED) -> LawHit:
     version = ArticleVersion(article, 0, date(2020, 1, 1), None, f"text {article}", status)
-    return LawHit("DU/1964/93", version, date(2024, 1, 1), 0.9)
+    return LawHit("DU/1964/93", version, date(2024, 1, 1), 0.9, None)
 
 
 class Search:
@@ -26,7 +26,9 @@ class Search:
 
     def store(self, article: str, text: str | None, status: Status = Status.VERIFIED) -> None:
         version = ArticleVersion(article, 0, date(2020, 1, 1), None, text, status)
-        self.stored[("DU/1964/93", article)] = InForce("DU/1964/93", version, date(2024, 1, 1))
+        self.stored[("DU/1964/93", article)] = InForce(
+            "DU/1964/93", version, date(2024, 1, 1), None
+        )
 
     def search(self, query: str, on: date, *, limit: int = 10) -> list[LawHit]:
         return self.hits[:limit]
@@ -99,7 +101,7 @@ def test_refuses_an_unknown_language() -> None:
 
 def _with_text(article: str, text: str) -> LawHit:
     version = ArticleVersion(article, 0, date(2020, 1, 1), None, text, Status.VERIFIED)
-    return LawHit("DU/1964/93", version, date(2024, 1, 1), 0.9)
+    return LawHit("DU/1964/93", version, date(2024, 1, 1), 0.9, None)
 
 
 def test_follows_references_for_two_hops() -> None:

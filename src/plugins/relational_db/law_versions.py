@@ -10,11 +10,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import Engine, func, insert, literal_column, select, text, tuple_
+from sqlalchemy import Engine, func, insert, literal_column, or_, select, text, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from core.law_keys import check_law_key
-from core.law_versions.build import ArticleVersion, StartBasis, Status
+from core.law_versions.build import ArticleVersion, StartBasis, Status, next_start
 from core.law_versions.search import InForce, WordMatches
 from data.models import LawVersionRow
 from plugins.relational_db.search import any_word_query, search_vector, terms_of
@@ -156,10 +156,12 @@ class PostgresLawVersionStore:
             .order_by(LawVersionRow.valid_from, LawVersionRow.position)
         )
         with Session(self._engine) as session:
-            return [
-                InForce(row.law_key, _version(row), row.known_until)
-                for row in session.scalars(statement)
-            ]
+            rows = list(session.scalars(statement))
+        versions = [_version(row) for row in rows]
+        return [
+            InForce(row.law_key, version, row.known_until, next_start(version, following))
+            for row, version, following in zip(rows, versions, [*versions[1:], None], strict=False)
+        ]
 
     def known_until(self) -> date | None:
         """The last day that any law's newest build covers, or ``None`` with no build."""
@@ -274,7 +276,22 @@ class PostgresLawVersionStore:
             .where(build.law_key == LawVersionRow.law_key)
             .scalar_subquery()
         )
-        statement = select(LawVersionRow).where(
+        # The start of the wording of the same build that begins where this one ends.
+        # The rows that count are those of core.law_versions.build.next_start.
+        after = aliased(LawVersionRow)
+        following = (
+            select(after.start_basis)
+            .where(
+                after.law_key == LawVersionRow.law_key,
+                after.recorded_at == LawVersionRow.recorded_at,
+                after.article == LawVersionRow.article,
+                after.valid_from == LawVersionRow.valid_to,
+                or_(after.content.is_not(None), after.start_basis != StartBasis.UNKNOWN.value),
+            )
+            .limit(1)
+            .scalar_subquery()
+        )
+        statement = select(LawVersionRow, following).where(
             tuple_(LawVersionRow.law_key, LawVersionRow.article).in_(list(articles)),
             LawVersionRow.recorded_at == newest,
             LawVersionRow.valid_from <= on,
@@ -283,6 +300,11 @@ class PostgresLawVersionStore:
         )
         with Session(self._engine) as session:
             return [
-                InForce(row.law_key, _version(row), row.known_until)
-                for row in session.scalars(statement)
+                InForce(
+                    row.law_key,
+                    _version(row),
+                    row.known_until,
+                    StartBasis(basis) if basis else None,
+                )
+                for row, basis in session.execute(statement)
             ]
