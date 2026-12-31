@@ -335,3 +335,115 @@ def test_says_a_listed_law_may_be_partly_searchable(world: SimpleNamespace) -> N
 
     assert note in _texts(AppTest.from_file(PAGE, default_timeout=30).run())
     assert _texts(_ask()).count(note) == 2  # the form and the result
+
+
+def _history(world: SimpleNamespace, *versions: ArticleVersion) -> AppTest:
+    """Ask, then open the history of art. 1 with the stored *versions*."""
+    reader = world.store.law_version_store.return_value.history
+    reader.return_value = [InForce("DU/1964/93", v, UNTIL) for v in versions]
+    at = _ask()
+    return at.button(key="law_history:DU/1964/93:1").click().run()
+
+
+def _wording(
+    start: int,
+    end: int | None,
+    text: str | None,
+    status: Status = Status.VERIFIED,
+    basis: StartBasis = StartBasis.PARSED,
+) -> ArticleVersion:
+    until = date(end, 1, 1) if end else None
+    return ArticleVersion("1", 0, date(start, 1, 1), until, text, status, "DU/2000/1", basis)
+
+
+def _headings(at: AppTest) -> list[str]:
+    return [s.value for s in at.subheader]
+
+
+def test_history_shows_the_dates_and_the_diff_of_neighbours(world: SimpleNamespace) -> None:
+    at = _history(
+        world,
+        _wording(2019, 2021, "ten years"),
+        _wording(2021, None, "six years", Status.UNVERIFIED),
+    )
+
+    assert not at.exception
+    assert _headings(at) == ["In force from 2019-01-01 to 2020-12-31", "In force from 2021-01-01"]
+    assert "-ten years\n+six years" in at.code[0].value
+    assert "Not yet confirmed by a consolidated text." in [w.value for w in at.warning]
+    texts = _texts(at)
+    assert "Amendments included up to 2024-01-01" in texts
+    assert any(t.startswith("The history starts at the first loaded text") for t in texts)
+    world.search.search.assert_called_once()
+
+
+def test_history_claims_no_change_date_that_is_not_known(world: SimpleNamespace) -> None:
+    at = _history(
+        world,
+        _wording(2019, 2021, "ten years"),
+        _wording(2021, None, "six years", basis=StartBasis.UNKNOWN),
+    )
+
+    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2021-01-01"]
+    assert any("found in the text of 2021-01-01" in t for t in _texts(at))
+    assert any(t.startswith("Difference between the recorded texts") for t in _texts(at))
+
+
+def test_history_shows_a_gap_and_a_closed_end_without_a_diff(world: SimpleNamespace) -> None:
+    at = _history(
+        world,
+        _wording(2019, 2020, "first"),
+        _wording(2022, 2023, "again", basis=StartBasis.UNKNOWN),
+    )
+
+    texts = _texts(at)
+    assert "No wording is recorded from 2020-01-01 to 2021-12-31." in texts
+    for day in ("2020-01-01", "2023-01-01"):
+        assert f"The text of {day} does not have this article. The real end date is not known." in (
+            texts
+        )
+    assert "again" in texts
+    assert not at.code
+    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2022-01-01"]
+
+
+@pytest.mark.parametrize(
+    ("status", "said"),
+    [
+        (Status.VERIFIED, "The article was not in the law then, as far as the loaded texts show."),
+        (Status.REVIEW, "No text is recorded."),
+    ],
+)
+def test_history_says_a_wording_with_no_text_was_not_in_force(
+    world: SimpleNamespace, status: Status, said: str
+) -> None:
+    at = _history(world, _wording(2019, 2021, None, status), _wording(2021, None, "added"))
+
+    assert _headings(at)[0] == "No wording from 2019-01-01 to 2020-12-31"
+    assert said in _texts(at)
+    assert "added" in _texts(at)
+    assert not at.code
+    doubt = any("changes can be missing" in w.value for w in at.warning)
+    assert doubt is (status == Status.REVIEW)
+
+
+def test_history_of_the_same_text_has_no_diff(world: SimpleNamespace) -> None:
+    at = _history(world, _wording(2019, 2021, "same"), _wording(2021, None, "same"))
+
+    assert "The text is the same as in the wording before." in _texts(at)
+    assert not at.code
+
+
+@pytest.mark.parametrize(
+    ("result", "shown"), [([], "No wording of this article"), (OSError, "cannot be searched")]
+)
+def test_history_with_nothing_or_no_database(
+    world: SimpleNamespace, result: Any, shown: str
+) -> None:
+    reader = world.store.law_version_store.return_value.history
+    reader.return_value = result
+    reader.side_effect = result if result is OSError else None
+    at = _ask().button(key="law_history:DU/1964/93:1").click().run()
+
+    assert not at.exception
+    assert any(shown in e.value for e in [*at.text, *at.error])
