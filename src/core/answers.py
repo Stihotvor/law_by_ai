@@ -88,6 +88,13 @@ class AnswerStore(Protocol):
         """Return answers of this user, newest first."""
         ...
 
+    def delete(self, answer_id: UUID, user_id: str) -> bool:
+        """Delete one answer of this user; ``False`` when the user has no such answer.
+
+        When it was the last answer for its procedure, the ticks of that procedure go too.
+        """
+        ...
+
     def purge_expired(self, retention_days: int, batch: int) -> int:
         """Delete at most ``batch`` expired answers of all tenants."""
         ...

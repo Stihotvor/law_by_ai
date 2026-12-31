@@ -13,6 +13,7 @@ it. Ticks are stored per user and step. After a new login they show under "Saved
 
 A checklist, new or in the history, can be downloaded as Markdown. A refusal cannot.
 
+Each history entry and each saved checklist can be deleted alone, in two clicks.
 The last section erases the stored answers and ticks of the signed-in user.
 """
 
@@ -59,6 +60,7 @@ from ui.components.checklist import (
     show_steps,
 )
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation
+from ui.components.delete_item import show_delete, show_delete_outcome
 from ui.components.erase_data import show_erase_outcome, show_erase_panel
 from ui.components.no_access import render_no_access
 
@@ -79,6 +81,11 @@ _REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."
 _NO_HISTORY = "No answers yet."
 _NO_PROGRESS = "Saved ticks cannot be read now."
 _SAVED_TITLE = "Saved checklists"
+_DELETE_ANSWER = "Delete this saved answer? You cannot undo this."
+_DELETE_LAST = "If it is your last answer for this procedure, its ticked steps are deleted too."
+_DELETE_CHECKLIST = (
+    "Delete the ticked steps of this checklist? Answers in the history stay. You cannot undo this."
+)
 # Session keys: (user id, last checklist, its question, the day it was asked), and the text
 # of a failed tick for the next run.
 _CHECKLIST_KEY = "ask_checklist"
@@ -257,7 +264,27 @@ def _save_ticks(user_id: str, ticks: Ticks) -> None:
     st.rerun()
 
 
-def _show_saved_checklist(procedure: Procedure, ticks: Ticks) -> None:
+def _drop_and_rerun(user_id: str, slug: str | None) -> None:
+    """After a deletion: forget the checklist of this session if it is of that procedure."""
+    kept = _kept_checklist(user_id)
+    if kept is not None and kept.slug == slug:
+        st.session_state.pop(_CHECKLIST_KEY, None)
+    st.rerun()
+
+
+def _show_delete_checklist(user_id: str, slug: str) -> None:
+    if show_delete(
+        user_id,
+        "checklist",
+        slug,
+        label="Delete checklist",
+        question=_DELETE_CHECKLIST,
+        delete=lambda: get_store().progress_store().clear(user_id, slug),
+    ):
+        _drop_and_rerun(user_id, slug)
+
+
+def _show_saved_checklist(user_id: str, procedure: Procedure, ticks: Ticks) -> None:
     done = ticks.progress[procedure.slug]
     count = sum(step.key in done for step in procedure.steps)
     # The label holds the slug (kebab case) and no count: a new label closes the expander.
@@ -266,9 +293,10 @@ def _show_saved_checklist(procedure: Procedure, ticks: Ticks) -> None:
         st.text(f"{count} of {len(procedure.steps)} steps ticked")
         show_steps(procedure.slug, procedure.revision, procedure.steps, ticks)
         st.text(NOT_LEGAL_ADVICE_NOTICE)
+        _show_delete_checklist(user_id, procedure.slug)
 
 
-def _show_saved(ticks: Ticks, shown_slug: str | None) -> None:
+def _show_saved(user_id: str, ticks: Ticks, shown_slug: str | None) -> None:
     """Show the current steps of each procedure with ticks, except the one above."""
     slugs = [slug for slug in ticks.progress if slug != shown_slug]
     if not slugs:
@@ -283,7 +311,7 @@ def _show_saved(ticks: Ticks, shown_slug: str | None) -> None:
         return
     for procedure in procedures:
         if procedure is not None:
-            _show_saved_checklist(procedure, ticks)
+            _show_saved_checklist(user_id, procedure, ticks)
 
 
 def _show_saved_download(entry: StoredAnswer, result: Answer) -> None:
@@ -301,7 +329,20 @@ def _show_saved_download(entry: StoredAnswer, result: Answer) -> None:
     show_download(data, slug, answered_on, key=f"download/{entry.id}")
 
 
-def _show_entry(entry: StoredAnswer) -> None:
+def _show_delete_entry(answers: AnswerStore, user_id: str, entry: StoredAnswer) -> None:
+    slug = entry.procedure.slug if entry.procedure is not None else None
+    if show_delete(
+        user_id,
+        "answer",
+        str(entry.id),
+        label="Delete",
+        question=_DELETE_ANSWER if slug is None else f"{_DELETE_ANSWER} {_DELETE_LAST}",
+        delete=lambda: answers.delete(entry.id, user_id),
+    ):
+        _drop_and_rerun(user_id, slug)
+
+
+def _show_entry(answers: AnswerStore, user_id: str, entry: StoredAnswer) -> None:
     result = entry.result
     kind = "No reliable answer" if isinstance(result, NoReliableAnswer) else "Answer"
     with st.expander(f"{entry.created_at:%Y-%m-%d %H:%M} {kind}"):
@@ -319,6 +360,7 @@ def _show_entry(entry: StoredAnswer) -> None:
         st.text(result.notice)
         if isinstance(result, Answer):
             _show_saved_download(entry, result)
+        _show_delete_entry(answers, user_id, entry)
 
 
 def _show_history(answers: AnswerStore, user_id: str) -> None:
@@ -331,7 +373,7 @@ def _show_history(answers: AnswerStore, user_id: str) -> None:
     if not entries:
         st.text(_NO_HISTORY)
     for entry in entries:
-        _show_entry(entry)
+        _show_entry(answers, user_id, entry)
 
 
 def _show_erase(user_id: str) -> None:
@@ -358,6 +400,7 @@ def _page() -> None:
         st.stop()
     st.title("Ask")
     show_erase_outcome()
+    show_delete_outcome()
     st.info(PROCEDURE_DRAFT_NOTICE)
     # Also before the first answer: a reader must know this before the first question.
     st.info(NOT_LEGAL_ADVICE_NOTICE)
@@ -375,12 +418,14 @@ def _page() -> None:
     ticks = _load_ticks(user_id)
     if result is not None:
         _show_result(result, ticks)
+    if isinstance(result, Checklist) and ticks is not None and result.slug in ticks.progress:
+        _show_delete_checklist(user_id, result.slug)
     if (kept := _kept(user_id)) is not None:
         _show_checklist_download(*kept)
     if asked and result is not None:
         _save(answers, user_id, question, result)
     if ticks is not None:
-        _show_saved(ticks, result.slug if isinstance(result, Checklist) else None)
+        _show_saved(user_id, ticks, result.slug if isinstance(result, Checklist) else None)
     _show_history(answers, user_id)
     if ticks is not None and ticks.changes:
         _save_ticks(user_id, ticks)

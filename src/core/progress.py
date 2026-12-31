@@ -54,6 +54,10 @@ class ProgressStore(Protocol):
         """Remove the tick of a step. A missing tick is not an error."""
         ...
 
+    def clear(self, user_id: str, slug: str) -> None:
+        """Remove every tick of one procedure. No ticks is not an error."""
+        ...
+
     def list_for_user(self, user_id: str) -> Progress:
         """Return every tick of this user; the procedure with the newest tick is first."""
         ...
@@ -69,6 +73,11 @@ class ProgressStore(Protocol):
 def _check_kebab(value: str, field: str, cap: int) -> None:
     if len(value) > cap or not _KEBAB_PATTERN.fullmatch(value):
         raise ValueError(f"{field} is invalid or longer than {cap}")
+
+
+def validate_slug(slug: str) -> None:
+    """Raise ``ValueError`` for a slug that is not kebab case or is too long."""
+    _check_kebab(slug, "slug", MAX_SLUG_LENGTH)
 
 
 def validate_step_ref(slug: str, step_key: str) -> None:

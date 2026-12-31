@@ -25,7 +25,7 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Engine, event, insert, select, text
+from sqlalchemy import Engine, delete, event, insert, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -39,6 +39,7 @@ from core.answers import (
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.security import PrincipalRequiredError, get_current_tenant
 from plugins.relational_db.postgres import _set_tenant_setting, apply_tenant_rls
+from plugins.relational_db.progress import delete_ticks
 from plugins.relational_db.tenant_models import AnswerRow, CitationRow
 
 _log = logging.getLogger(__name__)
@@ -254,6 +255,33 @@ class PostgresAnswerStore:
             self._begin(session, write=False)
             rows = list(session.execute(stmt).scalars())
             return _stored(rows, _load_citations(session, [row.id for row in rows]))
+
+    def delete(self, answer_id: UUID, user_id: str) -> bool:
+        """Delete one answer of this user; ``False`` when the user has no such answer.
+
+        When it was the last answer for its procedure, the ticks of that procedure go in the
+        same transaction. That is why the tick table is written here and not by its store.
+        """
+        tenant = _require_tenant()
+        owner = (AnswerRow.tenant_id == tenant, AnswerRow.user_id == user_id)
+        stmt = (
+            delete(AnswerRow)
+            .where(AnswerRow.id == answer_id, *owner)
+            .returning(AnswerRow.procedure_slug)
+            .execution_options(synchronize_session=False)
+        )
+        with _store_errors("delete"), self._write_session() as session:
+            self._begin(session, write=True)
+            row = session.execute(stmt).one_or_none()
+            if row is None:
+                return False
+            slug = row.procedure_slug
+            if slug is not None:
+                others = select(AnswerRow.id).where(*owner, AnswerRow.procedure_slug == slug)
+                if session.execute(others.limit(1)).first() is None:
+                    session.execute(delete_ticks(tenant, user_id, slug))
+            session.commit()
+        return True
 
     def purge_expired(self, retention_days: int, batch: int) -> int:
         """Delete at most ``batch`` expired answers of all tenants (one transaction)."""

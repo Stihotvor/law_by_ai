@@ -457,3 +457,37 @@ def test_list_limit_bounds_and_default(monkeypatch: pytest.MonkeyPatch) -> None:
     with tenant_context("T"):
         for args in [("u",), ("u", 1), ("u", 100)]:
             assert store.list_for_user(*args) == []
+
+
+@pytest.mark.parametrize(
+    ("slug", "others", "tick_deletes"), [(None, None, 0), ("pesel", None, 1), ("pesel", 1, 0)]
+)
+def test_delete_drops_the_ticks_only_with_the_last_answer_of_a_procedure(
+    monkeypatch: pytest.MonkeyPatch, slug: str | None, others: int | None, tick_deletes: int
+) -> None:
+    store = _store(monkeypatch)
+    FakeSession.script["DELETE"] = FakeResult(SimpleNamespace(procedure_slug=slug))
+    FakeSession.script["SELECT:answer"] = FakeResult(others)
+    monkeypatch.setattr(FakeResult, "one_or_none", FakeResult.one, raising=False)
+    monkeypatch.setattr(FakeResult, "first", FakeResult.one, raising=False)
+    with tenant_context("T"):
+        assert store.delete(uuid4(), "u1") is True
+    session = FakeSession.instances[0]
+    assert len(session.of("DELETE")) == 1 + tick_deletes
+    assert session.committed
+
+
+def test_delete_of_a_missing_answer_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = _store(monkeypatch)
+    monkeypatch.setattr(FakeResult, "one_or_none", FakeResult.one, raising=False)
+    with tenant_context("T"):
+        assert store.delete(uuid4(), "u1") is False
+    session = FakeSession.instances[0]
+    assert len(session.of("DELETE")) == 1
+    assert not session.committed
+
+
+def test_delete_without_a_tenant_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(PrincipalRequiredError):
+        _store(monkeypatch).delete(uuid4(), "u1")
+    assert FakeSession.instances == []
