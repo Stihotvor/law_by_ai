@@ -40,7 +40,9 @@ def _end(item: InForce) -> str:
 
 def _row(item: InForce) -> dict[str, str | None]:
     version = item.version
-    act, _ = official(item)
+    act, what = official(item)
+    if version.text is None:  # as on Law on a date, no source for a wording with no text
+        act, what = "", "No text is stored for this wording."
     start = str(version.valid_from)
     if version.start_basis == StartBasis.UNKNOWN:
         start = f"already on {start}"
@@ -55,6 +57,7 @@ def _row(item: InForce) -> dict[str, str | None]:
         "Why": version.doubt or _NOT_RECORDED,
         "Set by": set_by(version).removeprefix("Wording set by "),
         "Official source": f"{ACTS}{act}/text.html" if act else None,
+        "The source is": what,
         # Law on a date refuses an earlier day.
         "On that day": f"law?{query}" if version.valid_from >= FIRST_DAY else None,
     }

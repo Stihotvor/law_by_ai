@@ -66,6 +66,9 @@ def test_a_row_names_the_article_the_dates_the_reason_and_the_links(store: Magic
             "Why": "DU/2020/1 art. 1: article not found",
             "Set by": "DU/2020/1 art. 1",
             "Official source": "https://api.sejm.gov.pl/eli/acts/DU/2020/1/text.html",
+            "The source is": (
+                "Amending act DU/2020/1. No consolidated text loaded has this wording."
+            ),
             "On that day": "law?law=DU%2F1964%2F93&article=22%5E1&date=2020-01-01",
         }
     ]
@@ -90,6 +93,17 @@ def test_unknown_dates_reason_and_source_are_not_guessed(store: MagicMock) -> No
     assert row["Why"] == "Not recorded until the next update"
     assert row["Official source"] is None
     assert row["On that day"] is None
+
+
+def test_a_wording_with_no_text_has_no_source_link(store: MagicMock) -> None:
+    store.law_version_store.return_value.under_review.return_value = [
+        InForce("DU/1964/93", replace(VERSION, text=None), UNTIL, None)
+    ]
+
+    row = _table(_open())[0]
+
+    assert row["Official source"] is None
+    assert row["The source is"] == "No text is stored for this wording."
 
 
 def test_nothing_to_review(store: MagicMock) -> None:
