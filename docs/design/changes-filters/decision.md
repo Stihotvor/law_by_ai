@@ -10,7 +10,8 @@ of law. The two filters combine (AND), paging stays right, and the tenant read r
 ## Change
 - `list_changes(..., source: str | None = None, area: str | None = None)`. `None` means no
   filter. Both are exact matches on `legal_document`, added with AND next to the read rule,
-  before `offset` and `limit`. An unknown value gives an empty page, not an error.
+  before `offset` and `limit`. An
+  unknown source gives an empty page. An unknown area raises `ValueError`, as on the other lists.
 - Page: two select boxes above the list, "Source" (`get_store().list_document_sources()`, read only when the list is shown) and
   "Area" (`AREA_LABELS`), each with "All". A new choice goes back to page 1. The choices are
   kept while one document is open, and are dropped when another user signs in.

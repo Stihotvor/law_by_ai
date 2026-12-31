@@ -120,7 +120,8 @@ class PostgresVersionStore:
         ``source`` and ``area`` are exact matches on the document as it is now; ``None``
         means no filter.
 
-        Raises ``ValueError`` for a page argument out of range (``core.documents``).
+        Raises ``ValueError`` for a page argument out of range or an unknown ``area``
+        (``core.documents``).
         """
         check_page_args(offset, limit)
         tenant = _resolve_tenant(tenant_id)
