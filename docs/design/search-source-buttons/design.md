@@ -11,12 +11,12 @@ Each result has:
   The store reads it, so tenant rules apply: a foreign or missing id shows "Document not found."
 - **Official source**: for a Polish act from the Sejm ELI API or ISAP it opens the readable HTML
   text of the act, with a **PDF** button beside it (some acts have only a PDF). Any other
-  `https` address opens as it is. Any other value shows as plain text.
+  `https` address opens as it is, on a button labelled "Source". Any other value shows as plain text.
 
 The Ask, Procedures and document list views keep their "Source" link.
 
 ## Limits
-- "Local version" opens the whole document at its start, not at the found article.
+- "Local version" opens at the found article; see `local-version-at-article`.
 - The official buttons show the published text of the act, the same text that the fetch loads,
   not a later consolidated text.
 

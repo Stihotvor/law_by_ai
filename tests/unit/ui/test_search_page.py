@@ -156,7 +156,7 @@ def test_hits_show_as_plain_text_with_a_link(env: Env) -> None:
     assert texts.count("Confidence: 0.80") == 2
     assert "sejm_eli | Ustawa | Family | Updated 2026-01-02" in texts
     links = [(b.proto.label, b.proto.url) for b in at.get("link_button")]
-    assert ("Official source", "https://example.org/a") in links
+    assert ("Source", "https://example.org/a") in links
     assert not at.warning
     assert not at.error
 
@@ -342,3 +342,6 @@ def test_local_version_opens_the_document_of_the_result(env: Env) -> None:
         at.button(key="search_local:1:b").click()
         _run(at)
     switch.assert_called_once_with("views/documents.py", query_params={"document": "b"})
+    document_id, quote = at.session_state["documents_found"]
+    assert document_id == "b"
+    assert quote
