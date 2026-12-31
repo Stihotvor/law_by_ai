@@ -34,6 +34,7 @@ _PLAIN_TEXTS: dict[object, tuple[str, bool]] = {
     "unsupported_content_type": ("The address is not a web page.", True),
     "unsupported_encoding": ("The site sends the page compressed, which is not read.", True),
     "empty": ("The page has no text to save.", True),
+    "other_source": ("A legal source already saved this address. Fetch it from there.", True),
 }
 
 _SAVED_TEXTS: dict[object, str] = {

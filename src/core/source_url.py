@@ -11,6 +11,7 @@ from urllib.parse import SplitResult, urlsplit
 
 # Longest source URL in characters. It must match the column legal_document.source_url.
 MAX_SOURCE_URL_CHARS = 1024
+WEB_SOURCE = "web"  # legal_document.source of a fetched web page
 _DEFAULT_PORTS: dict[str, int] = {"http": 80, "https": 443}
 _TRACKING_KEYS: frozenset[str] = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 _PERCENT_TRIPLET = re.compile(r"%[0-9a-fA-F]{2}")

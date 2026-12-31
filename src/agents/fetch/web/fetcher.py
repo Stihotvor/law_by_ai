@@ -33,6 +33,9 @@ __all__ = ["WebFetcher", "build_web_fetcher"]
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 _HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 _NOT_FOUND = 404
+# A web page is parsed whole in memory and after the deadline, so its cap is far below
+# FETCH_MAX_BYTES, which is sized for document files.
+MAX_PAGE_BYTES = 5 * 1024 * 1024
 _ERROR_FLOOR = 300
 _ROBOTS_REASONS: dict[RobotsDecision, SkipReason] = {
     RobotsDecision.DISALLOW: "robots_disallowed",
@@ -98,8 +101,11 @@ class WebFetcher:
         token = call_deadline.set(time.monotonic() + settings.fetch_total_timeout)
         try:
             current = url
+            limit = min(settings.fetch_max_bytes, MAX_PAGE_BYTES)
             for _ in range(MAX_REDIRECTS + 1):
-                outcome = self._hop(current, deadline, settings.fetch_max_bytes)
+                outcome = self._hop(
+                    current, deadline, min(settings.fetch_max_bytes, MAX_PAGE_BYTES)
+                )
                 if isinstance(outcome, str):
                     current = outcome
                     continue
@@ -113,9 +119,11 @@ class WebFetcher:
         parsed = httpx.URL(url)  # already validated: first URL or a joined target
         if parsed.scheme != "https":
             raise RedirectNotAllowedError("redirect to a non-https URL")
-        if canonical_web_url(url) is None:
+        canonical = canonical_web_url(url)
+        if canonical is None:
             raise RedirectNotAllowedError("redirect to a URL that is not accepted")
-        host = parsed.host
+        url = canonical
+        host = httpx.URL(url).host
         self._check_host(host)
         decision = self._robots.check(url, deadline)
         if decision is not RobotsDecision.ALLOW:

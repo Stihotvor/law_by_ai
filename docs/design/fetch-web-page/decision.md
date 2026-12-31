@@ -21,6 +21,7 @@ Polling, result texts and Retry are the ones the page already has.
 | robots.txt forbids it / cannot be read | `robots_disallowed` / `robots_unavailable` |
 | not HTML | `unsupported_content_type` |
 | page has no text | `empty` |
+| a legal source saved this URL | `other_source` |
 | saved | `saved` / `updated` / `unchanged`, with `document_id`, `source_url` (final URL), `title` |
 
 Network errors retry as for `fetch_document`. A redirect that is not allowed, a 404 and a too
@@ -43,6 +44,7 @@ This covers the page, robots.txt and every redirect. It replaces the private poo
 - Keep only the check before the request: less code, leaves DNS rebinding open.
 
 ## Limits
+A page is cut off at 5 MiB and the task at 180 s, because parsing runs after the fetch deadline.
 One fetcher per task, so the per-host spacing holds inside one task only. One admin queues one page.
 No crawling, no scripts are run: a page that builds its text with JavaScript gives `empty`.
 

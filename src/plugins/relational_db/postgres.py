@@ -67,7 +67,7 @@ from core.documents import (
 from core.polish_text import query_groups
 from core.procedures import ProcedureRepository
 from core.security import get_current_tenant, require_admin_principal, tenant_context
-from core.source_url import MAX_SOURCE_URL_CHARS, normalize_source_url
+from core.source_url import MAX_SOURCE_URL_CHARS, WEB_SOURCE, normalize_source_url
 from data.models import Base, DocumentStatus, LegalDocument, RejectedDocument
 from plugins.relational_db.chunks import PostgresChunkStore
 from plugins.relational_db.facets import facet_counts_stmt, filter_predicates
@@ -145,6 +145,10 @@ class StoreDocumentNotFoundError(KeyError):
 
     def __str__(self) -> str:
         return str(self.args[0]) if self.args else ""
+
+
+class StoreDocumentSourceError(Exception):
+    """A web page must not replace a document that a legal source saved."""
 
 
 class StoreDocumentRejectedError(Exception):
@@ -795,6 +799,8 @@ class PostgreSQLStore(UserStoreMixin):
             elif row.content_hash == digest:
                 # Another writer saved this text after the check without a lock.
                 return SavedDocument(doc_id, SaveOutcome.UNCHANGED)
+            elif document["source"] == WEB_SOURCE and row.source != WEB_SOURCE:
+                raise StoreDocumentSourceError("the URL belongs to a document of another source")
             else:
                 outcome = SaveOutcome.UPDATED
                 texts.append((row.content, row.last_updated))

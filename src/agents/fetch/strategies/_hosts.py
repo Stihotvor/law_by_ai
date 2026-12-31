@@ -49,8 +49,10 @@ def _embedded_v4(ip: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
 def _is_global(address: str) -> bool:
     ip = ipaddress.ip_address(address.split("%")[0])
     if isinstance(ip, ipaddress.IPv6Address):
-        return (_embedded_v4(ip) or ip).is_global
-    return ip.is_global
+        if ip.is_site_local:  # fec0::/10 is not public, but is_global says it is
+            return False
+        ip = _embedded_v4(ip) or ip
+    return ip.is_global and not ip.is_multicast
 
 
 def public_addresses(host: str) -> list[str]:

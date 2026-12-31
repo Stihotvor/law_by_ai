@@ -127,3 +127,14 @@ def test_rejected_url_is_not_fetched(page_url: str, store: PostgreSQLStore) -> N
     with principal_context(RequestPrincipal(email="a@x.com", role=ADMIN)):
         store.reject(saved["document_id"])
     assert _run(page_url) == {"status": "skipped", "source_url": page_url}
+
+
+def test_page_does_not_replace_a_document_of_a_legal_source(
+    page_url: str, store: PostgreSQLStore
+) -> None:
+    store.upsert_document_by_source_url(
+        {"title": "Act", "content": "Art. 1", "source": "sejm_eli", "source_url": page_url}
+    )
+    assert _run(page_url) == {"status": "other_source", "source_url": page_url}
+    [row] = _rows(page_url)
+    assert (row["source"], row["content"]) == ("sejm_eli", "Art. 1")

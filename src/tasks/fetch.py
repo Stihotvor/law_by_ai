@@ -33,7 +33,12 @@ from agents.fetch.web import WebPage, WebSkip, build_web_fetcher
 from agents.fetch.web.urls import canonical_web_url
 from config.settings import get_settings
 from core.documents import SaveOutcome
-from plugins.relational_db.postgres import PostgreSQLStore, StoreDocumentRejectedError
+from core.source_url import WEB_SOURCE
+from plugins.relational_db.postgres import (
+    PostgreSQLStore,
+    StoreDocumentRejectedError,
+    StoreDocumentSourceError,
+)
 from storage.git_versions import GitVersionRepository
 from tasks.celery_app import (
     FETCH_DOCUMENT,
@@ -45,7 +50,7 @@ from tasks.celery_app import (
 
 _log = logging.getLogger(__name__)
 
-WEB_SOURCE = "web"  # legal_document.source of a fetched web page
+WEB_TIME_LIMIT = 180  # seconds; a backstop for parsing, which no fetch deadline covers
 MAX_TITLE_CHARS = 512  # column legal_document.title (String(512))
 MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
 RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
@@ -191,6 +196,7 @@ def _web_document(page: WebPage) -> dict[str, Any]:
 
 @app.task(
     name=FETCH_WEB_PAGE,
+    soft_time_limit=WEB_TIME_LIMIT,
     autoretry_for=(FetchTransportError,),
     dont_autoretry_for=(RedirectNotAllowedError,),
     retry_backoff=True,
@@ -227,6 +233,8 @@ def fetch_web_page(url: str, tenant_id: str | None = None) -> dict[str, str]:
         saved = store.upsert_document_by_source_url(document, tenant_id)
     except StoreDocumentRejectedError:
         return {"status": "skipped", "source_url": final}
+    except StoreDocumentSourceError:
+        return {"status": "other_source", "source_url": final}
     if saved.outcome is not SaveOutcome.UNCHANGED:
         _queue_index(saved.document_id, fetch_web_page)
     return {
