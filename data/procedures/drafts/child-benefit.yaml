@@ -1,0 +1,80 @@
+# Draft. Not seeded: upload it on the Procedures page, check it, and approve it there.
+schema_version: 2
+slug: child-benefit
+title: "Child benefit (800+) in Poland"
+aliases:
+  - "800+"
+  - "800 plus"
+  - "child benefit"
+  - "family 800+"
+  - "child-raising benefit"
+  - "świadczenie wychowawcze"
+  - "rodzina 800+"
+  - "wniosek o 800 plus"
+  - "800plus"
+steps:
+  - key: who-can-get-it
+    text: "The child benefit (800+) is 800 PLN a month for each child under 18, whatever your income. A parent or actual carer gets it if the child lives with them and they support the child. An actual carer is someone who cares for the child and has asked the court to adopt the child. Legal guardians, foster parents and heads of some care institutions can also get it. It is not paid if the child is married, lives in an institution that gives free full upkeep, or has their own child benefit for their own child, or if your family is entitled to a similar benefit for the child abroad (this last rule does not cover EU/EFTA states or the United Kingdom)."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: check-foreigner-rules
+    text: "Check which rules apply to you. Since 2026, extra rules apply to citizens of countries outside the EU, EFTA and the United Kingdom (people covered by the withdrawal agreement) who stay legally in Poland with access to the labour market, and to citizens of Ukraine with UKR status. ZUS says the rules for citizens of Poland, EU/EFTA states and the United Kingdom (withdrawal agreement) did not change. For Ukrainians with UKR status, ZUS stopped the earlier payments on 31 January 2026. To be paid again you must file a new application and meet the new conditions. For other non-EU foreigners ZUS checks the work condition from the benefit period that started on 1 June 2026."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus/zmiany-w-swiadczeniu-wychowawczym-program-rodzina-800-
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: foreigner-conditions
+    text: "If you are not a Polish citizen, ZUS lists these conditions: you and the child live in Poland for the whole time you get the benefit, you are professionally active (covered by pension and disability insurance), and the child does compulsory pre-school, school or further education, if that duty applies to the child. Read this together with the step about which rules apply to you, because the work condition was introduced for non-EU foreigners and Ukrainians with UKR status."
+    source_url: https://www.zus.pl/en/-/%C5%9Awiadczenie-wychowawcze-800-warunki-dla-cudzoziemc%C3%B3w-i-mo%C5%BCliwe-przyczyny-wstrzymania-wyp%C5%82at
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: school-condition
+    text: "The child must attend a Polish school or pre-school if the duty applies. This does not cover a child under 6, a child whose school duty was deferred, or a child who learns in another way, such as at a university. Deferral or another way of learning needs a certificate."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus/zmiany-w-swiadczeniu-wychowawczym-program-rodzina-800-
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: work-condition
+    text: "You must have been professionally active in the month before the month you apply, and ZUS checks every month that you still meet the conditions. For many forms of work, such as a job contract or a contract of mandate, the base for social insurance contributions must be at least 50% of the minimum wage, and some groups have no minimum base, for example people on unemployment benefit or childcare leave, farmers, pensioners and some new businesses. The condition does not apply if the child is a Polish citizen, is under 16 with a disability certificate, or is 16 or older with a moderate or severe disability. If you were not active in that month, but are registered unemployed with health insurance as unemployed in the month of applying can get the benefit for 3 months (1 or 2 children) or 6 months (3 or more), once in a benefit period and not past its end. Check your own insurance title with ZUS."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus/zmiany-w-swiadczeniu-wychowawczym-program-rodzina-800-
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: prepare-documents
+    text: "Prepare the data and documents. Foreigners outside the EU/EFTA attach a document that shows the nature of their stay, for example a residence card marked with access to the labour market or a permanent residence card. Guardians, foster parents and institutions attach the court or placement documents. Actual carers attach a statement from the court or adoption centre about the adoption case. Parents with alternating custody attach the court ruling; each then gets half. Have a Polish bank account number ready (or one in an EU/EFTA state if you live there)."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: pesel-number
+    text: "Have PESEL numbers for you and the child. ZUS says a PESEL number is mandatory for applications filed after 31 January 2026. Ukrainians with UKR status give PESEL numbers for themselves and the child, border crossing data, their residence document data, and statements about work and school."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus/zmiany-w-swiadczeniu-wychowawczym-program-rodzina-800-
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: file-electronically
+    text: "Apply only online. A parent uses form SW-R, a foster parent, legal guardian or actual carer uses SW-O, and a head of an institution uses SW-D. All forms can be filed in eZUS. A parent with a PESEL can also file SW-R in the mZUS app, on the Emp@tia portal or through some banks. One form covers several children if your relation to them is the same."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: newborn-deadline
+    text: "For a newborn child, apply within 3 months of the birth to get the benefit from the day of birth. The same 3 month rule applies when you take a child into care or adopt a child. If you apply later, you can lose the earlier months."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: yearly-deadlines
+    text: "The benefit period runs from 1 June to 31 May, and you apply again for each period, from 1 February. ZUS published these dates for 2026/2027: apply by 30 April to be paid in June without a gap; apply by 30 June to be paid back to 1 June; apply later and you get the benefit only from the month you apply. Check the dates ZUS publishes for the next period."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/pytania-i-odpowiedzi-swiadczenie-wychowawcze-800-
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: after-filing
+    text: "If the application is wrong, ZUS asks you to correct it within 14 days. If documents are missing, ZUS gives you 14 to 30 days. If you do not act in time, ZUS does not process the application. A grant of the benefit comes without a decision: you see the information in eZUS and by email. Payments are monthly bank transfers."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: watch-for-suspension
+    text: "Foreigners: keep checking your eZUS account. ZUS suspends payment if registers show, for example, that you or the child left Poland and did not come back, the registers of ZUS or KRUS (the farmers' insurance fund) show no pension and disability insurance, the child is not recorded as attending school, or personal data do not match. If ZUS asks you for explanations and evidence, the deadline is 3 days from receiving the request. If you send the evidence in time, payment resumes from the month it stopped."
+    source_url: https://www.zus.pl/en/-/%C5%9Awiadczenie-wychowawcze-800-warunki-dla-cudzoziemc%C3%B3w-i-mo%C5%BCliwe-przyczyny-wstrzymania-wyp%C5%82at
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
+  - key: appeal
+    text: "If ZUS refuses, changes or takes away the benefit, or says you received it without a right to it, you get a decision only electronically, in your eZUS account, so check it often. You can appeal to the President of ZUS within 14 days of delivery. After that you can complain to the voivodship administrative court within 30 days of delivery of the President's decision."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with ZUS before you act."
