@@ -250,3 +250,47 @@ def test_wording_places_skips_blank_text_and_keeps_the_later_place() -> None:
     assert wording_places("DU/2000/1", [new, old, blank]) == {
         ("DU/2000/1", "1", content_hash("a")): "Dział II"
     }
+
+
+def _limitation_words(stores: Stores) -> list[tuple[str, ...]]:
+    """Let the word ranking find article 118, and record what it was asked for."""
+    asked: list[tuple[str, ...]] = []
+
+    def word_matches(words: Sequence[tuple[str, ...]], on: date) -> WordMatches:
+        asked.extend(words)
+        held = frozenset(n for n, forms in enumerate(words) if "roszczenie" in forms)
+        held |= frozenset(n for n, forms in enumerate(words) if "termin" in forms)
+        return WordMatches(10, [((CIVIL, "118"), held)] if held else [])
+
+    stores.word_matches = word_matches  # type: ignore[method-assign]
+    return asked
+
+
+def test_an_english_question_reaches_the_words_through_the_glossary() -> None:
+    stores = _laws([_row(CIVIL, "118")])
+    _limitation_words(stores)
+
+    assert _found(stores, "When does a claim become time-barred?") == [(CIVIL, "118", None)]
+
+
+def test_the_glossary_words_are_read_before_a_long_question() -> None:
+    stores = _laws([_row(CIVIL, "118")])
+    asked = _limitation_words(stores)
+    question = " ".join(f"w{n}x" for n in range(40)) + " limitation period"
+
+    assert _found(stores, question) == [(CIVIL, "118", None)]
+    assert ("termin",) in asked or any("termin" in forms for forms in asked)
+
+
+def test_the_glossary_answers_when_the_vectors_are_down() -> None:
+    stores = _laws([_row(CIVIL, "118")])
+    _limitation_words(stores)
+
+    def down(query: str) -> list[float]:
+        raise SearchSourceError("down")
+
+    stores.embed_query = down  # type: ignore[method-assign]
+
+    assert _found(stores, "limitation period") == [(CIVIL, "118", None)]
+    with pytest.raises(SearchSourceError):
+        _search(stores).search("something else entirely", DAY)
