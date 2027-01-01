@@ -232,7 +232,7 @@ jobs:
   browser-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [lint, unit-test, typecheck, security]
+    needs: [lint]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -243,6 +243,10 @@ jobs:
         run: sed -i "s/=change-me.*/=$(openssl rand -hex 16)/" docker/.env
       - name: Run the browser tests
         run: bash scripts/e2e.sh
+      - name: TEMP traces of failed runs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: e2e-traces, path: test-results/run, retention-days: 1}
 
   # docs.yml skips PRs that do not touch the docs. This build is part of `ci-ok`.
   docs-build:
