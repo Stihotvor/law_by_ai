@@ -164,7 +164,10 @@ def _ends_name(question: str, position: int, key: str | None = None) -> bool:
     titled_and = key in _TITLED and word.lower() in _AND
     if following is not None and titled_and:
         following = _NEXT.match(question, following.end())
-    elif not word or word.lower() in _FOLLOW:
+        # With its number: "статус" starts like "стаття" and may go on with the title.
+        article = following and _ARTICLE.match(question, following.start(1))
+        return bool(article) and _NUMBER.match(question, article.end()) is not None
+    if not word or word.lower() in _FOLLOW:
         return True
     return following is not None and _ARTICLE.match(question, following.start(1)) is not None
 
@@ -208,8 +211,7 @@ def named_articles(question: str) -> list[NamedArticle]:
             end = paragraph.end() if paragraph else end
             law = _LAW_BEFORE.search(question, 0, start)
             if law:
-                since = spans[-1][1] if spans and _key(law) in _TITLED else 0
-                unsure = not _opens_name(question[since : law.start()], _key(law))
+                unsure = not _opens_name(question[: law.start()], _key(law))
                 if unsure or not _ends_name(question, end):
                     law = None
                 else:

@@ -136,6 +136,10 @@ def test_reads_each_article_with_its_own_law() -> None:
         "zmiany w ustawie o cudzoziemcach, art. 5",
         "зміни у законі про іноземців, ст. 5",
         "projekt ustawy o cudzoziemcach, art. 5",
+        "стаття 5 закону про іноземців та статус біженців",
+        "German civil code art. 5 and foreigners act art. 7",
+        "Ustawa zmieniająca: art. 1, ustawa o cudzoziemcach art. 7",
+        "art. 5, ustawa o PIT art. 10",
     ],
 )
 def test_picks_nothing_in_doubt(question: str) -> None:

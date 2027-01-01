@@ -6,8 +6,13 @@ the act on foreigners and the equal treatment act are loaded now, but a question
 them.
 
 ## Change
-Add three entries to `_CODES` in `src/core/law_versions/named.py`. The rules around a name stay
-as they are, so any unknown word before or after a name still gives no article.
+Add three entries to `_CODES` in `src/core/law_versions/named.py`. The three new names are
+titles made of ordinary words, so they get two stricter rules. Other codes behave as before.
+
+- "and" after the title may only be followed by another article with its number. Otherwise it
+  may continue the title ("foreigners and stateless persons").
+- A title before its number needs all the text before it to be neutral and without digits
+  ("Act amending the act on foreigners, art. 5" gives nothing).
 
 | Law | Names accepted (PL, EN, UK) |
 | --- | --- |
