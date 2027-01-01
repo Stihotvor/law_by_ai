@@ -18,7 +18,7 @@ HEADED = frozenset({"book", "part", "titl", "bran", "chpt", "schp"})
 # How a Polish act names each kind of unit; an article is named by its own heading.
 _LABELS = {
     "para": "§",
-    "pass": "ust.",
+    "pass": "ust.",  # nosec B105 - the unit kind of the HTML, not a password
     "pint": "pkt",
     "lett": "lit.",
     "book": "księga",
