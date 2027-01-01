@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from core.law_versions.amendments import Kind, Operation
-from core.law_versions.html import Unit, normalize
+from core.law_versions.html import Unit, label, normalize
 
 __all__ = [
     "REPEALED",
@@ -157,7 +157,7 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
     for kind, child in steps[:-1] if op.kind is not Kind.SENTENCE else steps:
         found = _find(node, kind, child)
         if found is None:
-            return f"{kind} {child} not found"
+            return f"{label(kind, child)} not found"
         node = found
     if op.kind is Kind.SENTENCE:
         parts = _sentences(node.text)
@@ -178,13 +178,13 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
                 node.units, node.text = [Unit(kind, child, node.text)], ""
                 return ""
             if target is None:
-                return f"{kind} {child} not found"
+                return f"{label(kind, child)} not found"
             node = target
         return "" if _replace_words(node, op.old, op.new) == 1 else "words not found once"
     kind, child = steps[-1]
     current = _find(node, kind, child)
     if (current is None) != (op.kind is Kind.INSERT):
-        return f"{kind} {child} " + ("exists" if op.kind is Kind.INSERT else "not found")
+        return f"{label(kind, child)} " + ("exists" if op.kind is Kind.INSERT else "not found")
     if op.kind is Kind.DELETE and current is not None:
         _repeal(current)
     elif current is not None:
@@ -249,7 +249,7 @@ def replay(base: dict[str, Unit], ops: list[Operation], after: date, until: date
 
 def wording_key(text: str) -> str:
     """Normalized wording without the paragraph number 1, which some printings leave out."""
-    return re.sub(r"\b(para|pass) 1: ?", "", text)
+    return re.sub(r"(?<!\S)(?:§|ust\.) 1: ?", "", text)
 
 
 def verify(
