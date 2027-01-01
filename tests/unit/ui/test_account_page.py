@@ -94,7 +94,7 @@ def test_failures_show_a_fixed_message(change: Any, error: Exception, message: s
 
 
 def _values(at: AppTest) -> list[str]:
-    return [field.value for field in at.text_input]
+    return [str(field.value) for field in at.text_input]
 
 
 def test_each_problem_has_its_own_message(change: Any) -> None:
