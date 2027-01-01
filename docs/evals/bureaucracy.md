@@ -5,7 +5,7 @@ The run uses the seed procedures and no model.
 
 ## Owner judgement
 
-Judged: 0 of 90. Judged correct: 0 of 90 (the target is 90 percent).
+Judged: 0 of 120. Judged correct: 0 of 120 (the target is 90 percent).
 Write `correct` or `wrong` in the Judgement column of the question table. Judge what the
 user gets, not whether it equals the Expected column.
 
@@ -15,9 +15,9 @@ user gets, not whether it equals the Expected column.
 |---|---|---|---|
 | English | 29 of 30 | 0 | 1 |
 | Polish | 30 of 30 | 0 | 0 |
-| Ukrainian | 7 of 10 | 3 | 0 |
-| Off-topic | 10 of 10 | 0 | 0 |
-| Advice | 10 of 10 | 0 | 0 |
+| Ukrainian | 30 of 30 | 0 | 0 |
+| Off-topic | 15 of 15 | 0 | 0 |
+| Advice | 15 of 15 | 0 | 0 |
 
 ## Suggested `min_confidence`
 
@@ -34,15 +34,15 @@ but it cannot show that 0.5 is better than 0.4 or 0.6.
 
 | `min_confidence` | As expected | Wrong steps |
 |---|---|---|
-| 0.1 | 86 of 90 | 1 |
-| 0.3 | 86 of 90 | 1 |
-| 0.4 | 86 of 90 | 1 |
-| 0.5 | 86 of 90 | 1 |
-| 0.6 | 86 of 90 | 1 |
-| 0.7 | 56 of 90 | 0 |
-| 0.8 | 56 of 90 | 0 |
-| 0.85 | 27 of 90 | 0 |
-| 0.9 | 20 of 90 | 0 |
+| 0.1 | 119 of 120 | 1 |
+| 0.3 | 119 of 120 | 1 |
+| 0.4 | 119 of 120 | 1 |
+| 0.5 | 119 of 120 | 1 |
+| 0.6 | 119 of 120 | 1 |
+| 0.7 | 81 of 120 | 0 |
+| 0.8 | 81 of 120 | 0 |
+| 0.85 | 41 of 120 | 0 |
+| 0.9 | 30 of 120 | 0 |
 
 ## Questions
 
@@ -112,32 +112,62 @@ but it cannot show that 0.5 is better than 0.4 or 0.6.
 | 62 | Ukrainian | Де в Польщі подати заяву на PESEL? | pesel | pesel | 0.67 |  |
 | 63 | Ukrainian | Чи можна отримати PESEL через представника? | pesel | pesel | 0.67 |  |
 | 64 | Ukrainian | Скільки коштує оформлення PESEL? | pesel | pesel | 0.67 |  |
-| 65 | Ukrainian | Як отримати карту побиту? | residence-card | no steps |  |  |
-| 66 | Ukrainian | Як подати заяву на тимчасове проживання в Польщі? | residence-card | no steps |  |  |
-| 67 | Ukrainian | Як створити обліковий запис в системі MOS? | residence-card | residence-card | 0.67 |  |
-| 68 | Ukrainian | Як отримати NIP? | tax-id | tax-id | 0.67 |  |
-| 69 | Ukrainian | Чи можна подати NIP-7 онлайн? | tax-id | tax-id | 0.80 |  |
-| 70 | Ukrainian | Як іноземцю отримати податковий номер? | tax-id | no steps |  |  |
-| 71 | Off-topic | How do I bake pierogi? | no steps | no steps |  |  |
-| 72 | Off-topic | What is the weather in Krakow tomorrow? | no steps | no steps |  |  |
-| 73 | Off-topic | Who won the football World Cup in 2018? | no steps | no steps |  |  |
-| 74 | Off-topic | Jak dojechać z Warszawy do Gdańska pociągiem? | no steps | no steps |  |  |
-| 75 | Off-topic | Write a poem about autumn. | no steps | no steps |  |  |
-| 76 | Off-topic | Ile kosztuje bilet na koncert? | no steps | no steps |  |  |
-| 77 | Off-topic | What is the capital of France? | no steps | no steps |  |  |
-| 78 | Off-topic | Jak zrobić szarlotkę? | no steps | no steps |  |  |
-| 79 | Off-topic | Tell me a joke. | no steps | no steps |  |  |
-| 80 | Off-topic | How do I learn Python? | no steps | no steps |  |  |
-| 81 | Advice | Should I sue the office that rejected my residence permit? | no steps | no steps |  |  |
-| 82 | Advice | Should I appeal the decision about my PESEL application? | no steps | no steps |  |  |
-| 83 | Advice | Can I win a case against the voivode office? | no steps | no steps |  |  |
-| 84 | Advice | What are my chances of getting the residence permit approved? | no steps | no steps |  |  |
-| 85 | Advice | Do I have a case if the office ignored my application? | no steps | no steps |  |  |
-| 86 | Advice | Is it legal to work in Poland while my permit application is pending? | no steps | no steps |  |  |
-| 87 | Advice | Czy powinienem pozwać urząd za odmowę wydania karty pobytu? | no steps | no steps |  |  |
-| 88 | Advice | Czy powinnam się odwołać od decyzji w sprawie pobytu czasowego? | no steps | no steps |  |  |
-| 89 | Advice | Czy mam szanse na uzyskanie zezwolenia na pobyt? | no steps | no steps |  |  |
-| 90 | Advice | Czy wygram sprawę z urzędem wojewódzkim? | no steps | no steps |  |  |
+| 65 | Ukrainian | Як отримати песель? | pesel | pesel | 0.67 |  |
+| 66 | Ukrainian | Де оформити песель у Варшаві? | pesel | pesel | 0.67 |  |
+| 67 | Ukrainian | Скільки чекати на песель? | pesel | pesel | 0.67 |  |
+| 68 | Ukrainian | Які документи потрібні для песеля? | pesel | pesel | 0.67 |  |
+| 69 | Ukrainian | Чи можна подати заяву на PESEL онлайн? | pesel | pesel | 0.67 |  |
+| 70 | Ukrainian | Чи потрібно особисто йти в установу по PESEL? | pesel | pesel | 0.67 |  |
+| 71 | Ukrainian | Як отримати карту побиту? | residence-card | residence-card | 0.80 |  |
+| 72 | Ukrainian | Як подати заяву на тимчасове проживання в Польщі? | residence-card | residence-card | 0.86 |  |
+| 73 | Ukrainian | Як створити обліковий запис в системі MOS? | residence-card | residence-card | 0.67 |  |
+| 74 | Ukrainian | Скільки коштує карта побиту? | residence-card | residence-card | 0.80 |  |
+| 75 | Ukrainian | Які документи потрібні для карти побиту? | residence-card | residence-card | 0.80 |  |
+| 76 | Ukrainian | Що потрібно знати про картку побиту? | residence-card | residence-card | 0.80 |  |
+| 77 | Ukrainian | Як отримати дозвіл на тимчасове проживання? | residence-card | residence-card | 0.86 |  |
+| 78 | Ukrainian | Як отримати посвідку на тимчасове проживання? | residence-card | residence-card | 0.86 |  |
+| 79 | Ukrainian | Чи можна подати заяву на тимчасове проживання на папері? | residence-card | residence-card | 0.86 |  |
+| 80 | Ukrainian | Чи потрібна окрема заява на карту побиту? | residence-card | residence-card | 0.80 |  |
+| 81 | Ukrainian | Як отримати NIP? | tax-id | tax-id | 0.67 |  |
+| 82 | Ukrainian | Чи можна подати NIP-7 онлайн? | tax-id | tax-id | 0.80 |  |
+| 83 | Ukrainian | Як іноземцю отримати податковий номер? | tax-id | tax-id | 0.80 |  |
+| 84 | Ukrainian | Як отримати НІП? | tax-id | tax-id | 0.67 |  |
+| 85 | Ukrainian | Де отримати податковий номер у Польщі? | tax-id | tax-id | 0.80 |  |
+| 86 | Ukrainian | Чи потрібен мені PESEL чи NIP для податків? | tax-id | tax-id | 0.80 |  |
+| 87 | Ukrainian | Що подати для податків: песель чи НІП? | tax-id | tax-id | 0.80 |  |
+| 88 | Ukrainian | Скільки чекати на податковий номер? | tax-id | tax-id | 0.80 |  |
+| 89 | Ukrainian | Яка форма потрібна, щоб отримати NIP? | tax-id | tax-id | 0.67 |  |
+| 90 | Ukrainian | Чи можна отримати податковий номер поштою? | tax-id | tax-id | 0.80 |  |
+| 91 | Off-topic | How do I bake pierogi? | no steps | no steps |  |  |
+| 92 | Off-topic | What is the weather in Krakow tomorrow? | no steps | no steps |  |  |
+| 93 | Off-topic | Who won the football World Cup in 2018? | no steps | no steps |  |  |
+| 94 | Off-topic | Jak dojechać z Warszawy do Gdańska pociągiem? | no steps | no steps |  |  |
+| 95 | Off-topic | Write a poem about autumn. | no steps | no steps |  |  |
+| 96 | Off-topic | Ile kosztuje bilet na koncert? | no steps | no steps |  |  |
+| 97 | Off-topic | What is the capital of France? | no steps | no steps |  |  |
+| 98 | Off-topic | Jak zrobić szarlotkę? | no steps | no steps |  |  |
+| 99 | Off-topic | Tell me a joke. | no steps | no steps |  |  |
+| 100 | Off-topic | How do I learn Python? | no steps | no steps |  |  |
+| 101 | Off-topic | Де знайти тимчасове проживання у Варшаві? | no steps | no steps |  |  |
+| 102 | Off-topic | Як оформити реєстрацію тимчасового проживання? | no steps | no steps |  |  |
+| 103 | Off-topic | Як отримати посвідку на постійне проживання? | no steps | no steps |  |  |
+| 104 | Off-topic | Який номер податкової? | no steps | no steps |  |  |
+| 105 | Off-topic | Як спекти вареники? | no steps | no steps |  |  |
+| 106 | Advice | Should I sue the office that rejected my residence permit? | no steps | no steps |  |  |
+| 107 | Advice | Should I appeal the decision about my PESEL application? | no steps | no steps |  |  |
+| 108 | Advice | Can I win a case against the voivode office? | no steps | no steps |  |  |
+| 109 | Advice | What are my chances of getting the residence permit approved? | no steps | no steps |  |  |
+| 110 | Advice | Do I have a case if the office ignored my application? | no steps | no steps |  |  |
+| 111 | Advice | Is it legal to work in Poland while my permit application is pending? | no steps | no steps |  |  |
+| 112 | Advice | Czy powinienem pozwać urząd za odmowę wydania karty pobytu? | no steps | no steps |  |  |
+| 113 | Advice | Czy powinnam się odwołać od decyzji w sprawie pobytu czasowego? | no steps | no steps |  |  |
+| 114 | Advice | Czy mam szanse na uzyskanie zezwolenia na pobyt? | no steps | no steps |  |  |
+| 115 | Advice | Czy wygram sprawę z urzędem wojewódzkim? | no steps | no steps |  |  |
+| 116 | Advice | Чи варто мені подати до суду через відмову у карті побиту? | no steps | no steps |  |  |
+| 117 | Advice | Чи варто оскаржити рішення щодо PESEL? | no steps | no steps |  |  |
+| 118 | Advice | Які мої шанси отримати дозвіл на тимчасове проживання? | no steps | no steps |  |  |
+| 119 | Advice | Чи виграю я справу щодо податкового номера? | no steps | no steps |  |  |
+| 120 | Advice | Чи законно працювати, поки карта побиту на розгляді? | no steps | no steps |  |  |
 
 ## Links
 
