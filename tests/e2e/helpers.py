@@ -67,10 +67,12 @@ def wait_sign_in_settled(page: Any) -> None:
     """Wait until the run that follows a sign-in is over.
 
     The page writes the auth cookie, and the answer of that component starts one more run.
-    A click before it ends is lost, and an open dialog closes. That run can start a moment
-    after the cookie shows, so wait until no script has run for a while.
+    A click before it ends is lost, and an open dialog closes. A reader can meet this too:
+    it is a known limit of the app. That run can start a moment after the cookie shows, so
+    wait until no script has run for a while.
     """
     wait_cookie_set(page)
+    page.evaluate("() => { window.__idleSince = null; }")
     page.wait_for_function(
         """([selector, quiet]) => {
             if (!document.querySelector(selector)) { window.__idleSince = null; return false; }
@@ -88,7 +90,7 @@ def login(page: Any, email: str, password: str) -> None:
     page.goto("/")
     submit_login(page, email, password)
     wait_idle(page, page.get_by_role("heading", name="Law by AI"))
-    wait_cookie_set(page)
+    wait_sign_in_settled(page)
 
 
 def wait_cookie_absent(context: Any, name: str) -> None:
