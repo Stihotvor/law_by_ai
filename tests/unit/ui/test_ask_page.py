@@ -35,7 +35,7 @@ from agents.bureaucracy_assistant import (
 from core.answers import MAX_QUESTION_LENGTH, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import Procedure
+from core.procedures import Procedure, ProcedureSummary
 from core.progress import Progress, ProgressStoreError, StepTick
 from core.security import PrincipalRequiredError
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
@@ -232,6 +232,8 @@ class Env:
     tenant: str | None = "tenant-a"
     page_links: list[Any] = field(default_factory=list)
     procedures: dict[str, Procedure] = field(default_factory=dict)
+    summaries: list[ProcedureSummary] = field(default_factory=list)
+    summaries_error: Exception | None = None
     redis: FakeRedis = field(default_factory=FakeRedis)
     erased: list[object] = field(default_factory=list)
     erase_error: Exception | None = None
@@ -260,6 +262,11 @@ def env() -> Iterator[Env]:
         state.llms.append(llm)
         return llm
 
+    def list_procedures() -> list[ProcedureSummary]:
+        if state.summaries_error is not None:
+            raise state.summaries_error
+        return state.summaries
+
     def erase_own_data(store: object) -> bool:
         state.erased.append(store)
         if state.erase_error is not None:
@@ -275,7 +282,9 @@ def env() -> Iterator[Env]:
         patch("config.settings.get_settings", lambda: state.settings),
         patch(
             "core.procedures.ProcedureService",
-            lambda repo: SimpleNamespace(get_procedure=state.procedures.get),
+            lambda repo: SimpleNamespace(
+                get_procedure=state.procedures.get, list_procedures=list_procedures
+            ),
         ),
         patch(
             "agents.bureaucracy_assistant.lexical_retriever.LexicalRetriever", lambda s: object()
@@ -363,6 +372,60 @@ def test_refusal_shows_message_hint_and_no_sources_and_saves_one_row(env: Env) -
     assert _legal_notices(at) == 2
     assert env.answers.saved == [(USER_ID, "should I sue my employer", env.agent.result)]
     assert env.answers.procedures == [None]
+
+
+_COVERS = "Ask covers these procedures:"
+_LINKS = [
+    (("views/search.py",), {"label": "Search"}),
+    (("views/law.py",), {"label": "Law on a date"}),
+]
+
+
+def _summary(slug: str, title: str, aliases: tuple[str, ...] = ("a",)) -> ProcedureSummary:
+    return ProcedureSummary(slug=slug, title=title, revision=1, updated_at=WHEN, aliases=aliases)
+
+
+def test_refusal_lists_the_covered_procedures_and_links_out(env: Env) -> None:
+    env.agent.result = _refusal("Closest one")
+    env.summaries = [
+        _summary("pesel", "**PESEL** number"),
+        _summary("silent", "Never matched", aliases=()),
+    ]
+    texts = _texts(_ask())
+    assert _COVERS in texts
+    assert "**PESEL** number" in texts
+    assert "Never matched" not in texts
+    assert "Closest one" not in texts
+    assert env.page_links == _LINKS
+
+
+def test_refusal_with_no_matchable_procedure_says_so(env: Env) -> None:
+    env.agent.result = _refusal()
+    env.summaries = [_summary("silent", "Never matched", aliases=())]
+    texts = _texts(_ask())
+    assert "Ask covers no procedure yet." in texts
+    assert _COVERS not in texts
+    assert env.page_links == _LINKS
+
+
+def test_unreadable_procedure_list_keeps_the_links_and_saves_the_refusal(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    env.agent.result = _refusal()
+    env.summaries_error = SQLAlchemyError(SECRET)
+    at = _ask()
+    assert "The list of procedures cannot be read now." in _texts(at)
+    assert env.page_links == _LINKS
+    assert len(env.answers.saved) == 1
+    assert NO_HISTORY in _texts(at)
+    assert SECRET not in _screen(at)
+    assert SECRET not in caplog.text
+
+
+def test_an_answer_shows_no_covered_list_and_no_links(env: Env) -> None:
+    env.summaries = [_summary("pesel", "PESEL number")]
+    assert _COVERS not in _texts(_ask())
+    assert env.page_links == []
 
 
 def test_save_gets_checklist_answer_and_session_user_id(env: Env) -> None:
