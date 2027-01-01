@@ -11,7 +11,7 @@ from playwright.sync_api import expect
 
 from plugins.relational_db.postgres import PostgreSQLStore
 
-from .helpers import WAIT_MS, fill_day, login, open_select, wait_idle
+from .helpers import TWO_FRAMES_JS, WAIT_MS, fill_day, login, open_select, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -31,6 +31,9 @@ def _pick(page: Any, title: str) -> None:
     expect(box).to_be_visible(timeout=WAIT_MS)
     # A rerun right after Apply can close the popover, so open it again if it closed.
     for _ in range(4):
+        # A scroll event closes the option list, so scroll first (see ``open_select``).
+        box.scroll_into_view_if_needed()
+        page.evaluate(TWO_FRAMES_JS)
         box.click()
         try:
             option.wait_for(state="visible", timeout=5000)

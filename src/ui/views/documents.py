@@ -41,6 +41,7 @@ from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_official, show_source
 from ui.components.no_access import render_no_access
+from ui.search_service import find_similar_documents
 
 _log = logging.getLogger(__name__)
 
@@ -80,6 +81,7 @@ _FOUND = "documents_found"
 _ARTICLE = re.compile(r"^[ \t]*Art\.[ \t\xa0]*\d", re.MULTILINE)
 _AREA = "documents_area"
 _USER = "documents_user"
+_SIMILAR = "documents_similar"
 # Fixed keys: without one, a new default value makes a new widget, and the browser drops the
 # value that the user enters next.
 _QUERY_BOX = "documents_query_box"
@@ -104,6 +106,7 @@ _KEYS = (
     _CHANGED,
     _PICK,
     _AREA,
+    _SIMILAR,
     *_BOXES,
 )
 _DEFAULTS: dict[str, Any] = {
@@ -386,6 +389,10 @@ _RELATIONS = {"CITES": "cites", "AMENDS": "amends", "REPEALS": "repeals"}
 # Entries in one list of related laws: each one is a button, so this protects the browser.
 _MAX_RELATED = 100
 _RELATED_CUT = f"Only the first {_MAX_RELATED} laws are shown."
+_SIMILAR_LABEL = "Show similar documents"
+_SIMILAR_NOTE = "Nearest approved documents by meaning. They can still be unrelated."
+_NO_SIMILAR = "No similar documents found."
+_SIMILAR_UNREADABLE = "Similar documents cannot be read now."
 _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
 
@@ -529,6 +536,30 @@ def _show_related(store: Any, doc_id: str) -> None:
     _related_list("Laws that refer to this law", "in", related.incoming)
 
 
+def _show_similar(doc_id: str) -> None:
+    """The nearest approved documents, on request. A failure keeps the page."""
+    if not st.toggle(_SIMILAR_LABEL, key=_SIMILAR):
+        return
+    try:
+        found = find_similar_documents(doc_id)
+    except Exception as exc:
+        _log.error("documents similar failed: %s", type(exc).__name__)
+        st.text(_SIMILAR_UNREADABLE)
+        return
+    if not found:
+        st.text(_NO_SIMILAR)
+        return
+    st.caption(_SIMILAR_NOTE)
+    for number, other in enumerate(found, start=1):
+        st.text(f"{number}. {other.title} ({other.source})")
+        # By document, not by place: the list is read again on the click and can differ.
+        key = f"documents_similar_{doc_id}_{other.document_id}"
+        if st.button(f"Open similar document {number}", key=key):
+            st.query_params[_OPEN] = other.document_id
+            st.session_state.pop(_FOUND, None)
+            st.rerun()
+
+
 def _text_changed(doc_id: str, marker: str) -> None:
     """Drop an approval of an older text, and remember that the text changed."""
     shown = st.session_state[_SHOWN]
@@ -649,6 +680,7 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     if not is_admin(user["role"]):
         _show_detail(doc)
         _show_related(store, doc_id)
+        _show_similar(doc_id)
         return
     shown = (doc_id, text_digest(str(doc["content"])))
     was_shown = st.session_state[_SHOWN] == shown
@@ -660,6 +692,7 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     st.session_state[_SHOWN] = shown
     _review(store, user, doc, shown[1], was_shown=was_shown)
     _show_related(store, doc_id)
+    _show_similar(doc_id)
 
 
 def _show_opened(store: Any, doc_id: str) -> None:
@@ -674,6 +707,7 @@ def _show_opened(store: Any, doc_id: str) -> None:
         return
     _show_detail(doc, opened=True)
     _show_related(store, doc_id)
+    _show_similar(doc_id)
 
 
 def _page() -> None:

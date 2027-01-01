@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -87,3 +88,15 @@ def test_the_answer_service_reads_the_text_for_the_label(
     assert service._texts is not None
     assert service._texts("d") == expected
     assert "secret" not in caplog.text
+
+
+def test_similar_documents_use_the_vectors_and_the_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[tuple[object, ...]] = []
+    reader = object()
+    monkeypatch.setattr(search_service, "_vectors", lambda: "vectors")
+    monkeypatch.setattr(
+        search_service, "get_store", lambda: SimpleNamespace(search_reader=lambda: reader)
+    )
+    monkeypatch.setattr(search_service, "similar_documents", lambda *a: seen.append(a) or ())
+    assert search_service.find_similar_documents("d1") == ()
+    assert seen == [("d1", "vectors", reader)]
