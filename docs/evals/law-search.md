@@ -14,7 +14,7 @@ law do not compare with older measurements on that law alone: the other laws com
 - Query prefix: `task: search result | query: `
 - Document prefix: `title: none | text: `
 - Lowest similarity: 0.3
-- CPU: Intel(R) Xeon(R) Processor @ 2.10GHz
+- CPU: Intel(R) Xeon(R) Processor @ 2.30GHz
 
 Two runs compare only when these lines and the builds below are the same.
 
@@ -32,18 +32,18 @@ Two runs compare only when these lines and the builds below are the same.
 | Language | First 4 | First 6 | First 15 | Written answer reads it |
 | --- | --- | --- | --- | --- |
 | pl | 33 of 42 (0.79) | 34 of 42 (0.81) | 38 of 42 (0.90) | 28 of 42 (0.67) |
-| en | 27 of 42 (0.64) | 30 of 42 (0.71) | 36 of 42 (0.86) | 22 of 42 (0.52) |
-| uk | 29 of 42 (0.69) | 34 of 42 (0.81) | 36 of 42 (0.86) | 25 of 42 (0.60) |
-| all | 89 of 126 (0.71) | 98 of 126 (0.78) | 110 of 126 (0.87) | 75 of 126 (0.60) |
+| en | 29 of 42 (0.69) | 33 of 42 (0.79) | 36 of 42 (0.86) | 25 of 42 (0.60) |
+| uk | 32 of 42 (0.76) | 37 of 42 (0.88) | 37 of 42 (0.88) | 28 of 42 (0.67) |
+| all | 94 of 126 (0.75) | 104 of 126 (0.83) | 111 of 126 (0.88) | 81 of 126 (0.64) |
 
 ## By law
 
 | Law | First 4 | First 6 | First 15 | Written answer reads it |
 | --- | --- | --- | --- | --- |
-| Ustawa z dnia 25 lutego 1964 r. - Kodeks rodzinny i opiekuńczy | 16 of 18 (0.89) | 16 of 18 (0.89) | 17 of 18 (0.94) | 16 of 18 (0.89) |
-| Ustawa z dnia 23 kwietnia 1964 r. - Kodeks cywilny | 23 of 36 (0.64) | 26 of 36 (0.72) | 31 of 36 (0.86) | 23 of 36 (0.64) |
+| Ustawa z dnia 25 lutego 1964 r. - Kodeks rodzinny i opiekuńczy | 16 of 18 (0.89) | 17 of 18 (0.94) | 17 of 18 (0.94) | 17 of 18 (0.94) |
+| Ustawa z dnia 23 kwietnia 1964 r. - Kodeks cywilny | 28 of 36 (0.78) | 30 of 36 (0.83) | 32 of 36 (0.89) | 28 of 36 (0.78) |
 | Ustawa z dnia 26 czerwca 1974 r. Kodeks pracy | 17 of 18 (0.94) | 18 of 18 (1.00) | 18 of 18 (1.00) | 17 of 18 (0.94) |
-| Ustawa z dnia 26 lipca 1991 r. o podatku dochodowym od osób fizycznych | 12 of 18 (0.67) | 12 of 18 (0.67) | 14 of 18 (0.78) | 6 of 18 (0.33) |
+| Ustawa z dnia 26 lipca 1991 r. o podatku dochodowym od osób fizycznych | 12 of 18 (0.67) | 13 of 18 (0.72) | 14 of 18 (0.78) | 6 of 18 (0.33) |
 | Ustawa z dnia 3 grudnia 2010 r. o wdrożeniu niektórych przepisów Unii Europejskiej w zakresie równego traktowania | 7 of 18 (0.39) | 10 of 18 (0.56) | 13 of 18 (0.72) | 9 of 18 (0.50) |
 | Ustawa z dnia 12 grudnia 2013 r. o cudzoziemcach | 14 of 18 (0.78) | 16 of 18 (0.89) | 17 of 18 (0.94) | 4 of 18 (0.22) |
 
@@ -55,21 +55,21 @@ A written answer reads the first 4 of the first 6 hits that need no review.
 | --- | --- | --- | --- | --- | --- |
 | DU/1964/93 | 10 | 1 | 1 | 1 |  |
 | DU/1964/93 | 23 | 1 | 1 | 2 |  |
-| DU/1964/93 | 118 | 7 | not in 15 | 6 |  |
-| DU/1964/93 | 415 | 2 | 11 | 3 |  |
-| DU/1964/93 | 481 | 1 | 5 | 1 |  |
-| DU/1964/93 | 556 | 4 | not in 15 | 9 |  |
-| DU/1964/93 | 673 | 4 | 5 | not in 15 |  |
+| DU/1964/93 | 118 | 7 | not in 15 | 4 |  |
+| DU/1964/93 | 415 | 2 | 5 | 3 |  |
+| DU/1964/93 | 481 | 1 | 4 | 1 |  |
+| DU/1964/93 | 556 | 4 | not in 15 | 5 |  |
+| DU/1964/93 | 673 | 4 | 4 | 4 |  |
 | DU/1964/93 | 888 | 1 | 1 | 1 |  |
 | DU/1964/93 | 898 | 2 | 2 | 2 |  |
 | DU/1964/93 | 941 | 15 | not in 15 | not in 15 |  |
-| DU/1964/93 | 991 | 4 | 1 | 12 |  |
+| DU/1964/93 | 991 | 4 | 1 | 4 |  |
 | DU/1964/93 | 1015 | 1 | 1 | 1 |  |
 | DU/1964/59 | 1 | 1 | 2 | 3 |  |
 | DU/1964/59 | 56 | 4 | 2 | 3 |  |
 | DU/1964/59 | 84 | 1 | 1 | 1 |  |
 | DU/1964/59 | 118 | 2 | 3 | 2 |  |
-| DU/1964/59 | 133 | 1 | 7 | 1 |  |
+| DU/1964/59 | 133 | 1 | 6 | 1 |  |
 | DU/1964/59 | 135 | 4 | not in 15 | 1 |  |
 | DU/1974/141 | 25^1 | 1 | 1 | 3 |  |
 | DU/1974/141 | 36 | 1 | 1 | 2 |  |
@@ -77,7 +77,7 @@ A written answer reads the first 4 of the first 6 hits that need no review.
 | DU/1974/141 | 129 | 1 | 2 | 6 |  |
 | DU/1974/141 | 154 | 1 | 1 | 1 |  |
 | DU/1974/141 | 180 | 2 | 1 | 1 |  |
-| DU/1991/350 | 3 | 9 | 7 | not in 15 | yes |
+| DU/1991/350 | 3 | 9 | 5 | not in 15 | yes |
 | DU/1991/350 | 6 | 1 | 1 | 1 |  |
 | DU/1991/350 | 27 | 1 | 3 | 1 |  |
 | DU/1991/350 | 27f | 1 | 1 | 1 | yes |
