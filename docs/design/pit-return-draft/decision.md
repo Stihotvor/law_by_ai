@@ -20,8 +20,8 @@ that an admin uploads, checks and approves in the app.
   documents, and none was found on 2027-01-01. Check which forms are covered before approval.
 - The payment and refund step cites the PIT-37 guide for 2025; art. 45(4) of the PIT Act sets the
   same payment rule for 2026.
-- The English aliases say "income tax return", so that a VAT question does not get these steps. A
-  question that says only "tax return" does not match.
+- The English aliases say "income tax return" or a phrase such as "file a tax return". The retriever keeps
+  a "tax return" that names another tax (VAT, CIT, inheritance and so on) from these steps.
 - The form guide and the login page describe the 2025 return. Check the 2026 versions in February.
 - gov.pl news pages could not be fetched, and some ministry pages were read from a stored copy of
   late December 2026.
