@@ -421,6 +421,9 @@ of a hosted service must allow your users.
 The tab **Read a law** opens an article without a question: the reader chooses a law, a date
 and an article from the list. It needs the database only, no model server and no quota.
 
+To check how well the page finds articles, for example before and after a change of the search
+or of the model, run `scripts/eval_law_search.py`; its report is `evals/law-search.md`.
+
 The **Link** button of an article gives an address with the law, the article and the date. A
 signed-in user who opens it sees that article as it read on that day. The question is not in it.
 
