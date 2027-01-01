@@ -22,7 +22,7 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from core.document_links import (
     DocumentLink,
@@ -314,11 +314,18 @@ def _outside(session: Session, laws: tuple[RelatedLaw, ...]) -> tuple[RelatedLaw
     keys = [law.law_key for law in laws if law.document_id is None]
     if not keys:
         return laws
+    # The title of the newest build, as Law on a date shows it.
+    build = aliased(LawVersionRow)
+    newest = (
+        select(func.max(build.recorded_at))
+        .where(build.law_key == LawVersionRow.law_key)
+        .scalar_subquery()
+    )
     dated: dict[str, str] = {  # noqa: C416
         key: title
         for key, title in session.execute(
             select(LawVersionRow.law_key, func.max(LawVersionRow.law_title))
-            .where(LawVersionRow.law_key.in_(keys))
+            .where(LawVersionRow.law_key.in_(keys), LawVersionRow.recorded_at == newest)
             .group_by(LawVersionRow.law_key)
         )
     }

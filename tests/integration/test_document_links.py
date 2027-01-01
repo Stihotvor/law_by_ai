@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -22,6 +22,7 @@ from agents.knowledge_graph import extract_links
 from config.settings import get_settings
 from core.content_hash import text_digest
 from core.document_links import ActTitle, DocumentLink, LinkQueue, RelatedLaw
+from core.law_versions.build import ArticleVersion, Status
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.act_titles import PostgresActTitleStore
 from plugins.relational_db.document_links import (
@@ -306,6 +307,25 @@ def test_related_laws_outside_documents_get_titles_and_queue_states(
             RelatedLaw(absent, ("CITES",), None, "An act", text_pdf=True),
             RelatedLaw(gone, ("CITES",), None, None),
         )
+        # The title of the article wordings comes first, from the newest build only.
+        for build, title in enumerate(("Zzz, the old title", "Aaa, the new title")):
+            wording = ArticleVersion(
+                "1",
+                0,
+                date(2019, 1, 1),
+                None,
+                f"Text {build}.",
+                Status.VERIFIED,
+                law_title=title,
+            )
+            documents.law_version_store().save(gone, [wording], date(2025, 1, 1))
+        with tenant_context("B"):
+            dated = reader.related(shared)
+        assert dated is not None
+        assert RelatedLaw(gone, ("CITES",), None, "Aaa, the new title", dated=True) in (
+            dated.outgoing
+        )
+
         # Nothing has run the graph sync for these documents.
         assert related.outgoing_queue is LinkQueue.WAITING
 
