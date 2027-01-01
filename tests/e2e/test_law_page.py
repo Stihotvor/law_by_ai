@@ -19,6 +19,7 @@ from .helpers import (
     open_select,
     submit_login,
     wait_idle,
+    wait_sign_in_settled,
 )
 
 pytestmark = pytest.mark.e2e
@@ -78,6 +79,7 @@ def test_a_link_opens_the_article_after_sign_in(
     submit_login(page, email, password)
     expect(page.get_by_text(OLD, exact=True)).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_text(NEW, exact=True)).to_have_count(0)
+    wait_sign_in_settled(page)
 
     page.get_by_role("button", name="Link", exact=True).click()
     address = page.get_by_role("dialog").locator("code")
@@ -93,6 +95,7 @@ def test_an_article_is_read_from_the_contents(
     page.goto(f"/law?law={LAW}&article=2&date=2020-06-01")
     submit_login(page, email, password)
     expect(page.get_by_text(REFERRED, exact=True)).to_be_visible(timeout=WAIT_MS)
+    wait_sign_in_settled(page)
     tab = page.get_by_role("tab", name="Read a law", exact=True)
     tab.click()
     wait_idle(page, tab)  # the choice of a tab reruns the page, which closes an open list

@@ -11,6 +11,8 @@ from config.settings import Settings
 from core.law_versions.build import ArticleVersion, Status
 
 WAIT_MS = 15000
+# The run after a sign-in starts well under 0.1 s after the cookie shows; 1 s leaves margin.
+SETTLE_MS = 1000
 COOKIE_TIMEOUT_S = 5.0
 COOKIE = Settings().auth_cookie_name
 # The browser sends the scroll event with the next frame.
@@ -53,6 +55,26 @@ def wait_cookie_set(page: Any) -> None:
     """Wait for the auth cookie: a page script writes it after the signed-in page shows."""
     page.wait_for_function(
         "name => document.cookie.includes(name + '=')", arg=COOKIE, timeout=WAIT_MS
+    )
+
+
+def wait_sign_in_settled(page: Any) -> None:
+    """Wait until the run that follows a sign-in is over.
+
+    The page writes the auth cookie, and the answer of that component starts one more run.
+    A click before it ends is lost, and an open dialog closes. That run can start a moment
+    after the cookie shows, so wait until no script has run for a while.
+    """
+    wait_cookie_set(page)
+    page.wait_for_function(
+        """([selector, quiet]) => {
+            if (!document.querySelector(selector)) { window.__idleSince = null; return false; }
+            window.__idleSince ??= performance.now();
+            return performance.now() - window.__idleSince >= quiet;
+        }""",
+        arg=[RUN_ENDED, SETTLE_MS],
+        polling="raf",
+        timeout=WAIT_MS,
     )
 
 
