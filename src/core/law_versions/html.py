@@ -228,8 +228,10 @@ def _formula(match: re.Match[str]) -> str:
             lambda m: f"{part(m[1] or m[3] or '')} / {part(m[2] or m[4] or '')}", text
         )
     for command, symbol in _SYMBOLS.items():
-        text = text.replace(command, symbol)
-    if "\\" in text or "_{" in text or "^{" in text:
+        # "\le" must not match inside "\left" or "\leq".
+        end = r"(?![A-Za-z])" if command[-1].isalpha() else ""
+        text = re.sub(re.escape(command) + end, symbol, text)
+    if "\\" in text or "_{" in text or "^{" in text or "}^" in text:
         return f"{BREAK}{match[1].strip()}{BREAK}"
     return f"{BREAK}{text.replace('{', '').replace('}', '').strip()}{BREAK}"
 

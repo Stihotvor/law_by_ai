@@ -88,6 +88,9 @@ def test_a_letter_with_no_kind_keeps_its_name() -> None:
         (r"\frac{a}{b_{1}}", r"\frac{a}{b_{1}}"),
         (r"\sqrt{x}", r"\sqrt{x}"),
         (r"{a}{b}", "ab"),
+        (r"\left( a \right)", r"\left( a \right)"),
+        (r"a \leq b", r"a \leq b"),
+        (r"\frac{a}{b}^2", r"\frac{a}{b}^2"),
     ],
 )
 def test_a_formula_is_not_guessed(latex: str, shown: str) -> None:
