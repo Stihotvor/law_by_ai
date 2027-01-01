@@ -8,7 +8,18 @@ from playwright.sync_api import expect
 
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 
-from .helpers import LAW, NEW, OLD, REFERRED, UNTIL, WAIT_MS, login, submit_login, wait_idle
+from .helpers import (
+    LAW,
+    NEW,
+    OLD,
+    REFERRED,
+    UNTIL,
+    WAIT_MS,
+    login,
+    open_select,
+    submit_login,
+    wait_idle,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -72,6 +83,35 @@ def test_a_link_opens_the_article_after_sign_in(
     address = page.get_by_role("dialog").locator("code")
     expect(address).to_contain_text("/law?law=ZZ%2F", timeout=WAIT_MS)
     assert "article=1&date=2020-06-01" in address.inner_text()
+
+
+def test_an_article_is_read_from_the_contents(
+    page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
+) -> None:
+    email, password = make_user("user")
+    # From a linked article: a choice removes it, and the reader must stay on the second tab.
+    page.goto(f"/law?law={LAW}&article=2&date=2020-06-01")
+    submit_login(page, email, password)
+    expect(page.get_by_text(REFERRED, exact=True)).to_be_visible(timeout=WAIT_MS)
+    tab = page.get_by_role("tab", name="Read a law", exact=True)
+    tab.click()
+    wait_idle(page, tab)  # the choice of a tab reruns the page, which closes an open list
+    open_select(page, "Law")
+    page.get_by_role("option", name=LAW, exact=True).click()
+    expect(page.get_by_text(REFERRED, exact=True)).to_have_count(0, timeout=WAIT_MS)
+    page.get_by_role("spinbutton", name="year, Date to read the law on").click()
+    page.keyboard.type("20200601")
+    # Outside a form the date is taken when the reader leaves the box.
+    page.get_by_text("Only these laws are loaded", exact=False).click()
+    expect(page.get_by_role("combobox", name="Article", exact=True)).to_be_visible(timeout=WAIT_MS)
+    wait_idle(page, tab)
+    open_select(page, "Article")
+    page.get_by_role("option", name="Art. 1", exact=True).click()
+
+    expect(page.get_by_text(OLD, exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(tab).to_have_attribute("aria-selected", "true")
+    page.get_by_role("button", name="History", exact=True).click()
+    expect(page.get_by_role("dialog").get_by_text(f"+{NEW}")).to_be_visible(timeout=WAIT_MS)
 
 
 def test_an_admin_sees_the_wordings_to_review(
