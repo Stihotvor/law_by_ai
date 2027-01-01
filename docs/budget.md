@@ -4,7 +4,10 @@ ADR-0011 sets the budget: the whole stack, with the small local model, runs in a
 
 ## Result (2027-01-01)
 
-With the real embedding model and the six laws of `docker/.env.example` loaded, the stack peaked at **2.0 GB** without a language model. That leaves about 4 GB of the 6 GB for the small local model, which was **not measured**.
+With the real embedding model and the six laws of `docker/.env.example`, the highest total of one phase was **2.0 GB**, without a language model. The small local model was **not measured**. Room left for it in the 6 GB:
+
+- **About 3.6 GB** if indexing and searching happen at the same time. The two phases were measured separately; the highest value of each service over both adds up to 2.4 GB.
+- **About 1.2 GB** if every container reaches its limit (3.98 GB together) beside the embedding server (0.8 GB).
 
 | Service | Indexing the laws, MiB | Law searches, MiB | Compose limit, MiB | Measured as |
 | --- | --- | --- | --- | --- |
@@ -21,7 +24,9 @@ With the real embedding model and the six laws of `docker/.env.example` loaded, 
 
 Other runs of the same phases gave 1.84 GB (indexing) and 1.90 to 2.03 GB (searches). The highest app value was 407 MiB.
 
-**The worker came within 29 MiB of its limit** while it built and indexed the laws. Above 896 MiB the kernel stops the container. The other runs did not build the laws from nothing and stayed lower.
+The indexing column is the first build, in which two of the six laws did not get their index (see below).
+
+**The worker came close to its limit** of 896 MiB in that build. This is a different measure (PSS on the host, not container memory) and was not tested in the container. The second run, which built no law again and indexed the two missing ones, peaked at 731 MiB.
 
 ## Search time
 
@@ -30,8 +35,8 @@ Other runs of the same phases gave 1.84 GB (indexing) and 1.90 to 2.03 GB (searc
 | What was timed | Load | p50 | p95 | Highest |
 | --- | --- | --- | --- | --- |
 | One search: query embedding, Qdrant, PostgreSQL | none | 0.20 s | 0.28 s | 0.38 s |
-| The same | 3 browser users | 0.68 s | 1.12 s | 1.33 s |
-| The page, from the click to the result | 3 browser users | 1.38 to 1.47 s | 1.74 to 1.98 s | 2.32 s |
+| The same, 1 finished run of 3 (the others stopped on a query over 5 s) | 3 browser users | 0.68 s | 1.12 s | 1.33 s |
+| The page, from the click to the result, 2 complete runs of 3 (one search of the third showed nothing within 60 s) | 3 browser users | 1.38 to 1.47 s | 1.74 to 1.98 s | 2.32 s |
 
 The percentile is the nearest rank. This is not the search that ADR-0011 sets a p95 below 3 s for (hybrid search over documents on a reference corpus), and not its hardware, so it neither passes nor fails that target.
 

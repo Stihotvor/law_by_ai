@@ -12,9 +12,9 @@ Refs the memory and latency budget issue and ADR-0011. This is not the reference
    children (`/proc/<pid>/smaps_rollup`), so shared pages count once. A process that is
    gone at the start is an error; one that ends during the run counts like a changed
    container (`--check` fails). Unit tests first.
-2. `scripts/eval_law_search.py --times`: also print the count, p50, p95 and highest time of
-   one `LawWordingSearch` call (query embedding, Qdrant, PostgreSQL). The report file does
-   not change.
+2. `scripts/eval_law_search.py --times`: print, instead of writing the report, the count, p50, p95 and highest time of
+   one `LawWordingSearch` call (query embedding, Qdrant, PostgreSQL). The report file is
+   not written.
 3. `docs/budget.md`: the new result, how it was run, what is not measured.
 
 ## How the run works
