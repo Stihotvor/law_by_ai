@@ -1,0 +1,79 @@
+# Draft. Not seeded: upload it on the Procedures page, check it, and approve it there.
+schema_version: 2
+slug: birth-registration
+title: "Registering the birth of a child in Poland"
+aliases:
+  - "birth registration"
+  - "register a birth"
+  - "register my newborn"
+  - "birth certificate"
+  - "zgłoszenie urodzenia dziecka"
+  - "rejestracja urodzenia"
+  - "akt urodzenia"
+  - "zgłosić urodzenie"
+steps:
+  - key: deadline
+    text: "A child born in Poland is registered at the civil registry office (urząd stanu cywilnego, USC). The deadline is 21 days from the day the birth card (karta urodzenia) is made. The hospital or other medical provider that attended the birth sends the card to the office within 3 days, so you do not carry it yourself. These steps are not for a child born abroad. A stillbirth has its own deadline of 3 days."
+    source_url: https://eli.gov.pl/api/acts/DU/2026/393/text/O/D20260393.pdf
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: who-can-report
+    text: "The child's mother or father can report the birth, or a person they authorise in writing (power of attorney). In person, a parent aged 16 or older who has not been deprived of legal capacity can report it; otherwise a legal representative or guardian does. Online, the parent needs full legal capacity."
+    source_url: https://www.gov.pl/web/gov/zglos-urodzenie-dziecka
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: father-not-married
+    text: "If the parents are not married to each other, the father cannot report the birth until he has formally recognised paternity. He declares it at a civil registry office and the mother confirms it. The Warsaw office takes both declarations at one appointment; the gov.pl page allows the mother 3 months to confirm. The 21-day deadline still runs, and the mother can report the birth herself. Recognition can be done before the birth. A person under 18 or without full legal capacity has to do it before a court. A foreign mother brings her civil status records with a sworn translation, and a foreigner who does not speak Polish comes with an interpreter. There is no fee. If the mother's husband is not the father, different rules apply and a court case may be needed: ask the office."
+    source_url: https://warszawa19115.pl/en/-/przyjecie-oswiadczenia-o-uznaniu-ojcostwa-dziecka-narodzonego-lub-dziecka-poczetego
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: foreign-documents
+    text: "Foreigners whose civil status records are not in the Polish register bring originals of the foreign documents that show the mother's marital status, with sworn translations into Polish. A power of attorney costs 17 PLN stamp duty, but is free for a spouse, parent, grandparent, child or sibling. Ask the office which documents it needs in your case."
+    source_url: https://warszawa19115.pl/en/-/zgloszenie-urodzenia-dziecka
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: interpreter
+    text: "If the registrar cannot communicate with you directly when you report the birth, the law says the registrar arranges an expert or interpreter. If you do not speak Polish, ask the office in advance how this works and whether it costs you anything."
+    source_url: https://eli.gov.pl/api/acts/DU/2026/393/text/O/D20260393.pdf
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: choose-names
+    text: "You may give the child at most 2 first names. The office refuses a name that is diminutive, ridiculous, indecent or does not show the child's sex, and then chooses a name itself. A name that does not show the sex is allowed if it is commonly given to that sex. Foreign names are allowed. You can change the child's first name by a declaration within 6 months from the day the birth record is made."
+    source_url: https://eli.gov.pl/api/acts/DU/2026/393/text/O/D20260393.pdf
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: report-online-or-in-person
+    text: "Report the birth in person at the civil registry office for the place of birth, with your identity card or passport. Or report it online with a trusted profile, e-dowód or qualified signature; since 1 January 2026 the online matter is handled only through e-Delivery (e-Doręczenia), and the confirmation goes to your e-Delivery mailbox. The service is free."
+    source_url: https://www.gov.pl/web/gov/zglos-urodzenie-dziecka
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: if-you-miss-the-deadline
+    text: "If nobody reports the birth in time, the registrar makes the birth record from the birth card, chooses the child's first name and informs the parents."
+    source_url: https://eli.gov.pl/api/acts/DU/2026/393/text/O/D20260393.pdf
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: what-you-receive
+    text: "You get one free short copy of the birth certificate. The office also gives the child's PESEL number and registers the child's residence; where this is done you get a confirmation. If you report in person, you get the documents on the same day."
+    source_url: https://www.gov.pl/web/gov/zglos-urodzenie-dziecka
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: health-insurance
+    text: "Add the child to health insurance within 7 days of the child getting a PESEL number. An employed parent does this through the employer, a self-employed parent through ZUS (form ZUS ZCNA), and a registered unemployed parent through the labour office. If neither parent is insured, a grandparent can register the child."
+    source_url: https://pacjent.gov.pl/print/pdf/node/2560
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: child-benefit
+    text: "To get the child benefit (800+) from the day of birth, apply to ZUS within 3 months of the birth. Foreigners have extra conditions, so check them first."
+    source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: residence-eu-citizens
+    text: "If the child is an EU, EEA or Swiss citizen: a stay of over 3 months is registered with the voivode, and a child can register as a family member with the birth certificate, proof of the family tie and a copy of the parent's registration certificate. Foreign documents need a sworn translation. Ask the voivodship office how this applies to a child born in Poland. If the child has another citizenship, ask it which procedure applies."
+    source_url: https://mos.cudzoziemcy.gov.pl/kategorie-informacji/mozliwosci-legalizacji/posiadam-obywatelstwo-ue-no-li-is-ch-i-cz-onkow-ich-rodzin/pobyt-tymczasowy-90-dni/rejestracja-pobytu-obywatela-ue/
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."
+  - key: residence-non-eu
+    text: "Non-EU citizens: the registration of the birth does not give the child a residence permit. If a parent stays on a national visa or temporary residence permit and the child was born while it was valid, the parent can apply for a temporary residence permit for the child. The parent must still be staying on that visa or permit when the decision is made. The child's permit lasts only until the parent's document expires and is granted once. Apply soon after the birth; if the child has a right to stay, no later than its last day. The child needs a travel document (passport), or, if one cannot be obtained, another identity document with proof that you tried, a photo, health insurance, enough means and a place to live, and the fee is 340 PLN. Other parents' statuses, including temporary protection for Ukrainians, have other rules that are not covered here: ask the voivodship office."
+    source_url: https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/mozliwosci-legalizacji/spoza-ue-kontynuacja-pobytu/zezwolenie-czasowy/pobyt-z-rodzina/dziecko-cudzoziemca-urodzone-w-pl/
+    last_checked: 2026-12-31
+    verify_with_office: "Verify with the office before you act."

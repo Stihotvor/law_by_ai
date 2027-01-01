@@ -14,7 +14,15 @@ from core.procedures.service import check_caps
 
 DRAFTS_DIR = PROCEDURES_DIR / "drafts"
 DRAFTS = sorted(DRAFTS_DIR.glob("*.yaml"))
-OFFICIAL_HOSTS = {"www.gov.pl", "www.zus.pl"}
+OFFICIAL_HOSTS = {
+    "eli.gov.pl",
+    "mos.cudzoziemcy.gov.pl",
+    "pacjent.gov.pl",
+    "warszawa19115.pl",
+    "www.gov.pl",
+    "www.mos.cudzoziemcy.gov.pl",
+    "www.zus.pl",
+}
 SEEDED_SLUGS = {path.stem for path in PROCEDURES_DIR.glob("*.yaml")}
 
 
@@ -61,9 +69,35 @@ def test_child_benefit_aliases_ignore_other_benefits(question: str) -> None:
     assert _child_benefit_score(question) == 0
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How do I register a birth?",
+        "birth registration for foreigners",
+        "Where do I get a birth certificate?",
+        "Jak wygląda zgłoszenie urodzenia dziecka?",
+        "rejestracja urodzenia cudzoziemca",
+    ],
+)
+def test_birth_registration_aliases_match_the_questions_people_ask(question: str) -> None:
+    assert _score("birth-registration", question) > 0.5
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["How do I get the child benefit?", "numer PESEL", "dodatek z tytułu urodzenia dziecka"],
+)
+def test_birth_registration_aliases_ignore_other_matters(question: str) -> None:
+    assert _score("birth-registration", question) == 0
+
+
 def _child_benefit_score(question: str) -> float:
+    return _score("child-benefit", question)
+
+
+def _score(slug: str, question: str) -> float:
     draft = parse_procedure_yaml(
-        (DRAFTS_DIR / "child-benefit.yaml").read_text(encoding="utf-8"), date.today()
+        (DRAFTS_DIR / f"{slug}.yaml").read_text(encoding="utf-8"), date.today()
     )
     service = Mock(spec=ProcedureService)
     service.list_procedures.return_value = [
