@@ -243,3 +243,23 @@ def test_version_store_needs_a_repository_and_an_engine(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(store, "_engine", create_engine("sqlite://"))
     assert isinstance(store.version_store(), PostgresVersionStore)
+
+
+@pytest.mark.parametrize("approved_only", [True, False])
+def test_every_version_read_filters_on_the_status_for_a_reader_only(
+    monkeypatch: pytest.MonkeyPatch, approved_only: bool
+) -> None:
+    session = RowsSession([])
+    monkeypatch.setattr(document_versions, "Session", session)
+    store = PostgresVersionStore(create_engine("postgresql+psycopg://u:p@h/db"), FakeRepository())
+
+    def filtered() -> bool:
+        return "legal_document.status" in session.sql and "approved" in session.params.values()
+
+    store.list_versions("d1", approved_only=approved_only)
+    assert filtered() is approved_only
+    store.list_changes(approved_only=approved_only)
+    assert filtered() is approved_only
+    with pytest.raises(VersionNotFoundError):
+        store.diff("d1", 1, 2, approved_only=approved_only)
+    assert filtered() is approved_only

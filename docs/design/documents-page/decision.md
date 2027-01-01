@@ -94,7 +94,7 @@ Each caught error logs one line with the class name. No search text, title or co
 - `approve` writes no audit row. The INFO log line (document id only, no admin email, as `reject` logs no email) is the only record until the follow-up adds a table.
 - `approve` and `reject` are global in the store. A code path outside the page can review a row of any tenant. Only RBAC and the page guard this. The database-level guard is a follow-up.
 - The page calls `get_document` again before `approve` or `reject`, so a row that is already gone shows "Document not found." A race between that recheck and the write stays possible. The store then raises `StoreDocumentNotFoundError`, which the page maps to the same text, and no wrong write happens (`reject` deletes by id, `approve` updates by id and status).
-- A `user` sees `needs_review` rows, marked by the status column.
+- A `user` sees `needs_review` rows, marked by the status column. Replaced: see `docs/design/unapproved-documents/decision.md`.
 - The source filter shows at most 100 sources.
 - No index: the list and the search scan the table. The DBA estimate is a few ms to tens of ms below 10000 rows.
 

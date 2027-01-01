@@ -35,6 +35,7 @@ from core.law_versions.compare import (
     compare_dates,
 )
 from core.security.actor_throttle import ActorThrottle
+from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
@@ -243,7 +244,9 @@ def _show_diff(diff: DocumentDiff) -> None:
         st.text(_SHORTENED)
 
 
-def _compare(store: Any, document_id: str, versions: list[DocumentVersion]) -> None:
+def _compare(
+    store: Any, document_id: str, versions: list[DocumentVersion], *, approved_only: bool
+) -> None:
     numbers = [version.number for version in versions]
     if len(numbers) == 1:
         st.text(_FIRST_ONLY)
@@ -258,25 +261,26 @@ def _compare(store: Any, document_id: str, versions: list[DocumentVersion]) -> N
     if old == new:
         st.text(_FIRST_ONLY if new == 1 else _SAME)
         return
-    _show_diff(store.diff(document_id, old, new))
+    _show_diff(store.diff(document_id, old, new, approved_only=approved_only))
 
 
 def _close() -> None:
     st.session_state[_SELECTED] = None
 
 
-def _show_document(store: Any, selected: dict[str, str]) -> None:
+def _show_document(store: Any, selected: dict[str, str], *, approved_only: bool) -> None:
     st.button("Back to the list", key="changes_back", on_click=_close)
-    st.text(selected["title"])
-    st.subheader("Versions")
     try:
-        versions = store.list_versions(selected["id"])
+        versions = store.list_versions(selected["id"], approved_only=approved_only)
         if not versions:
             st.error(_NOT_FOUND)
             return
+        # Only now: the title of a document that went back to review is not for a reader.
+        st.text(selected["title"])
+        st.subheader("Versions")
         _show_timeline(versions)
         st.subheader("Difference")
-        _compare(store, selected["id"], versions)
+        _compare(store, selected["id"], versions, approved_only=approved_only)
     except VersionNotFoundError:
         st.error(_NOT_FOUND)
 
@@ -407,18 +411,20 @@ def _page() -> None:
         try:
             store = get_store().version_store()
             selected = st.session_state[_SELECTED]
+            approved_only = not is_admin(user["role"])  # a reader sees no text before review
             if selected is None:
-                _show_filters(get_store().list_document_sources())
+                _show_filters(get_store().list_document_sources(approved_only=approved_only))
                 offset = st.session_state[_PAGE] * _PAGE_SIZE
                 changes = store.list_changes(
                     offset=offset,
                     limit=_PAGE_SIZE,
                     source=st.session_state[_SOURCE],
                     area=st.session_state[_AREA],
+                    approved_only=approved_only,
                 )
                 _show_list(changes)
             else:
-                _show_document(store, selected)
+                _show_document(store, selected, approved_only=approved_only)
         except Exception as exc:
             _log.error("changes page failed: %s", type(exc).__name__)
             st.error(_UNREADABLE)

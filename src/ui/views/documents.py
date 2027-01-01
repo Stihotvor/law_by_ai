@@ -31,6 +31,7 @@ from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
+from data.models import DocumentStatus
 from plugins.relational_db.postgres import (
     StoreDocumentNotFoundError,
     StoreDocumentTextChangedError,
@@ -186,9 +187,9 @@ def _check_throttle(actor_id: str) -> None:
         _throttled()
 
 
-def _load_sources(store: Any) -> list[str]:
+def _load_sources(store: Any, *, approved_only: bool) -> list[str]:
     try:
-        return list(store.list_document_sources())
+        return list(store.list_document_sources(approved_only=approved_only))
     except Exception as exc:
         _read_failed(exc)
         raise  # unreachable: st.stop() raises
@@ -228,7 +229,7 @@ def _day(label: str, applied: date | None, key: str) -> date | None:
     )
 
 
-def _filter_form(sources: list[str]) -> None:
+def _filter_form(sources: list[str], *, admin: bool) -> None:
     source_options: list[str | None] = [None, *sources]
     if st.session_state[_SOURCE] not in sources:
         # The box goes back to All, so the filter must not return with the source.
@@ -246,12 +247,14 @@ def _filter_form(sources: list[str]) -> None:
             format_func=_source_label,
             key=_SOURCE_BOX,
         )
-        status: Any = st.selectbox(
-            "Status",
-            status_options,
-            index=status_options.index(_status_label()),
-            key=_STATUS_BOX,
-        )
+        status: Any = _ALL  # a reader sees approved documents only, so there is no choice
+        if admin:
+            status = st.selectbox(
+                "Status",
+                status_options,
+                index=status_options.index(_status_label()),
+                key=_STATUS_BOX,
+            )
         area_options: list[str | None] = [None, *AREA_LABELS]
         area: Any = st.selectbox(
             "Area of law",
@@ -289,13 +292,13 @@ def _last_page(total: int) -> int:
     return min(max(total - 1, 0) // _PAGE_SIZE, MAX_OFFSET // _PAGE_SIZE)
 
 
-def _fetch(store: Any, sources: list[str]) -> DocumentPage:
+def _fetch(store: Any, sources: list[str], *, admin: bool) -> DocumentPage:
     updated_from, updated_before = updated_range(st.session_state[_FROM], st.session_state[_TO])
     try:
         return store.list_documents(
             query=st.session_state[_QUERY],
             source=_effective_source(sources),
-            status=st.session_state[_STATUS],
+            status=st.session_state[_STATUS] if admin else DocumentStatus.APPROVED.value,
             area=st.session_state[_AREA_FILTER],
             updated_from=updated_from,
             updated_before=updated_before,
@@ -432,13 +435,16 @@ def _pick(rows: tuple[DocumentSummary, ...]) -> str | None:
     return str(picked) if picked is not None else None
 
 
-def _read_document(store: Any, doc_id: str) -> dict[str, Any] | None:
+def _read_document(store: Any, doc_id: str, *, admin: bool) -> dict[str, Any] | None:
+    """``None`` also for a reader who is not an admin and a document that waits for review."""
     try:
         doc = store.get_document(doc_id)
     except Exception as exc:
         _read_failed(exc)
         raise  # unreachable: st.stop() raises
-    return doc if doc is None else dict(doc)
+    if doc is None or (not admin and doc["status"] != DocumentStatus.APPROVED.value):
+        return None
+    return dict(doc)
 
 
 def _updated_text(value: Any) -> str:
@@ -626,7 +632,7 @@ def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: st
     if not is_admin(user["role"]):
         return
     # Only checks that the row exists. The marker stays the one of the text on the page.
-    if _read_document(store, str(pending["id"])) is None:
+    if _read_document(store, str(pending["id"]), admin=True) is None:
         st.error(_NOT_FOUND)
         _reset_selection()
         return
@@ -673,11 +679,12 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     doc_id = _pick(rows)
     if doc_id is None:
         return
-    doc = _read_document(store, doc_id)
+    admin = is_admin(user["role"])
+    doc = _read_document(store, doc_id, admin=admin)
     if doc is None:
         st.error(_NOT_FOUND)
         return
-    if not is_admin(user["role"]):
+    if not admin:
         _show_detail(doc)
         _show_related(store, doc_id)
         _show_similar(doc_id)
@@ -695,13 +702,13 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
     _show_similar(doc_id)
 
 
-def _show_opened(store: Any, doc_id: str) -> None:
+def _show_opened(store: Any, doc_id: str, *, admin: bool) -> None:
     """Show one document read-only, with a way back to the list."""
     if st.button("All documents", key="documents_all"):
         st.query_params.clear()
         st.session_state.pop(_FOUND, None)
         st.rerun()
-    doc = _read_document(store, doc_id)
+    doc = _read_document(store, doc_id, admin=admin)
     if doc is None:
         st.error(_NOT_FOUND)
         return
@@ -726,13 +733,14 @@ def _page() -> None:
         st.success(flash)
     store = _store_or_stop()
     _check_throttle(str(user["id"]))
+    admin = is_admin(user["role"])
     opened = st.query_params.get(_OPEN)
     if opened:
-        _show_opened(store, str(opened))
+        _show_opened(store, str(opened), admin=admin)
         return
-    sources = _load_sources(store)
-    _filter_form(sources)
-    result = _fetch(store, sources)
+    sources = _load_sources(store, approved_only=not admin)
+    _filter_form(sources, admin=admin)
+    result = _fetch(store, sources, admin=admin)
     _clamp_page(result.total)
     _show_list(result)
     _detail_and_review(store, result.rows, user)

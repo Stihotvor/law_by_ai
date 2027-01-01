@@ -10,6 +10,8 @@ import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
+from core.content_hash import text_digest
+from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
 
 from .helpers import TWO_FRAMES_JS, WAIT_MS, fill_day, login, open_select, wait_idle
@@ -24,6 +26,13 @@ def _open_documents(page: Any, email: str, password: str) -> None:
     page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
     page.get_by_role("button", name="Apply", exact=True).click()
     wait_idle(page, page.get_by_text("3 documents."))
+
+
+def _approve_seeded(store: PostgreSQLStore, doc_ids: tuple[str, ...]) -> None:
+    """A user sees approved documents only."""
+    with principal_context(RequestPrincipal(email="e2e@example.com", role=ADMIN)):
+        for doc_id in doc_ids:
+            store.approve(doc_id, None, expected_hash=text_digest("E2E text."))
 
 
 def _choose(page: Any, box: Any, option: Any) -> None:
@@ -74,8 +83,12 @@ def _review(page: Any, action: str, done: str) -> None:
 
 
 def test_user_sees_rows_no_review_buttons_and_new_tab_link(
-    page: Any, make_user: Callable[[str], tuple[str, str]], seeded_documents: tuple[str, ...]
+    page: Any,
+    make_user: Callable[[str], tuple[str, str]],
+    seeded_documents: tuple[str, ...],
+    store: PostgreSQLStore,
 ) -> None:
+    _approve_seeded(store, seeded_documents)
     email, password = make_user("user")
     _open_documents(page, email, password)
 
@@ -86,10 +99,33 @@ def test_user_sees_rows_no_review_buttons_and_new_tab_link(
     expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
 
 
+def test_user_does_not_see_documents_that_wait_for_review(
+    page: Any,
+    make_user: Callable[[str], tuple[str, str]],
+    seeded_documents: tuple[str, ...],
+    store: PostgreSQLStore,
+) -> None:
+    _approve_seeded(store, seeded_documents[2:])
+    login(page, *make_user("user"))
+    page.goto("/documents")
+    wait_idle(page, page.get_by_role("heading", name="Documents"))
+    page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
+    page.get_by_role("button", name="Apply", exact=True).click()
+    wait_idle(page, page.get_by_text("1 documents."))
+    expect(page.get_by_test_id("stSelectbox").filter(has_text="Status")).to_have_count(0)
+
+    page.goto(f"/documents?document={seeded_documents[0]}")
+    wait_idle(page, page.get_by_text("Document not found."))
+
+
 def test_each_of_several_filters_counts(
-    page: Any, make_user: Callable[[str], tuple[str, str]], seeded_documents: tuple[str, ...]
+    page: Any,
+    make_user: Callable[[str], tuple[str, str]],
+    seeded_documents: tuple[str, ...],
+    store: PostgreSQLStore,
 ) -> None:
     """Every second filter was lost: the box went back to the text before it."""
+    _approve_seeded(store, seeded_documents)
     _open_documents(page, *make_user("user"))
     box = page.get_by_role("textbox", name="Search", exact=True)
     apply = page.get_by_role("button", name="Apply", exact=True)
@@ -102,9 +138,9 @@ def test_each_of_several_filters_counts(
 
 
 def test_date_filter_combines_with_the_status(
-    page: Any, make_user: Callable[[str], tuple[str, str]], seeded_documents: tuple[str, ...]
+    page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
 ) -> None:
-    _open_documents(page, *make_user("user"))
+    _open_documents(page, *admin_credentials)
     apply = page.get_by_role("button", name="Apply", exact=True)
     today = datetime.now(UTC).date()
 

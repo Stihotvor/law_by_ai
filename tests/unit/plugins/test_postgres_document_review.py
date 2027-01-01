@@ -348,3 +348,11 @@ def test_approve_sends_the_area_and_the_principal_email(
     [(sql, params)] = _approve(monkeypatch, "approved", area).calls
     assert "public.approve_document(" in sql
     assert params == {"id": "doc-1", "area": area, "actor": _ADMIN_EMAIL, "hash": "h"}
+
+
+@pytest.mark.parametrize("tenant", [None, "t1"])
+def test_list_sources_stmt_for_a_reader_counts_approved_rows_only(tenant: str | None) -> None:
+    reader = list_sources_stmt(tenant, approved_only=True)
+    assert "legal_document.status" in _sql(reader)
+    assert "approved" in _params(reader).values()
+    assert "legal_document.status" not in _sql(list_sources_stmt(tenant))

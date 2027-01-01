@@ -16,14 +16,14 @@ COOKIE = Settings().auth_cookie_name
 
 
 def test_user_opens_a_change_and_sees_the_diff(
-    page: Any, make_user: Callable[[str], tuple[str, str]], changed_document: str
+    page: Any, make_user: Callable[[str], tuple[str, str]], approved_change: str
 ) -> None:
     email, password = make_user("user")
     login(page, email, password)
     page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/changes")
     wait_idle(page, page.get_by_role("heading", name="Changes"))
-    expect(page.get_by_text(changed_document, exact=True)).to_have_count(2, timeout=WAIT_MS)
+    expect(page.get_by_text(approved_change, exact=True)).to_have_count(2, timeout=WAIT_MS)
     expect(page.get_by_text("Updated", exact=True).first).to_be_visible()
     expect(page.get_by_text("New", exact=True).first).to_be_visible()
     for label in ("Source", "Area"):

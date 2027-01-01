@@ -11,6 +11,7 @@ from datetime import datetime
 
 from sqlalchemy import Engine, Select, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
 from core.content_hash import content_hash
 from core.document_versions import (
@@ -23,7 +24,7 @@ from core.document_versions import (
 )
 from core.documents import DocumentFilters, check_page_args
 from core.security.tenant import tenant_context
-from data.models import LegalDocument, LegalDocumentVersion
+from data.models import DocumentStatus, LegalDocument, LegalDocumentVersion
 from plugins.relational_db.facets import filter_predicates
 from plugins.relational_db.postgres import _readable_by, _resolve_tenant
 
@@ -75,23 +76,35 @@ def _to_version(row: LegalDocumentVersion) -> DocumentVersion:
     return DocumentVersion(row.number, row.content_hash, row.commit_id, row.created_at)
 
 
-def _versions_stmt(document_id: str, tenant: str | None) -> Select[LegalDocumentVersion]:
+def _visible(tenant: str | None, approved_only: bool) -> list[ColumnElement[bool]]:
+    """The rows of *tenant*; with *approved_only*, without documents that wait for review."""
+    approved = [LegalDocument.status == DocumentStatus.APPROVED.value] if approved_only else []
+    return [_readable_by(tenant), *approved]
+
+
+def _versions_stmt(
+    document_id: str, tenant: str | None, approved_only: bool
+) -> Select[LegalDocumentVersion]:
     return (
         select(LegalDocumentVersion)
         .join(LegalDocument, LegalDocument.id == LegalDocumentVersion.document_id)
-        .where(LegalDocument.id == document_id, _readable_by(tenant))
+        .where(LegalDocument.id == document_id, *_visible(tenant, approved_only))
     )
 
 
 class PostgresVersionStore:
-    """Read calls for versions and diffs. The tenant is resolved as in ``get_document``."""
+    """Read calls for versions and diffs. The tenant is resolved as in ``get_document``.
+
+    With ``approved_only`` (a reader who is not an admin), a document that waits for review
+    is treated as missing.
+    """
 
     def __init__(self, engine: Engine, repository: VersionRepository) -> None:
         self._engine = engine
         self._repository = repository
 
     def list_versions(
-        self, document_id: str, *, tenant_id: str | None = None
+        self, document_id: str, *, tenant_id: str | None = None, approved_only: bool = False
     ) -> list[DocumentVersion]:
         """Versions of a readable document, newest first, at most ``MAX_VERSIONS``.
 
@@ -99,7 +112,7 @@ class PostgresVersionStore:
         """
         tenant = _resolve_tenant(tenant_id)
         stmt = (
-            _versions_stmt(document_id, tenant)
+            _versions_stmt(document_id, tenant, approved_only)
             .order_by(LegalDocumentVersion.number.desc())
             .limit(MAX_VERSIONS)
         )
@@ -114,6 +127,7 @@ class PostgresVersionStore:
         source: str | None = None,
         area: str | None = None,
         tenant_id: str | None = None,
+        approved_only: bool = False,
     ) -> ChangePage:
         """Versions of all readable documents, newest first.
 
@@ -138,7 +152,7 @@ class PostgresVersionStore:
                 LegalDocumentVersion.created_at,
             )
             .join(LegalDocument, LegalDocument.id == LegalDocumentVersion.document_id)
-            .where(_readable_by(tenant), *filters)
+            .where(*_visible(tenant, approved_only), *filters)
             .order_by(LegalDocumentVersion.created_at.desc(), LegalDocumentVersion.id.desc())
             .offset(offset)
             .limit(limit + 1)  # one more row tells whether an older page exists
@@ -148,7 +162,13 @@ class PostgresVersionStore:
         return ChangePage(tuple(rows[:limit]), len(rows) > limit)
 
     def diff(
-        self, document_id: str, old_number: int, new_number: int, *, tenant_id: str | None = None
+        self,
+        document_id: str,
+        old_number: int,
+        new_number: int,
+        *,
+        tenant_id: str | None = None,
+        approved_only: bool = False,
     ) -> DocumentDiff:
         """Compare two versions of a readable document.
 
@@ -156,7 +176,7 @@ class PostgresVersionStore:
         ``VersionStoreError`` when the repository fails.
         """
         tenant = _resolve_tenant(tenant_id)
-        stmt = _versions_stmt(document_id, tenant).where(
+        stmt = _versions_stmt(document_id, tenant, approved_only).where(
             LegalDocumentVersion.number.in_((old_number, new_number))
         )
         with tenant_context(tenant), Session(self._engine) as session:

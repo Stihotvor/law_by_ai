@@ -9,10 +9,12 @@ from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql import ColumnElement
 
 from core.documents import MAX_SOURCES
-from data.models import LegalDocument
+from data.models import DocumentStatus, LegalDocument
 
 
-def _first_source(tenant: str | None, after: ColumnElement[Any] | None) -> ScalarSelect[Any]:
+def _first_source(
+    tenant: str | None, after: ColumnElement[Any] | None, approved_only: bool
+) -> ScalarSelect[Any]:
     """Smallest source of one tenant value (after *after*), by one index lookup.
 
     ``ORDER BY tenant_id, source`` matches the index. ``min(source)`` does not use the
@@ -27,27 +29,33 @@ def _first_source(tenant: str | None, after: ColumnElement[Any] | None) -> Scala
     )
     if after is not None:
         stmt = stmt.where(LegalDocument.source > after)
+    if approved_only:
+        stmt = stmt.where(LegalDocument.status == DocumentStatus.APPROVED.value)
     return stmt.scalar_subquery()
 
 
-def _next_source(tenant: str | None, after: ColumnElement[Any] | None) -> ColumnElement[Any]:
+def _next_source(
+    tenant: str | None, after: ColumnElement[Any] | None, approved_only: bool
+) -> ColumnElement[Any]:
     """Smallest readable source after *after*; ``least`` ignores a NULL (no more rows)."""
-    shared = _first_source(None, after)
-    return shared if tenant is None else func.least(shared, _first_source(tenant, after))
+    shared = _first_source(None, after, approved_only)
+    if tenant is None:
+        return shared
+    return func.least(shared, _first_source(tenant, after, approved_only))
 
 
-def list_sources_stmt(tenant: str | None) -> Select[Any]:
+def list_sources_stmt(tenant: str | None, *, approved_only: bool = False) -> Select[Any]:
     """Distinct sources of the shared and *tenant* rows, sorted, at most ``MAX_SOURCES``.
 
     A recursive query jumps from one source to the next one in
     ``ix_legal_document_tenant_source``. The cost grows with the number of sources, not
-    with the number of rows, as it does for ``SELECT DISTINCT``.
+    with the number of rows, as it does for ``SELECT DISTINCT``. With *approved_only*, a
+    source with no approved document is left out.
     """
-    found = select(_next_source(tenant, None).label("source"), literal(1).label("position")).cte(
-        "found", recursive=True
-    )
+    first = _next_source(tenant, None, approved_only)
+    found = select(first.label("source"), literal(1).label("position")).cte("found", recursive=True)
     found = found.union_all(
-        select(_next_source(tenant, found.c.source), found.c.position + 1).where(
+        select(_next_source(tenant, found.c.source, approved_only), found.c.position + 1).where(
             found.c.source.is_not(None), found.c.position < MAX_SOURCES
         )
     )
