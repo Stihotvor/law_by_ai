@@ -253,3 +253,31 @@ def test_lists_the_wordings_to_review_of_the_newest_build(
     assert mine[-1].version.doubt == "why"
     build[0] = replace(build[0], doubt="another")
     assert store.save(LAW, build, UNTIL)
+
+
+def test_lists_the_articles_of_a_day_in_the_order_of_the_law(
+    store: PostgresLawVersionStore,
+) -> None:
+    base = replace(NEW, valid_to=None, position=0, location="Tytuł I")
+    store.save(LAW, [replace(base, article="old")], UNTIL)
+    build = [
+        replace(base, article="22a"),
+        replace(base, article="3"),
+        replace(base, article="22^1", location=""),
+        replace(base, article="22"),
+        replace(base, article="4", text=None),
+        replace(base, article="5", text=None, status=Status.REVIEW),
+        replace(base, article="6", valid_from=date(2021, 6, 1)),
+        replace(base, article="7", valid_to=date(2021, 3, 1)),
+    ]
+    store.save(LAW, build, UNTIL)
+
+    assert store.contents(LAW, date(2021, 3, 1)) == [
+        ("3", "Tytuł I"),
+        ("5", "Tytuł I"),
+        ("22", "Tytuł I"),
+        ("22^1", ""),
+        ("22a", "Tytuł I"),
+    ]
+    assert store.contents(LAW, date(2022, 1, 2)) == []
+    assert store.contents(LAW, date(2020, 12, 31)) == []

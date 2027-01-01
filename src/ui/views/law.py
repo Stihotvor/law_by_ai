@@ -1,5 +1,7 @@
 """Law on a date: the articles as they read on the day, with progress while they are found.
 
+One tab answers a question, the other opens an article from the list of a law.
+
 Question and article texts can hold markup, so they are shown with ``st.text``. Nothing is
 saved. The last result stays in the browser session, for its user only, so that opening a
 window keeps it on the screen. Each question counts against a quota per user in Redis, and a
@@ -63,6 +65,8 @@ _NONE_FOR_DATE = "No loaded law has a wording for this date."
 _LAST = "law_last_result"
 _MORE = "law_show_more"
 _NOT_STORED = "No wording of this article is stored for this date."
+_NO_WORDING = "No wording of this law is stored for this date."
+_TABS = ["Ask a question", "Read a law"]
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
     Step.FOLLOWING: "Following the references to other articles",
@@ -280,11 +284,12 @@ def _linked_article(known_until: date) -> tuple[str, str, date] | None:
     return (law_key, article, on) if FIRST_DAY <= on <= known_until else None
 
 
-def _show_linked(law_key: str, article: str, on: date) -> None:
+def _show_article(law_key: str, article: str, on: date, prefix: str = "") -> None:
+    """One article as it read on *on*; *prefix* keeps the button keys of two places apart."""
     try:
         found = get_store().law_version_store().in_force([(law_key, article)], on)
     except Exception as exc:
-        _log.error("linked article unreadable: %s", type(exc).__name__)
+        _log.error("article unreadable: %s", type(exc).__name__)
         st.error(_UNAVAILABLE)
         return
     st.text(f"The law as it read on {on}.")
@@ -297,10 +302,10 @@ def _show_linked(law_key: str, article: str, on: date) -> None:
         st.text(_NO_TEXT if version.status == Status.REVIEW else _ABSENT)
         return
     st.info(_TRANSITIONAL)
-    _show_hit(found[0], on)
+    _show_hit(found[0], on, prefix=prefix)
 
 
-def _show_hit(hit: LawHit | InForce, on: date, via: str = "") -> None:
+def _show_hit(hit: LawHit | InForce, on: date, via: str = "", prefix: str = "") -> None:
     with st.container(border=True):
         _details(hit)
         if via:
@@ -308,11 +313,15 @@ def _show_hit(hit: LawHit | InForce, on: date, via: str = "") -> None:
         st.text(hit.version.text or "")
         act, what = official(hit)
         local, history, link, source, pdf = st.columns(5)
-        if local.button("Local version", key=f"law_local:{hit.law_key}:{hit.version.article}"):
+        if local.button(
+            "Local version", key=f"law_local:{prefix}{hit.law_key}:{hit.version.article}"
+        ):
             _local(hit)
-        if history.button("History", key=f"law_history:{hit.law_key}:{hit.version.article}"):
+        if history.button(
+            "History", key=f"law_history:{prefix}{hit.law_key}:{hit.version.article}"
+        ):
             _history(hit.law_key, hit.version.article)
-        if link.button("Link", key=f"law_link:{hit.law_key}:{hit.version.article}"):
+        if link.button("Link", key=f"law_link:{prefix}{hit.law_key}:{hit.version.article}"):
             _link(hit.law_key, hit.version.article, on)
         if act:
             source.link_button("Official source", f"{ACTS}{act}/text.html")
@@ -419,32 +428,54 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
         _show_hit(item.wording, on, _referred(item))
 
 
-def _page() -> None:
-    user = get_current_user()
-    if user is None:
-        st.stop()
+def _read_tab(known_until: date, loaded: list[tuple[str, str, date]]) -> None:
+    """A law, a day and an article from the list; reads the database only."""
+    laws = {key: (title, until) for key, title, until in loaded}
+    # A choice replaces what the address names, as a new question does.
+    law_key = st.selectbox(
+        "Law",
+        list(laws),
+        index=None,
+        format_func=lambda key: f"{laws[key][0]} ({key})" if laws[key][0] else key,
+        key="law_read_law",
+        on_change=st.query_params.clear,
+    )
+    on = st.date_input(
+        "Date to read the law on",
+        value=None,
+        min_value=FIRST_DAY,
+        max_value=known_until,
+        key="law_read_date",
+        on_change=st.query_params.clear,
+    )
+    if law_key is None or not isinstance(on, date):
         return
-    st.title("Law on a date")
-    st.info(NOT_LEGAL_ADVICE_NOTICE)
     try:
-        known_until = get_store().law_version_store().known_until()
-        loaded = get_store().law_version_store().loaded()
+        places = dict(get_store().law_version_store().contents(law_key, on))
     except Exception as exc:
-        _log.error("law versions unreadable: %s", type(exc).__name__)
+        _log.error("law contents unreadable: %s", type(exc).__name__)
         st.error(_UNAVAILABLE)
         return
-    if known_until is None:
-        st.text(_NO_VERSIONS)
+    if not places:
+        until = laws[law_key][1]
+        late = f" It includes amendments up to {until}." if on > until else ""
+        st.text(_NO_WORDING + late)
         return
-    st.text(_ONLY_LOADED)
-    st.text(_PARTLY)
-    for key, title, until in loaded:
-        name = f"{title} ({key})" if title else key
-        st.text(f"{name}: amendments included up to {until}")
-    st.caption(f"Dates up to {known_until} can be asked.")
-    linked = _linked_article(known_until)
-    if linked:
-        _show_linked(*linked)
+    article = st.selectbox(
+        "Article",
+        list(places),
+        index=None,
+        format_func=lambda n: f"Art. {n} · {places[n]}" if places[n] else f"Art. {n}",
+        key=f"law_read_article:{law_key}",
+        on_change=st.query_params.clear,
+    )
+    if article is not None:
+        _show_article(law_key, article, on, "read:")
+
+
+def _ask_tab(
+    user_id: str, known_until: date, loaded: list[tuple[str, str, date]], linked: bool
+) -> None:
     written = get_settings().law_answers_written
     if written:
         st.caption(_SENT)
@@ -476,16 +507,50 @@ def _page() -> None:
         if not laws:
             st.error(_NONE_FOR_DATE)
             return
-        _check_quota(str(user["id"]))
+        _check_quota(user_id)
         result = _answer(str(question), on, str(language))
         if result is None:
             return
         searched = {key for key, _ in laws}
         left_out = [_name(key, title) for key, title, _ in loaded if key not in searched]
-        st.session_state[_LAST] = (str(user["id"]), result, on, laws, left_out)
+        st.session_state[_LAST] = (user_id, result, on, laws, left_out)
     last = None if linked else st.session_state.get(_LAST)
-    if last is not None and last[0] == str(user["id"]):
+    if last is not None and last[0] == user_id:
         _show(last[1], last[2], last[3], last[4])
+
+
+def _page() -> None:
+    user = get_current_user()
+    if user is None:
+        st.stop()
+        return
+    st.title("Law on a date")
+    st.info(NOT_LEGAL_ADVICE_NOTICE)
+    try:
+        known_until = get_store().law_version_store().known_until()
+        loaded = get_store().law_version_store().loaded()
+    except Exception as exc:
+        _log.error("law versions unreadable: %s", type(exc).__name__)
+        st.error(_UNAVAILABLE)
+        return
+    if known_until is None:
+        st.text(_NO_VERSIONS)
+        return
+    st.text(_ONLY_LOADED)
+    st.text(_PARTLY)
+    for key, title, until in loaded:
+        name = f"{title} ({key})" if title else key
+        st.text(f"{name}: amendments included up to {until}")
+    st.caption(f"Dates up to {known_until} can be asked.")
+    linked = _linked_article(known_until)
+    if linked:
+        _show_article(*linked)
+    ask, read = st.tabs(_TABS, key="law_tabs", on_change="rerun")
+    # The second tab first: a refused question stops the script.
+    with read:
+        _read_tab(known_until, loaded)
+    with ask:
+        _ask_tab(str(user["id"]), known_until, loaded, linked is not None)
 
 
 _page()
