@@ -23,7 +23,7 @@ dependencies = [
     "neo4j==6.4.1",
     "opentelemetry-exporter-otlp-proto-http==1.46.2",
     "opentelemetry-sdk==1.46.2",
-    "psycopg[binary]==3.3.10",
+    "psycopg[binary]==3.3.11",
     "pydantic==2.14.4",
     "qdrant-client>=1.15,<1.16",
     "pyjwt==2.15.1",
@@ -31,7 +31,7 @@ dependencies = [
     "python-docx==1.2.0",
     "python-dotenv==1.2.4",
     "pyyaml==6.0.5",
-    "redis==6.4.0",
+    "redis==8.2.1",
     "sqlalchemy==2.1.10",
     "streamlit==1.69.0",
     "streamlit-authenticator==0.4.2",
@@ -51,7 +51,7 @@ dev = [
     "ruff==0.17.8",
     "pre-commit==4.7.0",
     "freezegun==1.5.5",
-    "diff-cover==11.0.0",
+    "diff-cover==12.0.0",
     "mutmut==3.10.0",
     "types-PyYAML==6.0.12.20250915",
 ]
@@ -62,7 +62,7 @@ e2e = [
 ]
 docs = [
     "mkdocs-material==9.8.3",
-    "pymdown-extensions==12.3",
+    "pymdown-extensions==14.0.1",
 ]
 # scripts/eval_ocr.py's synthetic corpus generator (issue #106). Streamlit and
 # streamlit-authenticator already pull Pillow in transitively; declared here so
