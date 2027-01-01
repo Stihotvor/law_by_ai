@@ -372,7 +372,7 @@ Related laws on Documents name a law that is not in Documents by its title from 
 
 The weekly job saves the versions of the laws in `LAW_VERSIONS`, then embeds each wording that
 has no vectors yet. It needs the embedding server. The vectors are in the Qdrant collection
-`<QDRANT_COLLECTION>_law--<model>-<size>-2`, where `2` is the form of the embedded text. After a change of the embedding model the next run
+`<QDRANT_COLLECTION>_law--<model>-<size>-3`, where `3` is the form of the embedded text. After a change of the embedding model the next run
 fills a new collection; delete the old one by hand. A count `unindexed` in the task result
 means that the versions are saved and the vectors are not.
 
@@ -421,6 +421,11 @@ cannot search. Then delete the old collection by hand.
 ```bash
 $COMPOSE exec celery-worker celery -A tasks.celery_app call update_law_versions
 ```
+
+A release that changes the wording of the articles (the labels `§`, `ust.` and `pkt`, tables and
+formulas) also needs one run. The run saves a new build of each law and embeds it in a collection
+that ends in `-3`, so until it ends the search of "Law on a date" uses the words only. Then delete
+the collection that ends in `-2`.
 
 Admins see the wordings that need review on the page "Wordings to review". A wording built by
 an older release shows no reason there until the next run.

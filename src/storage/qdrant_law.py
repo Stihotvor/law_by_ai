@@ -27,7 +27,7 @@ from storage.qdrant import _ERRORS, VectorStoreError
 __all__ = ["LawPoint", "QdrantLawStore"]
 
 # Form of the embedded text: raise it when index_wordings embeds something else.
-_TEXT_FORM: Final = 2
+_TEXT_FORM: Final = 3
 _NAMESPACE: Final = uuid.UUID("2b7e3f0a-9d41-4c8e-a6f5-1c0d8e4b7a92")
 
 
