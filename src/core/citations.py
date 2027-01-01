@@ -21,6 +21,7 @@ multicast or other non-global IP literal, numeric IPv4 forms, ``localhost``, ``.
 ``.internal``, a name with no dot, a percent-encoded or non-ASCII host), or
 is longer than ``MAX_URL_LENGTH`` (the ``source_url`` column) are dropped.
 Other non-ASCII text in the path (e.g. Polish letters) is kept.
+The one exception is the address of an uploaded file (``core.source_url``).
 Valid hits are sorted by confidence, highest first (ties keep input order). Hits with
 ``confidence >= min_confidence`` form an ``Answer``. If none qualify, the
 result is ``NoReliableAnswer`` with the top 3 valid hits as closest sources.
@@ -40,6 +41,7 @@ from datetime import date
 from urllib.parse import urlsplit
 
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.source_url import is_upload_url
 
 RETRIEVAL_WEIGHT: float = 0.4
 RERANK_WEIGHT: float = 0.6
@@ -169,6 +171,8 @@ def _is_public_host(host: str) -> bool:
 
 
 def _valid_url(url: str) -> bool:
+    if is_upload_url(url):
+        return True  # an uploaded file: no host to check, and the pages show no link
     if len(url) > MAX_URL_LENGTH or _has_bad_char(url):
         return False
     try:
