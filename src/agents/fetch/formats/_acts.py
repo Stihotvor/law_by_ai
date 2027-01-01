@@ -48,9 +48,9 @@ class ActTextExtractor(TextExtractor):
     def lost_text(self) -> bool:
         """True when a hidden element never ended or is not in the footnote list."""
         listed = _NOT_WORDS.sub("", "".join(self._listed))
-        return self._depth > 0 or any(
-            _NOT_WORDS.sub("", "".join(copy)) not in listed for copy in self._copies
-        )
+        # A set, so that many equal copies on a crafted page cost one search.
+        copies = {_NOT_WORDS.sub("", "".join(copy)) for copy in self._copies}
+        return self._depth > 0 or any(copy not in listed for copy in copies)
 
     def _starts_footnote_copy(self, tag: str, classes: set[str]) -> bool:
         if not self._hide:
