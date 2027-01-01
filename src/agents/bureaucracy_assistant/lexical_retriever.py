@@ -5,6 +5,10 @@ Polish inflection. Ukrainian has no analyser, so its aliases list each case form
 and the step text do not count: step text names the terms of other procedures ("municipal
 office", "PESEL" in the tax steps), so a match on it picks the wrong procedure. A procedure
 with no alias never matches.
+
+An alias with "tax" and "return" that does not say "PIT" could also fit another tax, so it has
+two more rules. Without "income" it needs "tax return" side by side in the question, and no
+other tax in it. With "income" it does not match a question about company tax.
 """
 
 # ruff: noqa: RUF001  # Cyrillic letters are meant
@@ -36,6 +40,15 @@ _POLISH_STOP = (
 # Only the words that Ukrainian aliases and questions join names with ("on", "or").
 _UKRAINIAN_STOP = "на чи або"
 _STOP_WORDS = frozenset(f"{_ENGLISH_STOP} {_POLISH_STOP} {_UKRAINIAN_STOP}".split())
+_TAX_RETURN = re.compile(r"\btax[\s-]+return\b", re.IGNORECASE)
+# English words are not stemmed, so each form is listed.
+_COMPANY_TAX = "cit companies company corporate corporation"
+_OTHER_TAX = (
+    "donation donations estate excise gift gifts inheritance inheritances inherited "
+    "inheriting pcc properties property vat"
+)
+_COMPANY_TAX_WORDS = frozenset(_COMPANY_TAX.split())
+_OTHER_TAX_WORDS = frozenset(f"{_COMPANY_TAX} {_OTHER_TAX}".split())
 
 # The folded spelling of one word and its folded base forms.
 type _Forms = frozenset[str]
@@ -64,9 +77,25 @@ def _alias_match(question: list[_Forms], alias: str) -> set[int]:
     return used
 
 
-def _matched(question: list[_Forms], summary: ProcedureSummary) -> frozenset[int]:
+def _fits_another_tax(text: str, question: list[_Forms], alias: str) -> bool:
+    """Return True when a "tax return" `alias` must not answer the question `text`."""
+    named = {fold(token) for token in _TOKEN.findall(alias)}
+    if not {"tax", "return"} <= named or "pit" in named:
+        return False
+    asked = frozenset[str]().union(*question)
+    if "income" in named:
+        return bool(asked & _COMPANY_TAX_WORDS)
+    return bool(asked & _OTHER_TAX_WORDS) or not _TAX_RETURN.search(text)
+
+
+def _matched(text: str, question: list[_Forms], summary: ProcedureSummary) -> frozenset[int]:
     """Return the positions of all question words that the matching aliases use."""
-    return frozenset(i for alias in summary.aliases for i in _alias_match(question, alias))
+    return frozenset(
+        i
+        for alias in summary.aliases
+        if not _fits_another_tax(text, question, alias)
+        for i in _alias_match(question, alias)
+    )
 
 
 def _score(count: int) -> float:
@@ -94,7 +123,7 @@ class LexicalRetriever:
         """Return up to `limit` candidates, best score first, ties by slug."""
         words = _words(question)
         summaries = self._service.list_procedures()
-        scores = _scores([_matched(words, summary) for summary in summaries])
+        scores = _scores([_matched(question, words, summary) for summary in summaries])
         found = [
             Candidate(slug=s.slug, title=s.title, score=score, revision=s.revision)
             for s, score in zip(summaries, scores, strict=True)

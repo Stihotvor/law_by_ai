@@ -168,3 +168,42 @@ def test_candidate_carries_slug_title_and_revision() -> None:
     summary = _summary("pesel", "PESEL", title="Get a PESEL number", revision=3)
     found = _search("pesel", summary)[0]
     assert (found.slug, found.title, found.revision) == ("pesel", "Get a PESEL number", 3)
+
+
+@pytest.mark.parametrize(
+    ("question", "score"),
+    [
+        ("When do I file a tax return?", 3 / 3.5),
+        ("FILE A TAX RETURN", 3 / 3.5),
+        ("I file a tax-return", 3 / 3.5),
+        ("Is tax due if I file and return?", 0.0),
+        ("File a VAT tax return", 0.0),
+        ("File a tax return for a gift", 0.0),
+        ("File a tax return for a company", 0.0),
+    ],
+)
+def test_a_tax_return_alias_keeps_to_its_own_tax(question: str, score: float) -> None:
+    found = _by_slug(question, _summary("pit", "file tax return"))
+
+    assert found["pit"] == pytest.approx(score)
+
+
+@pytest.mark.parametrize(
+    ("alias", "question", "matches"),
+    [
+        # "income": no adjacency rule, and only a company tax is refused.
+        ("file income tax return", "How is tax on income filed in a file and return?", True),
+        ("file income tax return", "File an income tax return on property", True),
+        ("file income tax return", "File a corporate income tax return", False),
+        # "PIT" names the tax, so no rule applies.
+        ("PIT tax return", "Return the tax: VAT and PIT of a company", True),
+        # Only "tax" with "return" is a tax return.
+        ("file tax form", "File the VAT tax form", True),
+        ("return a parcel", "Return a parcel to a company", True),
+        ("tax return", "When is the VAT tax return due?", False),
+    ],
+)
+def test_the_tax_return_rules_apply_only_where_meant(
+    alias: str, question: str, matches: bool
+) -> None:
+    assert (_by_slug(question, _summary("a", alias))["a"] > 0) is matches

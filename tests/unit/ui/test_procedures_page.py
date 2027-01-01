@@ -378,7 +378,7 @@ def test_every_role_menu_has_procedures_page(role: str) -> None:
 DATA = Path(__file__).resolve().parents[3] / "data" / "procedures"
 TODAY = datetime(2026, 12, 1, tzinfo=UTC).date()
 NOTICE = (
-    "These procedures were drafted by an AI and wait for the owner review. "
+    "These procedures were drafted by an AI. A legal professional may not have checked them. "
     "Verify with the office before you act."
 )
 
