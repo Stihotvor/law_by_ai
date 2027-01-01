@@ -422,6 +422,9 @@ shows the quoted articles only. `LAW_ANSWERS_WRITTEN=true` also lets the model
 server of that model. The model must pass the measurement in `evals/hosted-llm.md`, and the terms
 of a hosted service must allow your users.
 
+The tab **Read a law** opens an article without a question: the reader chooses a law, a date
+and an article from the list. It needs the database only, no model server and no quota.
+
 The **Link** button of an article gives an address with the law, the article and the date. A
 signed-in user who opens it sees that article as it read on that day. The question is not in it.
 

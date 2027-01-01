@@ -693,3 +693,112 @@ def test_a_link_to_an_article_not_in_the_law_then_says_so(world: SimpleNamespace
 
     assert not at.exception
     assert any("was not in the law then" in text for text in _texts(at))
+
+
+def _read(
+    world: SimpleNamespace, at: AppTest | None = None, on: date = date(2023, 5, 1)
+) -> AppTest:
+    """Choose the law and the day in the "Read a law" tab."""
+    law = world.store.law_version_store.return_value
+    law.contents.return_value = [("1", "Tytuł I"), ("2", "")]
+    law.in_force.side_effect = lambda keys, _on: [
+        InForce(key, _hit(article, Status.VERIFIED).version, UNTIL, StartBasis.PARSED)
+        for key, article in keys
+    ]
+    at = at or AppTest.from_file(PAGE, default_timeout=30).run()
+    at.selectbox(key="law_read_law").select("DU/1964/93").run()
+    return at.date_input(key="law_read_date").set_value(on).run()
+
+
+def _open(at: AppTest, article: str = "1") -> AppTest:
+    return at.selectbox(key="law_read_article:DU/1964/93").select(article).run()
+
+
+def test_read_lists_the_articles_with_their_headings(world: SimpleNamespace) -> None:
+    at = _read(world)
+
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["Ask a question", "Read a law"]
+    box = at.selectbox(key="law_read_article:DU/1964/93")
+    assert box.value is None
+    assert list(box.options) == ["Art. 1 · Tytuł I", "Art. 2"]
+    world.store.law_version_store.return_value.contents.assert_called_with(
+        "DU/1964/93", date(2023, 5, 1)
+    )
+    world.store.law_version_store.return_value.in_force.assert_not_called()
+
+
+def test_read_opens_an_article_without_a_search_or_a_model(world: SimpleNamespace) -> None:
+    at = _open(_read(world))
+
+    assert not at.exception
+    assert "The law as it read on 2023-05-01." in _texts(at)
+    assert "text 1" in _texts(at)
+    assert [i.value for i in at.info][-1].startswith("Transitional")
+    world.search.search.assert_not_called()
+    world.llm.chat.assert_not_called()
+
+
+def test_read_and_a_question_can_show_the_same_article(world: SimpleNamespace) -> None:
+    at = _open(_read(world))
+    at.text_area[0].input("Who inherits?")
+    at.date_input[0].set_value(date(2023, 5, 1))
+    at = next(b for b in at.button if b.label == "Find the law").click().run()
+
+    assert not at.exception
+    assert _texts(at).count("text 1") == 2
+
+
+def test_read_clears_a_linked_article(world: SimpleNamespace) -> None:
+    at = _linked(world)
+
+    at = _read(world, at)
+
+    assert not at.query_params
+    assert "text 22^1" not in _texts(at)
+
+
+@pytest.mark.parametrize(
+    ("on", "shown"),
+    [
+        (date(1950, 1, 1), "No wording of this law is stored for this date."),
+        (
+            date(2024, 1, 1),
+            "No wording of this law is stored for this date. "
+            "It includes amendments up to 2023-01-01.",
+        ),
+    ],
+)
+def test_read_says_when_the_day_has_no_wording(
+    world: SimpleNamespace, on: date, shown: str
+) -> None:
+    law = world.store.law_version_store.return_value
+    law.loaded.return_value = [("DU/1964/93", "Kodeks cywilny", date(2023, 1, 1))]
+    law.contents.return_value = []
+    at = AppTest.from_file(PAGE, default_timeout=30).run()
+    at.selectbox(key="law_read_law").select("DU/1964/93").run()
+    at.date_input(key="law_read_date").set_value(on).run()
+
+    assert shown in _texts(at)
+
+
+def test_read_unreadable_list_shows_a_fixed_text(world: SimpleNamespace) -> None:
+    world.store.law_version_store.return_value.contents.side_effect = OSError("secret")
+    at = AppTest.from_file(PAGE, default_timeout=30).run()
+    at.selectbox(key="law_read_law").select("DU/1964/93").run()
+    at.date_input(key="law_read_date").set_value(date(2023, 5, 1)).run()
+
+    assert [e.value for e in at.error] == ["The law texts cannot be searched now. Try again later."]
+
+
+@pytest.mark.parametrize("question", ["", "Q?"])
+def test_a_refused_question_keeps_the_read_tab(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, question: str
+) -> None:
+    monkeypatch.setenv("ASK_QUESTIONS_MAX", "1")
+    at = _ask()
+    at.text_area[0].input(question)
+    at = next(b for b in at.button if b.label == "Find the law").click().run()
+
+    assert at.error
+    assert at.selectbox(key="law_read_law")

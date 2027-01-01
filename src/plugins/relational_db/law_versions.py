@@ -202,6 +202,25 @@ class PostgresLawVersionStore:
             for row, version, following in zip(rows, versions, [*versions[1:], None], strict=False)
         ]
 
+    def contents(self, law_key: str, on: date) -> list[tuple[str, str]]:
+        """``(article, location)`` of each article of the newest build in force on *on*.
+
+        An article with no text is listed only when it needs review: then it is not known
+        whether the law had it. Ordered by article number.
+        """
+        check_law_key(law_key)
+        statement = select(LawVersionRow.article, LawVersionRow.location).where(
+            LawVersionRow.law_key == law_key,
+            LawVersionRow.recorded_at == _newest(law_key),
+            LawVersionRow.valid_from <= on,
+            LawVersionRow.known_until >= on,
+            (LawVersionRow.valid_to.is_(None)) | (LawVersionRow.valid_to > on),
+            or_(LawVersionRow.content.is_not(None), LawVersionRow.status == Status.REVIEW.value),
+        )
+        with Session(self._engine) as session:
+            found = [(article, place) for article, place in session.execute(statement)]
+        return sorted(found, key=lambda row: article_order(row[0]))
+
     def known_until(self) -> date | None:
         """The last day that any law's newest build covers, or ``None`` with no build."""
         build = aliased(LawVersionRow)
