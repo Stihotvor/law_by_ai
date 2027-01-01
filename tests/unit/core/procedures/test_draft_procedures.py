@@ -15,9 +15,11 @@ from core.procedures.service import check_caps
 DRAFTS_DIR = PROCEDURES_DIR / "drafts"
 DRAFTS = sorted(DRAFTS_DIR.glob("*.yaml"))
 OFFICIAL_HOSTS = {
+    "api.sejm.gov.pl",
     "eli.gov.pl",
     "mos.cudzoziemcy.gov.pl",
     "pacjent.gov.pl",
+    "podatki.gov.pl",
     "warszawa19115.pl",
     "www.gov.pl",
     "www.mos.cudzoziemcy.gov.pl",
@@ -89,6 +91,33 @@ def test_birth_registration_aliases_match_the_questions_people_ask(question: str
 )
 def test_birth_registration_aliases_ignore_other_matters(question: str) -> None:
     assert _score("birth-registration", question) == 0
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How do I file my tax return?",
+        "When is the PIT return due?",
+        "Jak zrobić rozliczenie PIT?",
+        "Do kiedy złożyć zeznanie podatkowe PIT?",
+        "How does Your e-PIT work?",
+    ],
+)
+def test_pit_return_aliases_match_the_questions_people_ask(question: str) -> None:
+    assert _score("pit-return", question) > 0.5
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How do I get the child benefit?",
+        "numer PESEL",
+        "How do I register a birth?",
+        "podatek od nieruchomości",
+    ],
+)
+def test_pit_return_aliases_ignore_other_matters(question: str) -> None:
+    assert _score("pit-return", question) == 0
 
 
 def _child_benefit_score(question: str) -> float:
