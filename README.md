@@ -74,9 +74,9 @@ chmod 600 docker/.env
 docker compose -f docker/docker-compose.yml up -d --build
 ```
 
-Open http://127.0.0.1:8501. Search by meaning and questions on Law on a date
-also need an embedding server. Law on a date also needs `LAW_VERSIONS` set and
-the laws loaded once. See
+Open http://127.0.0.1:8501. Search by meaning needs an embedding server; without
+it, questions are matched by words only. Law on a date also needs
+`LAW_VERSIONS` set and the laws loaded once. See
 [Connect the embedding server](docs/operations.md#connect-the-embedding-server)
 and [Article versions](docs/operations.md#article-versions).
 
@@ -119,8 +119,8 @@ docker compose --profile test -f docker/docker-compose.yml run --rm test
 
 Two CI workflows run on PRs:
 - **`ci`**: lint, typecheck, security scan, unit and mutation tests, Docker
-  integration tests, browser tests and a smoke test of the stack with a memory
-  check. The `ci-ok` check is required to merge.
+  integration tests, browser tests, a docs build and a smoke test of the stack
+  with a memory check. The `ci-ok` check is required to merge.
 - **`docs`**: builds the docs, runs on changes under `docs/`, `pyproject.toml`,
   `uv.lock` or its own file.
 
