@@ -143,3 +143,56 @@ def _score(slug: str, question: str) -> float:
     ]
 
     return LexicalRetriever(service).search(question, 1)[0].score
+
+
+def _steps(slug: str) -> dict[str, tuple[str, str]]:
+    text = (DRAFTS_DIR / f"{slug}.yaml").read_text(encoding="utf-8")
+    procedure = parse_procedure_yaml(text, date.today())
+
+    return {step.key: (step.text, step.source_url) for step in procedure.steps}
+
+
+def test_child_benefit_work_condition_says_whom_it_excludes() -> None:
+    steps = _steps("child-benefit")
+    excluded = "does not apply to citizens of Poland, EU or EFTA states or the United Kingdom"
+
+    assert excluded in steps["work-condition"][0]
+    assert "work condition" in steps["foreigner-conditions"][0]
+    assert "EU, EFTA and United Kingdom" in steps["foreigner-conditions"][0]
+    assert "If the work condition applies to you" in steps["watch-for-suspension"][0]
+
+
+def test_birth_registration_states_the_presumption_of_the_husbands_fatherhood() -> None:
+    text, source = _steps("birth-registration")["husband-presumption"]
+
+    assert "300 days" in text
+    assert "separation" in text
+    assert "second husband" in text
+    assert "DU/2026/236" in source
+
+
+def test_birth_registration_counts_three_months_from_the_fathers_declaration() -> None:
+    text, source = _steps("birth-registration")["father-not-married"]
+
+    assert "within 3 months from the day of the father's declaration" in text
+    assert urlsplit(source).hostname == "www.gov.pl"
+
+
+def test_birth_registration_states_the_age_rules_for_recognition() -> None:
+    text, _ = _steps("birth-registration")["paternity-under-18"]
+
+    assert "16" in text
+    assert "guardianship court" in text
+
+
+def test_birth_registration_gives_the_eu_filing_deadline() -> None:
+    text, _ = _steps("birth-registration")["residence-eu-citizens"]
+
+    assert "the day after 3 months from the date of entry" in text
+
+
+def test_birth_registration_has_no_reviewer_wording() -> None:
+    texts = " ".join(text for text, _ in _steps("birth-registration").values())
+
+    assert "gov.pl" not in texts
+    assert "Warsaw" not in texts

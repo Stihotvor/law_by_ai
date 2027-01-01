@@ -14,7 +14,8 @@ that an admin uploads, checks and approves in the app.
 
 ## To check in the app before approval
 - ZUS's page of conditions for foreigners speaks of every non-Polish citizen. Its page of 2026
-  changes says the rules for EU/EFTA and UK citizens did not change. The draft says both.
+  changes says the rules for EU/EFTA and UK citizens did not change. The draft says the work
+  condition does not apply to them, and names the conflict.
 - The yearly dates are the ones ZUS published for 2026/2027. Dates for 2027/2028 were not published.
 - The ZUS main page is dated January 2025. Its question page shows no date.
 
