@@ -25,7 +25,7 @@ Other runs of the same phases gave 1.84 GB (indexing) and 1.90 to 2.03 GB (searc
 
 ## Search time
 
-"Law on a date", the 126 questions of `data/eval/law_search.json` (Polish, English, Ukrainian).
+"Law on a date", the 126 questions of `data/eval/law_search.json` (Polish, English, Ukrainian), measured before the legal term glossary was added to the word search.
 
 | What was timed | Load | p50 | p95 | Highest |
 | --- | --- | --- | --- | --- |
