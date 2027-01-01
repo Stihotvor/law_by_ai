@@ -1,5 +1,7 @@
 """Ask page: a question gives a cited checklist or a refusal, saved and listed as history.
 
+A live refusal lists the procedures that Ask covers and links to Search and Law on a date.
+
 The agent runs in the request. The script body does the work after ``app.py`` signed the
 user in (never a widget callback). Question text, titles and stored text can hold markup,
 so they are shown with ``st.text``, never in a markdown label. Every failure shows one
@@ -78,6 +80,9 @@ _NOT_SAVED = "History not saved."
 _HISTORY_ERROR = "History cannot be read now."
 _REFUSAL = "No reliable answer."
 _REFUSAL_HINT = "A reliable answer is not available. Ask the relevant office."
+_COVERS = "Ask covers these procedures:"
+_COVERS_NONE = "Ask covers no procedure yet."
+_COVERS_DOWN = "The list of procedures cannot be read now."
 _NO_HISTORY = "No answers yet."
 _NO_PROGRESS = "Saved ticks cannot be read now."
 _SAVED_TITLE = "Saved checklists"
@@ -142,6 +147,23 @@ def _show_refusal() -> None:
     st.text(_REFUSAL_HINT)
 
 
+def _show_covered() -> None:
+    """After a refusal: what Ask can answer and where else to look. No source of the question."""
+    try:
+        service = ProcedureService(get_store().procedure_repository())
+        # Ask matches by alias only: a procedure without one is never answered.
+        titles = [p.title for p in service.list_procedures() if p.aliases]
+    except Exception as exc:  # never st.stop(): the refusal is saved after this
+        _log.error("covered procedures unreadable: %s", type(exc).__name__)
+        st.text(_COVERS_DOWN)
+    else:
+        st.text(_COVERS if titles else _COVERS_NONE)
+        for title in titles:
+            st.text(title)
+    st.page_link("views/search.py", label="Search")
+    st.page_link("views/law.py", label="Law on a date")
+
+
 def _show_result(result: Checklist | NoReliableAnswer, ticks: Ticks | None) -> None:
     if isinstance(result, Checklist):
         _show_checklist(result, ticks)
@@ -149,6 +171,7 @@ def _show_result(result: Checklist | NoReliableAnswer, ticks: Ticks | None) -> N
     else:
         _show_refusal()
         st.info(result.notice)
+        _show_covered()
 
 
 def _call_agent(question: str) -> Checklist | NoReliableAnswer | None:

@@ -53,3 +53,12 @@ def test_live_findings(page: Any, make_user: Callable[[str], tuple[str, str]]) -
         1, timeout=WAIT_MS
     )
     expect(page.get_by_text(UNAVAILABLE)).to_have_count(0)
+    # The refusal names what Ask covers and links out, with no source for the question.
+    main = page.get_by_test_id("stMain")
+    expect(main.get_by_text("Ask covers these procedures:", exact=True)).to_be_visible()
+    expect(main.get_by_text(PESEL_TITLE, exact=True)).to_be_visible()
+    expect(main.get_by_role("link", name="Source", exact=True)).to_have_count(0)
+    expect(main.get_by_role("link", name="Search", exact=True)).to_be_visible()
+    main.get_by_role("link", name="Law on a date", exact=True).click()
+    heading = page.get_by_role("heading", name="Law on a date", exact=True)
+    expect(heading).to_be_visible(timeout=WAIT_MS)
