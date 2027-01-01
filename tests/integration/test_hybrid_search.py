@@ -326,3 +326,17 @@ def test_similar_documents_never_cross_tenants(
         raw = {m.document_id for m in vectors.similar(own, limit=20, facets={})}
     assert foreign not in raw
     assert pending not in {d.document_id for d in found}
+
+
+def test_a_document_back_in_review_is_not_listed_as_similar(
+    save: Save, store: PostgreSQLStore, vectors: QdrantStore
+) -> None:
+    own = save("own", "Urlop rodzicielski przysługuje rodzicom dziecka.")
+    stale = save("stale", "Urlop rodzicielski trwa do 41 tygodni.")
+    assert [d.document_id for d in similar_documents(own, vectors, store.search_reader())] == [
+        stale
+    ]
+    # A new text goes back to review; the vectors still say "approved" until a re-index.
+    _owner_sql("UPDATE legal_document SET status = 'needs_review' WHERE id = :id", "", id=stale)
+    assert stale in {m.document_id for m in vectors.similar(own, limit=20, facets={})}
+    assert similar_documents(own, vectors, store.search_reader()) == ()

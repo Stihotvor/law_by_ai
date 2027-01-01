@@ -1328,7 +1328,7 @@ def test_related_laws_say_when_a_list_is_empty_or_cut(env: Env) -> None:
     assert "No links found." in _texts(at)
 
 
-def _similar_page(env: Env, result: Any) -> AppTest:
+def _similar_page(env: Env, result: Any, *, role: str = "user", picked: bool = False) -> AppTest:
     def find(document_id: str) -> Any:
         env.links.append(document_id)
         if isinstance(result, Exception):
@@ -1349,8 +1349,12 @@ def _similar_page(env: Env, result: Any) -> AppTest:
     }
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["documents_user"] = "u1"
-    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
-    at.query_params["document"] = "id1"
+    at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
+    if picked:
+        at.run()
+        at.selectbox(key="documents_pick").set_value("id1")
+    else:
+        at.query_params["document"] = "id1"
     at.run()
     assert not at.exception
     return at
@@ -1391,3 +1395,13 @@ def test_similar_documents_empty_and_failed(env: Env, result: Any, message: str)
     assert not at.exception
     assert message in _texts(at)
     assert not any(SECRET in text for text in _texts(at))
+
+
+@pytest.mark.usefixtures("_stop_patches")
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_similar_documents_of_a_picked_document(env: Env, role: str) -> None:
+    at = _similar_page(env, (_other(),), role=role, picked=True)
+    at.toggle(key="documents_similar").set_value(True).run()
+    assert not at.exception
+    assert env.links == ["id1"]
+    assert "1. Other law (src-b)" in _texts(at)

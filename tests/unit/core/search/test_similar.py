@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any
 
 from core.documents import DocumentFilters
 from core.search.hybrid import FoundDocument, VectorMatch
@@ -37,9 +36,6 @@ class Reader:
             for i in sorted(document_ids)
             if i in self.readable
         }
-
-    def __getattr__(self, name: str) -> Any:
-        raise AssertionError(name)
 
 
 def test_keeps_vector_order_and_drops_what_postgresql_refuses() -> None:

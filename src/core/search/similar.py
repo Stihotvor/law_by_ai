@@ -7,11 +7,11 @@ another tenant. No text is embedded, so no model server is needed.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from core.documents import DocumentFilters
-from core.search.hybrid import DocumentReader, FoundDocument, VectorMatch
+from core.search.hybrid import FoundDocument, VectorMatch
 from data.models import DocumentStatus
 
 MAX_SIMILAR = 5  # documents that a page lists
@@ -29,8 +29,18 @@ class SimilarIndex(Protocol):
         ...
 
 
+class ApprovedReader(Protocol):
+    """The one read of ``DocumentReader`` that this list needs."""
+
+    def documents(
+        self, document_ids: Sequence[str], filters: DocumentFilters
+    ) -> dict[str, FoundDocument]:
+        """Return the documents of *document_ids* that are readable and pass *filters*."""
+        ...
+
+
 def similar_documents(
-    document_id: str, vectors: SimilarIndex, reader: DocumentReader
+    document_id: str, vectors: SimilarIndex, reader: ApprovedReader
 ) -> tuple[FoundDocument, ...]:
     """Return at most ``MAX_SIMILAR`` approved documents, nearest first.
 
