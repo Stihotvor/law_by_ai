@@ -14,37 +14,74 @@ The full project documentation is published on **GitHub Pages**:
 |---|---|
 | [**Intention doc**](https://stihotvor.github.io/law_by_ai/intention/) | Project scope, vision, and key decisions |
 | [**Architecture**](https://stihotvor.github.io/law_by_ai/architecture/) | System design, direct integrations, data flow |
+| [**Operations**](https://stihotvor.github.io/law_by_ai/operations/) | How to run the stack, load laws and back up |
+| [**Memory budget**](https://stihotvor.github.io/law_by_ai/budget/) | What was measured, and what was not |
 | [**Migrations**](https://stihotvor.github.io/law_by_ai/migrations/) | Alembic schema migration commands |
+
+## What it does
+
+A self-hosted, multi-tenant assistant for legal information (not legal advice)
+for EU (Poland) citizens and expats: family, child care, taxes and
+anti-xenophobic law.
+
+- **Law on a date:** ask a question, or open an article, and read the text as it
+  was on a chosen day. A question can be in Polish, English or Ukrainian.
+- **Search:** quotes from approved documents, with source links and confidence
+  scores, and filters by area and by the date the text was updated.
+- **Ask:** a cited checklist for a bureaucracy task, from approved procedures.
+- **Documents and Changes:** read documents, find similar ones, and see what
+  changed between versions.
+- **Admin pages:** fetch or upload a document, review it, review uncertain law
+  wordings, re-run failed tasks, and manage users.
+
+Written answers by a language model are off by default and exist only on
+Law on a date.
 
 ## Architecture Overview
 
-Law by AI uses **direct integrations** — PostgreSQL is the hardcoded relational
-store, accessed via `PostgreSQLStore` and managed with **Alembic migrations**.
+Law by AI uses **direct integrations** with each backend. PostgreSQL is the
+source of truth.
 
-| Store / Model | Role | Implementation |
-|---|---|---|
-| **PostgreSQL** | Document storage, users/tenants, full-text search | Direct (`PostgreSQLStore`) + Alembic migrations |
-| **Qdrant** | Semantic search via embeddings | Direct client (`QdrantStore`) |
-| **Memgraph** | Law article cross-reference graph | Direct client (`MemgraphStore`) |
-| **LLM/SLM** | Q&A, analysis | OpenAI-compatible endpoints, per-agent models |
-| **Reranking** | Hybrid search precision | Local model (planned) |
+| Store / Model | Role |
+|---|---|
+| **PostgreSQL** | Documents, law versions, users and tenants, Polish full-text search |
+| **Qdrant** | Semantic search via embeddings |
+| **Memgraph** | Graph of links between laws |
+| **Git repository** | Versions of each document |
+| **SeaweedFS** | Files (S3 API) |
+| **Embedding server** | OpenAI-compatible, EmbeddingGemma 2 by default |
+| **LLM** | Optional, OpenAI-compatible endpoint, a model per agent |
+| **Reranking** | Local model (planned) |
 
-See [ADR-0014](docs/adr/0014-hardcoded-postgresql.md) for the direct-integration
-decision and [Migrations](docs/migrations.md) for schema commands.
+Celery with Redis runs the background tasks. See the
+[ADRs](docs/adr/index.md) for the decisions.
 
 ## Status
 
-Early implementation phase. The work is organized into **7 milestones**:
+The MVP is in progress. The small local language model is not measured yet, so
+the 6 GB memory budget is not shown to be met. The loaded law versions do not
+reach the present day. See [Memory budget](docs/budget.md) and
+[Operations](docs/operations.md).
 
-| Phase | Focus |
-|---|---|---|
-| **1 — Minimal Example** | End-to-end fetch → process → display |
-| **2 — Foundation** | Data store, models, config, migrations |
-| **3 — Core Integrations** | PostgreSQL store, Qdrant, Memgraph |
-| **4 — ETL & Embedding** | Web/Git ETL, embedding provider |
-| **5 — Agents** | All 6 agents (Fetcher, Processor, Researcher, etc.) |
-| **6 — Tasks & UI** | Celery tasks + full Streamlit UI |
-| **7 — Test & Polish** | Unit tests, integration tests, docs |
+## Run it
+
+You need Docker with Compose.
+
+```bash
+cp docker/.env.example docker/.env
+chmod 600 docker/.env
+# Replace every value that starts with change-me, then:
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+Open http://127.0.0.1:8501. Search by meaning and questions on Law on a date
+also need an embedding server. Law on a date also needs `LAW_VERSIONS` set and
+the laws loaded once. See
+[Connect the embedding server](docs/operations.md#connect-the-embedding-server)
+and [Article versions](docs/operations.md#article-versions).
+
+Stop it with `docker compose -f docker/docker-compose.yml down`. The data stays
+in Docker volumes.
 
 ## Development
 
@@ -72,37 +109,22 @@ uv run pytest                # tests
 uv run mkdocs build --strict -f docs/mkdocs.yml # docs build
 ```
 
-Two CI workflows run on PRs:
-- **`ci`** — lint, typecheck, security scan, unit tests, and Docker integration
-  tests. Runs on any change outside `docs/`.
-- **`docs`** — builds the docs, runs only on changes under `docs/` (with the
-  config at `docs/mkdocs.yml`).
+`scripts/gate.sh` runs the quality checks and tests as parallel jobs.
 
-On `main`, the `docs` workflow also deploys the site to GitHub Pages.
-
-## Docker
-
-The full stack runs under Docker Compose:
-
-```bash
-docker compose -f docker/docker-compose.yml up --build
-```
-
-| Service | Description |
-|---|---|
-| `app` | Streamlit UI — http://localhost:8501 |
-| `celery-worker` | Celery worker (Redis broker, concurrency 2) |
-| `postgres` | PostgreSQL (PostgreSQLStore) |
-| `redis` | Celery broker / result backend |
-
-Stop it with `docker compose -f docker/docker-compose.yml down`. Postgres data
-persists in the `pgdata` volume.
-
-Run the test suite against live postgres and redis (no app/worker started):
+Run the test suite against live services (no app or worker):
 
 ```bash
 docker compose --profile test -f docker/docker-compose.yml run --rm test
 ```
 
-👉 See the [**project board**](https://github.com/Stihotvor/law_by_ai/issues)
+Two CI workflows run on PRs:
+- **`ci`**: lint, typecheck, security scan, unit and mutation tests, Docker
+  integration tests, browser tests and a smoke test of the stack with a memory
+  check. The `ci-ok` check is required to merge.
+- **`docs`**: builds the docs, runs on changes under `docs/`, `pyproject.toml`,
+  `uv.lock` or its own file.
+
+On `main`, the `docs` workflow also deploys the site to GitHub Pages.
+
+See the [**project board**](https://github.com/Stihotvor/law_by_ai/issues)
 for all active issues.
