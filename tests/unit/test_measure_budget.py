@@ -289,6 +289,14 @@ def test_watch_rejects(specs: list[str], tmp_path: Path) -> None:
         budget.watch(specs, tmp_path)
 
 
+@pytest.mark.parametrize("other", [10, 11])
+def test_watch_rejects_a_process_that_would_count_twice(other: int, tmp_path: Path) -> None:
+    _fake_process(tmp_path, 10, 1)
+    _fake_process(tmp_path, 11, 10)
+    with pytest.raises(ValueError, match="--process"):
+        budget.watch(["a=10", f"b={other}"], tmp_path)
+
+
 def test_report_marks_programs_outside_docker() -> None:
     text = budget.report({"model": 300 * MIB, "redis": MIB}, "x", {"model"})
     assert text.splitlines()[0].split() == ["model", "300.0", "MiB", "(PSS)"]
@@ -313,7 +321,12 @@ def test_main_refuses_a_process(spec: str, capsys: pytest.CaptureFixture[str]) -
 def test_a_process_that_ended_is_named_and_fails_a_check(
     flags: list[str], result: int, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.5)"]) as load:
-        args = ["--process", f"model={load.pid}", *flags, "--", "sleep", "1"]
-        assert budget.main(args) == result
+    # The load ends the process, so it runs until it is registered.
+    end = (
+        "import os, signal, sys, time; os.kill(int(sys.argv[1]), signal.SIGKILL)\n"
+        "while ') Z ' not in open(f'/proc/{sys.argv[1]}/stat').read(): time.sleep(0.01)"
+    )
+    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as model:
+        load = ["--", sys.executable, "-c", end, str(model.pid)]
+        assert budget.main(["--process", f"model={model.pid}", *flags, *load]) == result
     assert "started or ended in the measurement: model" in capfd.readouterr().err

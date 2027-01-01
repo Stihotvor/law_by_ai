@@ -129,6 +129,10 @@ def watch(specs: Sequence[str], proc: Path = Path("/proc")) -> dict[str, tuple[i
         if not name or name in watched or found is None:
             raise ValueError(f"--process {spec}: needs a new NAME and a running PID")
         watched[name] = (int(pid), found[1])
+    pids = [pid for pid, _ in watched.values()]
+    for pid in pids:  # a process in two rows would count twice in the total
+        if sum(other in _tree(pid, proc) for other in pids) > 1:
+            raise ValueError(f"--process: the tree of PID {pid} holds another named process")
     return watched
 
 

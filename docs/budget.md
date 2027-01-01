@@ -91,9 +91,9 @@ The models run on the host, for example in LM Studio or Ollama, so `docker stats
     python scripts/measure_budget.py --seconds 300 --process llm=1234 --process embedding=5678
     ```
 
-    The script counts the process and its children (Linux only). In that time search, and ask questions in the app. On Windows and macOS read the memory of the models in the Task Manager or the Activity Monitor and add it to the total. A model on a graphics card also uses the memory of the card: note it separately.
+    The script counts the process and its children (Linux only). In that time import a document, search, and ask questions in the app. On Windows and macOS run the script without `--process`, read the memory of the models in the Task Manager or the Activity Monitor, and add it to the total. A model on a graphics card also uses the memory of the card: note it separately.
 3. The total must be at most 6 GB.
-4. For the time of a law search, with the six laws loaded and indexed:
+4. For the time of a law search, with the six laws loaded and indexed, run this on the host. The Compose file publishes no port of PostgreSQL or Qdrant: publish both in a local override file, and set `POSTGRES_HOST` and `QDRANT_URL` to the host.
 
     ```bash
     PYTHONPATH=src uv run python scripts/eval_law_search.py --times
