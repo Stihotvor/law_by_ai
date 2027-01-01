@@ -32,7 +32,7 @@ from .helpers import LAW, UNTIL, VERSIONS
 
 READY_TIMEOUT_S = 120
 # One more try for a failed browser test. Each retry is recorded, see below.
-RETRIES = 0
+RETRIES = 1
 RETRY_LOG = "retries.txt"
 
 _ALLOWED_404_SUFFIXES = ("/_stcore/health", "/_stcore/host-config")

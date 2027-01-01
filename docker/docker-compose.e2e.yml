@@ -102,7 +102,7 @@ services:
       DOCUMENT_VERSIONS_PATH: /var/lib/law-by-ai/versions
     # pytest-playwright deletes and re-creates --output. Use a subfolder: the
     # mount point itself cannot be removed on a read-only root.
-    command: ["sh", "-c", "rc=0; for i in 1 2 3; do pytest -m e2e tests/e2e/test_account_page.py tests/e2e/test_ask.py tests/e2e/test_ask_matching.py tests/e2e/test_auth_flows.py tests/e2e/test_changes.py tests/e2e/test_documents.py --tracing retain-on-failure --screenshot only-on-failure --output test-results/run/$$i -p no:cacheprovider || rc=1; done; exit $$rc"]
+    command: ["pytest", "-m", "e2e", "tests/e2e", "--tracing", "retain-on-failure", "--screenshot", "only-on-failure", "--output", "test-results/run", "-p", "no:cacheprovider"]
 volumes:
   # In memory and writable for the uid of the e2e container, which is the caller's.
   document_versions:

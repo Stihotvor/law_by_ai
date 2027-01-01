@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 
 import pytest
+from playwright.sync_api import expect
 
 from config.settings import Settings
 from core.law_versions.build import ArticleVersion, Status
@@ -46,8 +47,12 @@ def submit_login(page: Any, email: str, password: str) -> None:
     """Fill the login form once it is ready and submit it. The caller waits for the result."""
     button = page.get_by_role("button", name="Log in", exact=True)
     wait_idle(page, button)
-    page.get_by_label("Email", exact=True).fill(email)
-    page.get_by_label("Password", exact=True).fill(password)
+    fields = [page.get_by_label(name, exact=True) for name in ("Email", "Password")]
+    # A rerun can show the stale and the new copy of the form for a moment.
+    for field in fields:
+        expect(field).to_have_count(1, timeout=WAIT_MS)
+    for field, value in zip(fields, (email, password), strict=True):
+        field.fill(value)
     button.click()
 
 
