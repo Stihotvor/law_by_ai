@@ -388,6 +388,10 @@ The Tax Ordinance (`DU/1997/926`) is not in the line. From `DU/2022/2651` it cov
 2022-11-30 to 2022-12-20; from `DU/2021/1540` it covers 2021-07-07 to 2022-12-20 with 168 of
 730 articles in review.
 
+A question can name an article of the Civil, Family, Labour, income tax, foreigners and equal
+treatment acts by the law's name in Polish, English or Ukrainian ("art. 27 ustawy o PIT").
+A name in a form that may mean another act shows no article.
+
 An article that a question names without its law ("art. 415") is found only when every loaded
 law covers the date. With this line that is 2024-02-06 to 2024-06-10, while the Civil Code
 alone works on each of its days.

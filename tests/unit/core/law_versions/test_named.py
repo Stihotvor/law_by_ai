@@ -9,6 +9,7 @@ import pytest
 from core.law_versions.named import NamedArticle, named_articles
 
 KC, KPC, KRO, KP = "DU/1964/93", "DU/1964/296", "DU/1964/59", "DU/1974/141"
+PIT, ALIENS, EQUAL = "DU/1991/350", "DU/2013/1650", "DU/2010/1700"
 
 
 @pytest.mark.parametrize(
@@ -35,6 +36,29 @@ KC, KPC, KRO, KP = "DU/1964/93", "DU/1964/296", "DU/1964/59", "DU/1974/141"
         ("art. 118 § 1", None, "118"),
         ("art. 118 w KC", KC, "118"),
         ("art. 118 z k. c.", KC, "118"),
+        ("art. 27 ustawy o PIT", PIT, "27"),
+        ("art. 21 ust. 1 ustawy o podatku dochodowym od osób fizycznych", PIT, "21"),
+        ("art. 27 updof", PIT, "27"),
+        ("u.p.d.o.f. art. 27", PIT, "27"),
+        ("What does article 27 of the Polish PIT Act say?", PIT, "27"),
+        ("article 27 of the personal income tax act", PIT, "27"),
+        ("стаття 27 закону про ПДФО", PIT, "27"),
+        ("ст. 27 закону Польщі про податок на доходи фізичних осіб", PIT, "27"),
+        ("art. 100 ustawy o cudzoziemcach", ALIENS, "100"),
+        ("ustawa o cudzoziemcach, art. 100", ALIENS, "100"),
+        ("article 100 of the Act on Foreigners", ALIENS, "100"),
+        ("the foreigners act, art. 100", ALIENS, "100"),
+        ("стаття 100 закону про іноземців", ALIENS, "100"),
+        ("art. 3 ustawy o równym traktowaniu", EQUAL, "3"),
+        (
+            "art. 3 ustawy o wdrożeniu niektórych przepisów Unii Europejskiej"
+            " w zakresie równego traktowania",
+            EQUAL,
+            "3",
+        ),
+        ("article 3 of the Equal Treatment Act", EQUAL, "3"),
+        ("стаття 3 закону про рівне ставлення", EQUAL, "3"),
+        ("ст. 3 Закону про рівне поводження", EQUAL, "3"),
     ],
 )
 def test_reads_the_named_article(question: str, law: str | None, article: str) -> None:
@@ -94,6 +118,24 @@ def test_reads_each_article_with_its_own_law() -> None:
         "KC art. 5, KRO art. 10",
         "KC art. 5 KRO art. 10",
         "art. 5, KC art. 10",
+        "art. 27 PIT",
+        "art. 27 ustawy o CIT",
+        "art. 27 ustawy o podatku dochodowym od osób prawnych",
+        "art. 5 ustawy o zmianie ustawy o PIT",
+        "art. 5 ustawy o cudzoziemcach z 1997 r.",
+        "art. 5 ustawy o cudzoziemcach i uchodźcach",
+        "стаття 5 закону про іноземців та осіб без громадянства",
+        "article 5 of the act on foreigners and stateless persons",
+        "стаття 5 закону України про іноземців",
+        "стаття 5 законопроекту про іноземців",
+        "article 5 of the Aliens Act",
+        "article 5 of the General Equal Treatment Act",
+        "the 1997 foreigners act, art. 5",
+        "Act amending the act on foreigners, art. 5",
+        "Regulation under the act on foreigners, art. 5",
+        "zmiany w ustawie o cudzoziemcach, art. 5",
+        "зміни у законі про іноземців, ст. 5",
+        "projekt ustawy o cudzoziemcach, art. 5",
     ],
 )
 def test_picks_nothing_in_doubt(question: str) -> None:

@@ -62,7 +62,33 @@ _CODES: Final[tuple[tuple[str, str], ...]] = (
     ),
     ("DU/1997/926", r"ordynacj\w+ podatkow\w+|tax ordinance"),
     ("DU/1997/483", r"konstytucj\w+|constitution|конституці\w+"),
+    # Nouns in their real case forms only: "законопроект" (a bill) is not "закон".
+    (
+        "DU/1991/350",
+        r"ustaw(?:a|y|ie|ę|ą) (?:o )?pit"
+        r"|ustaw(?:a|y|ie|ę|ą) o podatku dochodowym od osób fizycznych"
+        r"|updof|u\.p\.d\.o\.f\.?"
+        r"|pit (?:act|law)|(?:act|law) on (?:pit|personal income tax)"
+        r"|personal income tax (?:act|law)"
+        r"|закон(?:у|і|ом)?(?: польщі)? про (?:пдфо|податок на доходи фізичних осіб)",
+    ),
+    (
+        "DU/2013/1650",
+        r"ustaw(?:a|y|ie|ę|ą) o cudzoziemcach"
+        r"|(?:act|law) on foreigners|foreigners act"
+        r"|закон(?:у|і|ом)?(?: польщі)? про іноземців",
+    ),
+    (
+        "DU/2010/1700",
+        r"ustaw(?:a|y|ie|ę|ą) o (?:równym traktowaniu"
+        r"|wdrożeniu niektórych przepisów unii europejskiej w zakresie równego traktowania)"
+        r"|equal treatment act|act on equal treatment"
+        r"|закон(?:у|і|ом)?(?: польщі)? про рівне (?:ставлення|поводження)",
+    ),
 )
+# Titles made of ordinary words, which a longer title or an amending act also holds.
+_TITLED: Final = frozenset({"DU/1991/350", "DU/2013/1650", "DU/2010/1700"})
+_AND: Final = frozenset({"i", "oraz", "and", "та", "і"})
 _NAME: Final = "|".join(f"(?P<law{n}>{names})" for n, (_, names) in enumerate(_CODES))
 # Between the number and the name: a paragraph or point, more numbers of a list, "of the".
 _AFTER_NUMBER: Final = re.compile(
@@ -116,13 +142,29 @@ def _neutral(text: str) -> bool:
     return all(word.lower() in _NEUTRAL for word in _WORD.findall(text))
 
 
-def _ends_name(question: str, position: int) -> bool:
-    """Whether nothing at *position* continues a name: the end, another article or a safe word."""
+def _opens_name(text: str, key: str) -> bool:
+    """Whether the words before a name that stands before its number leave it certain."""
+    words = [word.lower() for word in _WORD.findall(text)]
+    if key not in _TITLED:
+        return not words or words[-1] in _NEUTRAL
+    # "Act amending the ...", "the 1997 ...": any word or number may make it another act.
+    return all(w in _NEUTRAL or w in _AND for w in words) and not any(c.isdigit() for c in text)
+
+
+def _ends_name(question: str, position: int, key: str | None = None) -> bool:
+    """Whether nothing at *position* continues a name: the end, another article or a safe word.
+
+    After the title of the law *key*, "and" may go on with the title ("foreigners and
+    stateless persons"), so only another article may follow it.
+    """
     if poland := _POLAND.match(question, position):
         position = poland.end()
     following = _NEXT.match(question, position)
     word = following.group(1) if following else ""
-    if not word or word.lower() in _FOLLOW:
+    titled_and = key in _TITLED and word.lower() in _AND
+    if following is not None and titled_and:
+        following = _NEXT.match(question, following.end())
+    elif not word or word.lower() in _FOLLOW:
         return True
     return following is not None and _ARTICLE.match(question, following.start(1)) is not None
 
@@ -155,15 +197,19 @@ def named_articles(question: str) -> list[NamedArticle]:
         start, end = word.start(), number.end()
         gap = _AFTER_NUMBER.match(question, end)
         law = _LAW_AFTER.match(question, gap.end() if gap else end)
-        if law and _ends_name(question, law.end()) and not _opens_next(question, start, law):
+        if (
+            law
+            and _ends_name(question, law.end(), _key(law))
+            and not _opens_next(question, start, law)
+        ):
             end = law.end()
         else:
             paragraph = _PARAGRAPH.match(question, end)
             end = paragraph.end() if paragraph else end
             law = _LAW_BEFORE.search(question, 0, start)
             if law:
-                before = _WORD.findall(question[: law.start()])
-                unsure = before and before[-1].lower() not in _NEUTRAL
+                since = spans[-1][1] if spans and _key(law) in _TITLED else 0
+                unsure = not _opens_name(question[since : law.start()], _key(law))
                 if unsure or not _ends_name(question, end):
                     law = None
                 else:
