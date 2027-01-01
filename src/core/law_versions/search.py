@@ -16,6 +16,7 @@ from datetime import date
 from typing import Protocol
 
 from core.law_versions.build import ArticleVersion, StartBasis, Status
+from core.law_versions.glossary import polish_terms
 from core.law_versions.named import named_articles
 from core.polish_text import query_groups
 from core.search.errors import SearchSourceError
@@ -229,7 +230,8 @@ class LawWordingSearch:
         The first ``KEPT_VECTOR_HITS`` hits of *near* that need no check, and the hits
         before them, keep their places.
         """
-        words = question_words(query)
+        # One call, so one cap of words; the Polish words of the glossary come first.
+        words = question_words(f"{polish_terms(query)} {query}")
         if not words:
             return near
         by_key = {(hit.law_key, hit.version.article): hit for hit in near}
