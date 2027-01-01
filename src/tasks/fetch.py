@@ -1,4 +1,4 @@
-"""Celery task: fetch one document by its source id, parse it and save it to the store.
+"""Celery tasks that save a document: fetch one by id or web address, or read an upload.
 
 A new source URL gives the ``saved`` status. A URL that the tenant has already
 updates that row and gives the ``updated`` status. If the text is the same as in
@@ -16,12 +16,15 @@ This module wires the fetcher to the store; ``agents.fetch`` never imports the s
 from __future__ import annotations
 
 import logging
+import unicodedata
+from datetime import UTC, datetime
+from pathlib import PurePosixPath
 from typing import Any, cast
 
 from celery.signals import worker_process_shutdown
 
 from agents.fetch.contracts import DocumentRef, FetchedDocument, ParsedText
-from agents.fetch.document_fetcher import DocumentFetcherAgent, RejectionChecker
+from agents.fetch.document_fetcher import PARSE_ERRORS, DocumentFetcherAgent, RejectionChecker
 from agents.fetch.errors import (
     DocumentRejectedError,
     FetchTransportError,
@@ -29,11 +32,23 @@ from agents.fetch.errors import (
     RedirectNotAllowedError,
     SourceConfigError,
 )
+from agents.fetch.formats._safety import (
+    CorruptDocumentError,
+    EncryptedDocumentError,
+    NoTextLayerError,
+)
+from agents.fetch.formats.base import (
+    BinaryContentError,
+    TextLimitError,
+    UnsupportedFormatError,
+)
+from agents.fetch.ocr.errors import OcrConfigError, OcrDisabledError, OcrInputError
 from agents.fetch.web import WebPage, WebSkip, build_web_fetcher
 from agents.fetch.web.urls import canonical_web_url
 from config.settings import get_settings
 from core.documents import SaveOutcome
-from core.source_url import WEB_SOURCE
+from core.source_url import UPLOAD_SOURCE, WEB_SOURCE, upload_url
+from core.upload import MAX_UPLOAD_BYTES, UPLOAD_SUFFIXES, take_upload
 from plugins.relational_db.postgres import (
     PostgreSQLStore,
     StoreDocumentRejectedError,
@@ -43,6 +58,7 @@ from storage.git_versions import GitVersionRepository
 from tasks.celery_app import (
     FETCH_DOCUMENT,
     FETCH_WEB_PAGE,
+    SAVE_UPLOAD,
     app,
     queue_document_index,
     request_tenant,
@@ -52,6 +68,23 @@ _log = logging.getLogger(__name__)
 
 WEB_TIME_LIMIT = 180  # seconds; a backstop for parsing, which no fetch deadline covers
 MAX_TITLE_CHARS = 512  # column legal_document.title (String(512))
+UPLOAD_TITLE = "Uploaded file"  # title of a file whose name gives none
+# Seconds. Above the OCR deadline for one document; the hard limit is the real stop,
+# because the PDF and DOCX parsers report any error, also the soft limit, as damage.
+UPLOAD_SOFT_LIMIT = int(get_settings().ocr_timeout) + 180
+UPLOAD_HARD_LIMIT = UPLOAD_SOFT_LIMIT + 60
+# Result status for a file that could not be read; the first class that matches wins.
+_UNREADABLE: tuple[tuple[type[Exception], str], ...] = (
+    (EncryptedDocumentError, "upload_encrypted"),
+    (UnsupportedFormatError, "upload_ole"),  # a .docx that is an OLE container
+    (CorruptDocumentError, "upload_damaged"),
+    (BinaryContentError, "upload_damaged"),
+    (TextLimitError, "upload_too_long"),
+    (NoTextLayerError, "upload_empty"),
+    (OcrDisabledError, "upload_scan_off"),
+    (OcrConfigError, "upload_ocr_config"),
+    (OcrInputError, "upload_damaged"),
+)
 MAX_RETRIES = 3  # retries after the first try; the failure handler runs after the last
 RETRY_BACKOFF_MAX = 600  # seconds; caps the exponential wait between retries
 # Task result status for each save outcome.
@@ -242,4 +275,74 @@ def fetch_web_page(url: str, tenant_id: str | None = None) -> dict[str, str]:
         "document_id": saved.document_id,
         "source_url": final,
         "title": document["title"],
+    }
+
+
+def _upload_title(name: str) -> str:
+    """The file name without its suffix and control characters."""
+    stem = PurePosixPath(name).stem
+    kept = "".join(ch for ch in stem if unicodedata.category(ch)[0] != "C").strip()
+    return kept[:MAX_TITLE_CHARS] or UPLOAD_TITLE
+
+
+def _read_upload(store: PostgreSQLStore, data: bytes, suffix: str) -> ParsedText | str:
+    """Return the text of *data*, or the status that says why there is none."""
+    agent = _make_agent(store)
+    try:
+        # A fixed name: the parser is chosen by the suffix, and "?" or "#" would cut it.
+        parsed = agent.parse_document(data, f"file{suffix}")
+    except PARSE_ERRORS as exc:
+        _log.warning("upload not read: %s", type(exc).__name__)
+        for kind, status in _UNREADABLE:
+            if isinstance(exc, kind):
+                return status
+        return "upload_ocr_failed"
+    finally:
+        _close_quietly(agent)
+    return parsed if parsed.text.strip() else "upload_empty"
+
+
+@app.task(name=SAVE_UPLOAD, soft_time_limit=UPLOAD_SOFT_LIMIT, time_limit=UPLOAD_HARD_LIMIT)
+def save_upload(name: str, digest: str, tenant_id: str | None = None) -> dict[str, str]:
+    """Read the uploaded file with *digest* and save its text for review.
+
+    The bytes wait in Redis (``core.upload``) and are not kept, so there is no retry.
+    """
+    data = take_upload(digest)
+    if data is None:
+        return {"status": "upload_expired"}
+    suffix = PurePosixPath(name).suffix.lower()
+    if suffix not in UPLOAD_SUFFIXES:
+        return {"status": "upload_format"}
+    if len(data) > MAX_UPLOAD_BYTES:
+        return {"status": "upload_too_big"}
+    url = upload_url(digest)
+    store = _make_store()
+    if store.is_rejected(url):
+        return {"status": "upload_rejected"}
+    parsed = _read_upload(store, data, suffix)
+    if isinstance(parsed, str):
+        return {"status": parsed}
+    title = _upload_title(name)
+    document: dict[str, Any] = {
+        "title": title,
+        "content": parsed.text,
+        "source": UPLOAD_SOURCE,
+        "source_url": url,
+        "last_updated": datetime.now(UTC),
+        "metadata": {"origin": "scan"} if parsed.origin == "scan" else None,
+        "is_processed": False,
+        "doc_type": None,
+    }
+    try:
+        saved = store.upsert_document_by_source_url(document, tenant_id)
+    except StoreDocumentRejectedError:
+        return {"status": "upload_rejected"}
+    if saved.outcome is not SaveOutcome.UNCHANGED:
+        _queue_index(saved.document_id, save_upload)
+    return {
+        "status": _STATUS[saved.outcome],
+        "document_id": saved.document_id,
+        "source_url": url,
+        "title": title,
     }

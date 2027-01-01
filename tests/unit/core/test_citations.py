@@ -18,6 +18,7 @@ import pytest
 
 import core.citations as citations_module
 import core.notices as notices_module
+import core.source_url as source_url_module
 from core.citations import (
     MIN_CONFIDENCE_FLOOR,
     RERANK_WEIGHT,
@@ -364,11 +365,12 @@ def test_qa_042_citation_values_cannot_change() -> None:
     assert citation.confidence == 0.8
 
 
-@pytest.mark.parametrize("module", [citations_module, notices_module])
+@pytest.mark.parametrize("module", [citations_module, notices_module, source_url_module])
 def test_qa_043_no_io_packages_imported(module: ModuleType) -> None:
     imported = _imported_modules(module)
     assert not {name.split(".")[0] for name in imported} & FORBIDDEN_MODULES
-    for name in imported - {"core.notices"}:
+    # Both project modules pass this test themselves.
+    for name in imported - {"core.notices", "core.source_url"}:
         assert name.split(".")[0] in sys.stdlib_module_names, name
 
 

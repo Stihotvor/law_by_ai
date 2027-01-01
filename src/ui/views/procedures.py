@@ -269,7 +269,7 @@ def _approve(service: ProcedureService, slug: str, revision: int) -> None:
 @admin_only
 def _upload_form() -> None:
     with st.form("upload_procedure"):
-        file = st.file_uploader("Procedure YAML file", type=["yaml", "yml"])
+        file = st.file_uploader("Procedure YAML file", type=["yaml", "yml"], max_upload_size=1)
         submitted = st.form_submit_button("Import")
     if not submitted:
         return

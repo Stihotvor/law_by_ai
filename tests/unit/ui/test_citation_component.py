@@ -131,3 +131,24 @@ def test_an_unsafe_address_is_plain_text(url: str) -> None:
     at = _official(url)
     assert _buttons(at) == []
     assert f"Source: {url}" in _texts(at)
+
+
+_UPLOADED = """
+import sys
+sys.path.insert(0, {src!r})
+from ui.components.citations import show_source
+
+show_source({url!r})
+"""
+
+
+def test_an_uploaded_file_has_a_note_and_no_link() -> None:
+    url = "upload://file/" + "a" * 64
+    src = str(Path(__file__).resolve().parents[3] / "src")
+    source = AppTest.from_string(_UPLOADED.format(src=src, url=url))
+    source.run()
+    official = _official(url)
+
+    for at in (source, official):
+        assert [t.value for t in at.text] == ["Source: uploaded file (no public link)"]
+        assert not _buttons(at)
