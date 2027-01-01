@@ -1377,7 +1377,7 @@ def test_similar_documents_are_read_only_when_asked_and_open(env: Env) -> None:
     at.toggle(key="documents_similar").set_value(True).run()
     assert env.links == ["id1"]
     assert "1. Other law (src-b)" in _texts(at)
-    at.button(key="documents_similar_1").click().run()
+    at.button(key="documents_similar_id1_id9").click().run()
     assert at.query_params["document"] == "id9"
 
 
@@ -1405,3 +1405,14 @@ def test_similar_documents_of_a_picked_document(env: Env, role: str) -> None:
     assert not at.exception
     assert env.links == ["id1"]
     assert "1. Other law (src-b)" in _texts(at)
+
+
+@pytest.mark.usefixtures("_stop_patches")
+def test_a_changed_list_does_not_open_another_document(env: Env) -> None:
+    found = [_other(), FoundDocument("id8", "Next law", "src-b", "https://example.org/8", WHEN)]
+    at = _similar_page(env, found)
+    at.toggle(key="documents_similar").set_value(True).run()
+    del found[0]  # it went back to review; the second one moves to the first place
+    at.button(key="documents_similar_id1_id9").click().run()
+    assert not at.exception
+    assert at.query_params["document"] == "id1"

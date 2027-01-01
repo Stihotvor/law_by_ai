@@ -552,7 +552,9 @@ def _show_similar(doc_id: str) -> None:
     st.caption(_SIMILAR_NOTE)
     for number, other in enumerate(found, start=1):
         st.text(f"{number}. {other.title} ({other.source})")
-        if st.button(f"Open similar document {number}", key=f"documents_similar_{number}"):
+        # By document, not by place: the list is read again on the click and can differ.
+        key = f"documents_similar_{doc_id}_{other.document_id}"
+        if st.button(f"Open similar document {number}", key=key):
             st.query_params[_OPEN] = other.document_id
             st.session_state.pop(_FOUND, None)
             st.rerun()
