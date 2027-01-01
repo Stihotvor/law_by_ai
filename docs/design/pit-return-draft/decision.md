@@ -15,9 +15,12 @@ that an admin uploads, checks and approves in the app.
 
 ## To check before approval
 - Automatic acceptance: from 1 January 2027, Dz.U. 2026 poz. 1098 rewrites art. 45cd of the PIT Act
-  and moves automatic acceptance to art. 35ca of the National Revenue Administration Act. The forms
-  it covers are to be set by regulation, and no such regulation was found on 2027-01-01. Pages
-  written for 2025 returns still say PIT-37 and PIT-38.
+  and moves automatic acceptance to art. 35ca of the National Revenue Administration Act. It also
+  ends the old regulation under art. 35b(6) of that act, so a new one has to name the covered
+  documents, and none was found on 2027-01-01. Check which forms are covered before approval.
+- The payment and refund step cites the PIT-37 guide for 2025; art. 45(4) of the PIT Act sets the
+  same payment rule for 2026.
+- The alias "file my tax return" also matches questions about other returns, such as VAT.
 - The form guide and the login page describe the 2025 return. Check the 2026 versions in February.
 - gov.pl news pages could not be fetched, and some ministry pages were read from a stored copy of
   late December 2026.

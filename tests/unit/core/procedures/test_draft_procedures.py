@@ -114,6 +114,7 @@ def test_pit_return_aliases_match_the_questions_people_ask(question: str) -> Non
         "numer PESEL",
         "How do I register a birth?",
         "podatek od nieruchomości",
+        "roczne rozliczenie podatku VAT",
     ],
 )
 def test_pit_return_aliases_ignore_other_matters(question: str) -> None:
