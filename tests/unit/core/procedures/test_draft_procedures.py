@@ -96,7 +96,7 @@ def test_birth_registration_aliases_ignore_other_matters(question: str) -> None:
 @pytest.mark.parametrize(
     "question",
     [
-        "How do I file my tax return?",
+        "How do I file my income tax return?",
         "When is the PIT return due?",
         "Jak zrobić rozliczenie PIT?",
         "Do kiedy złożyć zeznanie podatkowe PIT?",
@@ -115,6 +115,8 @@ def test_pit_return_aliases_match_the_questions_people_ask(question: str) -> Non
         "How do I register a birth?",
         "podatek od nieruchomości",
         "roczne rozliczenie podatku VAT",
+        "How do I file my VAT tax return?",
+        "What is the VAT tax return deadline?",
     ],
 )
 def test_pit_return_aliases_ignore_other_matters(question: str) -> None:
