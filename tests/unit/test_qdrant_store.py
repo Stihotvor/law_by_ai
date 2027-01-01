@@ -57,6 +57,7 @@ class FakeClient:
         self.aliases: dict[str, str] = {}
         self.count_value = 7
         self.points: list[Any] = []
+        self.groups: list[Any] = []
         self.pages: list[tuple[list[Any], Any]] = []
         self.lock = threading.Lock()
         self.created = False
@@ -126,6 +127,10 @@ class FakeClient:
     def query_points(self, *a: Any, **kw: Any) -> Any:
         self._rec("query_points", *a, **kw)
         return SimpleNamespace(points=self.points)
+
+    def query_points_groups(self, *a: Any, **kw: Any) -> Any:
+        self._rec("query_points_groups", *a, **kw)
+        return SimpleNamespace(groups=self.groups)
 
     def count(self, *a: Any, **kw: Any) -> Any:
         self._rec("count", *a, **kw)
@@ -660,3 +665,42 @@ def test_a_failed_switch_is_a_store_error(
     monkeypatch.setattr(fake(target), "update_collection_aliases", fail)
     with pytest.raises(VectorStoreError, match="make_live"):
         target.make_live()
+
+
+def test_similar_filters_both_calls_by_tenant_and_excludes_the_source(store: QdrantStore) -> None:
+    client = fake(store)
+    client.pages = [([SimpleNamespace(id="p1"), SimpleNamespace(id="p2")], None)]
+    hit = SimpleNamespace(payload={"document_id": "other", "position": 3}, score=0.8)
+    client.groups = [SimpleNamespace(hits=[hit])]
+    with tenant_context("A"):
+        found = store.similar("doc", limit=20, facets={"status": "approved"})
+    assert found == [VectorMatch("other", 3, 0.8)]
+    scroll, query = client.calls[0][2], client.calls[1][2]
+    tenants = FieldCondition(key="tenant", match=MatchAny(any=["A", SHARED_VALUE]))
+    assert scroll["scroll_filter"].must[0] == tenants
+    assert scroll["scroll_filter"].must[1].match.value == "doc"
+    assert scroll["limit"] == 256
+    assert query["query_filter"].must[0] == tenants
+    assert query["query_filter"].must[1].key == "status"
+    assert query["query_filter"].must_not[0].match.value == "doc"
+    assert query["query"].recommend.positive == ["p1", "p2"]
+    assert (query["group_by"], query["group_size"], query["limit"]) == ("document_id", 1, 20)
+
+
+def test_similar_without_points_asks_no_second_question(store: QdrantStore) -> None:
+    fake(store).pages = [([], None)]
+    assert store.similar("doc", limit=5, facets={}) == []
+    assert fake(store).names() == ["scroll"]
+
+
+@pytest.mark.parametrize(("document_id", "limit"), [("", 5), ("doc", 0), ("doc", 101)])
+def test_similar_refuses_bad_arguments(store: QdrantStore, document_id: str, limit: int) -> None:
+    with pytest.raises(ValueError, match="must be"):
+        store.similar(document_id, limit=limit, facets={})
+    assert fake(store).names() == []
+
+
+def test_similar_wraps_a_client_failure(store: QdrantStore) -> None:
+    fake(store).fail = _resp(404)
+    with pytest.raises(VectorStoreError):
+        store.similar("doc", limit=5, facets={})
