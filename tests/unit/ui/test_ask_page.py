@@ -234,6 +234,7 @@ class Env:
     procedures: dict[str, Procedure] = field(default_factory=dict)
     summaries: list[ProcedureSummary] = field(default_factory=list)
     summaries_error: Exception | None = None
+    summary_reads: int = 0
     redis: FakeRedis = field(default_factory=FakeRedis)
     erased: list[object] = field(default_factory=list)
     erase_error: Exception | None = None
@@ -263,6 +264,7 @@ def env() -> Iterator[Env]:
         return llm
 
     def list_procedures() -> list[ProcedureSummary]:
+        state.summary_reads += 1
         if state.summaries_error is not None:
             raise state.summaries_error
         return state.summaries
@@ -1278,3 +1280,57 @@ def test_delete_of_a_saved_checklist(env: Env) -> None:
     _click(at, "confirm_delete/checklist/pesel")
     assert env.store.progress.list_for_user(USER_ID) == {}
     assert "Saved checklists" not in [s.value for s in at.subheader]
+
+
+# --- saved answers of an older revision -----------------------------------------
+
+_NEWER = (
+    "This answer uses an older version of the procedure. Revision 4 is approved now. "
+    "Ask again to see the current steps."
+)
+_UNCHECKED = "Cannot check whether the procedure changed since this answer."
+
+
+def _warnings(at: AppTest) -> list[str]:
+    return [w.value for w in at.warning]
+
+
+def _saved_with_revision(env: Env, revision: int) -> None:
+    env.answers.entries = [_stored("Asked A", _answer(), ProcedureRef("pesel", revision))]
+
+
+def test_history_entry_of_an_older_revision_warns_on_page_and_in_download(env: Env) -> None:
+    _saved_with_revision(env, 3)
+    env.summaries = [_summary("pesel", "PESEL").model_copy(update={"revision": 4})]
+    at = _page()
+    assert _warnings(at) == [_NEWER]
+    assert "Revision 4 is approved now" in env.downloads[-1]["data"]
+
+
+@pytest.mark.parametrize("current", [3, 2])
+def test_history_entry_of_the_current_revision_does_not_warn(env: Env, current: int) -> None:
+    _saved_with_revision(env, 3)
+    env.summaries = [_summary("pesel", "PESEL").model_copy(update={"revision": current})]
+    at = _page()
+    assert _warnings(at) == []
+    assert "approved now" not in env.downloads[-1]["data"]
+
+
+def test_history_compares_only_the_same_procedure(env: Env) -> None:
+    _saved_with_revision(env, 3)
+    env.summaries = [_summary("other", "Other").model_copy(update={"revision": 9})]
+    assert _warnings(_page()) == []
+
+
+def test_history_says_when_the_revision_cannot_be_checked(env: Env) -> None:
+    _saved_with_revision(env, 3)
+    env.summaries_error = RuntimeError("db down")
+    at = _page()
+    assert _warnings(at) == [_UNCHECKED]
+    assert "Procedure: pesel, revision 3" in _texts(at)
+
+
+def test_history_without_procedure_reads_no_procedures(env: Env) -> None:
+    env.answers.entries = [_stored("Asked A", _answer()), _stored("Asked B", _refusal())]
+    assert _warnings(_page()) == []
+    assert env.summary_reads == 0
