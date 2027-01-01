@@ -102,7 +102,7 @@ def test_each_problem_has_its_own_message(change: Any) -> None:
     messages = [e.value for e in at.error]
     assert messages == [
         "Enter your current password.",
-        "Password needs 12 to 72 characters (letters such as ą or ї count as two).",
+        "Password needs 12 to 72 characters (fewer fit with letters such as ą or ї).",
         "The two new passwords differ.",
     ]
     assert not any(".;" in m or "bytes" in m for m in messages)

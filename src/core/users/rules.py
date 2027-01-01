@@ -22,7 +22,7 @@ MAX_USER_OFFSET = 10_000
 # The upper limit counts UTF-8 bytes, and a screen says it in plain words.
 PASSWORD_RULE = (
     f"password needs {MIN_PASSWORD_CHARS} to {MAX_PASSWORD_BYTES} characters "
-    "(letters such as ą or ї count as two)"
+    "(fewer fit with letters such as ą or ї)"
 )
 EMAIL_RULE = f"email must hold one @ and at most {MAX_EMAIL_CHARS} characters"
 NAME_RULE = f"name must hold at most {MAX_NAME_CHARS} characters"
