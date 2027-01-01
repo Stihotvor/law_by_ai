@@ -26,10 +26,10 @@ from config.settings import get_settings
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.emails import normalise_email
-from core.security.passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_CHARS
 from core.users import (
     MAX_USER_OFFSET,
     MAX_USER_SEARCH_CHARS,
+    PASSWORD_RULE,
     LastAdminError,
     SelfDeactivationError,
     SelfPasswordResetError,
@@ -82,7 +82,7 @@ OWNER_KEY = "users_list_owner"
 _BAD_SEARCH = "Search text is not valid."
 _NO_USERS = "No users match."
 _NARROW = "Narrow the search to see more users."
-_PASSWORD_HELP = f"At least {MIN_PASSWORD_CHARS} characters and at most {MAX_PASSWORD_BYTES} bytes."
+_PASSWORD_HELP = f"{PASSWORD_RULE[0].upper()}{PASSWORD_RULE[1:]}."
 # The commit outcome of a failed action can be unknown: ask for a check first.
 _DB_ERROR = (
     "Database error. The action may have succeeded. Check the user list before you try again."

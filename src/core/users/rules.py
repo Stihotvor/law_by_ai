@@ -19,9 +19,10 @@ MAX_USER_SEARCH_CHARS = MAX_EMAIL_CHARS
 MAX_USER_PAGE_SIZE = 50
 # Largest offset of the user list: the database reads and drops every row before it.
 MAX_USER_OFFSET = 10_000
+# The upper limit counts UTF-8 bytes, and a screen says it in plain words.
 PASSWORD_RULE = (
-    f"password needs {MIN_PASSWORD_CHARS} or more characters "
-    f"and {MAX_PASSWORD_BYTES} or fewer bytes"
+    f"password needs {MIN_PASSWORD_CHARS} to {MAX_PASSWORD_BYTES} characters "
+    "(letters such as ą or ї count as two)"
 )
 EMAIL_RULE = f"email must hold one @ and at most {MAX_EMAIL_CHARS} characters"
 NAME_RULE = f"name must hold at most {MAX_NAME_CHARS} characters"
