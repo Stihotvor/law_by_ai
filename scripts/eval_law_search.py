@@ -20,6 +20,7 @@ from sqlalchemy import create_engine
 from config.settings import get_settings
 from core.embeddings import EmbeddingClient
 from core.law_versions.search import LawWordingSearch
+from core.search.errors import SearchSourceError
 from evals.law_search import (
     GuardedEmbedder,
     GuardedIndex,
@@ -60,7 +61,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 versions, guarded, GuardedIndex(vectors), settings.search_min_similarity
             )
             results = measure(search, questions, day, review)
-    except LawSearchEvalError as error:
+    except (LawSearchEvalError, SearchSourceError) as error:  # readiness reads the vector store
         print(f"no report: {error}", file=sys.stderr)
         return 2
     finally:

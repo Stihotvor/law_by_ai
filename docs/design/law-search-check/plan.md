@@ -43,7 +43,7 @@ Exit code 2, and no report, when the numbers would mislead:
 There is no pass or fail target: none is decided for law search.
 
 ## Not in scope
-No change to the search. Ticket 13 (term glossary) uses this check to measure its effect.
+No change to the search. The term glossary uses this check to measure its effect.
 
 ## Tests first
 Unit: the question set is valid (three languages, known law, no article number in a

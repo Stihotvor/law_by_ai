@@ -97,6 +97,7 @@ def test_committed_set_is_usable() -> None:
     [
         ({LAW: {"1": {"pl": "a", "en": "b"}}}, "needs"),
         ({LAW: {"1": {"pl": "Co mówi art. 415?", "en": "b", "uk": "c"}}}, "names an article"),
+        ({LAW: {"1": {"pl": "a", "en": "Under article 415, who pays?", "uk": "c"}}}, "names"),
         ({}, "no questions"),
     ],
 )

@@ -75,7 +75,9 @@ def load_questions(path: Path) -> tuple[date, list[Question]]:
             if set(texts) != set(LANGUAGES):
                 raise ValueError(f"{law_key} art. {article}: needs {', '.join(LANGUAGES)}")
             for language in LANGUAGES:
-                if named_articles(texts[language]):
+                # No number at all: the search parser does not see every way to name an article.
+                text = texts[language]
+                if named_articles(text) or any(map(str.isdigit, text)):
                     raise ValueError(f"{law_key} art. {article}: a question names an article")
                 questions.append(Question(law_key, article, language, texts[language]))
     if not questions:
