@@ -12,7 +12,8 @@ from core.embeddings import EmbeddingClient
 from core.law_versions.search import LawWordingSearch
 from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchSourceError
-from core.search.hybrid import HybridSearch, QueryEmbedder
+from core.search.hybrid import FoundDocument, HybridSearch, QueryEmbedder
+from core.search.similar import similar_documents
 from storage.qdrant import QdrantStore
 from storage.qdrant_law import QdrantLawStore
 from ui.components.auth import get_store
@@ -60,6 +61,11 @@ def get_law_search() -> LawWordingSearch:
         _law_vectors(),
         get_settings().search_min_similarity,
     )
+
+
+def find_similar_documents(document_id: str) -> tuple[FoundDocument, ...]:
+    """Return the approved documents near one document that the caller has read."""
+    return similar_documents(document_id, _vectors(), get_store().search_reader())
 
 
 def get_answer_service() -> CitedAnswerService:

@@ -22,6 +22,7 @@ from streamlit.testing.v1 import AppTest
 from core.content_hash import text_digest
 from core.document_links import RelatedLaw, RelatedLaws
 from core.documents import DocumentPage, DocumentSummary
+from core.search.hybrid import FoundDocument
 from plugins.relational_db.postgres import StoreDocumentTextChangedError
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
@@ -1247,7 +1248,7 @@ def test_an_opened_result_without_a_place_starts_at_the_top(
 ) -> None:
     at = _opened(env, _LAW, found=found)
     assert _LAW in _texts(at)
-    assert not at.toggle
+    assert "documents_from_start" not in [t.key for t in at.toggle]
 
 
 def test_an_opened_document_that_cannot_be_read_is_not_found(env: Env) -> None:
@@ -1325,3 +1326,68 @@ def test_related_laws_say_when_a_list_is_empty_or_cut(env: Env) -> None:
     assert "DU/2000/100 (cites), not loaded" not in _texts(at)
     assert "Only the first 100 laws are shown." in _texts(at)
     assert "No links found." in _texts(at)
+
+
+def _similar_page(env: Env, result: Any) -> AppTest:
+    def find(document_id: str) -> Any:
+        env.links.append(document_id)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    patcher = patch("ui.search_service.find_similar_documents", find)
+    patcher.start()
+    env.store.get_document = lambda doc_id: {  # type: ignore[attr-defined]
+        "id": doc_id,
+        "title": "Title 1",
+        "source": "src-a",
+        "source_url": "https://example.org/1",
+        "status": "approved",
+        "last_updated": WHEN.isoformat(),
+        "content": "text",
+        "metadata": None,
+    }
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
+    at.session_state["documents_user"] = "u1"
+    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.query_params["document"] = "id1"
+    at.run()
+    assert not at.exception
+    return at
+
+
+@pytest.fixture
+def _stop_patches() -> Iterator[None]:
+    yield
+    patch.stopall()
+
+
+def _other() -> FoundDocument:
+    return FoundDocument("id9", "Other law", "src-b", "https://example.org/9", WHEN)
+
+
+@pytest.mark.usefixtures("_stop_patches")
+def test_similar_documents_are_read_only_when_asked_and_open(env: Env) -> None:
+    at = _similar_page(env, (_other(),))
+    assert env.links == []
+    at.toggle(key="documents_similar").set_value(True).run()
+    assert env.links == ["id1"]
+    assert "1. Other law (src-b)" in _texts(at)
+    at.button(key="documents_similar_1").click().run()
+    assert at.query_params["document"] == "id9"
+
+
+@pytest.mark.usefixtures("_stop_patches")
+@pytest.mark.parametrize(
+    ("result", "message"),
+    [
+        ((), "No similar documents found."),
+        (RuntimeError(SECRET), "Similar documents cannot be read now."),
+    ],
+)
+def test_similar_documents_empty_and_failed(env: Env, result: Any, message: str) -> None:
+    at = _similar_page(env, result)
+    at.toggle(key="documents_similar").set_value(True).run()
+    assert not at.exception
+    assert message in _texts(at)
+    assert not any(SECRET in text for text in _texts(at))

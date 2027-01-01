@@ -24,6 +24,7 @@ from core.embeddings import EmbeddingClient
 from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import HybridSearch, SearchResult
+from core.search.similar import similar_documents
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
 from plugins.relational_db.postgres import PostgreSQLStore
 from storage.qdrant import QdrantStore
@@ -309,3 +310,19 @@ def test_postgresql_down_is_a_clear_error(
     reader._engine = engine
     with pytest.raises(SearchUnavailableError):
         HybridSearch(reader, embedder, vectors, 0.3).search(f"{MARK} alimenty")
+
+
+def test_similar_documents_never_cross_tenants(
+    save: Save, store: PostgreSQLStore, vectors: QdrantStore
+) -> None:
+    own = save("own", "Urlop rodzicielski przysługuje rodzicom dziecka.", tenant="a")
+    shared = save("shared", "Urlop rodzicielski trwa do 41 tygodni.", tenant=None)
+    foreign = save("foreign", "Urlop rodzicielski przysługuje rodzicom dziecka.", tenant="b")
+    pending = save("pending", "Urlop rodzicielski dla rodziców.", tenant="a", approve=False)
+    with tenant_context("a"):
+        found = similar_documents(own, vectors, store.search_reader())
+        assert [d.document_id for d in found] == [shared]
+        assert vectors.similar(foreign, limit=20, facets={}) == []
+        raw = {m.document_id for m in vectors.similar(own, limit=20, facets={})}
+    assert foreign not in raw
+    assert pending not in {d.document_id for d in found}
