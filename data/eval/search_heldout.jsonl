@@ -1,0 +1,60 @@
+{"id": "pl-divorce-fee", "lang": "pl", "query": "Ile kosztuje złożenie pozwu o rozwód?", "expected": ["DU/2005/1398"]}
+{"id": "pl-domestic-card", "lang": "pl", "query": "Zgubiłem dowód osobisty. Co muszę zrobić?", "expected": ["DU/2010/1131"]}
+{"id": "pl-inheritance-tax", "lang": "pl", "query": "Czy zapłacę podatek od spadku po mamie?", "expected": ["DU/1983/207"]}
+{"id": "pl-citizenship", "lang": "pl", "query": "Po ilu latach cudzoziemiec może zostać obywatelem Polski?", "expected": ["DU/2012/161"]}
+{"id": "pl-address", "lang": "pl", "query": "W jakim terminie muszę zameldować się pod nowym adresem?", "expected": ["DU/2010/1427"]}
+{"id": "pl-free-advice", "lang": "pl", "query": "Czy mogę dostać darmową poradę prawnika?", "expected": ["DU/2015/1255"]}
+{"id": "pl-annual-leave", "lang": "pl", "query": "Ile dni urlopu wypoczynkowego mi przysługuje?", "expected": ["DU/1974/141"]}
+{"id": "pl-sick-pay", "lang": "pl", "query": "Ile dostanę pieniędzy, gdy jestem na zwolnieniu lekarskim?", "expected": ["DU/1999/636", "DU/1974/141"]}
+{"id": "pl-ivf", "lang": "pl", "query": "Kto może skorzystać z procedury in vitro?", "expected": ["DU/2015/1087"]}
+{"id": "pl-child-ombudsman", "lang": "pl", "query": "Czym zajmuje się Rzecznik Praw Dziecka?", "expected": ["DU/2000/69"]}
+{"id": "pl-data-erasure", "lang": "pl", "query": "Czy firma musi usunąć moje dane osobowe, gdy o to poproszę?", "expected": [], "kind": "legal"}
+{"id": "pl-car-insurance", "lang": "pl", "query": "Czy muszę mieć ubezpieczenie OC samochodu, który nie jeździ?", "expected": [], "kind": "legal"}
+{"id": "pl-bankruptcy", "lang": "pl", "query": "Jak ogłosić upadłość konsumencką?", "expected": [], "kind": "legal"}
+{"id": "pl-trademark", "lang": "pl", "query": "Jak zarejestrować znak towarowy?", "expected": [], "kind": "legal"}
+{"id": "pl-firearm", "lang": "pl", "query": "Jak uzyskać pozwolenie na broń?", "expected": [], "kind": "legal"}
+{"id": "pl-tree", "lang": "pl", "query": "Czy potrzebuję zgody, aby wyciąć drzewo w ogrodzie?", "expected": [], "kind": "legal"}
+{"id": "pl-drone", "lang": "pl", "query": "Gdzie wolno latać dronem?", "expected": [], "kind": "legal"}
+{"id": "pl-food-business", "lang": "pl", "query": "Jakie pozwolenia są potrzebne, żeby otworzyć restaurację?", "expected": [], "kind": "legal"}
+{"id": "pl-bank-deposit", "lang": "pl", "query": "Do jakiej kwoty są gwarantowane moje pieniądze w banku?", "expected": [], "kind": "legal"}
+{"id": "pl-patent", "lang": "pl", "query": "Ile lat trwa patent na wynalazek?", "expected": [], "kind": "legal"}
+{"id": "en-divorce-fee", "lang": "en", "query": "How much does it cost to file for divorce?", "expected": ["DU/2005/1398"]}
+{"id": "en-domestic-card", "lang": "en", "query": "I lost my identity card. What do I have to do?", "expected": ["DU/2010/1131"]}
+{"id": "en-inheritance-tax", "lang": "en", "query": "Will I pay tax on what I inherit from my mother?", "expected": ["DU/1983/207"]}
+{"id": "en-citizenship", "lang": "en", "query": "After how many years can a foreigner become a Polish citizen?", "expected": ["DU/2012/161"]}
+{"id": "en-address", "lang": "en", "query": "How soon do I have to register my new address?", "expected": ["DU/2010/1427"]}
+{"id": "en-free-advice", "lang": "en", "query": "Can I get free advice from a lawyer?", "expected": ["DU/2015/1255"]}
+{"id": "en-annual-leave", "lang": "en", "query": "How many days of annual holiday am I entitled to?", "expected": ["DU/1974/141"]}
+{"id": "en-sick-pay", "lang": "en", "query": "How much money do I get while I am on sick leave?", "expected": ["DU/1999/636", "DU/1974/141"]}
+{"id": "en-ivf", "lang": "en", "query": "Who is allowed to use in vitro fertilisation?", "expected": ["DU/2015/1087"]}
+{"id": "en-child-ombudsman", "lang": "en", "query": "What does the Ombudsman for Children do?", "expected": ["DU/2000/69"]}
+{"id": "en-data-erasure", "lang": "en", "query": "Must a company delete my personal data when I ask?", "expected": [], "kind": "legal"}
+{"id": "en-car-insurance", "lang": "en", "query": "Do I need third party insurance for a car that I do not drive?", "expected": [], "kind": "legal"}
+{"id": "en-bankruptcy", "lang": "en", "query": "How do I declare personal bankruptcy?", "expected": [], "kind": "legal"}
+{"id": "en-trademark", "lang": "en", "query": "How do I register a trademark?", "expected": [], "kind": "legal"}
+{"id": "en-firearm", "lang": "en", "query": "How can I get a gun permit?", "expected": [], "kind": "legal"}
+{"id": "en-tree", "lang": "en", "query": "Do I need permission to cut down a tree in my garden?", "expected": [], "kind": "legal"}
+{"id": "en-drone", "lang": "en", "query": "Where am I allowed to fly a drone?", "expected": [], "kind": "legal"}
+{"id": "en-food-business", "lang": "en", "query": "What permits do I need to open a restaurant?", "expected": [], "kind": "legal"}
+{"id": "en-bank-deposit", "lang": "en", "query": "Up to what amount is my money in the bank guaranteed?", "expected": [], "kind": "legal"}
+{"id": "en-patent", "lang": "en", "query": "How many years does a patent on an invention last?", "expected": [], "kind": "legal"}
+{"id": "uk-divorce-fee", "lang": "uk", "query": "Скільки коштує подати позов про розлучення?", "expected": ["DU/2005/1398"]}
+{"id": "uk-domestic-card", "lang": "uk", "query": "Я загубив посвідчення особи. Що мені робити?", "expected": ["DU/2010/1131"]}
+{"id": "uk-inheritance-tax", "lang": "uk", "query": "Чи доведеться платити податок на спадщину від матері?", "expected": ["DU/1983/207"]}
+{"id": "uk-citizenship", "lang": "uk", "query": "Через скільки років іноземець може стати громадянином Польщі?", "expected": ["DU/2012/161"]}
+{"id": "uk-address", "lang": "uk", "query": "У який строк треба зареєструватися за новою адресою?", "expected": ["DU/2010/1427"]}
+{"id": "uk-free-advice", "lang": "uk", "query": "Чи можу я отримати безкоштовну консультацію юриста?", "expected": ["DU/2015/1255"]}
+{"id": "uk-annual-leave", "lang": "uk", "query": "Скільки днів щорічної відпустки мені належить?", "expected": ["DU/1974/141"]}
+{"id": "uk-sick-pay", "lang": "uk", "query": "Скільки грошей я отримаю на лікарняному?", "expected": ["DU/1999/636", "DU/1974/141"]}
+{"id": "uk-ivf", "lang": "uk", "query": "Хто може скористатися процедурою екстракорпорального запліднення?", "expected": ["DU/2015/1087"]}
+{"id": "uk-child-ombudsman", "lang": "uk", "query": "Чим займається Уповноважений з прав дитини?", "expected": ["DU/2000/69"]}
+{"id": "uk-data-erasure", "lang": "uk", "query": "Чи повинна компанія видалити мої персональні дані на мою вимогу?", "expected": [], "kind": "legal"}
+{"id": "uk-car-insurance", "lang": "uk", "query": "Чи потрібна страховка на авто, яким я не їжджу?", "expected": [], "kind": "legal"}
+{"id": "uk-bankruptcy", "lang": "uk", "query": "Як оголосити особисте банкрутство?", "expected": [], "kind": "legal"}
+{"id": "uk-trademark", "lang": "uk", "query": "Як зареєструвати торгову марку?", "expected": [], "kind": "legal"}
+{"id": "uk-firearm", "lang": "uk", "query": "Як отримати дозвіл на зброю?", "expected": [], "kind": "legal"}
+{"id": "uk-tree", "lang": "uk", "query": "Чи потрібен дозвіл, щоб зрубати дерево у своєму саду?", "expected": [], "kind": "legal"}
+{"id": "uk-drone", "lang": "uk", "query": "Де дозволено літати на дроні?", "expected": [], "kind": "legal"}
+{"id": "uk-food-business", "lang": "uk", "query": "Які дозволи потрібні, щоб відкрити ресторан?", "expected": [], "kind": "legal"}
+{"id": "uk-bank-deposit", "lang": "uk", "query": "До якої суми гарантовані мої гроші в банку?", "expected": [], "kind": "legal"}
+{"id": "uk-patent", "lang": "uk", "query": "Скільки років діє патент на винахід?", "expected": [], "kind": "legal"}

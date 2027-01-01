@@ -152,7 +152,7 @@ class _Empty:
 
 
 def _search(part: Any) -> HybridSearch:
-    return HybridSearch(part, part, part, 0.5)
+    return HybridSearch(part, part, part, 0.5, foreign_min_similarity=0.72)
 
 
 def test_search_span_has_no_query_and_no_raw_tenant(exporter: InMemorySpanExporter) -> None:

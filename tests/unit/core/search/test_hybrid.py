@@ -79,7 +79,7 @@ class Vectors:
 
 
 def _search(reader: Reader, vectors: Vectors) -> HybridSearch:
-    return HybridSearch(reader, vectors, vectors, min_similarity=0.3)
+    return HybridSearch(reader, vectors, vectors, min_similarity=0.3, foreign_min_similarity=0.72)
 
 
 def test_hits_of_both_sources_are_fused_with_one_hit_per_document() -> None:
@@ -190,3 +190,10 @@ def test_bad_query_is_refused(query: Any) -> None:
 def test_bad_limit_is_refused(limit: Any) -> None:
     with pytest.raises(ValueError, match="limit"):
         _search(Reader(), Vectors()).search("wniosek", limit=limit)
+
+
+@pytest.mark.parametrize(("similarity", "score"), [(0.8, 0.58), (0.6, 0.38)])
+def test_an_english_question_is_scored_by_its_vector_match(similarity: float, score: float) -> None:
+    result = _search(Reader([]), Vectors(("a", 0, similarity))).search("how much is it")
+
+    assert [h.score for h in result.hits] == pytest.approx([score])

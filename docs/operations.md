@@ -141,6 +141,13 @@ English and Ukrainian texts has not been measured. The project tests use a fake 
 The last four values belong together. For another model change all of them. Set a prefix to an
 empty value when the model needs none.
 
+**English and Ukrainian questions in Search.** The texts are Polish, so such a question is
+scored by the vector similarity alone. `SEARCH_FOREIGN_MIN_SIMILARITY` (default `0.72`, 0.5 to 1) is the
+similarity that reaches the default `MIN_CONFIDENCE` of 0.5; a lower `MIN_CONFIDENCE` lowers the
+cut too. The value belongs to the model. For another model, measure it again with
+`scripts/eval_search.py run` (`evals/search.md`). Too low a value answers questions that the
+documents do not cover.
+
 **Do not run the model with float16.** Its model card warns that float16 can give vectors that
 are not numbers (NaN) or are bad.
 
