@@ -49,8 +49,7 @@ class HtmlParser:
 
     def parse(self, data: bytes, *, charset: str | None = None) -> str:
         text = decode(data, charset, sniff_meta=True)
-        # Footnote copies are left out only when the page lists the footnotes.
-        extractor = _read_page(text, hide_footnotes="gloss-section" in text)
-        if extractor.hidden_open:
+        extractor = _read_page(text, hide_footnotes=True)
+        if extractor.lost_text:
             extractor = _read_page(text, hide_footnotes=False)
         return normalise("".join(extractor.pieces).replace("\r", "\n"))

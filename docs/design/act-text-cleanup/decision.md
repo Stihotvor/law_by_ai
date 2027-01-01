@@ -17,8 +17,9 @@ The HTML text of a Sejm act (for example DU/2010/1700) had words run together
 - a new line before each heading span, a space before each table cell;
 - a marker is written `[1)]`; the footnote text stays only in the list at the
   end, under the added line `Przypisy`;
-- the tooltip and the stray list items are left out only when the page has that
-  list. A hidden element that never ends turns the hiding off for the page.
+- the tooltip and the stray list items are left out only when every one of them
+  is found in that list. Otherwise (broken markup, no list) nothing is hidden on
+  that page.
 
 PDF text and web pages fetched by address are not changed. The table of contents
 stays. Law article versions use their own parser.
