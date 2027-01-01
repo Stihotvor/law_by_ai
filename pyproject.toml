@@ -62,7 +62,7 @@ e2e = [
 ]
 docs = [
     "mkdocs-material==9.8.3",
-    "pymdown-extensions==14.0.1",
+    "pymdown-extensions==14.1",
 ]
 # scripts/eval_ocr.py's synthetic corpus generator (issue #106). Streamlit and
 # streamlit-authenticator already pull Pillow in transitively; declared here so
