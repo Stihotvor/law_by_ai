@@ -1,6 +1,7 @@
 """Browser check of the Documents page against the Docker stack."""
 
 import re
+import warnings
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -25,22 +26,42 @@ def _open_documents(page: Any, email: str, password: str) -> None:
     wait_idle(page, page.get_by_text("3 documents."))
 
 
-def _pick(page: Any, title: str) -> None:
-    box = page.get_by_test_id("stSelectbox").filter(has_text="Document").get_by_role("combobox")
-    option = page.get_by_role("option", name=re.compile(re.escape(title)))
-    expect(box).to_be_visible(timeout=WAIT_MS)
-    # A rerun right after Apply can close the popover, so open it again if it closed.
+def _choose(page: Any, box: Any, option: Any) -> None:
+    """Open the list of *box* and click *option*, as one step that can be tried again.
+
+    A rerun or a scroll event can close the list at any moment, also between the option
+    showing and the click. In CI the click has timed out with no option on the page, and
+    no run has shown why. So each failed try is a warning that names what the box showed,
+    and an open list without the option fails at once: that is not a closed list.
+    """
+    seen = ""
     for _ in range(4):
         # A scroll event closes the option list, so scroll first (see ``open_select``).
         box.scroll_into_view_if_needed()
         page.evaluate(TWO_FRAMES_JS)
         box.click()
         try:
-            option.wait_for(state="visible", timeout=5000)
-            break
+            option.click(timeout=5000)
+            return
         except PlaywrightTimeoutError:
-            continue
-    option.click()
+            options = page.get_by_role("option").all_inner_texts()
+            seen = (
+                f"expanded={box.get_attribute('aria-expanded', timeout=5000)}, "
+                f"value={box.input_value(timeout=5000)!r}, options={options}"
+            )
+            if options and option.count() == 0:
+                break
+            warnings.warn(f"the list is opened again: {seen}", stacklevel=2)
+            # The next click must start from a box that does not have the focus.
+            box.blur(timeout=5000)
+    pytest.fail(f"the option could not be picked: {seen}", pytrace=False)
+
+
+def _pick(page: Any, title: str) -> None:
+    box = page.get_by_test_id("stSelectbox").filter(has_text="Document").get_by_role("combobox")
+    option = page.get_by_role("option", name=re.compile(re.escape(title)))
+    expect(box).to_be_visible(timeout=WAIT_MS)
+    _choose(page, box, option)
     # The title is in the table too, so look at the details only.
     wait_idle(page, page.get_by_test_id("stText").filter(has_text=title))
     expect(page.get_by_text("Source: e2e-source")).to_be_visible(timeout=WAIT_MS)

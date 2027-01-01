@@ -6,11 +6,14 @@ from datetime import date
 from typing import Any
 
 import pytest
+from playwright.sync_api import expect
 
 from config.settings import Settings
 from core.law_versions.build import ArticleVersion, Status
 
 WAIT_MS = 15000
+# The run after a sign-in starts well under 0.1 s after the cookie shows; 1 s leaves margin.
+SETTLE_MS = 1000
 COOKIE_TIMEOUT_S = 5.0
 COOKIE = Settings().auth_cookie_name
 # The browser sends the scroll event with the next frame.
@@ -44,8 +47,12 @@ def submit_login(page: Any, email: str, password: str) -> None:
     """Fill the login form once it is ready and submit it. The caller waits for the result."""
     button = page.get_by_role("button", name="Log in", exact=True)
     wait_idle(page, button)
-    page.get_by_label("Email", exact=True).fill(email)
-    page.get_by_label("Password", exact=True).fill(password)
+    fields = [page.get_by_label(name, exact=True) for name in ("Email", "Password")]
+    # A rerun can show the stale and the new copy of the form for a moment.
+    for field in fields:
+        expect(field).to_have_count(1, timeout=WAIT_MS)
+    for field, value in zip(fields, (email, password), strict=True):
+        field.fill(value)
     button.click()
 
 
@@ -56,12 +63,34 @@ def wait_cookie_set(page: Any) -> None:
     )
 
 
+def wait_sign_in_settled(page: Any) -> None:
+    """Wait until the run that follows a sign-in is over.
+
+    The page writes the auth cookie, and the answer of that component starts one more run.
+    A click before it ends is lost, and an open dialog closes. A reader can meet this too:
+    it is a known limit of the app. That run can start a moment after the cookie shows, so
+    wait until no script has run for a while.
+    """
+    wait_cookie_set(page)
+    page.evaluate("() => { window.__idleSince = null; }")
+    page.wait_for_function(
+        """([selector, quiet]) => {
+            if (!document.querySelector(selector)) { window.__idleSince = null; return false; }
+            window.__idleSince ??= performance.now();
+            return performance.now() - window.__idleSince >= quiet;
+        }""",
+        arg=[RUN_ENDED, SETTLE_MS],
+        polling="raf",
+        timeout=WAIT_MS,
+    )
+
+
 def login(page: Any, email: str, password: str) -> None:
     """Sign in on Home and return when a full navigation keeps the session."""
     page.goto("/")
     submit_login(page, email, password)
     wait_idle(page, page.get_by_role("heading", name="Law by AI"))
-    wait_cookie_set(page)
+    wait_sign_in_settled(page)
 
 
 def wait_cookie_absent(context: Any, name: str) -> None:
