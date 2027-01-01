@@ -43,6 +43,8 @@ def agent(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         patch("ui.components.auth.get_store", lambda: store),
         patch("core.security.tenant.get_current_tenant", lambda: "ask-quota-test"),
         patch("agents.bureaucracy_assistant.BureaucracyAssistantAgent", lambda *a: fake),
+        # The page runs alone here, with no st.navigation that knows the linked pages.
+        patch("streamlit.page_link", lambda *a, **k: None),
     ):
         yield fake
 
