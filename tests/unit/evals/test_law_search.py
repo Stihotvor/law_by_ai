@@ -14,10 +14,12 @@ from evals.law_search import (
     GuardedIndex,
     LawSearchEvalError,
     Question,
+    TimedSearch,
     check_ready,
     load_questions,
     measure,
     render,
+    time_summary,
 )
 
 LAW = "DU/2000/1"
@@ -185,3 +187,25 @@ def test_report_counts_by_language_and_law() -> None:
     assert "| pl | 1 of 1 (1.00) | 1 of 1 (1.00) | 1 of 1 (1.00) | 0 of 1 (0.00) |" in report
     assert "| Ustawa | 3 of 3 (1.00) |" in report
     assert "| DU/2000/1 | 1 | 1 | 1 | 1 | yes |" in report
+
+
+def test_time_summary_takes_the_nearest_rank() -> None:
+    seconds = [n / 1000 for n in range(100, 0, -1)]
+    assert time_summary(seconds) == "100 searches: p50 50 ms, p95 95 ms, highest 100 ms"
+    assert time_summary([0.2]) == "1 searches: p50 200 ms, p95 200 ms, highest 200 ms"
+
+
+def test_a_timed_search_records_each_call() -> None:
+    calls: list[tuple[str, date, int]] = []
+
+    class Fake:
+        def search(self, query: str, on: date, *, limit: int = 10) -> list:
+            calls.append((query, on, limit))
+            return []
+
+    ticks = iter([1.0, 1.5, 2.0, 2.25])
+    timed = TimedSearch(Fake(), lambda: next(ticks))
+    assert timed.search("a", DAY, limit=3) == []
+    timed.search("b", DAY)
+    assert timed.seconds == [0.5, 0.25]
+    assert calls == [("a", DAY, 3), ("b", DAY, 10)]
