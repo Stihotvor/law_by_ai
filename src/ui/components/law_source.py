@@ -7,13 +7,15 @@ from datetime import date
 from core.law_versions.build import ArticleVersion
 from core.law_versions.search import InForce, LawHit
 
-__all__ = ["ACTS", "FIRST_DAY", "LINK_PARAMS", "official", "set_by"]
+__all__ = ["ACTS", "FIRST_DAY", "LINK_PARAMS", "READ_TAB", "official", "set_by"]
 
 ACTS = "https://api.sejm.gov.pl/eli/acts/"
 # The first day that the date box and a link of Law on a date accept.
 FIRST_DAY = date(1945, 1, 1)
 # The query parameters of a link to one article on one day. The question is never in them.
 LINK_PARAMS = ("law", "article", "date")
+# The tab of Law on a date that reads one law; another page can open it.
+READ_TAB = "Read a law"
 
 
 def official(hit: LawHit | InForce) -> tuple[str, str]:

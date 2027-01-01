@@ -366,6 +366,8 @@ The graph holds shared law only. An older release also wrote the laws of tenants
 and old Memgraph snapshots can keep them. After the upgrade, stop the stack, remove the
 `memgraph_data` volume, start the stack and run `rebuild_graph` once.
 
+Related laws on Documents name a law that is not in Documents by its title from the Sejm. The worker asks for up to 25 titles every five minutes (the task `fetch_act_titles`, so it needs `api.sejm.gov.pl`), only for laws that shared documents cite. Until then the page shows where the act was published.
+
 ## Article versions
 
 The weekly job saves the versions of the laws in `LAW_VERSIONS`, then embeds each wording that

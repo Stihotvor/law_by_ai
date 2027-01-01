@@ -9,21 +9,40 @@ document. The engine needs :func:`plugins.relational_db.postgres.apply_tenant_rl
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
-from sqlalchemy import ColumnElement, Engine, delete, func, insert, or_, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import (
+    ColumnElement,
+    Engine,
+    ScalarSelect,
+    delete,
+    func,
+    insert,
+    or_,
+    select,
+    text,
+)
+from sqlalchemy.orm import Session, aliased
 
 from core.document_links import (
     DocumentLink,
     IncomingLink,
     LawDocument,
+    LinkQueue,
     RelatedLaw,
     RelatedLaws,
 )
 from core.law_keys import is_law_key, law_of
 from core.security import tenant_context
 from core.security.tenant import get_current_tenant
-from data.models import DocumentLinkRow, DocumentStatus, LegalDocument
+from data.models import (
+    ActTitleRow,
+    DocumentLinkRow,
+    DocumentStatus,
+    GraphSyncRow,
+    LawVersionRow,
+    LegalDocument,
+)
 
 __all__ = ["PostgresDocumentLinkStore", "PostgresLawLinkReader"]
 
@@ -186,22 +205,21 @@ class PostgresLawLinkReader:
             if opened is None or not is_law_key(opened[0]):
                 return None
             law: str = opened[0]
+            current = _current_copy(law, opened[1])
             return RelatedLaws(
-                self._outgoing(session, law, opened[1], readable),
+                self._outgoing(session, law, current, readable),
                 self._incoming(session, law, readable),
+                _queue(session, readable, GraphSyncRow.document_id.in_([document_id, current])),
+                _queue(session, readable),
             )
 
     def _outgoing(
-        self, session: Session, law: str, owner: str | None, readable: ColumnElement[bool]
+        self,
+        session: Session,
+        law: str,
+        current: ScalarSelect[str],
+        readable: ColumnElement[bool],
     ) -> tuple[RelatedLaw, ...]:
-        # Only the newest approved copy of a tenant keeps its links.
-        current = (
-            select(LegalDocument.id)
-            .where(_ELI == law, LegalDocument.tenant_id.is_not_distinct_from(owner), _APPROVED)  # noqa: SIM300
-            .order_by(LegalDocument.last_updated.desc(), LegalDocument.id.desc())
-            .limit(1)
-            .scalar_subquery()
-        )
         rows = session.execute(
             select(DocumentLinkRow.target_law, DocumentLinkRow.relationship)
             .where(
@@ -215,7 +233,7 @@ class PostgresLawLinkReader:
         for target, relationship in rows:
             if target is not None:  # "!=" above leaves out NULL, the type does not know
                 links.setdefault(target, set()).add(relationship)
-        return _related(links, self._copies(session, list(links), readable))
+        return _outside(session, _related(links, self._copies(session, list(links), readable)))
 
     def _incoming(
         self, session: Session, law: str, readable: ColumnElement[bool]
@@ -259,6 +277,84 @@ class PostgresLawLinkReader:
         for law, document_id, title in rows:
             copies.setdefault(law, (document_id, title))
         return copies
+
+
+def _current_copy(law: str, owner: str | None) -> ScalarSelect[str]:
+    """The document that keeps the links of a law: the newest approved copy of a tenant."""
+    return (
+        select(LegalDocument.id)
+        .where(_ELI == law, LegalDocument.tenant_id.is_not_distinct_from(owner), _APPROVED)  # noqa: SIM300
+        .order_by(LegalDocument.last_updated.desc(), LegalDocument.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
+def _queue(
+    session: Session, readable: ColumnElement[bool], *only: ColumnElement[bool]
+) -> LinkQueue | None:
+    """The state of the queued laws that the reader can see; ``None`` with none queued."""
+    errors = session.execute(
+        select(GraphSyncRow.last_error)
+        .join(LegalDocument, LegalDocument.id == GraphSyncRow.document_id)
+        .where(_APPROVED, _ELI.is_not(None), readable, *only)
+        .order_by(GraphSyncRow.last_error.is_not(None))
+        .limit(1)
+    ).all()
+    if not errors:
+        return None
+    return LinkQueue.WAITING if errors[0][0] is None else LinkQueue.FAILED
+
+
+def _outside(session: Session, laws: tuple[RelatedLaw, ...]) -> tuple[RelatedLaw, ...]:
+    """Fill in what is known of the laws that are not in Documents.
+
+    The title of the article wordings comes first, then the one the Sejm gave.
+    """
+    keys = [law.law_key for law in laws if law.document_id is None]
+    if not keys:
+        return laws
+    # The title of the newest build, as Law on a date shows it.
+    build = aliased(LawVersionRow)
+    newest = (
+        select(func.max(build.recorded_at))
+        .where(build.law_key == LawVersionRow.law_key)
+        .scalar_subquery()
+    )
+    dated: dict[str, str] = {  # noqa: C416
+        key: title
+        for key, title in session.execute(
+            select(LawVersionRow.law_key, func.max(LawVersionRow.law_title))
+            .where(LawVersionRow.law_key.in_(keys), LawVersionRow.recorded_at == newest)
+            .group_by(LawVersionRow.law_key)
+        )
+    }
+    acts = {
+        act.law_key: act
+        for act in session.execute(
+            select(ActTitleRow).where(ActTitleRow.law_key.in_(keys))
+        ).scalars()
+    }
+
+    def fill(law: RelatedLaw) -> RelatedLaw:
+        if law.document_id is not None:
+            return law
+        act = acts.get(law.law_key)
+        return replace(
+            law,
+            title=dated.get(law.law_key) or (act.title if act else None),
+            text_html=bool(act and act.text_html),
+            text_pdf=bool(act and act.text_pdf),
+            dated=law.law_key in dated,
+        )
+
+    found = [fill(law) for law in laws]
+    return tuple(
+        sorted(
+            found,
+            key=lambda r: (r.document_id is None, r.title is None, r.title or "", r.law_key),
+        )
+    )
 
 
 def _related(
