@@ -186,10 +186,10 @@ def test_verify_accepts_wording_of_a_later_change() -> None:
         ),
         ("uchyla się art. 9.", "", "article not found"),
         ("art. 9 otrzymuje brzmienie:", unit("arti", "9", "X."), "article not found"),
-        ("w art. 2 w § 7 wyrazy „a” zastępuje się wyrazami „b”;", "", "para 7 not found"),
+        ("w art. 2 w § 7 wyrazy „a” zastępuje się wyrazami „b”;", "", "§ 7 not found"),
         ("w art. 2 wyrazy „brak” zastępuje się wyrazami „b”;", "", "words not found once"),
         ("w art. 1 zdanie szóste otrzymuje brzmienie:", "Y.", "sentence not found"),
-        ("w art. 2 dodaje się § 1 w brzmieniu:", unit("para", "1", "Inny."), "para 1 exists"),
+        ("w art. 2 dodaje się § 1 w brzmieniu:", unit("para", "1", "Inny."), "§ 1 exists"),
         ("w art. 9 uchyla się § 1;", "", "article not found"),
     ],
 )
@@ -328,9 +328,9 @@ def test_a_printed_insertion_keeps_the_earlier_history() -> None:
     result = replay(base, ops, date(2023, 1, 1), date(2024, 12, 31))
     assert result.failed == []
     assert [v.text for v in result.versions["1"]] == [
-        "para 1: A.",
-        "para 1: C.",
-        "para 1: C.\npara 2: B.",
+        "§ 1: A.",
+        "§ 1: C.",
+        "§ 1: C.\n§ 2: B.",
     ]
 
 

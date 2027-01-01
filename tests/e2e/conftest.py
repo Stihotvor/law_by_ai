@@ -15,14 +15,19 @@ from uuid import uuid4
 
 import pytest
 from playwright.sync_api import Page, Response
+from sqlalchemy import create_engine
 
 from agents.document_indexer import DocumentIndexer
 from agents.law_versions.index import index_wordings
 from config.settings import Settings
 from core.content_hash import text_digest
+from core.document_links import ActTitle, DocumentLink
 from core.embeddings import EmbeddingClient
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
-from plugins.relational_db.postgres import PostgreSQLStore
+from plugins.relational_db.act_titles import PostgresActTitleStore
+from plugins.relational_db.document_links import PostgresDocumentLinkStore
+from plugins.relational_db.graph_sync import PostgresGraphSyncQueue, QueueItem
+from plugins.relational_db.postgres import PostgreSQLStore, apply_tenant_rls
 from storage.git_versions import GitVersionRepository
 from storage.qdrant import QdrantStore
 from storage.qdrant_law import QdrantLawStore
@@ -328,3 +333,39 @@ def paused_worker() -> Iterator[Callable[[], None]]:
         # A task that the test left in the queue must not run in a later test.
         celery_app.control.purge()
         _resume()
+
+
+@pytest.fixture
+def linked_law(store: PostgreSQLStore, dated_law: None) -> Iterator[tuple[str, str]]:
+    """``(document_id, target)``: an approved law that cites one outside Documents.
+
+    The link is written here, as the graph sync would write it, and the document is taken
+    off the sync queue, so that the worker does not build its links again.
+    """
+    engine = create_engine(Settings().postgres_url)
+    apply_tenant_rls(engine)
+    document_id, text = "e2e-linking-law", "E2E linking text."
+    store.delete_document(document_id)
+    store.save_document(
+        {
+            "id": document_id,
+            "title": "E2E linking law",
+            "content": text,
+            "source": "e2e-source",
+            "source_url": f"https://example.invalid/e2e/{uuid4().hex[:8]}/linking",
+            "metadata": {"eli": "DU/2000/999001"},
+            "last_updated": datetime.now(UTC),
+        }
+    )
+    with principal_context(RequestPrincipal(email="e2e@example.com", role=ADMIN)):
+        store.approve(document_id, None, expected_hash=text_digest(text))
+    PostgresGraphSyncQueue(engine).done(QueueItem(document_id, 1))
+    links = PostgresDocumentLinkStore(engine)
+    law = links.read_law(document_id)
+    assert law is not None
+    link = DocumentLink("DU/2000/999001#art-1", "CITES", LAW, None, "E2E quote")
+    links.replace_links(law, [link])
+    PostgresActTitleStore(engine).save(ActTitle(LAW, "E2E cited act", True, True))
+    yield document_id, LAW
+    engine.dispose()
+    store.delete_document(document_id)

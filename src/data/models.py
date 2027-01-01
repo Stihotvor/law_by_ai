@@ -17,6 +17,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     ForeignKey,
@@ -345,6 +346,32 @@ class LawVersionRow(Base):
     doubt: Mapped[str] = mapped_column(Text, server_default="")
     # Base forms of the location (weight A) and the text (weight D); NULL with no text.
     search_vector: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
+
+
+class ActTitleRow(Base):
+    """Title and official files of a linked act, from the Sejm ELI API.
+
+    Public data: no ``tenant_id`` and no row level security. ``title`` is NULL when the
+    Sejm has no such act; the lookup is then tried again after a day.
+    """
+
+    __tablename__ = "act_title"
+    __table_args__ = (
+        PrimaryKeyConstraint("law_key", name=conv("pk_act_title")),
+        # The rule of core.law_keys.
+        CheckConstraint(
+            "law_key ~ '^[A-Z]{2,10}/[0-9]{4}/[0-9]{1,6}$'", name=conv("ck_act_title_law_key")
+        ),
+    )
+
+    # As wide as document_link.target_law.
+    law_key: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str | None] = mapped_column(Text)
+    text_html: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    text_pdf: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    checked_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("now()")
+    )
 
 
 class GraphSyncRow(Base):
