@@ -41,6 +41,7 @@ _POLISH_STOP = (
 _UKRAINIAN_STOP = "на чи або"
 _STOP_WORDS = frozenset(f"{_ENGLISH_STOP} {_POLISH_STOP} {_UKRAINIAN_STOP}".split())
 _TAX_RETURN = re.compile(r"\btax[\s-]+return\b", re.IGNORECASE)
+_VALUE_ADDED_TAX = re.compile(r"\bvalue[\s-]+added[\s-]+tax\b", re.IGNORECASE)
 # English words are not stemmed, so each form is listed.
 _COMPANY_TAX = "cit companies company corporate corporation"
 _OTHER_TAX = (
@@ -83,9 +84,12 @@ def _fits_another_tax(text: str, question: list[_Forms], alias: str) -> bool:
     if not {"tax", "return"} <= named or "pit" in named:
         return False
     asked = frozenset[str]().union(*question)
+    # A word that the alias holds names the tax of its procedure, not another one.
     if "income" in named:
-        return bool(asked & _COMPANY_TAX_WORDS)
-    return bool(asked & _OTHER_TAX_WORDS) or not _TAX_RETURN.search(text)
+        return bool(asked & _COMPANY_TAX_WORDS - named)
+    if _VALUE_ADDED_TAX.search(text) and not named & {"value", "vat"}:
+        return True
+    return bool(asked & _OTHER_TAX_WORDS - named) or not _TAX_RETURN.search(text)
 
 
 def _matched(text: str, question: list[_Forms], summary: ProcedureSummary) -> frozenset[int]:

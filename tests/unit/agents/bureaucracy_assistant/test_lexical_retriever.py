@@ -201,6 +201,14 @@ def test_a_tax_return_alias_keeps_to_its_own_tax(question: str, score: float) ->
         ("file tax form", "File the VAT tax form", True),
         ("return a parcel", "Return a parcel to a company", True),
         ("tax return", "When is the VAT tax return due?", False),
+        ("tax return", "When do I file a value added tax return?", False),
+        ("tax return", "When do I file a Value-Added tax return?", False),
+        # An alias of another tax keeps the words that name its own tax.
+        ("VAT tax return", "VAT tax return", True),
+        ("value added tax return", "value added tax return", True),
+        ("corporate income tax return", "corporate income tax return", True),
+        ("property tax return", "property tax return", True),
+        ("VAT tax return", "VAT tax return of my company", False),
     ],
 )
 def test_the_tax_return_rules_apply_only_where_meant(

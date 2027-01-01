@@ -123,6 +123,7 @@ def test_pit_return_aliases_match_the_questions_people_ask(question: str) -> Non
         "roczne rozliczenie podatku VAT",
         "How do I file my VAT tax return?",
         "What is the VAT tax return deadline?",
+        "When do I file a value added tax return?",
         "Is tax due when I return to Poland?",
         "Do I file tax if I return to Poland?",
         "When do I file a CIT tax return?",
