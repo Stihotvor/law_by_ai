@@ -37,7 +37,14 @@ from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security.actor_throttle import ActorThrottle
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.checklist import plain
-from ui.components.law_source import ACTS, FIRST_DAY, LINK_PARAMS, official, set_by
+from ui.components.law_source import (
+    ACTS,
+    FIRST_DAY,
+    LINK_PARAMS,
+    READ_TAB,
+    official,
+    set_by,
+)
 from ui.search_service import get_law_search
 
 _log = logging.getLogger(__name__)
@@ -66,7 +73,7 @@ _LAST = "law_last_result"
 _MORE = "law_show_more"
 _NOT_STORED = "No wording of this article is stored for this date."
 _NO_WORDING = "No wording of this law is stored for this date."
-_TABS = ["Ask a question", "Read a law"]
+_TABS = ["Ask a question", READ_TAB]
 _STEPS = {
     Step.SEARCHING: "Searching the articles as they read on that day",
     Step.FOLLOWING: "Following the references to other articles",

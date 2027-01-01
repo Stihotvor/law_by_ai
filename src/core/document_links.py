@@ -7,6 +7,7 @@ build the links again.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 
 @dataclass(frozen=True)
@@ -31,14 +32,28 @@ class IncomingLink:
     target_key: str
 
 
+class LinkQueue(StrEnum):
+    """Why the links that a list is made from may still be missing."""
+
+    WAITING = "waiting"  # the graph sync has not tried the document yet
+    FAILED = "failed"  # the last try failed; it runs again
+
+
 @dataclass(frozen=True)
 class RelatedLaw:
-    """A law linked with another one. ``document_id`` is ``None`` when it is not loaded."""
+    """A law linked with another one. ``document_id`` is ``None`` when it is not loaded.
+
+    ``text_html`` and ``text_pdf`` say which official files the Sejm has; ``dated`` says that
+    Law on a date has article wordings of the law.
+    """
 
     law_key: str
     relationships: tuple[str, ...]
     document_id: str | None
     title: str | None
+    text_html: bool = False
+    text_pdf: bool = False
+    dated: bool = False
 
 
 @dataclass(frozen=True)
@@ -47,6 +62,18 @@ class RelatedLaws:
 
     outgoing: tuple[RelatedLaw, ...]
     incoming: tuple[RelatedLaw, ...]
+    outgoing_queue: LinkQueue | None = None
+    incoming_queue: LinkQueue | None = None
+
+
+@dataclass(frozen=True)
+class ActTitle:
+    """What the Sejm says about one act. ``title`` is ``None`` when it has no such act."""
+
+    law_key: str
+    title: str | None
+    text_html: bool = False
+    text_pdf: bool = False
 
 
 @dataclass(frozen=True)

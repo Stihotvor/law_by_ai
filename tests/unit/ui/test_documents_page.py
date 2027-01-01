@@ -20,7 +20,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
 from core.content_hash import text_digest
-from core.document_links import RelatedLaw, RelatedLaws
+from core.document_links import LinkQueue, RelatedLaw, RelatedLaws
 from core.documents import DocumentPage, DocumentSummary
 from core.search.hybrid import FoundDocument
 from plugins.relational_db.postgres import StoreDocumentTextChangedError
@@ -1307,11 +1307,11 @@ def test_related_laws_are_listed_and_one_opens(env: Env) -> None:
     ]
     for line in (
         "Civil Code (amends, cites)",
-        "DU/1999/1 (cites), not loaded",
+        "Journal of Laws 1999, item 1 (cites), not in Documents",
         "Civil Code (repeals)",
     ):
         assert line in _texts(at)
-    # One law in both lists has a button in each; a law that is not loaded has none.
+    # One law in both lists has a button in each; one outside Documents has none to open it.
     assert [b.label for b in at.button][1:] == ["Open DU/1964/93"] * 2
     _click(at, "documents_in_DU/1964/93")
     assert at.query_params["document"] == "id9"
@@ -1332,10 +1332,67 @@ def test_related_laws_that_cannot_be_read_keep_the_page(env: Env) -> None:
 def test_related_laws_say_when_a_list_is_empty_or_cut(env: Env) -> None:
     many = tuple(RelatedLaw(f"DU/2000/{n}", ("CITES",), None, None) for n in range(101))
     at = _opened_related(env, RelatedLaws(many, ()))
-    assert "DU/2000/99 (cites), not loaded" in _texts(at)
-    assert "DU/2000/100 (cites), not loaded" not in _texts(at)
+    assert "Journal of Laws 2000, item 99 (cites), not in Documents" in _texts(at)
+    assert "Journal of Laws 2000, item 100 (cites), not in Documents" not in _texts(at)
     assert "Only the first 100 laws are shown." in _texts(at)
     assert "No links found." in _texts(at)
+
+
+_OUTSIDE = RelatedLaws(
+    (
+        RelatedLaw("DU/1964/93", ("CITES",), None, "Kodeks cywilny", True, True, dated=True),
+        RelatedLaw("MP/2001/5", ("CITES",), None, None),
+        RelatedLaw("DU/2000/7", ("CITES",), None, "Scanned act", text_pdf=True),
+    ),
+    (),
+)
+
+
+def test_a_law_outside_documents_shows_its_title_and_where_to_read_it(env: Env) -> None:
+    at = _opened_related(env, _OUTSIDE)
+    for line in (
+        "Kodeks cywilny (cites), not in Documents",
+        "Monitor Polski 2001, item 5 (cites), not in Documents",
+        "Scanned act (cites), not in Documents",
+    ):
+        assert line in _texts(at)
+    links = [(e.proto.label, e.proto.url) for e in at.get("link_button")]
+    acts = "https://api.sejm.gov.pl/eli/acts/"
+    assert ("Official source", acts + "DU/1964/93/text.html") in links
+    assert ("PDF", acts + "DU/1964/93/text.pdf") in links
+    assert ("PDF", acts + "DU/2000/7/text.pdf") in links
+    # Only the files that the Sejm has.
+    assert not [url for _, url in links if "DU/2000/7/text.html" in url or "MP/" in url]
+    assert [b.label for b in at.button if b.label.startswith("Read in")] == [
+        "Read in Law on a date: DU/1964/93"
+    ]
+
+
+def test_the_law_on_a_date_button_opens_the_read_tab_on_that_law(env: Env) -> None:
+    at = _opened_related(env, _OUTSIDE)
+    with patch("streamlit.switch_page") as switch:
+        _click(at, "documents_dated_out_DU/1964/93")
+    switch.assert_called_once_with("views/law.py")
+    assert at.session_state["law_read_law"] == "DU/1964/93"
+    assert at.session_state["law_tabs"] == "Read a law"
+
+
+@pytest.mark.parametrize(
+    ("queue", "note"),
+    [
+        (
+            LinkQueue.WAITING,
+            "Links are still being prepared. Open the page again in a few minutes.",
+        ),
+        (LinkQueue.FAILED, "Links could not be prepared yet."),
+    ],
+)
+def test_an_empty_list_says_when_links_are_not_prepared(
+    env: Env, queue: LinkQueue, note: str
+) -> None:
+    at = _opened_related(env, RelatedLaws((), (), queue, None))
+    assert note in _texts(at)
+    assert _texts(at).count("No links found.") == 1  # the list with nothing queued
 
 
 def _similar_page(env: Env, result: Any, *, role: str = "user", picked: bool = False) -> AppTest:

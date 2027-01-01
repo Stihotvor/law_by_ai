@@ -1,38 +1,43 @@
-# Related laws on a document
+# Related laws on Documents: titles, links and honest states
 
-## Need
-A reader of a law wants to see which laws it refers to, which laws refer to it, and to open them.
-The links are already in `document_link`. No page reads them.
+## Faults
+1. A linked law that is not in Documents shows only its ELI id, with no title and no link.
+2. The Civil Code shows "not loaded" although Law on a date has its article wordings.
+3. "No links found." shows before `sync_graph` has handled the document.
 
-## What the page does
-Below a document on the Documents page (the opened view and the detail under the list):
-- "This law refers to": one entry per other law, with how (cites, amends, repeals).
-- "Laws that refer to this law": the same, for incoming links.
-- A loaded law shows its title and an "Open <ELI id>" button (sets `?document=<id>`).
-  A law that is not loaded shows its ELI id and "not loaded", with no button.
-- At most 100 entries in each list, then a line says that the list is cut.
-- Nothing is shown for a document that is not an approved law (no ELI id, or in review):
-  its stored links can belong to an older text.
-- A failed read shows "Related laws cannot be read now." The rest of the page stays.
+## Changes
+1. Table `act_title` (migration): `law_key` (PK, String(32) as `document_link.target_law`, CHECK
+   on the key format), `title` (NULL = no such act), `text_html`, `text_pdf`, `checked_at`.
+   Public data: no `tenant_id`, no RLS. App role: SELECT, INSERT, UPDATE.
+2. Beat task `fetch_act_titles` (every 5 minutes, runs with no tenant, so RLS gives it the
+   links of shared documents only; a key cited only by a tenant document is never sent out).
+   Keys with no loaded document, no `law_version` title and no `act_title` row, at most 25 a
+   run, through `SejmEliSource`. "Not found" or bad metadata stores NULL, retried after a day.
+   Any other failure stops the run and writes nothing. Own advisory lock, run deadline,
+   `expires` below the period.
+3. `PostgresLawLinkReader.related()` returns per law the title (loaded document, then
+   `law_version`, then `act_title`), which official files exist, and whether the law has
+   article wordings. For the result it returns `queue`: "waiting", "failed" or none, from
+   `graph_sync` rows joined to approved law documents that the reader can see (this copy and
+   the current copy of the opened law; for incoming links any readable law).
+4. Page, for a law that is not in Documents:
+   `<title or "Journal of Laws 1964, item 93"> (cites), not in Documents`, then "Official
+   source" and "PDF" link buttons for the files that exist, and "Read in Law on a date: <id>"
+   when the law has article wordings (opens the Read a law tab with that law chosen).
+5. An empty list while waiting says "Links are still being prepared. Open the page again in
+   a few minutes." When the last try failed: "Links could not be prepared yet."
 
-## Read
-`PostgresDocumentLinkStore` is for background jobs on all tenants, so the page does not use it.
-A new `PostgresLawLinkReader` in the same module, made by `PostgreSQLStore.law_link_reader()`:
-- runs as the tenant of the context (`get_current_tenant()`), so row level security applies to
-  `legal_document` and `document_link`, and also filters to own and shared rows itself;
-- `related(document_id)` returns `None` (not readable, not approved, not a law) or the two lists;
-- outgoing: the links of the newest approved copy of this law in the tenant of the document
-  (older copies have no links); references that were not resolved are left out;
-- incoming: links with `target_law` equal to the law of this document. The copy of each source
-  law is picked first, then only its links are used;
-- a link counts only while the ELI id of its document is the one of its `source_key`;
-- "loaded" means an approved, readable copy;
-- links of a law to itself are left out;
-- when a law has a tenant copy and a shared copy, the tenant copy wins, then the newest.
-The limit counts laws, not link rows. No migration, no new database grant.
+## Tests first
+- Unit: the view (title, fallback name, link buttons, Law on a date button, both hints), the
+  task's failure kinds.
+- Integration (PostgreSQL): reader titles, flags and queue states under the app role and RLS;
+  the task with production collaborators, HTTP mocked, a tenant-only key never requested.
+- Browser: Documents shows a titled related law with its links, and the button opens Law on a
+  date on that law.
 
-## Tests (first)
-- Integration (`test_document_links.py`): both directions, not-loaded target, unresolved and
-  self links left out, not approved gives `None`, tenant leak: tenant B never sees the law,
-  title or id of a tenant A document, and cannot read A's document.
-- Page unit tests (`test_documents_page.py`): entries, open button, not loaded, failed read.
+## Architect review (Opus, in place of the owner)
+CHANGES on the first draft, all taken into this text: no cross-tenant key function, titles
+from `law_version` first, two queue states, stop on an outage, only links that exist.
+
+## Not in this change
+Page layout (the approved design is built separately). Reading Memgraph.
