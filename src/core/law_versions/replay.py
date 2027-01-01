@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from core.law_versions.amendments import Kind, Operation
-from core.law_versions.html import Unit, label, normalize
+from core.law_versions.html import BREAK, Unit, label, normalize
 
 __all__ = [
     "REPEALED",
@@ -160,6 +160,8 @@ def _apply(articles: dict[str, Unit], op: Operation) -> str:
             return f"{label(kind, child)} not found"
         node = found
     if op.kind is Kind.SENTENCE:
+        if BREAK in node.text:  # a sentence cannot be told apart from a table or formula
+            return "sentence beside a table or formula"
         parts = _sentences(node.text)
         if op.sentence > len(parts):
             return "sentence not found"

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date
+
+import pytest
+
+from core.law_versions.amendments import Kind, Operation
 from core.law_versions.html import parse_act
-from core.law_versions.replay import wording_key
+from core.law_versions.replay import replay, wording_key
 
 
 def _div(kind: str, data_id: str, body: str) -> str:
@@ -70,3 +75,29 @@ def test_formulas_are_plain_text() -> None:
     assert _text(body) == (
         "według wzoru:\n((a + b)*1,3) / (a + b + c + d)\nw którym:\n(b + c + d) × 20%"  # noqa: RUF001
     )
+
+
+def test_a_letter_with_no_kind_keeps_its_name() -> None:
+    assert _text(_div("none", "none_i", "E")) == "lit. i: E"
+
+
+@pytest.mark.parametrize(
+    ("latex", "shown"),
+    [
+        (r"\frac{a+b}{c+d}", "(a+b) / (c+d)"),
+        (r"\frac{a}{b_{1}}", r"\frac{a}{b_{1}}"),
+        (r"\sqrt{x}", r"\sqrt{x}"),
+        (r"{a}{b}", "ab"),
+    ],
+)
+def test_a_formula_is_not_guessed(latex: str, shown: str) -> None:
+    assert _text(rf'<div class="tex">\( {latex} \)</div>') == shown
+
+
+def test_a_sentence_change_beside_a_table_goes_to_review() -> None:
+    article = parse_act(_div("arti", "arti_1", "Pierwsze zdanie." + SCALE))[0]
+    change = Operation(Kind.SENTENCE, (("arti", "1"),), date(2024, 1, 1), "", "", sentence=1)
+
+    result = replay({"1": article}, [change], date(2023, 1, 1), date(2025, 1, 1))
+
+    assert [why for _, why in result.failed] == ["sentence beside a table or formula"]

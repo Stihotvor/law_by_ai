@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-__all__ = ["HEADED", "Unit", "label", "normalize", "parse_act"]
+__all__ = ["BREAK", "HEADED", "Unit", "label", "normalize", "parse_act"]
 
 # Kinds of units that group articles under a heading.
 HEADED = frozenset({"book", "part", "titl", "bran", "chpt", "schp"})
@@ -30,12 +30,12 @@ _LABELS = {
 }
 # Ends a line of a table or a formula inside ``text``; ``full_text`` turns it into a newline.
 # It is not a space, so ``normalize`` keeps it.
-_BREAK = "\ue000"
-_BREAKS = re.compile(rf"\s*{_BREAK}[\s{_BREAK}]*")
+BREAK = "\ue000"
+_BREAKS = re.compile(rf"\s*{BREAK}[\s{BREAK}]*")
 _SUPERSCRIPT = re.compile(r"\^(\d+)")
 _DIGITS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _FORMULA = re.compile(r"\\\((.*?)\\\)", re.DOTALL)
-_FRACTION = re.compile(r"(?:\\frac\s*)?\{([^{}]*)\}\s*(?:\\over\s*)?\{([^{}]*)\}")
+_FRACTION = re.compile(r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}|\{([^{}]*)\}\s*\\over\s*\{([^{}]*)\}")
 # The signs that the formulas print.
 _SYMBOLS = {"\\times": "×", "\\cdot": "·", "\\le": "≤", "\\ge": "≥", "\\%": "%"}  # noqa: RUF001
 _VOID = frozenset({"area", "br", "col", "hr", "img", "input", "link", "meta", "source", "wbr"})
@@ -63,7 +63,9 @@ def _raised(text: str) -> str:
 
 def label(kind: str, number: str) -> str:
     """The name of a unit as the act writes it: ``§ 2``, ``pkt 2¹``."""
-    return _raised(f"{_LABELS.get(kind, kind)} {number.replace('_', '^')}")
+    # The HTML gives a letter "i" no kind of its own.
+    name = _LABELS.get(kind) or ("lit." if number.isalpha() else "")
+    return _raised(f"{name} {number.replace('_', '^')}".strip())
 
 
 @dataclass
@@ -86,7 +88,8 @@ class Unit:
     def full_text(self) -> str:
         """The wording of the unit and its parts, one unit per line."""
         parts = [self.text, *(unit.full_text() for unit in self.units)]
-        head = f"{label(self.kind, self.number)}: " if self.kind in _LABELS else ""
+        named = self.kind != "arti" and self.number
+        head = f"{label(self.kind, self.number)}: " if named else ""
         text = "\n".join(part for part in parts if part)
         return head + _raised(_BREAKS.sub("\n", text))
 
@@ -170,12 +173,21 @@ def _inside(node: _Node, tag: str) -> Iterator[_Node]:
                 yield from _inside(child, tag)
 
 
+def _has_units(node: _Node) -> bool:
+    """Whether a numbered unit or a quotation is inside: its label must not be lost."""
+    return any(
+        isinstance(c, _Node)
+        and ("unit" in c.classes.split() or "cite-box" in c.classes or _has_units(c))
+        for c in node.children
+    )
+
+
 def _table(node: _Node) -> list[str]:
     """One line for each row of a table of data; empty for a table that only sets a layout.
 
     A merged cell is written once, at its first place. A column with no words is dropped.
     """
-    if any(_inside(node, "table")):
+    if any(_inside(node, "table")) or _has_units(node):
         return []
     grid: dict[tuple[int, int], str] = {}
     rows = list(_inside(node, "tr"))
@@ -200,23 +212,31 @@ def _table(node: _Node) -> list[str]:
 
 
 def _formula(match: re.Match[str]) -> str:
-    """The LaTeX of the few formulas that the acts print, as plain text."""
+    """The LaTeX of the few formulas that the acts print, as plain text.
+
+    A formula with a command that is not known stays as it is printed: a guess could
+    change what it computes.
+    """
 
     def part(text: str) -> str:
         text = text.strip()
-        return f"({text})" if " " in text else text
+        return f"({text})" if re.search(r"[\s+\-*/]", text) else text
 
     text, found = match[1], 1
     while found:
-        text, found = _FRACTION.subn(lambda m: f"{part(m[1])} / {part(m[2])}", text)
+        text, found = _FRACTION.subn(
+            lambda m: f"{part(m[1] or m[3] or '')} / {part(m[2] or m[4] or '')}", text
+        )
     for command, symbol in _SYMBOLS.items():
         text = text.replace(command, symbol)
-    return f"{_BREAK}{text.replace('{', '').replace('}', '').strip()}{_BREAK}"
+    if "\\" in text or "_{" in text or "^{" in text:
+        return f"{BREAK}{match[1].strip()}{BREAK}"
+    return f"{BREAK}{text.replace('{', '').replace('}', '').strip()}{BREAK}"
 
 
 def _clean(text: str) -> str:
     """The wording of a unit from its pieces of text."""
-    return normalize(_FORMULA.sub(_formula, text)).strip(f"{_BREAK} ")
+    return normalize(_FORMULA.sub(_formula, text)).strip(f"{BREAK} ")
 
 
 def _heading(node: _Node) -> str:
@@ -250,7 +270,7 @@ def _fill(unit: Unit, node: _Node, texts: list[str], quoted: bool) -> None:
         elif child.tag == "br":
             texts.append(" ")
         elif child.tag == "table" and not _hidden(child) and (rows := _table(child)):
-            texts.append(_BREAK + _BREAK.join(rows) + _BREAK)
+            texts.append(BREAK + BREAK.join(rows) + BREAK)
         elif child.tag in {
             "div",
             "span",
@@ -289,7 +309,8 @@ def _unit(node: _Node) -> Unit:
     unit.text = _clean("".join(texts))
     # Some printings wrap the text before the first paragraph in a unit with no number.
     for wrapper in [u for u in unit.units if not u.number]:
-        unit.text = normalize(f"{unit.text} {wrapper.text}")
+        gap = BREAK if wrapper.text.startswith(("|", "\\(")) else " "
+        unit.text = _clean(f"{unit.text}{gap}{wrapper.text}")
         unit.quote += wrapper.quote
         unit.quote_text = normalize(f"{unit.quote_text} {wrapper.quote_text}")
         at = unit.units.index(wrapper)
