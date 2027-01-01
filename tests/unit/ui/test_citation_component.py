@@ -76,9 +76,9 @@ def test_unset_labels_are_not_shown() -> None:
     assert len(at.text) == 2
 
 
-def test_notice_text_is_unchanged() -> None:
+def test_notice_does_not_promise_a_review() -> None:
     assert PROCEDURE_DRAFT_NOTICE == (
-        "These procedures were drafted by an AI and wait for the owner review. "
+        "These procedures were drafted by an AI. A legal professional may not have checked them. "
         "Verify with the office before you act."
     )
 
