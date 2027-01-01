@@ -234,6 +234,7 @@ class Env:
     procedures: dict[str, Procedure] = field(default_factory=dict)
     summaries: list[ProcedureSummary] = field(default_factory=list)
     summaries_error: Exception | None = None
+    summary_reads: int = 0
     redis: FakeRedis = field(default_factory=FakeRedis)
     erased: list[object] = field(default_factory=list)
     erase_error: Exception | None = None
@@ -263,6 +264,7 @@ def env() -> Iterator[Env]:
         return llm
 
     def list_procedures() -> list[ProcedureSummary]:
+        state.summary_reads += 1
         if state.summaries_error is not None:
             raise state.summaries_error
         return state.summaries
@@ -1330,5 +1332,5 @@ def test_history_says_when_the_revision_cannot_be_checked(env: Env) -> None:
 
 def test_history_without_procedure_reads_no_procedures(env: Env) -> None:
     env.answers.entries = [_stored("Asked A", _answer()), _stored("Asked B", _refusal())]
-    env.summaries_error = RuntimeError("must not be read")
     assert _warnings(_page()) == []
+    assert env.summary_reads == 0
