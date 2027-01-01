@@ -46,3 +46,11 @@ def test_mostly_unknown_words_are_probably_foreign(query: str) -> None:
 
 def test_no_english_marker_word_is_a_polish_word() -> None:
     assert [word for word in sorted(ENGLISH_WORDS) if is_known(word)] == []
+
+
+def test_ukrainian_that_names_a_polish_term_is_foreign() -> None:
+    assert language_of("Що таке karta pobytu?") is Language.FOREIGN
+
+
+def test_a_quoted_english_word_does_not_make_polish_foreign() -> None:
+    assert language_of("Czy nazwa firmy może zawierać słowo „the”?") is Language.POLISH

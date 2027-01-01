@@ -135,3 +135,12 @@ def test_every_question_file_is_readable() -> None:
     for path in (ev.UNANSWERABLE_PATH, ev.HELDOUT_PATH):
         questions = ev.load_questions(path)
         assert {q.lang for q in questions} == {"pl", "en", "uk"}
+
+
+def test_a_regression_shows_in_the_report() -> None:
+    found = ev.Measurement({"pl": 1.0, "en": 1.0, "uk": 1.0}, 0.1, ())
+
+    report = ev.render(found, "m", "cpu", ["en"])
+
+    assert "a target is not met" in report
+    assert "more unanswerable questions answered than recorded: en" in report

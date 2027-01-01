@@ -22,8 +22,8 @@ Vector score alone, by its limit (expected act reached in en, uk / unanswerable 
 
 ## Decision
 1. A question is judged by a pure function in `core/search`:
-   - *surely foreign*: mostly Cyrillic letters, or it holds an English function word that
-     Morfeusz does not know ("how", "the", "what", "does", "can" ...);
+   - *surely foreign*: at least half of the words are Cyrillic, or it holds, outside quotation
+     marks, an English function word that Morfeusz does not know ("how", "the", "what" ...);
    - *probably foreign*: Morfeusz knows fewer than half of its words;
    - otherwise *Polish*.
 2. Polish: the score is unchanged.

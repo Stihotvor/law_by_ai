@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from enum import Enum
 from typing import Final
@@ -35,6 +36,10 @@ ENGLISH_WORDS: Final[frozenset[str]] = frozenset(
 )
 
 
+# A quoted word is named, not used: it says nothing about the language of the question.
+_QUOTED: Final = re.compile(r'"[^"]*"|„[^”"]*[”"]|“[^”]*”|«[^»]*»')
+
+
 class Language(Enum):
     """How sure it is that a question is not Polish."""
 
@@ -43,20 +48,22 @@ class Language(Enum):
     FOREIGN = "foreign"
 
 
-def _mostly_cyrillic(text: str) -> bool:
-    letters = [char for char in text if char.isalpha()]
-    cyrillic = sum("CYRILLIC" in unicodedata.name(char, "") for char in letters)
-    return 2 * cyrillic > len(letters)
+def _half_cyrillic(found: list[str]) -> bool:
+    """A Ukrainian question may name Polish terms, so half of the words are enough."""
+    cyrillic = sum(any("CYRILLIC" in unicodedata.name(char, "") for char in word) for word in found)
+    return cyrillic > 0 and 2 * cyrillic >= len(found)
 
 
 def language_of(query: str) -> Language:
     """Judge the language of *query*.
 
-    ``FOREIGN``: mostly Cyrillic, or it holds an English function word. ``PROBABLY_FOREIGN``:
-    the Polish analyser knows fewer than half of its words. Numbers do not count.
+    ``FOREIGN``: at least half of the words are Cyrillic, or it holds an English function word
+    outside quotation marks. ``PROBABLY_FOREIGN``: the Polish analyser knows fewer than half of
+    its words. Numbers do not count.
     """
     found = [word.lower() for word in words(query) if word.isalpha()]
-    if _mostly_cyrillic(query) or ENGLISH_WORDS.intersection(found):
+    unquoted = {word.lower() for word in words(_QUOTED.sub(" ", query))}
+    if _half_cyrillic(found) or ENGLISH_WORDS.intersection(unquoted):
         return Language.FOREIGN
     if 2 * sum(is_known(word) for word in found) < len(found):
         return Language.PROBABLY_FOREIGN
