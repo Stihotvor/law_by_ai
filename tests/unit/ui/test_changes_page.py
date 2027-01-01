@@ -491,3 +491,15 @@ def test_only_an_admin_reads_documents_that_wait_for_review(
     # Sources, list, versions and difference all ask with the same rule.
     assert len(env.approved_only) >= 4
     assert set(env.approved_only) == {approved_only}
+
+
+def test_a_document_that_went_back_to_review_shows_no_title(env: Env) -> None:
+    env.versions = []  # what the store gives a user for a document that waits for review
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
+    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["changes_user"] = "u1"
+    at.session_state["changes_selected"] = {"id": "d1", "title": "Waiting act"}
+    at.run()
+    assert not at.exception
+    assert "Waiting act" not in [t.value for t in at.text]
+    assert at.error

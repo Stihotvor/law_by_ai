@@ -270,13 +270,14 @@ def _close() -> None:
 
 def _show_document(store: Any, selected: dict[str, str], *, approved_only: bool) -> None:
     st.button("Back to the list", key="changes_back", on_click=_close)
-    st.text(selected["title"])
-    st.subheader("Versions")
     try:
         versions = store.list_versions(selected["id"], approved_only=approved_only)
         if not versions:
             st.error(_NOT_FOUND)
             return
+        # Only now: the title of a document that went back to review is not for a reader.
+        st.text(selected["title"])
+        st.subheader("Versions")
         _show_timeline(versions)
         st.subheader("Difference")
         _compare(store, selected["id"], versions, approved_only=approved_only)
