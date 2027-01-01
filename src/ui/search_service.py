@@ -72,7 +72,11 @@ def get_answer_service() -> CitedAnswerService:
     """Return the cited answers over the shared store and clients."""
     settings, store = get_settings(), get_store()
     search = HybridSearch(
-        store.search_reader(), _embedder(), _vectors(), settings.search_min_similarity
+        store.search_reader(),
+        _embedder(),
+        _vectors(),
+        settings.search_min_similarity,
+        foreign_min_similarity=settings.search_foreign_min_similarity,
     )
 
     def text(document_id: str) -> str | None:

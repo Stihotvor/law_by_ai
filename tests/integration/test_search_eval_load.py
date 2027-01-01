@@ -74,7 +74,7 @@ def test_a_loaded_corpus_can_be_measured(server: FakeEmbeddings) -> None:
                 assert embedded >= len(TEXTS)
                 ev.load(store, indexer, sources, TEXTS)
                 assert len(server.texts) == embedded  # a second run embeds nothing
-                search = HybridSearch(store.search_reader(), embedder, vectors, 0.3)
+                search = HybridSearch(store.search_reader(), embedder, vectors, 0.3, foreign_min_similarity=0.72)
                 found = ev.measure(
                     lambda query: search.search(query, limit=1),
                     queries,

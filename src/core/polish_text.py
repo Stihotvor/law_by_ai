@@ -42,7 +42,8 @@ _analyse_lock = threading.Lock()
 _analyser: morfeusz2.Morfeusz | None = None
 
 
-def _words(text: str) -> Iterator[str]:
+def words(text: str) -> Iterator[str]:
+    """Return the words of *text*, as the index splits it."""
     # NFC is required: Morfeusz does not know decomposed (NFD) words.
     normalised = unicodedata.normalize("NFC", text.replace(_SOFT_HYPHEN, ""))
     return (match.group() for match in _WORD.finditer(normalised))
@@ -79,6 +80,15 @@ def base_forms(word: str) -> tuple[str, ...]:
     return _cached_forms(word)
 
 
+def is_known(word: str) -> bool:
+    """Return whether the analyser knows *word* as a Polish word (or name or acronym)."""
+    if len(word) > MAX_WORD_LENGTH:
+        return False
+    analyser = _get_analyser()
+    with _analyse_lock:
+        return any(interp[2] != "ign" for _, _, interp in analyser.analyse(word))
+
+
 def _indexed_forms(word: str) -> tuple[str, ...]:
     """Base forms, plus the number of a word such as "2024r" so "2024" finds it."""
     forms = base_forms(word)
@@ -99,7 +109,7 @@ class _Budget:
     def terms(self, text: str) -> str:
         """Return the forms of the words in ``text`` that fit, space separated."""
         emitted: list[str] = []
-        for word in _words(text):
+        for word in words(text):
             if self.exhausted:
                 break
             emitted.extend(self._take(_indexed_forms(word)))
@@ -132,13 +142,13 @@ def index_terms(title: str, content: str) -> tuple[str, str]:
 
 def word_forms(text: str) -> set[str]:
     """Return the base forms of all words of *text*, as the index holds them."""
-    return {form for word in _words(text) for form in _indexed_forms(word)}
+    return {form for word in words(text) for form in _indexed_forms(word)}
 
 
 def query_groups(query: str) -> list[tuple[str, ...]]:
     """Return one group of base forms for each distinct word of the query."""
     distinct: dict[str, str] = {}
-    for word in _words(query[:MAX_QUERY_CHARS]):
+    for word in words(query[:MAX_QUERY_CHARS]):
         distinct.setdefault(word.lower(), word)
         if len(distinct) == MAX_QUERY_GROUPS:
             break

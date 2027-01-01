@@ -2,12 +2,16 @@
 
 import importlib.util
 import sys
+from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
+from core.citations import Answer, Citation, NoReliableAnswer
+from core.search.cited_answers import CitedAnswer
 from core.search.hybrid import FoundDocument, SearchHit, SearchResult
 from evals.search_corpus import Query
 
@@ -92,3 +96,42 @@ def test_load_needs_a_confirmation(
     monkeypatch.delenv(ev.ENABLE_VAR, raising=False)
     assert ev.main(["load"]) == 2
     assert ev.ENABLE_VAR in capsys.readouterr().err
+
+
+def _decided(urls: Sequence[str]) -> CitedAnswer:
+    citations = tuple(Citation(url, "q", 0.9) for url in urls)
+    result = Answer(citations, 0.9, "n") if urls else NoReliableAnswer((), "n")
+    return CitedAnswer(result, SearchResult(()))
+
+
+def test_answers_are_counted_per_kind_and_against_the_expected_acts() -> None:
+    questions = [
+        ev.Question("a", "en", "right", frozenset({"A"}), "answerable"),
+        ev.Question("b", "en", "wrong", frozenset({"A"}), "answerable"),
+        ev.Question("c", "en", "legal", frozenset(), "legal"),
+        ev.Question("d", "uk", "refused", frozenset(), "off_topic"),
+    ]
+    answers = {"right": ["u2", "u1"], "wrong": ["u2"], "legal": ["u1"], "refused": []}
+
+    counts = ev.count_answers(lambda q: _decided(answers[q]), questions, {"u1": "A", "u2": "B"})
+
+    assert (counts["en"]["right"], counts["en"]["first"], counts["en"]["wrong"]) == (1, 0, 1)
+    assert (counts["en"]["legal_answered"], counts["uk"]["off_topic_answered"]) == (1, 0)
+    assert (counts["en"]["citations"], counts["en"]["outside"]) == (4, 3)
+    assert "| of them answered | 0 | 1 | 0 |" in ev.render_answers("Answers", counts)
+
+
+def test_more_unanswerable_answers_than_recorded_is_a_regression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ev, "MAX_UNANSWERABLE_ANSWERED", {"en": 1})
+    counts = {"en": Counter(legal_answered=1, off_topic_answered=1)}
+
+    assert ev.regressions([counts]) == ["en"]
+    assert ev.regressions([{"en": Counter(legal_answered=1)}]) == []
+
+
+def test_every_question_file_is_readable() -> None:
+    for path in (ev.UNANSWERABLE_PATH, ev.HELDOUT_PATH):
+        questions = ev.load_questions(path)
+        assert {q.lang for q in questions} == {"pl", "en", "uk"}

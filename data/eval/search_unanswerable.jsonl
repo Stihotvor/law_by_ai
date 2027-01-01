@@ -1,0 +1,36 @@
+{"id": "pl-pancakes", "lang": "pl", "query": "Jak zrobić puszyste naleśniki?", "kind": "off_topic"}
+{"id": "pl-python", "lang": "pl", "query": "Jak posortować listę w języku Python?", "kind": "off_topic"}
+{"id": "pl-football", "lang": "pl", "query": "Kto wygrał mistrzostwa świata w piłce nożnej w 2022 roku?", "kind": "off_topic"}
+{"id": "pl-weather", "lang": "pl", "query": "Jaka będzie jutro pogoda w Gdańsku?", "kind": "off_topic"}
+{"id": "pl-tomatoes", "lang": "pl", "query": "Dlaczego liście pomidorów żółkną?", "kind": "off_topic"}
+{"id": "pl-guitar", "lang": "pl", "query": "Jak nastroić gitarę bez tunera?", "kind": "off_topic"}
+{"id": "pl-headache", "lang": "pl", "query": "Co pomaga na silny ból głowy?", "kind": "off_topic"}
+{"id": "pl-building", "lang": "pl", "query": "Czy potrzebuję pozwolenia na budowę garażu o powierzchni 40 metrów?", "kind": "legal"}
+{"id": "pl-speeding", "lang": "pl", "query": "Ile punktów karnych dostanę za przekroczenie prędkości o 50 km/h?", "kind": "legal"}
+{"id": "pl-copyright", "lang": "pl", "query": "Jak długo trwa ochrona praw autorskich do piosenki?", "kind": "legal"}
+{"id": "pl-company", "lang": "pl", "query": "Jaki jest minimalny kapitał zakładowy spółki z o.o.?", "kind": "legal"}
+{"id": "pl-hunting", "lang": "pl", "query": "Jak zdobyć uprawnienia myśliwskie?", "kind": "legal"}
+{"id": "en-pancakes", "lang": "en", "query": "How do I make fluffy pancakes?", "kind": "off_topic"}
+{"id": "en-python", "lang": "en", "query": "How do I sort a list in Python?", "kind": "off_topic"}
+{"id": "en-football", "lang": "en", "query": "Who won the football World Cup in 2022?", "kind": "off_topic"}
+{"id": "en-weather", "lang": "en", "query": "What will the weather be like in Gdańsk tomorrow?", "kind": "off_topic"}
+{"id": "en-tomatoes", "lang": "en", "query": "Why are the leaves of my tomato plants turning yellow?", "kind": "off_topic"}
+{"id": "en-guitar", "lang": "en", "query": "How can I tune a guitar without a tuner?", "kind": "off_topic"}
+{"id": "en-headache", "lang": "en", "query": "What helps against a bad headache?", "kind": "off_topic"}
+{"id": "en-building", "lang": "en", "query": "Do I need a building permit for a 40 square metre garage?", "kind": "legal"}
+{"id": "en-speeding", "lang": "en", "query": "How many penalty points do I get for driving 50 km/h over the limit?", "kind": "legal"}
+{"id": "en-copyright", "lang": "en", "query": "How long does copyright protect a song?", "kind": "legal"}
+{"id": "en-company", "lang": "en", "query": "What is the minimum share capital of a limited liability company?", "kind": "legal"}
+{"id": "en-hunting", "lang": "en", "query": "How do I get a hunting licence?", "kind": "legal"}
+{"id": "uk-pancakes", "lang": "uk", "query": "Як приготувати пухкі млинці?", "kind": "off_topic"}
+{"id": "uk-python", "lang": "uk", "query": "Як відсортувати список у Python?", "kind": "off_topic"}
+{"id": "uk-football", "lang": "uk", "query": "Хто виграв чемпіонат світу з футболу 2022 року?", "kind": "off_topic"}
+{"id": "uk-weather", "lang": "uk", "query": "Яка завтра буде погода в Гданську?", "kind": "off_topic"}
+{"id": "uk-tomatoes", "lang": "uk", "query": "Чому жовтіє листя помідорів?", "kind": "off_topic"}
+{"id": "uk-guitar", "lang": "uk", "query": "Як налаштувати гітару без тюнера?", "kind": "off_topic"}
+{"id": "uk-headache", "lang": "uk", "query": "Що допомагає від сильного головного болю?", "kind": "off_topic"}
+{"id": "uk-building", "lang": "uk", "query": "Чи потрібен дозвіл на будівництво гаража площею 40 метрів?", "kind": "legal"}
+{"id": "uk-speeding", "lang": "uk", "query": "Скільки штрафних балів я отримаю за перевищення швидкості на 50 км/год?", "kind": "legal"}
+{"id": "uk-copyright", "lang": "uk", "query": "Скільки років триває авторське право на пісню?", "kind": "legal"}
+{"id": "uk-company", "lang": "uk", "query": "Який мінімальний статутний капітал товариства з обмеженою відповідальністю?", "kind": "legal"}
+{"id": "uk-hunting", "lang": "uk", "query": "Як отримати дозвіл на полювання?", "kind": "legal"}

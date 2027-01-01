@@ -72,6 +72,8 @@ Variable                          Purpose                             Default
 ``MEMGRAPH_ALLOW_PLAINTEXT``      send the password over plain bolt   ``false``
 ``MIN_CONFIDENCE``                minimum confidence (0.1..1)         ``0.5``
 ``SEARCH_MIN_SIMILARITY``        lowest cosine of a vector match     ``0.3``
+``SEARCH_FOREIGN_MIN_SIMILARITY``  cosine that scores 0.5 for a     ``0.72``
+                                  question that is not Polish
 ``SEARCH_EMBEDDING_TIMEOUT``     seconds to embed one search query   ``5.0``
 ``OTEL_EXPORTER_OTLP_ENDPOINT``   OTLP endpoint (empty: export off)   *(empty)*
 ``OTEL_SERVICE_NAME``             OTel service name                   ``law-by-ai``
@@ -653,6 +655,15 @@ class Settings:
         evaluated.
         """
         return _float_in_range("SEARCH_MIN_SIMILARITY", 0.3, 0.0, 1.0)
+
+    @property
+    def search_foreign_min_similarity(self) -> float:
+        """Cosine of a hit that scores 0.5 for a question that is not Polish.
+
+        ``SEARCH_FOREIGN_MIN_SIMILARITY``, 0.5 to 1.0. It belongs to the embedding model: the
+        default was measured with EmbeddingGemma 2 (``docs/evals/search.md``).
+        """
+        return _float_in_range("SEARCH_FOREIGN_MIN_SIMILARITY", 0.72, 0.5, 1.0)
 
     @property
     def search_embedding_timeout(self) -> float:

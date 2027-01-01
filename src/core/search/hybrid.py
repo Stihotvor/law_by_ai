@@ -143,12 +143,19 @@ class HybridSearch:
         embedder: QueryEmbedder,
         vectors: VectorIndex,
         min_similarity: float,
+        *,
+        foreign_min_similarity: float,
     ) -> None:
-        """*min_similarity* cuts weak vector matches: every query has a nearest vector."""
+        """*min_similarity* cuts weak vector matches: every query has a nearest vector.
+
+        *foreign_min_similarity* is the similarity that scores 0.5 for a question that is not
+        Polish (``core.search.ranking.score_of``).
+        """
         self._reader = reader
         self._embedder = embedder
         self._vectors = vectors
         self._min_similarity = min_similarity
+        self._foreign_min_similarity = foreign_min_similarity
 
     def search(
         self, query: str, *, filters: DocumentFilters | None = None, limit: int = 10
@@ -233,7 +240,12 @@ class HybridSearch:
             SearchHit(
                 documents[i],
                 quotes[i],
-                score_of(query, quotes[i], best[i].similarity if i in best else None),
+                score_of(
+                    query,
+                    quotes[i],
+                    best[i].similarity if i in best else None,
+                    self._foreign_min_similarity,
+                ),
             )
             for i in kept
             if i in quotes  # deleted between the two reads

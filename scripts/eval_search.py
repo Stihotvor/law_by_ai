@@ -3,7 +3,9 @@
 ``load`` saves the eval corpus in the database as shared documents, approves them and writes
 their vectors. Use an empty stack: other approved documents take places in the results, and
 the acts of the corpus become visible to every tenant. ``run`` asks the 60 questions through
-the same search as the app and writes the report. The search has no rerank step.
+the same search as the app and writes the report. The search has no rerank step. It also asks
+``data/eval/search_unanswerable.jsonl`` and ``data/eval/search_heldout.jsonl`` and decides each
+question as the page does, to count the wrong answers.
 
 Usage, with the stack up and the ``EMBEDDING_*`` settings of a real model::
 
@@ -11,15 +13,18 @@ Usage, with the stack up and the ``EMBEDDING_*`` settings of a real model::
     PYTHONPATH=src uv run python scripts/eval_search.py run
 
 The targets are a recall@5 of 0.80 in each language and a p95 below 3 seconds. Exit code 1 of
-``run`` means that a target failed.
+``run`` means that a target failed, or that English or Ukrainian answers more unanswerable
+questions than recorded.
 """
 
 import argparse
+import json
 import math
 import os
 import sys
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,8 +33,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from agents.document_indexer import DocumentIndexer
 from config.settings import get_settings
+from core.citations import Answer
 from core.content_hash import text_digest
 from core.embeddings import EmbeddingClient, EmbeddingConfigError
+from core.search.cited_answers import CitedAnswer, CitedAnswerService
 from core.search.errors import SearchSourceError, SearchUnavailableError
 from core.search.hybrid import HybridSearch, SearchResult
 from core.security import ADMIN, RequestPrincipal, principal_context
@@ -54,6 +61,11 @@ REPORT_PATH = REPO_ROOT / "docs" / "evals" / "search.md"
 # "load" runs only when this variable is "1": it writes shared rows that every tenant reads.
 ENABLE_VAR = "EVAL_LOAD"
 TARGET_P95_S = 3.0  # latency target of ADR-0011
+UNANSWERABLE_PATH = REPO_ROOT / "data" / "eval" / "search_unanswerable.jsonl"
+HELDOUT_PATH = REPO_ROOT / "data" / "eval" / "search_heldout.jsonl"
+PAGE_HITS = 10  # the limit of the Search page (ui.views.search)
+# Unanswerable questions (both files) answered in the recorded run; more is a regression.
+MAX_UNANSWERABLE_ANSWERED: dict[str, int] = {"en": 1, "uk": 2}
 _REVIEWER = RequestPrincipal("search-eval@example.invalid", ADMIN)
 # Fixed namespace: the same act always gives the same document id.
 _NAMESPACE = uuid.UUID("0c0f4f0e-52a5-4d0c-8f5e-5b1f6d1c7a11")
@@ -111,6 +123,96 @@ def measure(
         rankings[query.id] = [acts.get(url, url) for url in urls]
     missed = tuple(q.id for q in queries if q.expected.isdisjoint(rankings[q.id]))
     return Measurement(recall_by_language(queries, rankings), p95(seconds), missed)
+
+
+@dataclass(frozen=True)
+class Question:
+    """A question of the answer check. No expected act: the corpus does not answer it."""
+
+    id: str
+    lang: str
+    text: str
+    expected: frozenset[str]
+    kind: str  # "answerable", "legal" or "off_topic"
+
+
+def load_questions(path: Path) -> list[Question]:
+    """Return the questions of a file; one with no ``expected`` is unanswerable."""
+    questions = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        expected = frozenset(row.get("expected") or ())
+        kind = "answerable" if expected else row["kind"]
+        questions.append(Question(row["id"], row["lang"], row["query"], expected, kind))
+    return questions
+
+
+# Row label and the key of its count, in the order of the report.
+_COUNTS = (
+    ("answerable questions", "answerable"),
+    ("expected act cited", "right"),
+    ("expected act cited first", "first"),
+    ("answered without the expected act", "wrong"),
+    ("legal questions the corpus does not answer", "legal"),
+    ("of them answered", "legal_answered"),
+    ("off-topic questions", "off_topic"),
+    ("of them answered", "off_topic_answered"),
+    ("citations", "citations"),
+    ("citations outside the expected acts", "outside"),
+)
+
+
+def count_answers(
+    evaluate: Callable[[str], CitedAnswer], questions: Sequence[Question], acts: Mapping[str, str]
+) -> dict[str, Counter[str]]:
+    """Decide every question as the page does and count per language."""
+    counts = {lang: Counter[str]() for lang in LANGUAGES}
+    for question in questions:
+        decided = evaluate(question.text)
+        if decided.found.unavailable:
+            raise SearchEvalError("search part is down")
+        result = decided.result
+        cited = (
+            [acts.get(c.source_url, c.source_url) for c in result.citations]
+            if isinstance(result, Answer)
+            else []
+        )
+        count = counts[question.lang]
+        count[question.kind] += 1
+        count["citations"] += len(cited)
+        count["outside"] += sum(act not in question.expected for act in cited)
+        if question.kind != "answerable":
+            count[f"{question.kind}_answered"] += bool(cited)
+        elif question.expected.intersection(cited):
+            count["right"] += 1
+            count["first"] += cited[0] in question.expected
+        else:
+            count["wrong"] += bool(cited)
+    return counts
+
+
+def render_answers(title: str, counts: Mapping[str, Counter[str]]) -> str:
+    """Return the counts of one question set as a Markdown table."""
+    lines = [
+        f"## {title}",
+        "",
+        "| Count | " + " | ".join(LANGUAGES) + " |",
+        "|---|" + "---|" * len(LANGUAGES),
+        *(
+            f"| {label} | " + " | ".join(str(counts[lang][key]) for lang in LANGUAGES) + " |"
+            for label, key in _COUNTS
+        ),
+    ]
+    return "\n".join([*lines, ""])
+
+
+def regressions(sets: Sequence[Mapping[str, Counter[str]]]) -> list[str]:
+    """Return the languages that answer more unanswerable questions than recorded."""
+    return [
+        lang
+        for lang, most in MAX_UNANSWERABLE_ANSWERED.items()
+        if sum(c[lang]["legal_answered"] + c[lang]["off_topic_answered"] for c in sets) > most
+    ]
 
 
 def render(found: Measurement, model: str, cpu: str) -> str:
@@ -191,14 +293,35 @@ def _run(args: argparse.Namespace) -> int:
             QdrantStore(settings) as vectors,
         ):
             search = HybridSearch(
-                store.search_reader(), embedder, vectors, settings.search_min_similarity
+                store.search_reader(),
+                embedder,
+                vectors,
+                settings.search_min_similarity,
+                foreign_min_similarity=settings.search_foreign_min_similarity,
             )
             found = measure(lambda q: search.search(q, limit=RECALL_K), load_queries(), acts)
+            service = CitedAnswerService(search, store.answer_store(), settings.min_confidence)
+            evaluate = lambda q: service.evaluate(q, limit=PAGE_HITS)  # noqa: E731
+            main_set = [
+                *(Question(q.id, q.lang, q.text, q.expected, "answerable") for q in load_queries()),
+                *load_questions(UNANSWERABLE_PATH),
+            ]
+            tables = {
+                "Answers, the questions that set the limit": count_answers(evaluate, main_set, acts),
+                "Answers, held-out questions": count_answers(
+                    evaluate, load_questions(HELDOUT_PATH), acts
+                ),
+            }
     finally:
         store.close()
-    args.report.write_text(render(found, settings.embedding_model, cpu_model()), encoding="utf-8")
+    report = render(found, settings.embedding_model, cpu_model())
+    report = "\n".join([report, *(render_answers(*item) for item in tables.items())])
+    args.report.write_text(report, encoding="utf-8")
     print(f"{args.report}: {found.recall}, p95 {found.p95_s:.2f} s")
-    return 0 if found.passed else 1
+    worse = regressions(list(tables.values()))
+    if worse:
+        print(f"more unanswerable questions answered than recorded: {worse}", file=sys.stderr)
+    return 0 if found.passed and not worse else 1
 
 
 def _parser() -> argparse.ArgumentParser:
