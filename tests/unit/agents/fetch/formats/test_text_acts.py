@@ -103,3 +103,21 @@ def test_empty_footnote_list_gets_no_heading() -> None:
 def test_text_after_a_footnote_list_is_not_part_of_it() -> None:
     stray = '<div class="pro-gloss-inner"><div>Przypis o dyrektywach:</div></div>'
     assert _parse(f"{_GLOSSES}<p>Art. 7.</p>{stray}") == f"{_LIST}\nArt. 7."
+
+
+def test_only_a_footnote_marker_is_written_in_brackets() -> None:
+    assert _parse("<p>100 m<sup>2</sup></p>") == "100 m2"
+    assert _parse('<p><a href="x">m<sup>2</sup></a></p>') == "m2"
+    assert _parse('<p><span class="gloss-link">m<sup>2</sup></span></p>') == "m2"
+    assert _parse(f"<p>a{_TOOLTIP} 5 m<sup>2</sup></p>{_GLOSSES}").startswith("a[1)] 5 m2\n")
+
+
+def test_only_the_tooltip_of_a_marker_is_left_out() -> None:
+    body = '<p><span class="tooltip-text">help</span></p>'
+    listed = '<div class="gloss-section">help</div>'
+    assert _parse(body + listed) == "help\nPrzypisy\nhelp"
+
+
+def test_footnote_list_heading_waits_past_an_empty_block() -> None:
+    body = '<div class="gloss-section"><div> </div>note</div>'
+    assert _parse(body) == "Przypisy\nnote"
