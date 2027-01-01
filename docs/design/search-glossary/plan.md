@@ -65,7 +65,7 @@ The glossary is written by someone who has seen the questions of set 1, so set 1
 clean test. If set 2 does not pass, the change is dropped.
 
 ## Result
-Six laws, 8-bit EmbeddingGemma 2, questions asked for 2024-04-01. Full ranks are in
+Six laws, 8-bit EmbeddingGemma 2, questions asked for 2024-04-01, before and after run on the same machine. Full ranks are in
 `docs/evals/law-search.md`. Counts are first 4 / first 6 / first 15 / read by a written answer.
 
 | Set | Language | Before | After |

@@ -28,11 +28,13 @@ TERMS: Final[tuple[tuple[str, str], ...]] = (
         "odsetki opóźnienie",
     ),
     (
-        r"defective|defects?|faulty goods|warranty|дефект\w*|(?:має|з) вад\w+|неякісн\w+ товар\w*",
+        r"defective|defects?|faulty goods|warranty|дефект\w*"
+        r"|(?:має|з) вад(?:а|и|у|ою|ами|ах)|неякісн\w+ товар\w*",
         "wada rzeczy sprzedawca",
     ),
     (
-        r"own fault|through (?:his|her|their) fault|tort|зі своєї вини|з вини"
+        r"own fault|through (?:his|her|their) fault|tort law|tort liability|torts"
+        r"|зі своєї вини|з вини"
         r"|відшкодуван\w+ (?:шкоди|збитк\w+)",
         "szkoda wina naprawienia",
     ),
@@ -43,12 +45,14 @@ TERMS: Final[tuple[tuple[str, str], ...]] = (
     ),
     (
         r"(?:invalid|void) (?:contract|agreement)|(?:contract|agreement) [^.?!]{0,40}?"
-        r"(?:invalid|void)|недійсн\w+",
+        r"(?:invalid|void)|недійсн\w+ (?:договір|договору|правочин\w*)"
+        r"|(?:договір|правочин) [^.?!]{0,40}?недійсн\w+"
+        r"|(?:недійсн\w+ [^.?!]{0,20}?)(?:договір|правочин\w*)",
         "czynność prawna nieważna",
     ),
     (r"by mistake|помилково|помилк\w+ при укладенні", "błąd oświadczenie woli"),
     (
-        r"abuse of (?:a )?rights?|misuse (?:a )?rights?|зловжива\w+ (?:своїм )?правом",
+        r"abuse of (?:a )?rights?|misuse (?:of )?(?:a )?rights?|зловжива\w+ (?:своїм )?правом",
         "nadużycie prawa zasady współżycia",
     ),
     (
@@ -56,7 +60,7 @@ TERMS: Final[tuple[tuple[str, str], ...]] = (
         r"|купівл\w+.продаж\w*",
         "sprzedaż kupujący rzecz",
     ),
-    (r"lease|tenancy|tenant|landlord|найм\w*|оренд\w+", "najem najemca czynsz"),
+    (r"lease|tenancy|tenant|landlord|найм(?:у|ом|і|ач\w*)?|оренд\w+", "najem najemca czynsz"),
     (r"loan agreement|lent money|договір позики|позик\w+", "pożyczka zwrot pieniędzy"),
     (
         r"gift|donation|дарунок|дарунк\w+|даруванн\w+",
@@ -88,10 +92,19 @@ TERMS: Final[tuple[tuple[str, str], ...]] = (
         r"husband and wife|spouses?|подружжя|чоловік і дружина",
         "małżonkowie obowiązek",
     ),
-    (r"paternity|father of the child|батьківств\w+", "ojcostwo dziecko domniemanie"),
-    (r"adoption|adopt(?:ed|ing)?|усиновлен\w+|удочерен\w+", "przysposobienie dziecko"),
+    (r"paternity(?! leave)|father of the child|батьківств\w+", "ojcostwo dziecko domniemanie"),
     (
-        r"child support|alimony|maintenance (?:for|payments?|obligation)|аліменти|аліментів",
+        r"adoption of (?:a |the |my )?(?:child|children)|child adoption"
+        r"|adopt(?:ed|ing)? (?:a |the |my )?(?:child|son|daughter)"
+        r"|(?:child|son|daughter) [^.?!]{0,20}?adopt(?:ed|ion)"
+        r"|усиновлен\w+|удочерен\w+",
+        "przysposobienie dziecko",
+    ),
+    (
+        r"child support|alimony|maintenance (?:payments?|obligation"
+        r"|for (?:a |the |my |our )?(?:[a-z]+ )?"
+        r"(?:child|children|son|daughter|spouse|wife|husband))"
+        r"|аліменти|аліментів",
         "świadczenia alimentacyjne dziecko",
     ),
     (r"parental (?:authority|responsibility)|батьківськ\w+ прав\w+", "władza rodzicielska dziecko"),
@@ -114,7 +127,10 @@ TERMS: Final[tuple[tuple[str, str], ...]] = (
     (r"annual leave|holiday entitlement|щорічн\w+ відпустк\w+", "urlop wypoczynkowy pracownik"),
     (r"maternity leave|декретн\w+|у зв'язку з пологами", "urlop macierzyński"),
     (r"parental leave|по догляду за [^.?!]{0,20}?дитин\w+", "urlop rodzicielski wychowawczy"),
-    (r"harass\w*|bullying|цькуванн\w+|цькує|мобінг\w*", "mobbing pracownik"),
+    (
+        r"bullying|workplace harassment|harass\w+ [^.?!]{0,30}?at work|цькуванн\w+|цькує|мобінг\w*",
+        "mobbing pracownik",
+    ),
     # Tax
     (r"income tax|податок на доход\w+|податк\w+ на доход\w+", "podatek dochodowy"),
     (r"tax (?:brackets?|rates?|scale)|ставк\w+ податк\w+", "podatek skala stawka"),
