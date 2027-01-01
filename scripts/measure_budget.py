@@ -1,7 +1,7 @@
 """Measure the peak memory of each service of a running stack, and the total.
 
 Usage: python scripts/measure_budget.py [--project NAME] [--seconds N] [--check]
-                                         [-- COMMAND ...]
+                                         [--process NAME=PID] [-- COMMAND ...]
 
 Start the stack first. Give a COMMAND that puts load on it: the script samples until the
 command ends. Without one it samples for ``--seconds``. It only reads from Docker.
@@ -14,7 +14,11 @@ missed: a total below the limit is a good estimate, not a proof.
 With ``--check`` the exit code is 1 when the total is above the limit, or when a container
 started or ended in the measurement, because the total may then be incomplete.
 
-Search latency is not measured yet. It needs an embedding model and a reference corpus.
+``--process`` adds a program that runs outside Docker, such as a model server (Linux only).
+Its memory is the PSS and swap of the process and its children, where a shared page counts
+once. This is not the same measure as ``docker stats``: it includes mapped files.
+
+Search time is not measured here: see ``scripts/eval_law_search.py --times``.
 """
 
 from __future__ import annotations
@@ -106,6 +110,71 @@ def peaks(sample: Sampler, running: Callable[[], bool], pause: float) -> dict[st
         time.sleep(pause)
 
 
+def process_start(pid: int, proc: Path = Path("/proc")) -> tuple[int, str] | None:
+    """Return the parent and the start time of a live process, else None."""
+    try:
+        stat = (proc / str(pid) / "stat").read_text(encoding="utf-8", errors="replace")
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    fields = stat.rsplit(")", 1)[1].split()  # the name before it may hold spaces
+    return None if fields[0] in ("Z", "X") else (int(fields[1]), fields[19])
+
+
+def watch(specs: Sequence[str], proc: Path = Path("/proc")) -> dict[str, tuple[int, str]]:
+    """Return ``{name: (pid, start time)}`` of the ``NAME=PID`` arguments."""
+    watched: dict[str, tuple[int, str]] = {}
+    for spec in specs:
+        name, _, pid = spec.partition("=")
+        found = process_start(int(pid), proc) if pid.isdecimal() else None
+        if not name or name in watched or found is None:
+            raise ValueError(f"--process {spec}: needs a new NAME and a running PID")
+        watched[name] = (int(pid), found[1])
+    return watched
+
+
+def ended(watched: Mapping[str, tuple[int, str]], proc: Path = Path("/proc")) -> set[str]:
+    """Return the names whose process is gone; another process can have its PID."""
+    now = {name: process_start(pid, proc) for name, (pid, _) in watched.items()}
+    return {name for name, (_, start) in watched.items() if (now[name] or (0, ""))[1] != start}
+
+
+def _tree(root: int, proc: Path) -> Iterator[int]:
+    children: dict[int, list[int]] = {}
+    for entry in proc.iterdir():
+        if entry.name.isdecimal() and (found := process_start(int(entry.name), proc)):
+            children.setdefault(found[0], []).append(int(entry.name))
+    left = [root]
+    while left:
+        pid = left.pop()
+        yield pid
+        left.extend(children.get(pid, []))
+
+
+def _pss(pid: int, proc: Path) -> int:
+    """Return PSS plus swapped PSS. Only a process that is gone counts as nothing."""
+    try:
+        lines = (proc / str(pid) / "smaps_rollup").read_text(encoding="utf-8").splitlines()
+    except (FileNotFoundError, ProcessLookupError):
+        return 0
+    return sum(int(x.split()[1]) * 1024 for x in lines if x.startswith(("Pss:", "SwapPss:")))
+
+
+def with_processes(
+    sample: Sampler, watched: Mapping[str, tuple[int, str]], proc: Path = Path("/proc")
+) -> Sampler:
+    """Add each watched process to *sample*. Its children are looked up in each sample."""
+
+    def both() -> dict[str, int]:
+        used = dict(sample())
+        gone = ended(watched, proc)
+        for name, (pid, _) in watched.items():
+            if name not in gone:
+                used[name] = sum(_pss(child, proc) for child in _tree(pid, proc))
+        return used
+
+    return both
+
+
 def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
     """Return the CPU model name, or ``unknown``."""
     try:
@@ -116,12 +185,18 @@ def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
     return next(names, "unknown")
 
 
-def report(highest: Mapping[str, int], cpu: str) -> str:
-    """Return the table: one line per service, the total, the limit and the CPU."""
+def report(highest: Mapping[str, int], cpu: str, outside: Iterable[str] = ()) -> str:
+    """Return the table: one line per service, the total, the limit and the CPU.
+
+    The names in *outside* are marked: they are processes, measured as PSS.
+    """
     total = sum(highest.values())
     limit = LIMIT_GB * 1000**3
     rows = sorted(highest.items(), key=lambda item: -item[1])
-    lines = [f"{service:<16}{size / 2**20:>9.1f} MiB" for service, size in rows]
+    lines = [
+        f"{service:<16}{size / 2**20:>9.1f} MiB" + (" (PSS)" if service in outside else "")
+        for service, size in rows
+    ]
     lines.append(f"{'total':<16}{total / 2**20:>9.1f} MiB ({total / 1000**3:.2f} GB)")
     word = "below" if within_limit(highest) else "ABOVE"
     lines.append(f"{abs(limit - total) / 1000**3:.2f} GB {word} the limit of {LIMIT_GB} GB")
@@ -160,6 +235,9 @@ def _arguments(argv: Iterable[str]) -> argparse.Namespace:
     parser.add_argument("--project", default="law-by-ai", help="Compose project name")
     parser.add_argument("--seconds", type=float, default=30, help="time without a COMMAND")
     parser.add_argument("--check", action="store_true", help="fail when above the limit")
+    parser.add_argument(
+        "--process", action="append", default=[], help="NAME=PID of a program outside Docker"
+    )
     parser.add_argument("command", nargs="*", help="load to run, after --")
     return parser.parse_args(list(argv))
 
@@ -171,11 +249,20 @@ def main(argv: Sequence[str]) -> int:
     if not containers:
         print(f"no running service in the Compose project {args.project}", file=sys.stderr)
         return 1
+    try:
+        watched = watch(args.process)
+        if taken := sorted(watched.keys() & set(containers.values())):
+            raise ValueError(f"--process {taken[0]}: a service has this name")
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    sample = with_processes(docker_sampler(args.project), watched) if watched else None
     with _load(args.command, args.seconds) as (running, exit_code):
-        highest = peaks(docker_sampler(args.project), running, SAMPLE_EVERY_S)
+        highest = peaks(sample or docker_sampler(args.project), running, SAMPLE_EVERY_S)
         code = exit_code()
-    print(report(highest, cpu_model()))
-    if changed := containers.keys() ^ find_services(args.project).keys():
+    print(report(highest, cpu_model(), watched.keys()))
+    gone = ended(watched)
+    if changed := (containers.keys() ^ find_services(args.project).keys()) | gone:
         names = ", ".join(sorted(changed))
         print(f"warning: started or ended in the measurement: {names}", file=sys.stderr)
     if code:

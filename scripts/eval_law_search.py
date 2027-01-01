@@ -6,6 +6,9 @@ It only reads.
 
     PYTHONPATH=src uv run python scripts/eval_law_search.py --model-note "8-bit ONNX, CPU"
 
+``--times`` writes no report. It asks each question once and prints how long the searches
+took: one call is the query embedding, Qdrant and PostgreSQL, without the page.
+
 Exit code 2, and no report, when the numbers would mislead.
 """
 
@@ -25,10 +28,12 @@ from evals.law_search import (
     GuardedEmbedder,
     GuardedIndex,
     LawSearchEvalError,
+    TimedSearch,
     check_ready,
     load_questions,
     measure,
     render,
+    time_summary,
 )
 from evals.machine import cpu_model
 from plugins.relational_db.law_versions import PostgresLawVersionStore
@@ -40,11 +45,12 @@ QUESTIONS = ROOT / "data" / "eval" / "law_search.json"
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--model-note", required=True, help="which build of the model the server runs"
-    )
+    parser.add_argument("--model-note", help="which build of the model the server runs")
+    parser.add_argument("--times", action="store_true", help="print search times, no report")
     parser.add_argument("--report", type=Path, default=ROOT / "docs" / "evals" / "law-search.md")
     args = parser.parse_args(argv)
+    if not (args.times or args.model_note):
+        parser.error("--model-note is required for a report")
     settings = get_settings()
     day, questions = load_questions(QUESTIONS)
     engine = create_engine(settings.postgres_url)
@@ -60,6 +66,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             search = LawWordingSearch(
                 versions, guarded, GuardedIndex(vectors), settings.search_min_similarity
             )
+            if args.times:
+                measure(search, questions[:1], day, review)  # the first search loads caches
+                timed = TimedSearch(search)
+                measure(timed, questions, day, review)
+                print(time_summary(timed.seconds))
+                return 0
             results = measure(search, questions, day, review)
     except (LawSearchEvalError, SearchSourceError) as error:  # readiness reads the vector store
         print(f"no report: {error}", file=sys.stderr)

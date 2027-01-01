@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+import math
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from itertools import batched
@@ -161,6 +163,34 @@ def check_ready(
         raise LawSearchEvalError(f"no wording on {day}: {absent}")
     review = {k for k in expected if rows_on_day[k].version.status == Status.REVIEW}
     return builds, review
+
+
+class TimedSearch:
+    """A search that records the seconds of each call."""
+
+    def __init__(self, search: Search, clock: Callable[[], float] = time.perf_counter) -> None:
+        self._search = search
+        self._clock = clock
+        self.seconds: list[float] = []
+
+    def search(self, query: str, on: date, *, limit: int = 10) -> list[LawHit]:
+        start = self._clock()
+        hits = self._search.search(query, on, limit=limit)
+        self.seconds.append(self._clock() - start)
+        return hits
+
+
+def time_summary(seconds: Sequence[float]) -> str:
+    """Return the count, p50, p95 (nearest rank) and highest time."""
+    ordered = sorted(seconds)
+
+    def rank(share: int) -> float:
+        return ordered[math.ceil(share * len(ordered) / 100) - 1] * 1000
+
+    return (
+        f"{len(ordered)} searches: p50 {rank(50):.0f} ms, p95 {rank(95):.0f} ms, "
+        f"highest {rank(100):.0f} ms"
+    )
 
 
 def measure(

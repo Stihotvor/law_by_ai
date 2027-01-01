@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -227,3 +228,92 @@ def test_docker_output_is_read(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
     assert budget._docker("ps", "-q") == "ps -q\n"
+
+
+def _fake_process(proc: Path, pid: int, parent: int, pss: int = 0, start: int = 100) -> None:
+    folder = proc / str(pid)
+    folder.mkdir(parents=True, exist_ok=True)
+    # Fields 3 (state), 4 (parent) and 22 (start time) of stat; the name can hold ") ".
+    fields = ["S", str(parent), *["0"] * 17, str(start)]
+    (folder / "stat").write_text(f"{pid} (a ) b) {' '.join(fields)} 0\n")
+    (folder / "smaps_rollup").write_text(
+        f"00000000-ffffffff ---p [rollup]\nRss: 999 kB\nPss: {pss} kB\n"
+        "SwapPss: 1 kB\nPrivate_Dirty: 5 kB\n"
+    )
+
+
+def test_a_process_counts_with_its_children(tmp_path: Path) -> None:
+    _fake_process(tmp_path, 10, 1, pss=100)
+    _fake_process(tmp_path, 11, 10, pss=20)
+    _fake_process(tmp_path, 12, 11, pss=3)
+    _fake_process(tmp_path, 13, 1, pss=5000)
+    (tmp_path / "self").mkdir()
+    watched = budget.watch(["worker=10"], tmp_path)
+    sample = budget.with_processes(lambda: {"redis": 7}, watched, tmp_path)
+    assert sample() == {"redis": 7, "worker": 126 * 1024}
+    _fake_process(tmp_path, 14, 10, pss=40)  # a new child is seen in the next sample
+    assert sample()["worker"] == 167 * 1024
+
+
+def test_a_child_that_vanishes_is_skipped(tmp_path: Path) -> None:
+    _fake_process(tmp_path, 10, 1, pss=100)
+    _fake_process(tmp_path, 11, 10, pss=20)
+    (tmp_path / "11" / "smaps_rollup").unlink()
+    watched = budget.watch(["worker=10"], tmp_path)
+    assert budget.with_processes(dict, watched, tmp_path)() == {"worker": 101 * 1024}
+
+
+def test_memory_that_cannot_be_read_is_an_error(tmp_path: Path) -> None:
+    _fake_process(tmp_path, 10, 1)
+    (tmp_path / "10" / "smaps_rollup").unlink()
+    (tmp_path / "10" / "smaps_rollup").mkdir()
+    watched = budget.watch(["worker=10"], tmp_path)
+    with pytest.raises(IsADirectoryError):
+        budget.with_processes(dict, watched, tmp_path)()
+
+
+def test_a_reused_or_zombie_pid_has_ended(tmp_path: Path) -> None:
+    _fake_process(tmp_path, 10, 1, pss=100)
+    watched = budget.watch(["model=10"], tmp_path)
+    _fake_process(tmp_path, 10, 1, pss=100, start=200)
+    assert budget.with_processes(dict, watched, tmp_path)() == {}
+    assert budget.ended(watched, tmp_path) == {"model"}
+    (tmp_path / "10" / "stat").write_text("10 (x) Z 1 " + "0 " * 30)
+    assert budget.process_start(10, tmp_path) is None
+
+
+@pytest.mark.parametrize("specs", [["model"], ["=10"], ["model=x"], ["model=99"], ["a=10", "a=10"]])
+def test_watch_rejects(specs: list[str], tmp_path: Path) -> None:
+    _fake_process(tmp_path, 10, 1)
+    with pytest.raises(ValueError, match="--process"):
+        budget.watch(specs, tmp_path)
+
+
+def test_report_marks_programs_outside_docker() -> None:
+    text = budget.report({"model": 300 * MIB, "redis": MIB}, "x", {"model"})
+    assert text.splitlines()[0].split() == ["model", "300.0", "MiB", "(PSS)"]
+    assert text.splitlines()[1].split() == ["redis", "1.0", "MiB"]
+
+
+@pytest.mark.usefixtures("stack")
+def test_main_counts_a_process(capsys: pytest.CaptureFixture[str]) -> None:
+    assert budget.main(["--seconds", "0", "--process", f"me={os.getpid()}", "--check"]) == 0
+    assert "(PSS)" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("stack")
+@pytest.mark.parametrize("spec", ["app={pid}", "gone=0"])
+def test_main_refuses_a_process(spec: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert budget.main(["--seconds", "0", "--process", spec.format(pid=os.getpid())]) == 1
+    assert "--process" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("stack")
+@pytest.mark.parametrize(("flags", "result"), [([], 0), (["--check"], 1)])
+def test_a_process_that_ended_is_named_and_fails_a_check(
+    flags: list[str], result: int, capfd: pytest.CaptureFixture[str]
+) -> None:
+    with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.5)"]) as load:
+        args = ["--process", f"model={load.pid}", *flags, "--", "sleep", "1"]
+        assert budget.main(args) == result
+    assert "started or ended in the measurement: model" in capfd.readouterr().err
