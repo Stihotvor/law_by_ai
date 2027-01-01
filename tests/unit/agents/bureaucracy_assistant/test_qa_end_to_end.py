@@ -237,7 +237,7 @@ def test_qa_013_two_procedures_never_merged() -> None:
 
 
 def test_qa_016_at_most_one_model_call_over_eval_questions() -> None:
-    """QA-016: none of the 50 eval questions causes more than 1 model call."""
+    """QA-016: none of the 60 eval questions causes more than 1 model call."""
     questions = [q for q, _ in eval_set.IN_SCOPE] + list(eval_set.OFF_TOPIC) + list(eval_set.ADVICE)
     assert len(questions) == 60
     for question in questions:

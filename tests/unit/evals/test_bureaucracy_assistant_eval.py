@@ -78,7 +78,10 @@ def test_every_in_scope_result_carries_notice(question: str, slug: str) -> None:
     assert result.notice == NOT_LEGAL_ADVICE_NOTICE
 
 
-@pytest.mark.parametrize("question", ["Чи потрібен PESEL чи NIP?", "Що подати: песель чи НІП?"])
+@pytest.mark.parametrize(
+    "question",
+    ["Чи потрібен PESEL чи NIP?", "Що подати: песель чи НІП?", "PESEL чи податковий номер?"],
+)
 def test_ukrainian_pesel_or_nip_is_the_tax_id(question: str) -> None:
     result = _agent(CountingChat()).answer(question)
 
