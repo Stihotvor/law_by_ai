@@ -239,7 +239,7 @@ def test_qa_013_two_procedures_never_merged() -> None:
 def test_qa_016_at_most_one_model_call_over_eval_questions() -> None:
     """QA-016: none of the 50 eval questions causes more than 1 model call."""
     questions = [q for q, _ in eval_set.IN_SCOPE] + list(eval_set.OFF_TOPIC) + list(eval_set.ADVICE)
-    assert len(questions) == 50
+    assert len(questions) == 60
     for question in questions:
         chat = FirstSlugChat()
         _agent(chat).answer(question)
@@ -387,10 +387,10 @@ def test_qa_038_repeated_question_gives_same_result() -> None:
 
 
 def test_qa_042_eval_set_has_no_polish_in_scope_question() -> None:
-    """QA-042: 50 questions in total and every in-scope question is English."""
+    """QA-042: 60 questions in total and every in-scope question is English."""
     polish_letters = set("ąćęłńóśźż")
     total = len(eval_set.IN_SCOPE) + len(eval_set.OFF_TOPIC) + len(eval_set.ADVICE)
-    assert total == 50
+    assert total == 60
     for question, _ in eval_set.IN_SCOPE:
         assert not polish_letters & set(question.lower())
         result = _agent(FirstSlugChat()).answer(question)

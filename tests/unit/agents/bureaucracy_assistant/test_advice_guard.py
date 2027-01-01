@@ -1,5 +1,7 @@
 """Tests for the deterministic advice guard."""
 
+# ruff: noqa: RUF001  # Cyrillic letters are meant
+
 import pytest
 
 from agents.bureaucracy_assistant.advice_guard import is_advice_request
@@ -71,3 +73,25 @@ def test_whitespace_variants_of_advice_are_flagged(question: str) -> None:
 
 def test_whitespace_in_procedural_question_stays_accepted() -> None:
     assert is_advice_request("how do\nI   get\ta PESEL") is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Чи варто мені подати до суду?",
+        "Чи варто подавати в суд на уряд?",
+        "ЧИ МАЮ Я ШАНСИ отримати карту побиту",
+        "Чи виграю я справу?",
+        "Які у мене шанси?",
+        "Чи законно працювати без візи?",
+    ],
+)
+def test_ukrainian_advice_is_flagged(question: str) -> None:
+    assert is_advice_request(question) is True
+
+
+@pytest.mark.parametrize(
+    "question", ["Як отримати карту побиту?", "Чи можу я подати заяву на PESEL онлайн?"]
+)
+def test_ukrainian_procedure_questions_are_not_flagged(question: str) -> None:
+    assert is_advice_request(question) is False

@@ -6,11 +6,11 @@ The OCR eval is `scripts/eval_ocr.py`.
 
 ## Bureaucracy assistant eval
 
-`bureaucracy_assistant.py` holds 30 English and 30 Polish in-scope questions (10 of each for
-`pesel`, `residence-card`, `tax-id`), 10 off-topic and 10 advice questions (some Polish). CI runs it on the
+`bureaucracy_assistant.py` holds 30 English, 30 Polish and 30 Ukrainian in-scope questions (10 of each for
+`pesel`, `residence-card`, `tax-id`), 15 off-topic and 15 advice questions (some Polish and Ukrainian). CI runs it on the
 deterministic path with a fake model (`tests/unit/evals/test_bureaucracy_assistant_eval.py`).
 
-`scripts/eval_bureaucracy.py` runs all questions, and 10 Ukrainian ones, without a model. It
+`scripts/eval_bureaucracy.py` runs all questions without a model. It
 writes `docs/evals/bureaucracy.md` with the results, the citations and the link status. The
 owner fills the Judgement column there. A rerun keeps it.
 

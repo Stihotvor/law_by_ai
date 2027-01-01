@@ -10,6 +10,9 @@ aliases:
   - "PESEL application"
   - "numer PESEL"
   - "wniosek o PESEL"
+  - "песель"
+  - "песеля"
+  - "песелю"
 steps:
   - key: choose-your-case
     text: "Find out if you are a non-EU foreign national or an EU/EFTA citizen (or an eligible family member). The form and the way to file differ. These steps come from the Warsaw city office pages. Other municipalities may differ."

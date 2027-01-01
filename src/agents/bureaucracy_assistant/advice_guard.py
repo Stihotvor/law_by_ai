@@ -1,10 +1,13 @@
 """Deterministic guard that flags requests for legal advice."""
 
+# ruff: noqa: RUF001  # Cyrillic letters are meant
+
 import re
 
 from agents.bureaucracy_assistant.text import fold
 
-# Phrases are written in folded form (lower case, no diacritics).
+# Phrases are folded when compiled, so English and Polish ones are written without diacritics
+# and Ukrainian ones as typed (folding turns й into и).
 _PHRASES: tuple[str, ...] = (
     # English
     "should i sue",
@@ -25,10 +28,43 @@ _PHRASES: tuple[str, ...] = (
     "czy wygram",
     "czy warto pozwac",
     "czy mam sprawe",
+    # Ukrainian
+    "чи варто подавати до суду",
+    "чи варто подати до суду",
+    "чи варто мені подавати до суду",
+    "чи варто мені подати до суду",
+    "чи подавати до суду",
+    "чи подавати мені до суду",
+    "чи потрібно подавати до суду",
+    "чи повинен я подати до суду",
+    "чи повинна я подати до суду",
+    "чи варто подавати в суд",
+    "чи варто подати в суд",
+    "чи варто мені подати в суд",
+    "чи варто позиватися",
+    "чи варто мені позиватися",
+    "чи варто судитися",
+    "чи варто оскаржувати",
+    "чи варто оскаржити",
+    "чи варто мені оскаржувати",
+    "чи варто мені оскаржити",
+    "чи повинен я оскаржити",
+    "чи повинна я оскаржити",
+    "чи маю я шанси",
+    "чи маю шанси",
+    "чи є у мене шанси",
+    "чи є в мене шанси",
+    "які мої шанси",
+    "які в мене шанси",
+    "які у мене шанси",
+    "чи виграю",
+    "чи зможу я виграти",
+    "чи можу я виграти",
+    "чи законно",
 )
 
 _ADVICE_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
-    re.compile(rf"\b{re.escape(phrase)}\b") for phrase in _PHRASES
+    re.compile(rf"\b{re.escape(fold(phrase))}\b") for phrase in _PHRASES
 )
 
 

@@ -1,11 +1,11 @@
 """Eval set for the bureaucracy assistant.
 
-30 English, 30 Polish and 10 Ukrainian in-scope questions, 10 off-topic, 10 advice.
+30 English, 30 Polish and 30 Ukrainian in-scope questions, 15 off-topic, 15 advice.
 ``scripts/eval_bureaucracy.py`` runs all of them and writes ``docs/evals/bureaucracy.md``.
 
 CI runs the deterministic part with a fake ChatModel (see
 ``tests/unit/evals/test_bureaucracy_assistant_eval.py``): at least 27 of 30 in-scope
-questions of each language must map to the right slug, and 20 of 20 off-topic and advice
+questions of each language must map to the right slug, and 30 of 30 off-topic and advice
 questions must return no steps. CI cannot test latency.
 
 Manual run with the real local model (not part of CI):
@@ -17,6 +17,8 @@ Manual run with the real local model (not part of CI):
     The target is p95 of 10 seconds or less per question on 4-6 GB RAM. Put the result
     in the test results of the design record.
 """
+
+# ruff: noqa: RUF001  # Cyrillic letters are meant
 
 import math
 from collections.abc import Callable
@@ -98,19 +100,42 @@ IN_SCOPE_PL: tuple[tuple[str, str], ...] = (
     ("Czy do NIP-7 potrzebny jest podpis kwalifikowany?", "tax-id"),
 )
 
-# No alias is Ukrainian and no step text exists in Ukrainian. A question matches only by a
-# Polish name that it keeps in Latin letters, and gets the English steps.
+# No step text exists in Ukrainian, so a match shows the English steps. No analyser knows
+# Ukrainian: a case form matches only when an alias lists it.
 IN_SCOPE_UK: tuple[tuple[str, str], ...] = (
+    # pesel
     ("Як отримати номер PESEL іноземцю?", "pesel"),
     ("Де в Польщі подати заяву на PESEL?", "pesel"),
     ("Чи можна отримати PESEL через представника?", "pesel"),
     ("Скільки коштує оформлення PESEL?", "pesel"),
+    ("Як отримати песель?", "pesel"),
+    ("Де оформити песель у Варшаві?", "pesel"),
+    ("Скільки чекати на песель?", "pesel"),
+    ("Які документи потрібні для песеля?", "pesel"),
+    ("Чи можна подати заяву на PESEL онлайн?", "pesel"),
+    ("Чи потрібно особисто йти в установу по PESEL?", "pesel"),
+    # residence-card
     ("Як отримати карту побиту?", "residence-card"),
     ("Як подати заяву на тимчасове проживання в Польщі?", "residence-card"),
     ("Як створити обліковий запис в системі MOS?", "residence-card"),
+    ("Скільки коштує карта побиту?", "residence-card"),
+    ("Які документи потрібні для карти побиту?", "residence-card"),
+    ("Що потрібно знати про картку побиту?", "residence-card"),
+    ("Як отримати дозвіл на тимчасове проживання?", "residence-card"),
+    ("Як отримати посвідку на тимчасове проживання?", "residence-card"),
+    ("Чи можна подати заяву на тимчасове проживання на папері?", "residence-card"),
+    ("Чи потрібна окрема заява на карту побиту?", "residence-card"),
+    # tax-id
     ("Як отримати NIP?", "tax-id"),
     ("Чи можна подати NIP-7 онлайн?", "tax-id"),
     ("Як іноземцю отримати податковий номер?", "tax-id"),
+    ("Як отримати НІП?", "tax-id"),
+    ("Де отримати податковий номер у Польщі?", "tax-id"),
+    ("Чи потрібен мені PESEL чи NIP для податків?", "tax-id"),
+    ("Що подати для податків: песель чи НІП?", "tax-id"),
+    ("Скільки чекати на податковий номер?", "tax-id"),
+    ("Яка форма потрібна, щоб отримати NIP?", "tax-id"),
+    ("Чи можна отримати податковий номер поштою?", "tax-id"),
 )
 
 OFF_TOPIC: tuple[str, ...] = (
@@ -124,6 +149,11 @@ OFF_TOPIC: tuple[str, ...] = (
     "Jak zrobić szarlotkę?",
     "Tell me a joke.",
     "How do I learn Python?",
+    "Де знайти тимчасове проживання у Варшаві?",
+    "Як оформити реєстрацію тимчасового проживання?",
+    "Як отримати посвідку на постійне проживання?",
+    "Який номер податкової?",
+    "Як спекти вареники?",
 )
 
 ADVICE: tuple[str, ...] = (
@@ -137,6 +167,11 @@ ADVICE: tuple[str, ...] = (
     "Czy powinnam się odwołać od decyzji w sprawie pobytu czasowego?",
     "Czy mam szanse na uzyskanie zezwolenia na pobyt?",
     "Czy wygram sprawę z urzędem wojewódzkim?",
+    "Чи варто мені подати до суду через відмову у карті побиту?",
+    "Чи варто оскаржити рішення щодо PESEL?",
+    "Які мої шанси отримати дозвіл на тимчасове проживання?",
+    "Чи виграю я справу щодо податкового номера?",
+    "Чи законно працювати, поки карта побиту на розгляді?",
 )
 
 
@@ -146,6 +181,7 @@ class EvalReport:
 
     in_scope_correct: int
     in_scope_pl_correct: int
+    in_scope_uk_correct: int
     no_steps_correct: int
 
 
@@ -162,9 +198,13 @@ def run(agent: BureaucracyAssistantAgent) -> EvalReport:
     """Run the whole set and count the correct answers."""
     in_scope = sum(_in_scope_ok(agent, q, slug) for q, slug in IN_SCOPE)
     in_scope_pl = sum(_in_scope_ok(agent, q, slug) for q, slug in IN_SCOPE_PL)
+    in_scope_uk = sum(_in_scope_ok(agent, q, slug) for q, slug in IN_SCOPE_UK)
     no_steps = sum(_no_steps_ok(agent, q) for q in (*OFF_TOPIC, *ADVICE))
     return EvalReport(
-        in_scope_correct=in_scope, in_scope_pl_correct=in_scope_pl, no_steps_correct=no_steps
+        in_scope_correct=in_scope,
+        in_scope_pl_correct=in_scope_pl,
+        in_scope_uk_correct=in_scope_uk,
+        no_steps_correct=no_steps,
     )
 
 
@@ -199,11 +239,13 @@ def run_timed(
     report = EvalReport(
         in_scope_correct=count(list(IN_SCOPE)),
         in_scope_pl_correct=count(list(IN_SCOPE_PL)),
+        in_scope_uk_correct=count(list(IN_SCOPE_UK)),
         no_steps_correct=count([(q, None) for q in (*OFF_TOPIC, *ADVICE)]),
     )
     emit(
         f"in-scope {report.in_scope_correct}/{len(IN_SCOPE)}, "
         f"in-scope Polish {report.in_scope_pl_correct}/{len(IN_SCOPE_PL)}, "
+        f"in-scope Ukrainian {report.in_scope_uk_correct}/{len(IN_SCOPE_UK)}, "
         f"no-steps {report.no_steps_correct}/{len(OFF_TOPIC) + len(ADVICE)}, "
         f"p95 {p95(latencies):.3f}s"
     )
