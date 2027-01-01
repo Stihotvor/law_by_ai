@@ -1,0 +1,227 @@
+{
+ "day": "2024-04-01",
+ "laws": {
+  "DU/1964/93": {
+   "10": {
+    "pl": "Od którego roku życia jestem pełnoletni?",
+    "en": "At what age do I become an adult under the law?",
+    "uk": "З якого віку людина вважається повнолітньою?"
+   },
+   "23": {
+    "pl": "Jakie dobra osobiste chroni prawo?",
+    "en": "Which personal rights does the law protect, such as my name and image?",
+    "uk": "Які особисті немайнові блага захищає закон?"
+   },
+   "118": {
+    "pl": "Po ilu latach przedawnia się roszczenie?",
+    "en": "After how many years does a claim become time-barred?",
+    "uk": "Через скільки років спливає позовна давність?"
+   },
+   "415": {
+    "pl": "Ktoś z własnej winy zniszczył mi rower. Czy musi za to zapłacić?",
+    "en": "Someone damaged my bicycle through their own fault. Do they have to pay?",
+    "uk": "Хтось зі своєї вини зламав мій велосипед. Чи має він заплатити?"
+   },
+   "481": {
+    "pl": "Dłużnik spóźnia się z zapłatą. Czy należą mi się odsetki?",
+    "en": "The debtor pays late. Am I entitled to interest?",
+    "uk": "Боржник платить із запізненням. Чи маю я право на відсотки?"
+   },
+   "556": {
+    "pl": "Kupiona rzecz ma wadę. Czy sprzedawca za nią odpowiada?",
+    "en": "The thing I bought is defective. Is the seller liable?",
+    "uk": "Куплена річ має дефект. Чи відповідає за це продавець?"
+   },
+   "673": {
+    "pl": "Jak wypowiedzieć najem zawarty na czas nieoznaczony?",
+    "en": "How can I end a lease made for an indefinite time?",
+    "uk": "Як розірвати договір найму, укладений на невизначений строк?"
+   },
+   "888": {
+    "pl": "Czym jest umowa darowizny?",
+    "en": "What is a contract of donation?",
+    "uk": "Що таке договір дарування?"
+   },
+   "898": {
+    "pl": "Czy mogę odwołać darowiznę z powodu rażącej niewdzięczności?",
+    "en": "Can I take back a gift if the person was grossly ungrateful?",
+    "uk": "Чи можу я скасувати дарування через грубу невдячність?"
+   },
+   "941": {
+    "pl": "W jakiej formie można sporządzić testament?",
+    "en": "In what forms can I make a will?",
+    "uk": "У якій формі можна скласти заповіт?"
+   },
+   "991": {
+    "pl": "Komu należy się zachowek i ile wynosi?",
+    "en": "Who is entitled to a reserved share of an estate and how much is it?",
+    "uk": "Хто має право на обов'язкову частку спадщини і яка вона?"
+   },
+   "1015": {
+    "pl": "Ile mam czasu na odrzucenie spadku?",
+    "en": "How long do I have to reject an inheritance?",
+    "uk": "Скільки часу я маю, щоб відмовитися від спадщини?"
+   }
+  },
+  "DU/1964/59": {
+   "1": {
+    "pl": "Kiedy małżeństwo zostaje zawarte?",
+    "en": "When is a marriage legally concluded?",
+    "uk": "Коли шлюб вважається укладеним?"
+   },
+   "56": {
+    "pl": "Kiedy sąd może orzec rozwód?",
+    "en": "When can a court grant a divorce?",
+    "uk": "Коли суд може розірвати шлюб?"
+   },
+   "84": {
+    "pl": "Kto może żądać sądowego ustalenia ojcostwa?",
+    "en": "Who can ask a court to establish paternity?",
+    "uk": "Хто може вимагати встановлення батьківства через суд?"
+   },
+   "118": {
+    "pl": "Od ilu lat dziecko musi zgodzić się na adopcję?",
+    "en": "From what age must a child consent to being adopted?",
+    "uk": "З якого віку потрібна згода дитини на усиновлення?"
+   },
+   "133": {
+    "pl": "Czy muszę płacić alimenty na dorosłe dziecko?",
+    "en": "Do I have to pay maintenance for my adult child?",
+    "uk": "Чи повинен я платити аліменти на повнолітню дитину?"
+   },
+   "135": {
+    "pl": "Od czego zależy wysokość alimentów?",
+    "en": "What does the amount of maintenance payments depend on?",
+    "uk": "Від чого залежить розмір аліментів?"
+   }
+  },
+  "DU/1974/141": {
+   "25^1": {
+    "pl": "Ile umów na czas określony może zawrzeć ze mną pracodawca?",
+    "en": "How many fixed-term employment contracts can my employer give me?",
+    "uk": "Скільки строкових трудових договорів може укласти зі мною роботодавець?"
+   },
+   "36": {
+    "pl": "Jaki jest okres wypowiedzenia umowy o pracę?",
+    "en": "How long is the notice period for ending an employment contract?",
+    "uk": "Який строк попередження про звільнення з роботи?"
+   },
+   "94^3": {
+    "pl": "Szef mnie stale nęka i poniża w pracy. Jakie mam prawa?",
+    "en": "My boss keeps harassing and humiliating me at work. What are my rights?",
+    "uk": "Начальник постійно цькує та принижує мене на роботі. Які в мене права?"
+   },
+   "129": {
+    "pl": "Ile godzin dziennie i tygodniowo wolno pracować?",
+    "en": "How many hours a day and a week may an employee work?",
+    "uk": "Скільки годин на день і на тиждень можна працювати?"
+   },
+   "154": {
+    "pl": "Ile dni urlopu wypoczynkowego mi przysługuje?",
+    "en": "How many days of annual leave am I entitled to?",
+    "uk": "Скільки днів щорічної відпустки мені належить?"
+   },
+   "180": {
+    "pl": "Jak długo trwa urlop macierzyński?",
+    "en": "How long is maternity leave?",
+    "uk": "Скільки триває декретна відпустка у зв'язку з пологами?"
+   }
+  },
+  "DU/1991/350": {
+   "3": {
+    "pl": "Kiedy muszę płacić w Polsce podatek od wszystkich dochodów, także zagranicznych?",
+    "en": "When do I have to pay tax in Poland on all my income, including income from abroad?",
+    "uk": "Коли я маю платити в Польщі податок з усіх доходів, також закордонних?"
+   },
+   "6": {
+    "pl": "Czy małżonkowie mogą rozliczyć się razem z podatku?",
+    "en": "Can a married couple file their taxes jointly?",
+    "uk": "Чи може подружжя подати спільну податкову декларацію?"
+   },
+   "27": {
+    "pl": "Jakie są progi i stawki podatku dochodowego?",
+    "en": "What are the income tax brackets and rates?",
+    "uk": "Які пороги та ставки податку на доходи?"
+   },
+   "27f": {
+    "pl": "Jaką ulgę w podatku dostanę na dziecko?",
+    "en": "What tax relief do I get for a child?",
+    "uk": "Яку податкову пільгу можна отримати на дитину?"
+   },
+   "30c": {
+    "pl": "Czy przedsiębiorca może płacić podatek liniowy?",
+    "en": "Can a business owner pay a flat tax on business income?",
+    "uk": "Чи може підприємець платити єдину лінійну ставку податку з бізнесу?"
+   },
+   "45": {
+    "pl": "Do kiedy trzeba złożyć roczne zeznanie podatkowe?",
+    "en": "What is the deadline for the annual tax return?",
+    "uk": "До якого числа треба подати річну податкову декларацію?"
+   }
+  },
+  "DU/2013/1650": {
+   "87": {
+    "pl": "Złożyłem wniosek o przedłużenie wizy. Czy mój pobyt jest legalny w czasie oczekiwania?",
+    "en": "I applied to extend my visa. Is my stay legal while I wait for the decision?",
+    "uk": "Я подав заяву на продовження візи. Чи законне моє перебування, поки чекаю на рішення?"
+   },
+   "114": {
+    "pl": "Jakie warunki trzeba spełnić, aby dostać zezwolenie na pobyt czasowy i pracę?",
+    "en": "What are the conditions for a temporary residence and work permit?",
+    "uk": "Які умови отримання дозволу на тимчасове проживання та роботу?"
+   },
+   "159": {
+    "pl": "Czy moja rodzina może do mnie przyjechać w ramach łączenia rodzin?",
+    "en": "Can my family join me in Poland for family reunification?",
+    "uk": "Чи може моя сім'я приїхати до мене в порядку возз'єднання сім'ї?"
+   },
+   "195": {
+    "pl": "Kto może dostać zezwolenie na pobyt stały?",
+    "en": "Who can get a permanent residence permit?",
+    "uk": "Хто може отримати дозвіл на постійне проживання?"
+   },
+   "211": {
+    "pl": "Po ilu latach można dostać status rezydenta długoterminowego UE?",
+    "en": "After how many years can I get EU long-term resident status?",
+    "uk": "Через скільки років можна отримати статус довгострокового резидента ЄС?"
+   },
+   "302": {
+    "pl": "Kiedy cudzoziemiec może dostać decyzję o zobowiązaniu do powrotu?",
+    "en": "When can a foreigner be ordered to leave the country?",
+    "uk": "Коли іноземцю можуть видати рішення про примусове повернення?"
+   }
+  },
+  "DU/2010/1700": {
+   "3": {
+    "pl": "Czym jest dyskryminacja bezpośrednia?",
+    "en": "What is direct discrimination?",
+    "uk": "Що таке пряма дискримінація?"
+   },
+   "8": {
+    "pl": "W jakich dziedzinach nie wolno dyskryminować ze względu na narodowość lub religię?",
+    "en": "In which areas of life is discrimination because of nationality or religion forbidden?",
+    "uk": "У яких сферах заборонена дискримінація за національністю чи релігією?"
+   },
+   "9": {
+    "pl": "Czy wolno nakazać komuś dyskryminowanie innych?",
+    "en": "Is it allowed to order someone to discriminate against others?",
+    "uk": "Чи можна наказати комусь дискримінувати інших?"
+   },
+   "13": {
+    "pl": "Zostałem potraktowany gorzej z powodu pochodzenia. Czy należy mi się odszkodowanie?",
+    "en": "I was treated worse because of my origin. Can I claim compensation?",
+    "uk": "До мене поставилися гірше через моє походження. Чи маю я право на відшкодування?"
+   },
+   "14": {
+    "pl": "Kto musi udowodnić, że doszło do dyskryminacji?",
+    "en": "Who has to prove that discrimination happened?",
+    "uk": "Хто повинен доводити, що була дискримінація?"
+   },
+   "15": {
+    "pl": "Ile mam czasu na dochodzenie roszczeń z powodu nierównego traktowania?",
+    "en": "How long do I have to bring a claim for unequal treatment?",
+    "uk": "Скільки часу є, щоб подати вимогу через нерівне ставлення?"
+   }
+  }
+ }
+}
