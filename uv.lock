@@ -1202,7 +1202,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.11" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pyjwt", specifier = "==2.15.1" },
-    { name = "pymdown-extensions", marker = "extra == 'docs'", specifier = "==14.0.1" },
+    { name = "pymdown-extensions", marker = "extra == 'docs'", specifier = "==14.1" },
     { name = "pypdf", specifier = "==7.4.2" },
     { name = "pyright", marker = "extra == 'dev'", specifier = "==1.1.414" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
@@ -1212,9 +1212,9 @@ requires-dist = [
     { name = "pytest-timeout", marker = "extra == 'dev'", specifier = "==2.4.0" },
     { name = "pytest-xdist", marker = "extra == 'dev'", specifier = "==3.9.0" },
     { name = "python-docx", specifier = "==1.2.0" },
-    { name = "python-dotenv", specifier = "==1.2.4" },
+    { name = "python-dotenv", specifier = "==1.2.5" },
     { name = "pyyaml", specifier = "==6.0.5" },
-    { name = "qdrant-client", specifier = ">=1.15,<1.16" },
+    { name = "qdrant-client", specifier = ">=1.15,<1.22" },
     { name = "redis", specifier = "==8.2.1" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.8" },
     { name = "sqlalchemy", specifier = "==2.1.10" },
@@ -2461,15 +2461,15 @@ wheels = [
 
 [[package]]
 name = "pymdown-extensions"
-version = "14.0.1"
+version = "14.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "markdown" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1b/b6/fd79438df9133195989c368474e765b5b2d5d9a7a9dd153bf6913901f4e2/pymdown_extensions-14.0.1.tar.gz", hash = "sha256:5fd246a805a10c0e79f3ef3b9348c06d6554800d02e782b3434c28b7df892331", size = 924586, upload-time = "2026-12-19T21:36:05.558Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/bb/038ee0be2b985c5d7e81145d0c5212cd3ef3a3a17ba3e1c3c4618d9bf2d5/pymdown_extensions-14.1.tar.gz", hash = "sha256:631014f666999ef18724be596a808ed0e88a3b3d44c7fb160048ba031ce8dcbe", size = 960561, upload-time = "2026-12-28T15:30:05.925Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/74/1a80db76ce469775a07a1439a0c62d9a950e670319e28905972cc60e4b07/pymdown_extensions-14.0.1-py3-none-any.whl", hash = "sha256:1b55d280bae14180ff4f1322202419b21c9d3e3884a61685cbba3ccb16983c83", size = 292885, upload-time = "2026-12-19T21:36:04.09Z" },
+    { url = "https://files.pythonhosted.org/packages/11/d5/db45efb6591e5a8c88c17b465df5de845c20341cfc3a706b2c00f7080324/pymdown_extensions-14.1-py3-none-any.whl", hash = "sha256:b2807d66b11fe7d0f870c0e1a599146c7aeec48799506b871968fcba508ce665", size = 302334, upload-time = "2026-12-28T15:30:04.225Z" },
 ]
 
 [[package]]
@@ -2625,11 +2625,11 @@ wheels = [
 
 [[package]]
 name = "python-dotenv"
-version = "1.2.4"
+version = "1.2.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/74/26/2fbeedb218a787a5eea551c7532cac4e009f83d689dd2faa0d0353473f86/python_dotenv-1.2.4.tar.gz", hash = "sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0", size = 60824, upload-time = "2026-10-01T05:36:10Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/6c/4ad2b1fd498588b670e69dede1e18e9e12674789105b7bf0e373abbd06f2/python_dotenv-1.2.5.tar.gz", hash = "sha256:1167a9181eac99aaee333b23145ef2c9c4f616bb079738aa7f4ccd2bbcaac245", size = 73214, upload-time = "2026-12-26T03:55:13.294Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl", hash = "sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc", size = 23266, upload-time = "2026-10-01T05:36:08.633Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/a4/fcf237989bf55cbec89815d0520bc804748ff216537b905b8bc1efa902b6/python_dotenv-1.2.5-py3-none-any.whl", hash = "sha256:073c49d7fb901a4825ab4a42bb8c4b18e1a13b7b920344888a6f40dc1f9ae300", size = 25450, upload-time = "2026-12-26T03:55:11.797Z" },
 ]
 
 [[package]]
@@ -2770,9 +2770,10 @@ wheels = [
 
 [[package]]
 name = "qdrant-client"
-version = "1.15.1"
+version = "1.21.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "certifi" },
     { name = "grpcio" },
     { name = "httpx", extra = ["http2"] },
     { name = "numpy" },
@@ -2781,9 +2782,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/8b/76c7d325e11d97cb8eb5e261c3759e9ed6664735afbf32fdded5b580690c/qdrant_client-1.15.1.tar.gz", hash = "sha256:631f1f3caebfad0fd0c1fba98f41be81d9962b7bf3ca653bed3b727c0e0cbe0e", size = 295297, upload-time = "2025-07-31T19:35:19.627Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/05/60/aeeafb6b49821354232615e8d7aabd6aa48abdfa7fc42817ed9caeb28b42/qdrant_client-1.21.0.tar.gz", hash = "sha256:c840b198551a32cc74dcb59392b30c6d5436cf3abce2938e55ff033e4570188d", size = 446300, upload-time = "2026-12-21T16:46:24.274Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/33/d8df6a2b214ffbe4138db9a1efe3248f67dc3c671f82308bea1582ecbbb7/qdrant_client-1.15.1-py3-none-any.whl", hash = "sha256:2b975099b378382f6ca1cfb43f0d59e541be6e16a5892f282a4b8de7eff5cb63", size = 337331, upload-time = "2025-07-31T19:35:17.539Z" },
+    { url = "https://files.pythonhosted.org/packages/c2/8b/d8bb96b890a39b041f4ca5f3d463e1daa6160605b6a82a6b58ac3edd7e5c/qdrant_client-1.21.0-py3-none-any.whl", hash = "sha256:d3230b84d9fbee48fe11f66d57d2d6188182dda4e4f3db7c8e9fea3293a42cc3", size = 500864, upload-time = "2026-12-21T16:46:22.54Z" },
 ]
 
 [[package]]
