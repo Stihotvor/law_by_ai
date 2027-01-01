@@ -175,3 +175,5 @@ def test_the_store_reads_shared_documents_with_no_tenant(monkeypatch: pytest.Mon
     assert not session.tenants[0]
     assert "legal_document.tenant_id IS NULL" in session.sql[0]
     assert "ON CONFLICT (law_key) DO UPDATE" in session.sql[1]
+    # A failing act stops its run, so each run takes the keys in another order.
+    assert "GROUP BY document_link.target_law ORDER BY random()" in session.sql[0]

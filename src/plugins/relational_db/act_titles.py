@@ -52,8 +52,10 @@ class PostgresActTitleStore:
                 DocumentLinkRow.target_law.not_in(loaded),
                 ~known,
             )
-            .distinct()
-            .order_by(DocumentLinkRow.target_law)
+            # A random order: an act that the Sejm fails on stops its run, and must not
+            # stand before the others in every run.
+            .group_by(DocumentLinkRow.target_law)
+            .order_by(func.random())
             .limit(limit)
         )
         with tenant_context(None), Session(self._engine) as session:

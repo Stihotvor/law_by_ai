@@ -11,8 +11,9 @@
    Public data: no `tenant_id`, no RLS. App role: SELECT, INSERT, UPDATE.
 2. Beat task `fetch_act_titles` (every 5 minutes, runs with no tenant, so RLS gives it the
    links of shared documents only; a key cited only by a tenant document is never sent out).
-   Keys with no loaded document, no `law_version` title and no `act_title` row, at most 25 a
-   run, through `SejmEliSource`. "Not found" or bad metadata stores NULL, retried after a day.
+   Keys with no loaded document and no `act_title` row, at most 25 a run, in a random order
+   (a failing act must not hold back the others), through `SejmEliSource`. Laws with article
+   wordings are looked up too, for their file links. "Not found" or bad metadata stores NULL, retried after a day.
    Any other failure stops the run and writes nothing. Own advisory lock, run deadline,
    `expires` below the period.
 3. `PostgresLawLinkReader.related()` returns per law the title (loaded document, then
