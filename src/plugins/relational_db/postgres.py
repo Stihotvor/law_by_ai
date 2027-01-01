@@ -972,11 +972,16 @@ class PostgreSQLStore(UserStoreMixin):
         )
         return DocumentPage(rows=summaries, total=int(total))
 
-    def list_document_sources(self, *, tenant_id: str | None = None) -> list[str]:
-        """Distinct sources of readable rows, sorted, at most ``MAX_SOURCES``."""
+    def list_document_sources(
+        self, *, tenant_id: str | None = None, approved_only: bool = False
+    ) -> list[str]:
+        """Distinct sources of readable rows, sorted, at most ``MAX_SOURCES``.
+
+        With *approved_only* (a reader who is not an admin), only approved rows count.
+        """
         self._ensure_initialized()
         tenant = _resolve_tenant(tenant_id)
-        stmt = list_sources_stmt(tenant)
+        stmt = list_sources_stmt(tenant, approved_only=approved_only)
         with tenant_context(tenant), Session(self._engine) as session:
             return list(session.execute(stmt).scalars().all())
 

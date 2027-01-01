@@ -213,6 +213,23 @@ def test_sources_sorted_distinct_and_capped(
     assert len(sources) <= 100
 
 
+@pytest.mark.parametrize("own", [False, True])
+def test_sources_for_a_reader_leave_out_documents_that_wait_for_review(
+    store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str, own: bool
+):
+    tenant = tenant_a if own else None
+    waiting, approved = f"{prefix}-waiting", f"{prefix}-approved"
+    add_doc(waiting, tenant=tenant)
+    add_doc(approved, tenant=tenant)
+    add_doc(approved, tenant=tenant, status="approved")
+
+    reader = store.list_document_sources(tenant_id=tenant, approved_only=True)
+    admin = store.list_document_sources(tenant_id=tenant)
+
+    assert [s for s in reader if s.startswith(prefix)] == [approved]
+    assert [s for s in admin if s.startswith(prefix)] == [approved, waiting]
+
+
 def test_summary_has_no_content_or_tenant_and_marks_shared(
     store: PostgreSQLStore, add_doc: AddDoc, prefix: str, tenant_a: str
 ):

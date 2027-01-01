@@ -19,7 +19,7 @@ from factories.scratch_db import scratch_database
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
-from core.content_hash import content_hash
+from core.content_hash import content_hash, text_digest
 from core.document_versions import VersionNotFoundError, VersionStoreError
 from core.documents import SaveOutcome
 from core.security import ADMIN, RequestPrincipal, principal_context
@@ -325,3 +325,29 @@ def test_changes_filter_by_source_and_area_with_paging(
 def test_changes_refuse_a_bad_page(versions: PostgresVersionStore, offset: int, limit: int) -> None:
     with pytest.raises(ValueError, match="out of range"):
         versions.list_changes(offset=offset, limit=limit)
+
+
+def test_a_reader_gets_no_version_of_a_document_that_waits_for_review(
+    store: PostgreSQLStore, versions: PostgresVersionStore, url: str
+) -> None:
+    tenant = f"ver-reader-{uuid.uuid4().hex[:8]}"
+    doc_id = _save(store, url, "stary", tenant=tenant)
+    _save(store, url, "nowy", day=1, tenant=tenant)
+
+    def listed() -> bool:
+        rows = versions.list_changes(limit=20, tenant_id=tenant, approved_only=True).rows
+        return doc_id in [row.document_id for row in rows]
+
+    assert not listed()
+    assert versions.list_versions(doc_id, tenant_id=tenant, approved_only=True) == []
+    with pytest.raises(VersionNotFoundError):
+        versions.diff(doc_id, 1, 2, tenant_id=tenant, approved_only=True)
+    # An admin still reads all of it.
+    assert len(versions.list_versions(doc_id, tenant_id=tenant)) == 2
+
+    with principal_context(RequestPrincipal(email="admin@example.com", role=ADMIN)):
+        store.approve(doc_id, None, expected_hash=text_digest("nowy"))
+
+    assert listed()
+    assert len(versions.list_versions(doc_id, tenant_id=tenant, approved_only=True)) == 2
+    assert versions.diff(doc_id, 1, 2, tenant_id=tenant, approved_only=True).text

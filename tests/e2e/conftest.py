@@ -236,6 +236,15 @@ def changed_document(store: PostgreSQLStore) -> Iterator[str]:
     store.delete_document(doc_id)
 
 
+@pytest.fixture
+def approved_change(store: PostgreSQLStore, changed_document: str) -> str:
+    """The changed document after its review, so that a user sees it."""
+    (row,) = store.list_documents(query=changed_document, source="e2e-source").rows
+    with principal_context(RequestPrincipal(email="e2e@example.com", role=ADMIN)):
+        store.approve(row.id, None, expected_hash=text_digest("Art. 1.\nNew line.\n"))
+    return changed_document
+
+
 # id, title, text, area. The third one stays in review, so the search must not show it.
 SEARCH_DOCS = (
     ("e2e-search-family", "E2E alimony act", "Alimenty na dziecko ustala sąd rodzinny.", "family"),

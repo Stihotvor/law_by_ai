@@ -123,10 +123,10 @@ def env() -> Iterator[Env]:
         yield state
 
 
-def _page(*, signed_in: bool = True, page: int | None = None) -> AppTest:
+def _page(*, signed_in: bool = True, page: int | None = None, role: str = "admin") -> AppTest:
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     if signed_in:
-        at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+        at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     if page is not None:
         at.session_state["documents_page"] = page
@@ -675,11 +675,21 @@ def _rs(env: Env) -> ReviewStore:
     return env.store
 
 
+def _rs_doc() -> dict[str, Any] | None:
+    import ui.components.auth as auth
+
+    store: Any = auth._store()  # the fake of the ``renv`` fixture
+    return store.doc
+
+
 def _open(role: str = "admin", pending: dict[str, str] | None = None) -> AppTest:
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "id1"
+    doc = _rs_doc()
+    if role == "user" and doc is not None:
+        doc["status"] = "approved"  # a reader opens approved documents only
     if pending is not None:
         at.session_state["documents_pending"] = pending
     at.run()
@@ -710,7 +720,7 @@ def test_detail_shows_fields_as_plain_text(renv: Env) -> None:
     assert "**<b>T</b>**" in texts
     assert "<script>x</script> [l](javascript:1)" in texts
     assert "Source: src-a" in texts
-    assert "Status: needs_review" in texts
+    assert "Status: approved" in texts
     assert "Updated 2026-01-02 03:04 UTC" in texts
     assert at.code[0].language == "json"
     assert '"m": "<i>z</i>"' in at.code[0].value
@@ -1416,3 +1426,49 @@ def test_a_changed_list_does_not_open_another_document(env: Env) -> None:
     at.button(key="documents_similar_id1_id9").click().run()
     assert not at.exception
     assert at.query_params["document"] == "id1"
+
+
+# --- a reader sees approved documents only --------------------------------------------
+
+
+def test_reader_list_asks_for_approved_only_and_has_no_status_box(env: Env) -> None:
+    at = _page(role="user")
+    assert "Status" not in [box.label for box in at.selectbox]
+    assert [kw["status"] for kw in env.store.list_calls()] == ["approved"]
+    sources = [kw for name, kw in env.store.calls if name == "sources"]
+    assert sources == [{"approved_only": True}]
+    _apply(at)
+    assert env.store.list_calls()[-1]["status"] == "approved"
+
+
+def test_admin_list_keeps_the_status_choice_and_every_status(env: Env) -> None:
+    at = _page(role="admin")
+    assert "Status" in [box.label for box in at.selectbox]
+    assert env.store.list_calls()[-1]["status"] is None
+    assert env.store.calls[0] == ("sources", {"approved_only": False})
+
+
+@pytest.mark.parametrize("by_link", [False, True])
+def test_reader_cannot_open_an_unapproved_document(renv: Env, by_link: bool) -> None:
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
+    at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
+    at.session_state["documents_user"] = "u1"
+    if by_link:
+        at.query_params["document"] = "id1"
+    else:
+        at.session_state["documents_selected"] = "id1"
+    at.run()
+    assert not at.exception
+    assert [e.value for e in at.error] == [NOT_FOUND]
+    assert "body" not in _texts(at)
+    assert "Title 1" not in _texts(at)
+
+
+def test_admin_opens_an_unapproved_document_by_link(renv: Env) -> None:
+    at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
+    at.session_state["user"] = {"id": "u1", "role": "admin", "email": "a@x.com"}
+    at.session_state["documents_user"] = "u1"
+    at.query_params["document"] = "id1"
+    at.run()
+    assert not at.exception
+    assert "body" in _texts(at)

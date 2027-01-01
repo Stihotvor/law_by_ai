@@ -66,6 +66,7 @@ class Env:
     sources: list[str] = field(default_factory=lambda: ["eli", "s3"])
     filters: list[tuple[str | None, str | None]] = field(default_factory=list)
     law_rows: list[ArticleVersion] = field(default_factory=list[ArticleVersion])
+    approved_only: list[bool] = field(default_factory=list[bool])
 
     def law_version_store(self) -> Env:
         return self
@@ -80,23 +81,33 @@ class Env:
     def version_store(self) -> Env:
         return self
 
-    def list_document_sources(self) -> list[str]:
+    def list_document_sources(self, *, approved_only: bool) -> list[str]:
+        self.approved_only.append(approved_only)
         return self.sources
 
     def list_changes(
-        self, *, offset: int, limit: int, source: str | None = None, area: str | None = None
+        self,
+        *,
+        offset: int,
+        limit: int,
+        source: str | None = None,
+        area: str | None = None,
+        approved_only: bool,
     ) -> ChangePage:
+        self.approved_only.append(approved_only)
         self.calls.append(("changes", offset, limit))
         self.filters.append((source, area))
         if self.error is not None:
             raise self.error
         return self.changes
 
-    def list_versions(self, document_id: str) -> list[DocumentVersion]:
+    def list_versions(self, document_id: str, *, approved_only: bool) -> list[DocumentVersion]:
+        self.approved_only.append(approved_only)
         self.calls.append(("versions", document_id))
         return self.versions
 
-    def diff(self, document_id: str, old: int, new: int) -> DocumentDiff:
+    def diff(self, document_id: str, old: int, new: int, *, approved_only: bool) -> DocumentDiff:
+        self.approved_only.append(approved_only)
         self.calls.append(("diff", document_id, old, new))
         if self.diff_error is not None:
             raise self.diff_error
@@ -125,10 +136,10 @@ def env() -> Iterator[Env]:
         yield state
 
 
-def _page(user_id: str | None = "u1") -> AppTest:
+def _page(user_id: str | None = "u1", role: str = "user") -> AppTest:
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     if user_id is not None:
-        at.session_state["user"] = {"id": user_id, "role": "user", "email": "u@x.com"}
+        at.session_state["user"] = {"id": user_id, "role": role, "email": "u@x.com"}
     at.run()
     assert not at.exception
     return at
@@ -466,3 +477,17 @@ def test_a_vanished_source_goes_back_to_all(env: Env) -> None:
     assert not at.exception
     assert env.filters[-1] == (None, None)
     assert env.calls[-1] == ("changes", 0, 10)
+
+
+@pytest.mark.parametrize(("role", "approved_only"), [("user", True), ("admin", False)])
+def test_only_an_admin_reads_documents_that_wait_for_review(
+    env: Env, role: str, approved_only: bool
+) -> None:
+    at = _page(role=role)
+    at.button[0].click()  # open the first change: its versions and the difference
+    at.run()
+    assert not at.exception
+    assert env.diffs()
+    # Sources, list, versions and difference all ask with the same rule.
+    assert len(env.approved_only) >= 4
+    assert set(env.approved_only) == {approved_only}
