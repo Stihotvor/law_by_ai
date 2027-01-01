@@ -1,5 +1,5 @@
 [server]
-maxUploadSize = 1
+maxUploadSize = 3  # MB, the request; each uploader has its own lower limit
 
 [client]
 toolbarMode = "viewer"
