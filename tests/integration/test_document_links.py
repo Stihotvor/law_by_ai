@@ -16,6 +16,7 @@ from factories.scratch_db import scratch_database
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import ProgrammingError
 
+import tasks.act_titles  # noqa: F401  (registers the task)
 from agents.fetch.strategies.rest_api import RestApiStrategy
 from agents.knowledge_graph import extract_links
 from config.settings import get_settings
@@ -29,7 +30,7 @@ from plugins.relational_db.document_links import (
 )
 from plugins.relational_db.graph_sync import PostgresGraphSyncQueue, QueueItem
 from plugins.relational_db.postgres import PostgreSQLStore, apply_tenant_rls
-from tasks.act_titles import fetch_act_titles
+from tasks.celery_app import FETCH_ACT_TITLES, app
 
 pytestmark = pytest.mark.integration
 
@@ -350,7 +351,7 @@ def test_the_act_title_job_saves_what_the_sejm_answers(
         found = links.read_law(document_id)
         assert found is not None
         assert links.replace_links(found, _cite(law, target))
-        assert fetch_act_titles.apply().get() >= 1
+        assert app.tasks[FETCH_ACT_TITLES].apply().get() >= 1
         assert target in asked
         engine = create_engine(postgres_url)
         with engine.connect() as connection:
