@@ -1,10 +1,13 @@
 """Default retriever: matches a question against the aliases of the procedures.
 
 An alias matches when the question holds every one of its words, in any order and any
-Polish inflection. The title and the step text do not count: step text names the terms of
-other procedures ("municipal office", "PESEL" in the tax steps), so a match on it picks the
-wrong procedure. A procedure with no alias never matches.
+Polish inflection. Ukrainian has no analyser, so its aliases list each case form. The title
+and the step text do not count: step text names the terms of other procedures ("municipal
+office", "PESEL" in the tax steps), so a match on it picks the wrong procedure. A procedure
+with no alias never matches.
 """
+
+# ruff: noqa: RUF001  # Cyrillic letters are meant
 
 import re
 import unicodedata
@@ -30,7 +33,9 @@ _POLISH_STOP = (
     "jak co czy do dla i jest jestem mam moge musze na nie o od po sie to w we z za ze "
     "lub oraz gdzie kiedy ktory chce chcialbym potrzebuje trzeba"
 )
-_STOP_WORDS = frozenset(f"{_ENGLISH_STOP} {_POLISH_STOP}".split())
+# Only the words that Ukrainian aliases and questions join names with ("on", "or").
+_UKRAINIAN_STOP = "на чи або"
+_STOP_WORDS = frozenset(f"{_ENGLISH_STOP} {_POLISH_STOP} {_UKRAINIAN_STOP}".split())
 
 # The folded spelling of one word and its folded base forms.
 type _Forms = frozenset[str]
