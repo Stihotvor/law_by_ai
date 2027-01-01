@@ -10,6 +10,9 @@ fixed text. The log holds class names (and the store operation) only, never the 
 Each question counts against a quota per user in Redis before the agent runs. Over the quota,
 or when Redis is down (fail closed), the run stops with no agent and no answer store call.
 
+A history entry from an older procedure revision than the approved one says so, on the page
+and in its download. The check runs on each view; the stored steps stay unchanged.
+
 The last checklist stays in the session, so a tick (which reruns the page) does not remove
 it. Ticks are stored per user and step. After a new login they show under "Saved checklists".
 
@@ -84,6 +87,11 @@ _COVERS = "Ask covers these procedures:"
 _COVERS_NONE = "Ask covers no procedure yet."
 _COVERS_DOWN = "The list of procedures cannot be read now."
 _NO_HISTORY = "No answers yet."
+_NEWER = (
+    "This answer uses an older version of the procedure. Revision {} is approved now. "
+    "Ask again to see the current steps."
+)
+_UNCHECKED = "Cannot check whether the procedure changed since this answer."
 _NO_PROGRESS = "Saved ticks cannot be read now."
 _SAVED_TITLE = "Saved checklists"
 _DELETE_ANSWER = "Delete this saved answer? You cannot undo this."
@@ -337,7 +345,28 @@ def _show_saved(user_id: str, ticks: Ticks, shown_slug: str | None) -> None:
             _show_saved_checklist(user_id, procedure, ticks)
 
 
-def _show_saved_download(entry: StoredAnswer, result: Answer) -> None:
+def _approved_revisions(entries: list[StoredAnswer]) -> dict[str, int] | None:
+    """Slug to approved revision; ``None`` if unreadable. No read when no entry needs it."""
+    if not any(e.procedure for e in entries):
+        return {}
+    try:
+        service = ProcedureService(get_store().procedure_repository())
+        return {p.slug: p.revision for p in service.list_procedures()}
+    except Exception as exc:
+        _log.error("procedure revisions unreadable: %s", type(exc).__name__)
+        return None
+
+
+def _version_warning(entry: StoredAnswer, approved: dict[str, int] | None) -> str | None:
+    if entry.procedure is None:
+        return None
+    if approved is None:
+        return _UNCHECKED
+    current = approved.get(entry.procedure.slug, 0)
+    return _NEWER.format(current) if current > entry.procedure.revision else None
+
+
+def _show_saved_download(entry: StoredAnswer, result: Answer, warning: str | None) -> None:
     slug, revision = entry.procedure if entry.procedure is not None else (None, None)
     answered_on = entry.created_at.astimezone(UTC).date()
     data = saved_answer_markdown(
@@ -348,6 +377,7 @@ def _show_saved_download(entry: StoredAnswer, result: Answer) -> None:
         notice=result.notice,
         slug=slug,
         revision=revision,
+        warning=warning,
     )
     show_download(data, slug, answered_on, key=f"download/{entry.id}")
 
@@ -365,12 +395,16 @@ def _show_delete_entry(answers: AnswerStore, user_id: str, entry: StoredAnswer) 
         _drop_and_rerun(user_id, slug)
 
 
-def _show_entry(answers: AnswerStore, user_id: str, entry: StoredAnswer) -> None:
+def _show_entry(
+    answers: AnswerStore, user_id: str, entry: StoredAnswer, warning: str | None
+) -> None:
     result = entry.result
     kind = "No reliable answer" if isinstance(result, NoReliableAnswer) else "Answer"
     with st.expander(f"{entry.created_at:%Y-%m-%d %H:%M} {kind}"):
         st.text(entry.question)
         st.text(kind)
+        if warning is not None:
+            st.warning(warning)
         if isinstance(result, NoReliableAnswer):
             st.text(_REFUSAL_HINT)
         else:
@@ -382,7 +416,7 @@ def _show_entry(answers: AnswerStore, user_id: str, entry: StoredAnswer) -> None
                 show_saved_office(citation)
         st.text(result.notice)
         if isinstance(result, Answer):
-            _show_saved_download(entry, result)
+            _show_saved_download(entry, result, warning)
         _show_delete_entry(answers, user_id, entry)
 
 
@@ -395,8 +429,9 @@ def _show_history(answers: AnswerStore, user_id: str) -> None:
         return
     if not entries:
         st.text(_NO_HISTORY)
+    approved = _approved_revisions(entries)
     for entry in entries:
-        _show_entry(answers, user_id, entry)
+        _show_entry(answers, user_id, entry, _version_warning(entry, approved))
 
 
 def _show_erase(user_id: str) -> None:

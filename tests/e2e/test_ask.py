@@ -2,14 +2,18 @@
 
 import re
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from playwright.sync_api import expect
 
 from config.settings import Settings
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.procedures.parse import parse_procedure_yaml
+from plugins.relational_db.postgres import PostgreSQLStore
 
 from .helpers import WAIT_MS, login, wait_idle
 
@@ -157,3 +161,44 @@ def test_user_deletes_one_history_entry(
 
     expect(page.get_by_text("Deleted.", exact=True)).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)
+
+
+def _approve_revision(store: PostgreSQLStore, slug: str, text: str) -> None:
+    body = f"""\
+schema_version: 2
+slug: {slug}
+title: "E2E {slug}"
+aliases:
+  - "{slug}"
+steps:
+  - key: only-step
+    text: "{text}"
+    source_url: https://example.gov.pl/e2e
+    last_checked: 2026-11-01
+    verify_with_office: "Ask the office."
+"""
+    store.procedure_repository().save(
+        parse_procedure_yaml(body, date.today()), "e2e@example.com", approved=True
+    )
+
+
+def test_history_warns_after_a_newer_revision_is_approved(
+    page: Any, make_user: Callable[[str], tuple[str, str]], store: PostgreSQLStore
+) -> None:
+    slug = f"staleanswer{uuid4().hex[:8]}"
+    _approve_revision(store, slug, "First text.")
+    email, password = make_user("user")
+    login(page, email, password)
+    _open_ask(page)
+    page.get_by_label("Question", exact=True).fill(slug)
+    page.get_by_role("button", name="Ask", exact=True).click()
+    entry = page.get_by_test_id("stExpander").filter(has_text=re.compile(r"\d{2}:\d{2} Answer"))
+    expect(entry).to_have_count(1, timeout=WAIT_MS)
+    warning = entry.get_by_text("Revision 2 is approved now.")
+    expect(warning).to_have_count(0)
+
+    _approve_revision(store, slug, "Second text.")
+    page.goto("/ask")
+    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    entry.locator("summary").click()
+    expect(warning).to_be_visible(timeout=WAIT_MS)

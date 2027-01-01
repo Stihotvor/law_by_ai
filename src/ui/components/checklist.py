@@ -211,12 +211,15 @@ def saved_answer_markdown(
     notice: str,
     slug: str | None,
     revision: int | None,
+    warning: str | None = None,
 ) -> str:
     """The download of a saved answer: the stored steps only, not the current procedure."""
     header = [f"Date: {answered_on.isoformat()}", f"Question: {plain(question)}"]
     header.append(f"Confidence: {confidence:.2f}")
     if slug is not None:
         header.append(f"Procedure: {slug}, revision {revision}")
+    if warning is not None:
+        header.append(plain(warning))
     body = [[plain(c.quote), _link(c.source_url), *_saved_office(c)] for c in citations]
     title = f"Checklist {slug}" if slug else "Checklist"
     return _document(title, plain(notice), header, body)
