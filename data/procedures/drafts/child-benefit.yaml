@@ -24,9 +24,9 @@ steps:
     last_checked: 2026-12-31
     verify_with_office: "Verify with ZUS before you act."
   - key: foreigner-conditions
-    text: "If you are not a Polish citizen, ZUS lists these conditions: you and the child live in Poland for the whole time you get the benefit, you are professionally active (covered by pension and disability insurance), and the child does compulsory pre-school, school or further education, if that duty applies to the child. Read this together with the step about which rules apply to you, because the work condition was introduced for non-EU foreigners and Ukrainians with UKR status."
+    text: "If you are not a Polish citizen, ZUS lists these conditions: you and the child live in Poland for the whole time you get the benefit, you are professionally active (covered by pension and disability insurance), and the child does compulsory pre-school, school or further education, if that duty applies to the child. ZUS words this list for everyone who is not a Polish citizen, but its page on the 2026 changes says the rules for EU, EFTA and United Kingdom citizens did not change: the work condition is for other foreigners and for Ukrainians with UKR status. If you are a citizen of an EU or EFTA state, or of the United Kingdom and covered by the withdrawal agreement, and ZUS asks you about work, ask ZUS which rule it applies."
     source_url: https://www.zus.pl/en/-/%C5%9Awiadczenie-wychowawcze-800-warunki-dla-cudzoziemc%C3%B3w-i-mo%C5%BCliwe-przyczyny-wstrzymania-wyp%C5%82at
-    last_checked: 2026-12-31
+    last_checked: 2027-01-01
     verify_with_office: "Verify with ZUS before you act."
   - key: school-condition
     text: "The child must attend a Polish school or pre-school if the duty applies. This does not cover a child under 6, a child whose school duty was deferred, or a child who learns in another way, such as at a university. Deferral or another way of learning needs a certificate."
@@ -34,9 +34,9 @@ steps:
     last_checked: 2026-12-31
     verify_with_office: "Verify with ZUS before you act."
   - key: work-condition
-    text: "You must have been professionally active in the month before the month you apply, and ZUS checks every month that you still meet the conditions. For many forms of work, such as a job contract or a contract of mandate, the base for social insurance contributions must be at least 50% of the minimum wage, and some groups have no minimum base, for example people on unemployment benefit or childcare leave, farmers, pensioners and some new businesses. The condition does not apply if the child is a Polish citizen, is under 16 with a disability certificate, or is 16 or older with a moderate or severe disability. If you were not active in that month, but are registered unemployed with health insurance as unemployed in the month of applying can get the benefit for 3 months (1 or 2 children) or 6 months (3 or more), once in a benefit period and not past its end. Check your own insurance title with ZUS."
+    text: "This condition does not apply to citizens of Poland, EU or EFTA states or the United Kingdom (withdrawal agreement). It applies to other foreigners who stay legally in Poland with access to the labour market, and to citizens of Ukraine with UKR status. If it applies to you, you must have been professionally active in the month before the month you apply, and ZUS checks every month that you still meet the conditions. For many forms of work, such as a job contract or a contract of mandate, the base for social insurance contributions must be at least 50% of the minimum wage, and some groups have no minimum base, for example people on unemployment benefit or childcare leave, farmers, pensioners and some new businesses. It also does not apply if the child is a Polish citizen, is under 16 with a disability certificate, or is 16 or older with a moderate or severe disability. If you were not active in that month, but are registered unemployed with health insurance as unemployed in the month of applying, you can get the benefit for 3 months (1 or 2 children) or 6 months (3 or more), once in a benefit period and not past its end. Check your own insurance title with ZUS."
     source_url: https://www.zus.pl/en/swiadczenia/swiadczenia-dla-rodzin/swiadczenie-wychowawcze-800-plus/zmiany-w-swiadczeniu-wychowawczym-program-rodzina-800-
-    last_checked: 2026-12-31
+    last_checked: 2027-01-01
     verify_with_office: "Verify with ZUS before you act."
   - key: prepare-documents
     text: "Prepare the data and documents. Foreigners outside the EU/EFTA attach a document that shows the nature of their stay, for example a residence card marked with access to the labour market or a permanent residence card. Guardians, foster parents and institutions attach the court or placement documents. Actual carers attach a statement from the court or adoption centre about the adoption case. Parents with alternating custody attach the court ruling; each then gets half. Have a Polish bank account number ready (or one in an EU/EFTA state if you live there)."
@@ -69,9 +69,9 @@ steps:
     last_checked: 2026-12-31
     verify_with_office: "Verify with ZUS before you act."
   - key: watch-for-suspension
-    text: "Foreigners: keep checking your eZUS account. ZUS suspends payment if registers show, for example, that you or the child left Poland and did not come back, the registers of ZUS or KRUS (the farmers' insurance fund) show no pension and disability insurance, the child is not recorded as attending school, or personal data do not match. If ZUS asks you for explanations and evidence, the deadline is 3 days from receiving the request. If you send the evidence in time, payment resumes from the month it stopped."
+    text: "Foreigners: keep checking your eZUS account. ZUS suspends payment if registers show, for example, that you or the child left Poland and did not come back, the child is not recorded as attending school, or personal data do not match. If the work condition applies to you, ZUS also suspends payment when its registers or those of KRUS (the farmers' insurance fund) show no pension and disability insurance. If ZUS asks you for explanations and evidence, the deadline is 3 days from receiving the request. If you send the evidence in time, payment resumes from the month it stopped."
     source_url: https://www.zus.pl/en/-/%C5%9Awiadczenie-wychowawcze-800-warunki-dla-cudzoziemc%C3%B3w-i-mo%C5%BCliwe-przyczyny-wstrzymania-wyp%C5%82at
-    last_checked: 2026-12-31
+    last_checked: 2027-01-01
     verify_with_office: "Verify with ZUS before you act."
   - key: appeal
     text: "If ZUS refuses, changes or takes away the benefit, or says you received it without a right to it, you get a decision only electronically, in your eZUS account, so check it often. You can appeal to the President of ZUS within 14 days of delivery. After that you can complain to the voivodship administrative court within 30 days of delivery of the President's decision."
