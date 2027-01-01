@@ -43,7 +43,9 @@ def test_bad_embedding_settings_only_turn_the_vector_search_off(
     monkeypatch.setenv(key, value)
     reader, vectors = MagicMock(), MagicMock()
     reader.text_ranking.return_value = []
-    found = HybridSearch(reader, search_service._embedder(), vectors, 0.3, foreign_min_similarity=0.72).search("wniosek")
+    found = HybridSearch(
+        reader, search_service._embedder(), vectors, 0.3, foreign_min_similarity=0.72
+    ).search("wniosek")
     assert found.unavailable == {VECTOR_SOURCE}
     reader.text_ranking.assert_called_once()
     vectors.nearest.assert_not_called()

@@ -11,8 +11,27 @@ from core.polish_text import is_known, words
 # English function words that are no Polish word. "do", "to", "on", "my" and "who" are Polish
 # words, so they are not here.
 ENGLISH_WORDS: Final[frozenset[str]] = frozenset(
-    "about after are can does how must should the their they what when where which why "
-    "with would your".split()
+    {
+        "about",
+        "after",
+        "are",
+        "can",
+        "does",
+        "how",
+        "must",
+        "should",
+        "the",
+        "their",
+        "they",
+        "what",
+        "when",
+        "where",
+        "which",
+        "why",
+        "with",
+        "would",
+        "your",
+    }
 )
 
 

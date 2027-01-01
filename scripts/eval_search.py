@@ -307,7 +307,9 @@ def _run(args: argparse.Namespace) -> int:
                 *load_questions(UNANSWERABLE_PATH),
             ]
             tables = {
-                "Answers, the questions that set the limit": count_answers(evaluate, main_set, acts),
+                "Answers, the questions that set the limit": count_answers(
+                    evaluate, main_set, acts
+                ),
                 "Answers, held-out questions": count_answers(
                     evaluate, load_questions(HELDOUT_PATH), acts
                 ),

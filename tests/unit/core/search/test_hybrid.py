@@ -193,9 +193,7 @@ def test_bad_limit_is_refused(limit: Any) -> None:
 
 
 @pytest.mark.parametrize(("similarity", "score"), [(0.8, 0.58), (0.6, 0.38)])
-def test_an_english_question_is_scored_by_its_vector_match(
-    similarity: float, score: float
-) -> None:
+def test_an_english_question_is_scored_by_its_vector_match(similarity: float, score: float) -> None:
     result = _search(Reader([]), Vectors(("a", 0, similarity))).search("how much is it")
 
     assert [h.score for h in result.hits] == pytest.approx([score])

@@ -1,13 +1,11 @@
 """Is a question foreign to the Polish texts."""
 
-# ruff: noqa: RUF001  # Cyrillic letters are meant
-
 from __future__ import annotations
 
 import pytest
 
-from core.search.question_language import ENGLISH_WORDS, Language, language_of
 from core.polish_text import is_known
+from core.search.question_language import ENGLISH_WORDS, Language, language_of
 
 
 @pytest.mark.parametrize(

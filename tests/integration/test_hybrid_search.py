@@ -124,7 +124,9 @@ def save(store: PostgreSQLStore, vectors: QdrantStore, embedder: EmbeddingClient
 
 @pytest.fixture
 def search(store: PostgreSQLStore, vectors: QdrantStore, embedder: EmbeddingClient) -> HybridSearch:
-    return HybridSearch(store.search_reader(), embedder, vectors, min_similarity=0.3, foreign_min_similarity=0.72)
+    return HybridSearch(
+        store.search_reader(), embedder, vectors, min_similarity=0.3, foreign_min_similarity=0.72
+    )
 
 
 def _names(result: SearchResult) -> list[str]:
@@ -309,7 +311,9 @@ def test_postgresql_down_is_a_clear_error(
     engine = create_engine("postgresql+psycopg://nobody:x@127.0.0.1:1/none")
     reader._engine = engine
     with pytest.raises(SearchUnavailableError):
-        HybridSearch(reader, embedder, vectors, 0.3, foreign_min_similarity=0.72).search(f"{MARK} alimenty")
+        HybridSearch(reader, embedder, vectors, 0.3, foreign_min_similarity=0.72).search(
+            f"{MARK} alimenty"
+        )
 
 
 def test_similar_documents_never_cross_tenants(
