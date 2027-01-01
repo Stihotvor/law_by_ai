@@ -31,6 +31,9 @@ from qdrant_client.models import (
     PayloadSchemaType,
     PointStruct,
     Range,
+    RecommendInput,
+    RecommendQuery,
+    RecommendStrategy,
     VectorParams,
 )
 
@@ -67,6 +70,9 @@ _INDEXED_KEYS: Final = ("tenant", *_FACET_KEYS, _DOCUMENT_KEY)
 _HASH_KEY: Final = "content_hash"
 _RESERVED_KEYS: Final = ("tenant", "chunk_id")
 _MAX_LIMIT: Final = 100
+# Points of one document that stand for it in "similar documents". Point ids are hashes,
+# so the first ones by id are a spread sample of a long law, not only its start.
+_SAMPLE_POINTS: Final = 256
 _MISMATCH: Final = (
     "qdrant ensure_collection failed: the collection is for another embedding model, document "
     "prefix or vector size than the settings. It was not changed. See docs/operations.md"
@@ -454,6 +460,62 @@ class QdrantStore:
         return [
             VectorMatch(str(hit.payload[_DOCUMENT_KEY]), int(hit.payload[_POSITION_KEY]), hit.score)
             for hit in self.search(vector, limit=limit, facets=facets)
+        ]
+
+    def similar(
+        self, document_id: str, *, limit: int, facets: Mapping[str, str]
+    ) -> list[VectorMatch]:
+        """Return the documents near one document, best first, one chunk of each.
+
+        The tenant comes from the tenant context and limits both the source document and
+        the results. Qdrant averages the vectors of the source points. A document with no
+        readable points gives an empty list.
+        """
+        if not (isinstance(document_id, str) and document_id):
+            raise ValueError("document_id must be a non-empty str")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= _MAX_LIMIT:
+            raise ValueError(f"limit must be 1 to {_MAX_LIMIT}")
+        tenant = _resolve_read_tenant(None)
+        own = FieldCondition(key=_DOCUMENT_KEY, match=MatchValue(value=document_id))
+        source = _filter(tenant, None)
+        source.must = [*source.must, own]  # type: ignore[misc]
+        others = _filter(tenant, facets)
+        others.must_not = [own]
+        try:
+            records, _ = self._client.scroll(
+                self._collection,
+                scroll_filter=source,
+                limit=_SAMPLE_POINTS,
+                with_payload=False,
+            )
+            if not records:
+                return []
+            average = RecommendQuery(
+                recommend=RecommendInput(
+                    positive=[record.id for record in records],
+                    strategy=RecommendStrategy.AVERAGE_VECTOR,
+                )
+            )
+            response = self._client.query_points_groups(
+                self._collection,
+                group_by=_DOCUMENT_KEY,
+                query=average,
+                using=self._vector_name,
+                query_filter=others,
+                limit=limit,
+                group_size=1,
+                with_payload=True,
+            )
+        except _ERRORS as exc:
+            raise _wrap("similar", exc) from None
+        return [
+            VectorMatch(
+                str((hit.payload or {})[_DOCUMENT_KEY]),
+                int((hit.payload or {})[_POSITION_KEY]),
+                float(hit.score),
+            )
+            for group in response.groups
+            for hit in group.hits
         ]
 
     @staticmethod
