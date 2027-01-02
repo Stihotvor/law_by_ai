@@ -37,9 +37,11 @@ from core.procedures import (
 )
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
+from core.textdiff import from_unified
 from ui.components.auth import admin_only, get_current_user, get_store
 from ui.components.checklist import procedure_markdown, translation_lines
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
+from ui.components.comparison import show_comparison
 
 _log = logging.getLogger(__name__)
 
@@ -155,8 +157,22 @@ def _choose_revision(label: str, slug: str, revisions: list[RevisionInfo]) -> in
     return st.selectbox(label, numbers, index=None, key=f"{label} {slug}")
 
 
-def _show_loaded(load: Callable[[], str], language: str) -> bool:
-    """Show the text from *load* as code (never as markdown), or the fixed error text.
+def _show_yaml(text: str) -> None:
+    st.code(text, language="yaml")
+
+
+def _diff_of(old: int, new: int, key: str) -> Callable[[str], None]:
+    """Show a diff of revisions *old* and *new* inside the text."""
+
+    def show(text: str) -> None:
+        labels = (f"Revision {old}", f"Revision {new}")
+        show_comparison(from_unified(text), labels=labels, key=key)
+
+    return show
+
+
+def _show_loaded(load: Callable[[], str], show: Callable[[str], None]) -> bool:
+    """Show the text from *load* with *show*, or the fixed error text.
 
     Return False if the load failed.
     """
@@ -170,7 +186,7 @@ def _show_loaded(load: Callable[[], str], language: str) -> bool:
         st.error(_REVISION_ERROR)
         return False
     if text:
-        st.code(text, language=language)
+        show(text)
     else:
         st.caption(_NO_DIFFERENCE)
     return True
@@ -179,7 +195,7 @@ def _show_loaded(load: Callable[[], str], language: str) -> bool:
 def _show_revision(service: ProcedureService, slug: str, revisions: list[RevisionInfo]) -> None:
     chosen = _choose_revision("Show revision", slug, revisions)
     if chosen is not None:
-        _show_loaded(lambda: revision_yaml(service.get_revision(slug, chosen)), "yaml")
+        _show_loaded(lambda: revision_yaml(service.get_revision(slug, chosen)), _show_yaml)
 
 
 def _show_diff(service: ProcedureService, slug: str, revisions: list[RevisionInfo]) -> None:
@@ -193,7 +209,7 @@ def _show_diff(service: ProcedureService, slug: str, revisions: list[RevisionInf
     if old == new:
         st.caption(_SAME_REVISION)
         return
-    _show_loaded(lambda: service.diff_revisions(slug, old, new), "diff")
+    _show_loaded(lambda: service.diff_revisions(slug, old, new), _diff_of(old, new, f"side {slug}"))
 
 
 def _show_drafts(service: ProcedureService, uploaded: str | None) -> None:
@@ -240,10 +256,13 @@ def _show_drafts(service: ProcedureService, uploaded: str | None) -> None:
 def _review_draft(service: ProcedureService, draft: PendingDraft) -> None:
     """Show what the approval publishes. A revision never changes, so this is exact."""
     slug, revision, current = draft.slug, draft.revision, draft.current_revision
-    shown = _show_loaded(lambda: revision_yaml(service.get_revision(slug, revision)), "yaml")
+    shown = _show_loaded(lambda: revision_yaml(service.get_revision(slug, revision)), _show_yaml)
     if current is not None:
         st.caption(f"Changes from the current revision {current}:")
-        shown &= _show_loaded(lambda: service.diff_revisions(slug, current, revision), "diff")
+        shown &= _show_loaded(
+            lambda: service.diff_revisions(slug, current, revision),
+            _diff_of(current, revision, f"side draft {slug}"),
+        )
     if not shown:
         return
     # The key holds all that the admin saw. If another draft took the number, or another revision
@@ -279,15 +298,16 @@ def _upload_form() -> None:
             max_upload_size=1,
             key=f"procedures_file_{st.session_state.get(_BOX_KEY, 0)}",
         )
-        submitted = st.form_submit_button("Import")
+        at_file = st.empty()
+        submitted = st.form_submit_button("Import procedure", type="primary")
     if not submitted:
         return
     if file is None:
-        st.warning("Choose a YAML file first.")
+        at_file.warning("Choose a YAML file first.")
         return
     # The type filter is not a control: check the size before the bytes are read.
     if file.size > MAX_YAML_BYTES:
-        st.error(_TOO_LARGE)
+        at_file.error(_TOO_LARGE)
         return
     service = _service()
     if service is None:
@@ -295,7 +315,8 @@ def _upload_form() -> None:
     try:
         result = service.import_procedure_bytes(file.getvalue(), source=file.name)
     except (ProcedureValidationError, PrincipalRequiredError, *_STORE_ERRORS) as exc:
-        _show_error(exc)
+        with at_file.container():
+            _show_error(exc)
         return
     # Rerun so the table and the detail show the new revision; the result is shown once.
     st.session_state[_FLASH_KEY] = result
@@ -364,6 +385,7 @@ def _show_detail(service: ProcedureService, slug: str) -> None:
         mime="text/markdown",
         key=f"download {procedure.slug} {procedure.revision}",
         on_click="ignore",
+        type="tertiary",
     )
 
 
@@ -410,5 +432,5 @@ user = get_current_user()
 if user is None:
     st.stop()
 st.title("Procedures")
-st.info(PROCEDURE_DRAFT_NOTICE)
+st.caption(PROCEDURE_DRAFT_NOTICE)
 _reader(is_admin(user["role"]))

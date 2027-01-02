@@ -111,7 +111,7 @@ def main() -> None:
         places[_NEW_KEY] = st.empty()
         again = st.text_input("Repeat the new password", type="password", key=_AGAIN_KEY)
         places[_AGAIN_KEY] = st.empty()
-        submitted = st.form_submit_button("Change password")
+        submitted = st.form_submit_button("Change password", type="primary")
     if not submitted:
         done_for, done_at = st.session_state.get(DONE_KEY, ("", 0.0))
         if done_for == user["id"] and time.time() - done_at < _DONE_SECONDS:

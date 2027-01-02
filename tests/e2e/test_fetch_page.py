@@ -15,7 +15,7 @@ from playwright.sync_api import expect
 
 from plugins.relational_db.postgres import PostgreSQLStore
 
-from .helpers import WAIT_MS, login, open_select, wait_idle
+from .helpers import TWO_FRAMES_JS, WAIT_MS, login, open_select, search_button, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -50,7 +50,7 @@ def _open_fetch(page: Any, credentials: tuple[str, str]) -> list[Any]:
 
 def _submit(page: Any, external_id: str) -> None:
     page.get_by_label("Document id or URL (for example DU/2024/1)").fill(external_id)
-    page.get_by_role("button", name="Fetch", exact=True).click()
+    page.get_by_role("button", name="Fetch document", exact=True).click()
 
 
 def _expect_no_refresh(page: Any, socket: Any, final: Any) -> None:
@@ -166,7 +166,7 @@ def test_fetch_page_upload_saves_a_document(
 
     page.locator('[data-testid="stFileUploader"] input[type="file"]').set_input_files(str(path))
     expect(page.get_by_text(path.name)).to_be_visible(timeout=WAIT_MS)
-    page.get_by_role("button", name="Upload", exact=True).click()
+    page.get_by_role("button", name="Upload file", exact=True).click()
 
     saved = page.get_by_text(re.compile(rf"^Saved: {title}\. Document id: \S+\. "))
     expect(saved).to_be_visible(timeout=WAITING_TIMEOUT_MS)
@@ -175,9 +175,13 @@ def test_fetch_page_upload_saves_a_document(
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
     page.get_by_role("textbox", name="Search", exact=True).fill(title)
-    page.get_by_role("button", name="Apply", exact=True).click()
+    search_button(page).click()
     wait_idle(page, page.get_by_text("1 documents."))
-    page.get_by_test_id("stSelectbox").filter(has_text="Document").get_by_role("combobox").click()
+    box = page.get_by_test_id("stSelectbox").filter(has_text="Document").get_by_role("combobox")
+    # A scroll closes the option list, so scroll first and let the event pass (see open_select).
+    box.scroll_into_view_if_needed()
+    page.evaluate(TWO_FRAMES_JS)
+    box.click()
     page.get_by_role("option", name=re.compile(title)).click()
     expect(page.get_by_text("Source: uploaded file (no public link)")).to_be_visible(
         timeout=WAIT_MS

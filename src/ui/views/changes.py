@@ -9,7 +9,6 @@ the store reads it from the session context.
 
 from __future__ import annotations
 
-import difflib
 import logging
 from datetime import UTC, date, datetime
 from typing import Any
@@ -26,6 +25,7 @@ from core.document_versions import (
     VersionNotFoundError,
 )
 from core.documents import MAX_OFFSET
+from core.law_names import short_name
 from core.law_versions.build import ArticleVersion, Status
 from core.law_versions.compare import (
     ArticleChange,
@@ -37,8 +37,10 @@ from core.law_versions.compare import (
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
+from core.textdiff import compare_lines, from_unified
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
+from ui.components.comparison import show_comparison
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -238,8 +240,15 @@ def _show_diff(diff: DocumentDiff) -> None:
         return
     text = diff.text
     if len(text) > _MAX_DIFF_CHARS:
-        text = text[:_MAX_DIFF_CHARS].rpartition("\n")[0] or text[:_MAX_DIFF_CHARS]
-    st.code(text, language="diff", wrap_lines=True)
+        cut = text[:_MAX_DIFF_CHARS].rpartition("\n")[0]
+        # With one huge line, only the hunk header would be left: cut inside the line instead.
+        whole = any(line and not line.startswith("@@") for line in cut.split("\n"))
+        text = cut if whole else text[:_MAX_DIFF_CHARS]
+    show_comparison(
+        from_unified(text),
+        labels=(f"Version {diff.old.number}", f"Version {diff.new.number}"),
+        key="changes_side",
+    )
     if diff.truncated or len(text) < len(diff.text):
         st.text(_SHORTENED)
 
@@ -269,7 +278,7 @@ def _close() -> None:
 
 
 def _show_document(store: Any, selected: dict[str, str], *, approved_only: bool) -> None:
-    st.button("Back to the list", key="changes_back", on_click=_close)
+    st.button("Go back to list", key="changes_back", type="tertiary", on_click=_close)
     try:
         versions = store.list_versions(selected["id"], approved_only=approved_only)
         if not versions:
@@ -308,16 +317,17 @@ def _article(name: str, change: ArticleChange, start: date, end: date) -> None:
     st.text(f"Art. {change.article}")
     if change.kind is ChangeKind.UNCERTAIN:
         st.warning(_NOT_SURE)
-    st.info(_TRANSITIONAL)
+    st.caption(_TRANSITIONAL)
     _show_side(change.before, start)
     _show_side(change.after, end)
     before, after = _day_text(change.before), _day_text(change.after)
-    lines = difflib.unified_diff(
-        before.splitlines(), after.splitlines(), str(start), str(end), lineterm=""
-    )
-    diff = "\n".join(lines)
-    if diff:
-        st.code(diff, language="diff", wrap_lines=True)
+    if before.splitlines() != after.splitlines():
+        show_comparison(
+            [compare_lines(before.splitlines(), after.splitlines())],
+            labels=(f"On {start}", f"On {end}"),
+            key=f"changes_side:{change.article}",
+            fold=True,
+        )
     elif before:
         st.text(before)
     else:
@@ -374,7 +384,7 @@ def _compare_law(store: Any, law_key: str, name: str, start: date, end: date) ->
 def _law_changes() -> None:
     st.caption(_LAW_CAPTION)
     store = get_store().law_version_store()
-    laws = {key: f"{title} ({key})" if title else key for key, title, _ in store.loaded()}
+    laws = {key: short_name(key, title) for key, title, _ in store.loaded()}
     if not laws:
         st.caption(_NO_LAWS)
         return
@@ -383,11 +393,12 @@ def _law_changes() -> None:
         first, last = st.columns(2)
         start = first.date_input("From date", value=None, min_value=_FIRST_DAY)
         end = last.date_input("To date", value=None, min_value=_FIRST_DAY)
-        submitted = st.form_submit_button("Compare")
+        at_start, at_end = first.empty(), last.empty()
+        submitted = st.form_submit_button("Compare", type="primary")
     if submitted:
         st.session_state.pop(_COMPARED, None)
         if not isinstance(start, date) or not isinstance(end, date):
-            st.error(_TWO_DAYS)
+            (at_start if not isinstance(start, date) else at_end).error(_TWO_DAYS)
             return
         _compare_law(store, law_key, laws[law_key], start, end)
     if compared := st.session_state.get(_COMPARED):

@@ -1,4 +1,4 @@
-"""Search page: search box, facet sidebar and an answer with quotes of approved documents.
+"""Search page: search box, filters and an answer with quotes of approved documents.
 
 Titles and sources can hold markup, so they are shown with ``st.text``. Every failure shows
 one fixed text. The log holds class names only, never the search text. The page never passes
@@ -21,6 +21,7 @@ from redis.exceptions import RedisError
 from config.settings import get_settings
 from core.citations import Citation, NoReliableAnswer
 from core.documents import DocumentFilters, FacetCount, updated_range
+from core.law_names import short_name
 from core.notices import NOT_LEGAL_ADVICE_NOTICE, WEAK_MATCH_NOTICE
 from core.search.cited_answers import CitedAnswer, CitedAnswerService
 from core.search.errors import SearchUnavailableError
@@ -32,6 +33,7 @@ from ui.components import updated_dates
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.citations import show_citation, show_official
+from ui.components.filters import filters_button, show_active_filters
 from ui.components.no_access import render_no_access
 from ui.search_service import get_answer_service
 
@@ -94,8 +96,7 @@ def _counts() -> list[FacetCount]:
     try:
         return list(get_store().facet_counts(filters=approved))
     except Exception as exc:
-        with st.sidebar:
-            _fail(_NO_COUNTS, exc)
+        _fail(_NO_COUNTS, exc)
         return []
 
 
@@ -137,17 +138,20 @@ def _day(label: str, key: str) -> date | None:
 def _filters() -> DocumentFilters | None:
     """The chosen facets and dates; ``None`` when the dates are in the wrong order."""
     counts = _counts()
-    with st.sidebar:
+    with filters_button():
         values = {field: _facet(field, counts) for field in _FACET_LABELS}
         if counts:
             st.caption(_FILTER_HINT)
         first = _day(updated_dates.FROM_LABEL, _FROM)
         last = _day(updated_dates.TO_LABEL, _TO)
+        dates_error = st.empty()
         st.caption(updated_dates.CAPTION)
+    show_active_filters(_active_filters(values, first, last), _clear_filters, key="search_clear")
     try:
         updated_from, updated_before = updated_range(first, last)
     except ValueError:
-        st.error(updated_dates.BAD_ORDER)
+        dates_error.error(updated_dates.BAD_ORDER)
+        st.error(updated_dates.BAD_ORDER)  # the popover can be closed
         return None
     return DocumentFilters(
         area=values["area"],
@@ -156,6 +160,26 @@ def _filters() -> DocumentFilters | None:
         updated_from=updated_from,
         updated_before=updated_before,
     )
+
+
+def _active_filters(
+    values: dict[str, str | None], first: date | None, last: date | None
+) -> list[str]:
+    active = [
+        f"{_FACET_LABELS[field]}: {_option_label(field, value, None)}"
+        for field, value in values.items()
+        if value is not None
+    ]
+    if first is not None:
+        active.append(f"{updated_dates.FROM_LABEL} {first.isoformat()}")
+    if last is not None:
+        active.append(f"{updated_dates.TO_LABEL} {last.isoformat()}")
+    return active
+
+
+def _clear_filters() -> None:
+    for key in (*map(_facet_key, _FACET_LABELS), _FROM, _TO):
+        st.session_state[key] = None
 
 
 # --- search -------------------------------------------------------------------------
@@ -234,14 +258,13 @@ def _show_guidance() -> None:
             return
         st.text(_LAW_PAGE_HAS)
         for key, title, until in laws:
-            name = f"{title} ({key})" if title else key
-            st.text(f"{name}: amendments included up to {until}")
+            st.text(f"{short_name(key, title)}: amendments included up to {until}")
         st.text(_NOT_COVERED)
     st.page_link("views/law.py", label="Law on a date")
 
 
 def _show_answer(answer: CitedAnswer) -> None:
-    """Show every citation with its score, or a refusal without sources; always the notice."""
+    """Show every citation with its score, or a refusal without sources."""
     if answer.found.unavailable:
         st.warning(_PARTIAL)
     documents = {hit.document.document_id: hit.document for hit in answer.found.hits}
@@ -257,8 +280,6 @@ def _show_answer(answer: CitedAnswer) -> None:
             st.warning(WEAK_MATCH_NOTICE)
         for number, citation in enumerate(answer.result.citations):
             _show_hit(number, citation, documents)
-    # The weak-match sentence of the stored notice is already above the quotes.
-    st.info(NOT_LEGAL_ADVICE_NOTICE)
 
 
 def _save(service: CitedAnswerService, user_id: str, query: str, answer: CitedAnswer) -> None:
@@ -277,11 +298,12 @@ def _form() -> bool:
             max_chars=_MAX_QUERY_CHARS,
             key=_BOX,
         )
-        submitted = st.form_submit_button("Search")
+        blank = st.empty()
+        submitted = st.form_submit_button("Search", type="primary")
     if submitted:
         st.session_state[_QUERY] = str(text).strip()
         if not st.session_state[_QUERY]:
-            st.error(_BLANK)
+            blank.error(_BLANK)
     return bool(submitted)
 
 
@@ -296,6 +318,7 @@ def _page() -> None:
     user_id = str(user["id"])
     _init_state(user_id)
     st.title("Search")
+    st.caption(NOT_LEGAL_ADVICE_NOTICE)
     submitted = _form()
     filters = _filters()
     query = st.session_state.get(_QUERY, "")

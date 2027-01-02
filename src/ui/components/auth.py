@@ -200,7 +200,7 @@ def login_form(cookie: CookieModel) -> None:
     with st.form("login"):
         email = st.text_input("Email", key="login_email")
         password = st.text_input("Password", type="password", key="login_password")
-        submitted = st.form_submit_button("Log in")
+        submitted = st.form_submit_button("Log in", type="primary")
     if not submitted:
         return
     row = _attempt(email, password)

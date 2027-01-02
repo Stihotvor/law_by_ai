@@ -156,7 +156,7 @@ def _upload(
     at: AppTest, data: bytes = b"slug: pesel\n", name: str = "pesel.yaml", *, click: bool = True
 ) -> AppTest:
     at.file_uploader[0].set_value((name, data, "application/x-yaml"))
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     return at.run() if click else at
 
 
@@ -195,7 +195,7 @@ def test_admin_sees_form_and_service_gets_the_repository(
     at = _page()
     assert not at.exception
     assert len(at.file_uploader) == 1
-    assert any(b.label == "Import" for b in at.button)
+    assert any(b.label == "Import procedure" for b in at.button)
     assert service.imported == []
 
 
@@ -247,7 +247,7 @@ def test_empty_history_shows_a_note(service: FakeService) -> None:
 
 def test_no_upload_selected_asks_for_a_file(service: FakeService) -> None:
     at = _page()
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     at.run()
     assert service.imported == []
     assert [w.value for w in at.warning] == ["Choose a YAML file first."]
@@ -518,7 +518,7 @@ def test_user_reads(repo: SavingRepository) -> None:
 @pytest.mark.parametrize("role", ["user", "admin"])
 def test_notice_is_shown(repo: SavingRepository, role: str) -> None:
     at = _page(role)
-    assert [i.value for i in at.info] == [NOTICE]
+    assert NOTICE in [c.value for c in at.caption]
 
 
 def test_steps_shown(repo: SavingRepository) -> None:
@@ -555,7 +555,7 @@ def test_upload_raises_revision(repo: SavingRepository) -> None:
     )
     at = _page("admin")
     at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     at.run()
     assert repo.revisions[slug] == 2
     assert any("pesel: revision 2" in str(s.value) for s in at.success)
@@ -564,7 +564,7 @@ def test_upload_raises_revision(repo: SavingRepository) -> None:
 def test_empty_list(repo: SavingRepository) -> None:
     repo.items.clear()
     user_page = _page("user")
-    assert [c.value for c in user_page.caption] == ["No procedures yet."]
+    assert [c.value for c in user_page.caption] == [NOTICE, "No procedures yet."]
     assert len(user_page.file_uploader) == 0
     admin_page = _page("admin")
     assert "No procedures yet." in [c.value for c in admin_page.caption]
@@ -623,7 +623,7 @@ def test_upload_keeps_the_approved_title_in_the_table(repo: SavingRepository) ->
     changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
     at = _page("admin")
     at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     at.run()
     assert any("pesel: revision" in str(s.value) for s in at.success)
     assert repo.newest["pesel"].translations["en"].title.startswith("PESEL numbers")
@@ -684,14 +684,18 @@ def test_admin_views_the_content_of_an_old_revision(repo: SavingRepository) -> N
     assert repo.content_calls == [("pesel", 1)]
 
 
+def _marked(at: AppTest) -> list[str]:
+    """The comparisons on the page, as HTML."""
+    return [e.proto.body for e in at.get("html") if "lbai-diff" in e.proto.body]
+
+
 def test_admin_compares_two_revisions(repo: SavingRepository) -> None:
     """Scenario: an admin compares two revisions."""
     repo.listed = 3
     at = _choose(_choose(_page("admin"), "Compare revision", 1), "With revision", 3)
-    assert [c.language for c in at.code] == ["diff"]
-    diff = at.code[0].value
-    assert "-title: Title 1 <b>" in diff
-    assert "+title: Title 2 <b>" in diff
+    (marked,) = _marked(at)
+    assert "title: Title <del>1</del><ins>2</ins> &lt;b&gt;" in marked
+    assert len(at.code) == 0
     assert not any("Title 1" in str(m.value) for m in at.markdown)
 
 
@@ -786,9 +790,10 @@ def test_user_sees_no_drafts(drafts: SavingRepository) -> None:
 
 def test_review_shows_content_and_changes(drafts: SavingRepository) -> None:
     at = _review(_page("admin"), "pesel, revision 2")
-    assert [c.language for c in at.code] == ["yaml", "diff"]
+    assert [c.language for c in at.code] == ["yaml"]
     assert "title: Title 2 <b>" in at.code[0].value
-    assert "+title: Title 2 <b>" in at.code[1].value
+    (marked,) = _marked(at)
+    assert "<ins>2</ins> &lt;b&gt;" in marked
 
 
 def test_review_of_a_new_procedure_has_no_diff(drafts: SavingRepository) -> None:

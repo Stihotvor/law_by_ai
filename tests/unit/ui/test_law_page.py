@@ -196,7 +196,8 @@ def test_each_article_says_what_it_is_and_where_to_read_it(world: SimpleNamespac
     assert "Księga TRZECIA / Tytuł VI" in texts
     assert "Wording set by DU/2023/1615 art. 1 pkt 2" in texts
     assert "Searched only: Kodeks cywilny. Other laws may apply." in texts
-    links = [e.proto.url for e in at.get("link_button")]
+    # "Open in new tab" leads to this app; the others lead to the Sejm.
+    links = [e.proto.url for e in at.get("link_button") if not e.proto.url.startswith("?")]
     acts = "https://api.sejm.gov.pl/eli/acts/"
     assert links == [
         f"{acts}DU/2024/1061/text.html",
@@ -210,14 +211,43 @@ def test_each_article_says_what_it_is_and_where_to_read_it(world: SimpleNamespac
     ]
 
 
-def test_the_local_version_keeps_the_result_without_a_new_search(world: SimpleNamespace) -> None:
+def _actions(at: AppTest) -> list[tuple[str, str, str]]:
+    """``(label, kind, address)`` of every button and link of the result, in page order."""
+    found = []
+    for element in at.main:
+        if element.type in ("button", "link_button"):
+            proto = element.proto
+            found.append((proto.label, proto.type, getattr(proto, "url", "")))
+    return found
+
+
+def test_a_card_has_two_buttons_and_three_links(world: SimpleNamespace) -> None:
+    world.search.search.return_value = [_hit("1", Status.VERIFIED)]
+
     at = _ask()
 
-    at.button(key="law_local:DU/1964/93:1").click().run()
+    act = "https://api.sejm.gov.pl/eli/acts/DU/1964/93/text"
+    address = "?law=DU%2F1964%2F93&article=1&date=2023-05-01"
+    card = _actions(at)
+    assert card[-5:] == [
+        ("Show history", "secondary", ""),
+        ("Open official text (Sejm)", "secondary", f"{act}.html"),
+        ("Open in new tab", "tertiary", address),
+        ("Copy address", "tertiary", ""),
+        ("Open PDF", "tertiary", f"{act}.pdf"),
+    ]
+    assert "Local version" not in [label for label, _, _ in card]
 
-    assert not at.exception
-    assert _texts(at).count("text 1") == 2  # the article and the window
-    world.search.search.assert_called_once()
+
+def test_a_wording_with_no_recorded_act_has_no_official_actions(world: SimpleNamespace) -> None:
+    hit = _hit("1", Status.VERIFIED)
+    world.search.search.return_value = [replace(hit, version=replace(hit.version, law_title=""))]
+
+    at = _ask()
+
+    labels = [label for label, _, _ in _actions(at)]
+    assert labels[-3:] == ["Show history", "Open in new tab", "Copy address"]
+    assert "Open official text (Sejm)" not in labels
 
 
 def test_nothing_found_still_says_what_was_searched(world: SimpleNamespace) -> None:
@@ -226,7 +256,7 @@ def test_nothing_found_still_says_what_was_searched(world: SimpleNamespace) -> N
 
     at = _ask()
 
-    assert "Searched only: DU/1964/93. Other laws may apply." in _texts(at)
+    assert "Searched only: Kodeks cywilny. Other laws may apply." in _texts(at)
 
 
 def test_another_user_sees_no_earlier_result(world: SimpleNamespace) -> None:
@@ -254,7 +284,7 @@ def test_a_wording_built_earlier_claims_no_official_text(world: SimpleNamespace)
 
     at = _ask()
 
-    assert not at.get("link_button")
+    assert [b.proto.label for b in at.get("link_button")] == ["Open in new tab"]
     assert at.caption[-1].value == "The official text of this wording is not recorded yet."
 
 
@@ -298,7 +328,7 @@ def test_says_which_laws_are_loaded_before_a_question(world: SimpleNamespace) ->
     at = AppTest.from_file(PAGE, default_timeout=30).run()
 
     texts = _texts(at)
-    assert "Kodeks cywilny (DU/1964/93): amendments included up to 2024-01-01" in texts
+    assert "Kodeks cywilny: amendments included up to 2024-01-01" in texts
     assert "DU/1997/553: amendments included up to 2022-01-01" in texts
     assert any("cannot tell which law your question needs" in t for t in texts)
 
@@ -380,6 +410,7 @@ def test_history_reads_a_missing_article_as_no_next_wording(world: SimpleNamespa
         _wording(2019, 2021, "ten years"),
         _wording(2021, None, None, basis=StartBasis.UNKNOWN),
     )
+    at = _pick(at, 0)
 
     assert "The text of 2021-01-01 does not have this article. The real end date is not known." in (
         _texts(at)
@@ -406,6 +437,16 @@ def _wording(
     return ArticleVersion("1", 0, date(start, 1, 1), until, text, status, "DU/2000/1", basis)
 
 
+def _marked(at: AppTest) -> list[str]:
+    """The comparisons on the page, as HTML."""
+    return [e.proto.body for e in at.get("html") if "lbai-diff" in e.proto.body]
+
+
+def _pick(at: AppTest, wording: int) -> AppTest:
+    """Choose a wording in the history window; 0 is the oldest."""
+    return at.radio(key="law_wording:DU/1964/93:1").set_value(wording).run()
+
+
 def _headings(at: AppTest) -> list[str]:
     return [s.value for s in at.subheader]
 
@@ -418,12 +459,18 @@ def test_history_shows_the_dates_and_the_diff_of_neighbours(world: SimpleNamespa
     )
 
     assert not at.exception
-    assert _headings(at) == ["In force from 2019-01-01 to 2020-12-31", "In force from 2021-01-01"]
-    assert "-ten years\n+six years" in at.code[0].value
+    assert _headings(at) == ["In force from 2021-01-01"]
+    (marked,) = _marked(at)
+    assert "<del>ten</del><ins>six</ins> years" in marked
     assert "Not yet confirmed by a consolidated text." in [w.value for w in at.warning]
     texts = _texts(at)
     assert "Amendments included up to 2024-01-01" in texts
     assert any(t.startswith("The history starts at the first loaded text") for t in texts)
+    assert "<del>ten</del><ins>" not in _marked(at.toggle[0].set_value(True).run())[0]
+    older = _pick(at, 0)
+    assert _headings(older) == ["In force from 2019-01-01 to 2020-12-31"]
+    assert not _marked(older)
+    assert "ten years" in _texts(older)
     world.search.search.assert_called_once()
 
 
@@ -434,9 +481,11 @@ def test_history_claims_no_change_date_that_is_not_known(world: SimpleNamespace)
         _wording(2021, None, "six years", basis=StartBasis.UNKNOWN),
     )
 
-    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2021-01-01"]
-    assert any("found in the text of 2021-01-01" in t for t in _texts(at))
+    assert _headings(at) == ["In force already on 2021-01-01"]
     assert any(t.startswith("Difference between the recorded texts") for t in _texts(at))
+    older = _pick(at, 0)
+    assert _headings(older) == ["In force from 2019-01-01"]
+    assert any("found in the text of 2021-01-01" in t for t in _texts(older))
 
 
 def test_history_shows_a_gap_and_a_closed_end_without_a_diff(world: SimpleNamespace) -> None:
@@ -445,16 +494,17 @@ def test_history_shows_a_gap_and_a_closed_end_without_a_diff(world: SimpleNamesp
         _wording(2019, 2020, "first"),
         _wording(2022, 2023, "again", basis=StartBasis.UNKNOWN),
     )
+    unknown = "The text of {} does not have this article. The real end date is not known."
 
     texts = _texts(at)
     assert "No wording is recorded from 2020-01-01 to 2021-12-31." in texts
-    for day in ("2020-01-01", "2023-01-01"):
-        assert f"The text of {day} does not have this article. The real end date is not known." in (
-            texts
-        )
+    assert unknown.format("2023-01-01") in texts
     assert "again" in texts
-    assert not at.code
-    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2022-01-01"]
+    assert not _marked(at)
+    assert _headings(at) == ["In force already on 2022-01-01"]
+    older = _pick(at, 0)
+    assert unknown.format("2020-01-01") in _texts(older)
+    assert _headings(older) == ["In force from 2019-01-01"]
 
 
 @pytest.mark.parametrize(
@@ -469,10 +519,11 @@ def test_history_says_a_wording_with_no_text_was_not_in_force(
 ) -> None:
     at = _history(world, _wording(2019, 2021, None, status), _wording(2021, None, "added"))
 
-    assert _headings(at)[0] == "No wording from 2019-01-01 to 2020-12-31"
-    assert said in _texts(at)
     assert "added" in _texts(at)
-    assert not at.code
+    at = _pick(at, 0)
+    assert _headings(at) == ["No wording from 2019-01-01 to 2020-12-31"]
+    assert said in _texts(at)
+    assert not _marked(at)
     doubt = any("changes can be missing" in w.value for w in at.warning)
     assert doubt is (status == Status.REVIEW)
 
@@ -481,7 +532,7 @@ def test_history_of_the_same_text_has_no_diff(world: SimpleNamespace) -> None:
     at = _history(world, _wording(2019, 2021, "same"), _wording(2021, None, "same"))
 
     assert "The text is the same as in the wording before." in _texts(at)
-    assert not at.code
+    assert not _marked(at)
 
 
 @pytest.mark.parametrize(
@@ -669,7 +720,7 @@ def test_a_new_question_drops_the_link(world: SimpleNamespace) -> None:
     at = _linked(world)
     at.text_area[0].input("Who inherits?")
     at.date_input[0].set_value(date(2023, 5, 1))
-    next(b for b in at.button if b.label == "Find the law").click().run()
+    next(b for b in at.button if b.label == "Find law").click().run()
 
     assert not at.exception
     assert not at.query_params
@@ -678,7 +729,7 @@ def test_a_new_question_drops_the_link(world: SimpleNamespace) -> None:
 
 def test_a_card_gives_its_link(world: SimpleNamespace) -> None:
     at = _ask()
-    next(b for b in at.button if b.label == "Link").click().run()
+    next(b for b in at.button if b.label == "Copy address").click().run()
 
     assert "?law=DU%2F1964%2F93&article=1&date=2023-05-01" in [c.value for c in at.code]
 
@@ -734,7 +785,7 @@ def test_read_opens_an_article_without_a_search_or_a_model(world: SimpleNamespac
     assert not at.exception
     assert "The law as it read on 2023-05-01." in _texts(at)
     assert "text 1" in _texts(at)
-    assert [i.value for i in at.info][-1].startswith("Transitional")
+    assert any(c.value.startswith("Transitional") for c in at.caption)
     world.search.search.assert_not_called()
     world.llm.chat.assert_not_called()
 
@@ -743,7 +794,7 @@ def test_read_and_a_question_can_show_the_same_article(world: SimpleNamespace) -
     at = _open(_read(world))
     at.text_area[0].input("Who inherits?")
     at.date_input[0].set_value(date(2023, 5, 1))
-    at = next(b for b in at.button if b.label == "Find the law").click().run()
+    at = next(b for b in at.button if b.label == "Find law").click().run()
 
     assert not at.exception
     assert _texts(at).count("text 1") == 2
@@ -798,7 +849,28 @@ def test_a_refused_question_keeps_the_read_tab(
     monkeypatch.setenv("ASK_QUESTIONS_MAX", "1")
     at = _ask()
     at.text_area[0].input(question)
-    at = next(b for b in at.button if b.label == "Find the law").click().run()
+    at = next(b for b in at.button if b.label == "Find law").click().run()
 
     assert at.error
     assert at.selectbox(key="law_read_law")
+
+
+@pytest.mark.parametrize(
+    ("question", "on", "field"),
+    [("  ", date(2023, 5, 1), "Question"), ("Q?", None, "Date of the case")],
+)
+def test_the_missing_field_says_so(
+    world: SimpleNamespace, question: str, on: date, field: str
+) -> None:
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in _ask(question, on).main]
+
+    assert order[order.index("Enter a question and the date of the case.") - 1] == field
+
+
+def test_history_opens_again_at_the_newest_wording(world: SimpleNamespace) -> None:
+    at = _history(world, _wording(2019, 2021, "ten years"), _wording(2021, None, "six years"))
+    at = _pick(at, 0)
+
+    at = at.button(key="law_history:DU/1964/93:1").click().run()
+
+    assert _headings(at) == ["In force from 2021-01-01"]

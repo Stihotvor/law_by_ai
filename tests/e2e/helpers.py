@@ -2,6 +2,7 @@
 
 import threading
 import time
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -41,6 +42,19 @@ def open_select(page: Any, name: str) -> None:
     page.evaluate(TWO_FRAMES_JS)
     box.click()
     page.get_by_role("option").first.wait_for(state="visible", timeout=WAIT_MS)
+
+
+def open_filters(page: Any) -> None:
+    """Open the Filters popover of Search or Documents, unless it is open already."""
+    body = page.get_by_test_id("stPopoverBody")
+    if not body.is_visible():
+        page.get_by_role("button", name="Filters", exact=True).click()
+    body.wait_for(state="visible", timeout=WAIT_MS)
+
+
+def search_button(page: Any) -> Any:
+    """The Search button of a form: a table has its own "Search" button in its toolbar."""
+    return page.get_by_test_id("stForm").get_by_role("button", name="Search", exact=True)
 
 
 def submit_login(page: Any, email: str, password: str) -> None:
@@ -109,10 +123,14 @@ OLD = "Termin przedawnienia roszczeń wynosi dziesięć lat."
 NEW = "Termin przedawnienia roszczeń wynosi sześć lat, z zastrzeżeniem art. 2."
 # It shares no word with the question, so only the reference from art. 1 can show it.
 REFERRED = "Bieg rozpoczyna się w dniu wymagalności."
+# A title (here the key itself) makes a wording name an act, so its card links to the Sejm.
 VERSIONS = [
-    ArticleVersion("1", 0, date(2019, 1, 1), CHANGED, OLD, Status.VERIFIED),
-    ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
-    ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
+    replace(version, law_title=LAW)
+    for version in (
+        ArticleVersion("1", 0, date(2019, 1, 1), CHANGED, OLD, Status.VERIFIED),
+        ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
+        ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
+    )
 ]
 
 
@@ -121,4 +139,8 @@ def fill_day(page: Any, label: str, day: date) -> None:
     page.get_by_role("spinbutton", name=f"year, {label}").click()
     page.keyboard.type(day.strftime("%Y%m%d"))
     # The value is set when the focus leaves the widget; this also closes the calendar.
-    page.get_by_role("heading", level=1).click()
+    popover = page.get_by_test_id("stPopoverBody")
+    if popover.is_visible():
+        popover.click(position={"x": 4, "y": 4})  # the popover covers the title
+    else:
+        page.get_by_role("heading", level=1).click()

@@ -52,11 +52,11 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     expect(source).to_be_visible(timeout=WAIT_MS)
     expect(source).to_have_attribute("href", re.compile(r"^https://"))
     expect(page.get_by_text("Confidence:").first).to_be_visible()
-    # Above the question box and under the live answer.
-    banners = page.get_by_test_id("stAlert").filter(has_text=NOT_LEGAL_ADVICE_NOTICE)
-    expect(banners).to_have_count(2)
-    expect(banners.first).to_be_visible()
-    expect(banners.last).to_be_visible()
+    # One grey line under the title; the live answer does not repeat it. A folded saved
+    # answer keeps its stored notice as text, which is not a grey line.
+    line = page.get_by_test_id("stCaptionContainer").filter(has_text=NOT_LEGAL_ADVICE_NOTICE)
+    expect(line).to_have_count(1)
+    expect(line).to_be_visible()
     expect(page.get_by_text(UNAVAILABLE)).to_have_count(0)
     with page.expect_download() as download:
         page.get_by_role("button", name="Download checklist").first.click()
@@ -65,7 +65,8 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     assert "](https://" in text
     history = page.get_by_test_id("stExpander")
     history.locator("summary").filter(has_text=re.compile(r"\d{2}:\d{2} Answer$")).first.click()
-    expect(history.get_by_text(SEED_QUESTION, exact=True)).to_be_visible(timeout=WAIT_MS)
+    # The question of a saved answer shows without opening it.
+    expect(page.get_by_text(SEED_QUESTION, exact=True).last).to_be_visible(timeout=WAIT_MS)
 
 
 def _box(page: Any, number: int) -> Any:
@@ -194,11 +195,10 @@ def test_history_warns_after_a_newer_revision_is_approved(
     page.get_by_role("button", name="Ask", exact=True).click()
     entry = page.get_by_test_id("stExpander").filter(has_text=re.compile(r"\d{2}:\d{2} Answer"))
     expect(entry).to_have_count(1, timeout=WAIT_MS)
-    warning = entry.get_by_text("Revision 2 is approved now.")
+    warning = page.get_by_text("Revision 2 is approved now.")
     expect(warning).to_have_count(0)
 
     _approve_revision(store, slug, "Second text.")
     page.goto("/ask")
     wait_idle(page, page.get_by_role("heading", name="Ask"))
-    entry.locator("summary").click()
     expect(warning).to_be_visible(timeout=WAIT_MS)

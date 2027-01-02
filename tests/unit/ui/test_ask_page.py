@@ -325,7 +325,16 @@ def _ask_again(at: AppTest, question: str = QUESTION) -> AppTest:
 
 
 def _screen(at: AppTest) -> str:
-    elements = [*at.markdown, *at.text, *at.code, *at.info, *at.success, *at.warning, *at.error]
+    elements = [
+        *at.markdown,
+        *at.text,
+        *at.code,
+        *at.info,
+        *at.success,
+        *at.warning,
+        *at.error,
+        *at.caption,
+    ]
     return " ".join([*(str(e.value) for e in elements), *(e.label for e in at.expander)])
 
 
@@ -338,8 +347,8 @@ def _errors(at: AppTest) -> list[str]:
 
 
 def _legal_notices(at: AppTest) -> int:
-    """Banners with the "not legal advice" text: one above the form, one per live result."""
-    return [i.value for i in at.info].count(NOT_LEGAL_ADVICE_NOTICE)
+    """Lines with the "not legal advice" text: the one under the title, never repeated."""
+    return [c.value for c in at.caption].count(NOT_LEGAL_ADVICE_NOTICE)
 
 
 # --- answer, refusal ------------------------------------------------------------
@@ -355,7 +364,7 @@ def test_answer_shows_checklist_confidence_source_and_notice(env: Env) -> None:
     assert "Verify with the office: Ask at the desk" in texts
     assert "[Source](https://example.org/a)" in [m.value for m in at.markdown]
     assert "Source: http://example.org/b" in texts
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     assert env.agent.questions == [QUESTION]
     assert len(env.answers.saved) == 1
     assert env.answers.procedures == [ProcedureRef("pesel", 3)]
@@ -371,7 +380,7 @@ def test_refusal_shows_message_hint_and_no_sources_and_saves_one_row(env: Env) -
     assert "Closest one" not in texts
     assert "Closest two" not in texts
     assert all("[Source]" not in m.value for m in at.markdown)
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     assert env.answers.saved == [(USER_ID, "should I sue my employer", env.agent.result)]
     assert env.answers.procedures == [None]
 
@@ -442,7 +451,7 @@ def test_save_gets_checklist_answer_and_session_user_id(env: Env) -> None:
 
 def test_draft_notice_shows(env: Env) -> None:
     at = _page()
-    assert PROCEDURE_DRAFT_NOTICE in [i.value for i in at.info]
+    assert PROCEDURE_DRAFT_NOTICE in [c.value for c in at.caption]
     assert [t.value for t in at.title] == ["Ask"]
 
 
@@ -454,16 +463,16 @@ def test_legal_notice_shows_before_the_first_answer(env: Env) -> None:
 
 def test_legal_notice_shows_above_the_question_box(env: Env) -> None:
     kinds = [e.type for e in _page().main]
-    notice = max(i for i, kind in enumerate(kinds) if kind == "info")
+    notice = max(i for i, kind in enumerate(kinds) if kind == "caption" and i < kinds.index("form"))
     assert notice < kinds.index("form")
 
 
 def test_legal_notice_stays_above_the_form_after_an_answer(env: Env) -> None:
     at = _ask()
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     env.agent.result = _refusal()
     _ask_again(at)
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     at.run()  # a plain rerun drops a live refusal and keeps the page notice
     assert _legal_notices(at) == 1
 
@@ -627,6 +636,14 @@ def test_history_answer_entry_shows_time_kind_confidence_and_citations(env: Env)
     assert HINT not in texts
 
 
+def test_history_entry_shows_its_question_without_opening(env: Env) -> None:
+    env.answers.entries = [_stored("Asked A", _answer(0.9))]
+    at = _page()
+    inside = [t.value for t in at.expander[0].text]
+    assert "Asked A" in _texts(at)
+    assert "Asked A" not in inside
+
+
 def test_history_answer_entry_with_procedure_shows_slug_and_revision(env: Env) -> None:
     env.answers.entries = [_stored("Asked A", _answer(0.9), ProcedureRef("pesel", 3))]
     at = _page()
@@ -765,7 +782,7 @@ def test_save_error_keeps_checklist_and_adds_history_not_saved(
         at = _ask()
     assert _errors(at) == [NOT_SAVED]
     assert "PESEL for non-EU citizens" in _texts(at)
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     assert type(error).__name__ in caplog.text
     if isinstance(error, AnswerStoreError):
         assert "save" in caplog.text
@@ -827,7 +844,7 @@ def test_qa_004_live_refusal_zero_sources(env: Env) -> None:
     texts = _texts(at)
     assert "No reliable answer." in texts
     assert HINT in texts
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     assert all("[Source]" not in m.value for m in at.markdown)
 
 
@@ -862,7 +879,7 @@ def test_qa_010_repeated_refusal_submission(env: Env) -> None:
     texts = _texts(at)
     assert texts.count("No reliable answer.") == 1
     assert texts.count(HINT) == 1
-    assert _legal_notices(at) == 2
+    assert _legal_notices(at) == 1
     assert _errors(at) == []
     assert all("[Source]" not in m.value for m in at.markdown)
     assert len(env.answers.saved) == 2

@@ -41,14 +41,14 @@ def _upload(page: Any, slug: str, text: str, revision: int) -> None:
     body = YAML.format(slug=slug, title=f"E2E {slug}", text=text)
     name = f"{slug}-{revision}.yaml"
     # A file that is set while a rerun still draws the form is lost.
-    wait_idle(page, page.get_by_role("button", name="Import", exact=True))
+    wait_idle(page, page.get_by_role("button", name="Import procedure", exact=True))
     page.locator('input[type="file"]').set_input_files(
         {"name": name, "mimeType": "application/x-yaml", "buffer": body.encode()}
     )
     # The widget cuts a long name, so the file is found by its remove button.
     chosen = page.get_by_role("button", name=f"Remove {name}", exact=True)
     expect(chosen).to_be_visible(timeout=WAIT_MS)
-    page.get_by_role("button", name="Import", exact=True).click()
+    page.get_by_role("button", name="Import procedure", exact=True).click()
     expect(page.get_by_text(f"{slug}: revision {revision}, new draft")).to_be_visible(
         timeout=WAIT_MS
     )
@@ -104,10 +104,10 @@ def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[
 
     _choose(page, "Compare revision", "1")
     _choose(page, "With revision", "2")
-    diff = code.filter(has_text="+++ revision 2")
-    expect(diff).to_have_count(1, timeout=WAIT_MS)
-    expect(diff).to_contain_text("-  text: First text.")
-    expect(diff).to_contain_text("+  text: Second text.")
+    marked = page.locator(".lbai-diff")
+    expect(marked).to_have_count(1, timeout=WAIT_MS)
+    expect(marked.locator("del").filter(has_text="First")).to_have_count(1)
+    expect(marked.locator("ins").filter(has_text="Second")).to_have_count(1)
 
 
 def test_polish_text_is_shown_and_downloaded(page: Any, admin_credentials: tuple[str, str]) -> None:
@@ -115,12 +115,12 @@ def test_polish_text_is_shown_and_downloaded(page: Any, admin_credentials: tuple
     body = YAML.format(slug=slug, title=f"E2E {slug}", text="English step.")
     body += '    text_pl: "Krok testowy."\n'
     _open(page, admin_credentials)
-    wait_idle(page, page.get_by_role("button", name="Import", exact=True))
+    wait_idle(page, page.get_by_role("button", name="Import procedure", exact=True))
     page.locator('input[type="file"]').set_input_files(
         {"name": f"{slug}.yaml", "mimeType": "application/x-yaml", "buffer": body.encode()}
     )
     expect(page.get_by_text(f"{slug}.yaml", exact=True)).to_be_visible(timeout=WAIT_MS)
-    page.get_by_role("button", name="Import", exact=True).click()
+    page.get_by_role("button", name="Import procedure", exact=True).click()
     _approve(page, slug, 1, "English step.")
     _choose(page, "Procedure", f"E2E {slug} ({slug})")
     expect(_step_text(page, "Krok testowy.")).to_be_visible(timeout=WAIT_MS)
@@ -149,5 +149,5 @@ def test_an_approved_draft_leaves_the_drafts_table(
     for slug in slugs[:-1]:
         expect(_draft_rows(page, slug)).to_have_count(1, timeout=WAIT_MS)
         _approve(page, slug, 1, "Text.")
-        wait_idle(page, page.get_by_role("button", name="Import", exact=True))
+        wait_idle(page, page.get_by_role("button", name="Import procedure", exact=True))
         expect(_draft_rows(page, slug)).to_have_count(0, timeout=WAIT_MS)

@@ -140,7 +140,7 @@ def _texts(at: AppTest) -> list[str]:
 
 
 def _apply(at: AppTest) -> AppTest:
-    at.button(key="FormSubmitter:documents_form-Apply").click()
+    at.button(key="FormSubmitter:documents_form-Apply filters").click()
     at.run()
     assert not at.exception
     return at
@@ -172,7 +172,7 @@ def test_list_shows_page_line_total_and_table(env: Env) -> None:
     ]
 
 
-def test_list_shows_caption_and_flash_once(env: Env) -> None:
+def test_list_shows_flash_once(env: Env) -> None:
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["documents_user"] = "u1"
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
@@ -181,9 +181,6 @@ def test_list_shows_caption_and_flash_once(env: Env) -> None:
     assert [s.value for s in at.success] == ["Document approved."]
     at.run()
     assert len(at.success) == 0
-    assert "Filters: source, status, area of law and date updated here." in [
-        c.value for c in at.caption
-    ]
 
 
 def test_empty_result_shows_page_line_and_no_match(env: Env) -> None:
@@ -290,7 +287,8 @@ def test_date_filter_in_the_wrong_order_applies_nothing(env: Env) -> None:
     at.date_input[0].set_value(date(2026, 1, 3))
     at.date_input[1].set_value(date(2026, 1, 2))
     _apply(at)
-    assert [e.value for e in at.error] == ["The first date must not be after the last date."]
+    # At the dates, and below the form for a closed popover.
+    assert [e.value for e in at.error] == ["The first date must not be after the last date."] * 2
     last = env.store.list_calls()[-1]
     assert (last["query"], last["updated_from"], last["offset"]) == ("", None, 40)
 
@@ -303,6 +301,56 @@ def test_another_user_does_not_get_the_dates(env: Env) -> None:
     at.run()
     assert env.store.list_calls()[-1]["updated_from"] is None
     assert at.date_input[0].value is None
+
+
+def _following(at: AppTest, value: str) -> object:
+    """The label or text of the element before the one that shows *value*."""
+    order = [getattr(node, "label", getattr(node, "value", None)) for node in at.main]
+    return order[order.index(value) - 1]
+
+
+def test_filters_are_behind_one_button_and_named_when_active(env: Env) -> None:
+    at = _page()
+    popover = next(node for node in at.main if node.type == "popover")
+    assert [box.label for box in popover.selectbox] == ["Source", "Status", "Area of law"]
+    assert not any(t.startswith("Active filters:") for t in _texts(at))
+    assert "Clear filters" not in [b.label for b in at.button]
+    at.selectbox[0].select("src-a")
+    at.selectbox[1].select("Approved")
+    at.selectbox[2].select("Taxes")
+    at.date_input[0].set_value(date(2026, 1, 2))
+    _apply(at)
+    assert (
+        "Active filters: Source: src-a · Status: Approved · Area of law: Taxes"
+        " · Updated here from 2026-01-02"
+    ) in _texts(at)
+
+
+def test_clear_filters_drops_every_filter_and_keeps_the_search_text(env: Env) -> None:
+    env.store.total = 100
+    at = _page()
+    at.text_input[0].input("pesel")
+    at.selectbox[0].select("src-a")
+    at.selectbox[2].select("Taxes")
+    at.date_input[1].set_value(date(2026, 1, 3))
+    _apply(at)
+    at.button(key="documents_clear").click()
+    at.run()
+    assert not at.exception
+    last = env.store.list_calls()[-1]
+    assert (last["query"], last["source"], last["area"]) == ("pesel", None, None)
+    assert (last["updated_before"], last["offset"]) == (None, 0)
+    assert [box.value for box in at.selectbox[:3]] == [None, "All", None]
+    assert at.date_input[1].value is None
+    assert "Clear filters" not in [b.label for b in at.button]
+
+
+def test_wrong_date_order_is_said_at_the_dates(env: Env) -> None:
+    at = _page()
+    at.date_input[0].set_value(date(2026, 1, 3))
+    at.date_input[1].set_value(date(2026, 1, 2))
+    _apply(at)
+    assert _following(at, "The first date must not be after the last date.") == "Updated here to"
 
 
 def test_filter_unknown_stored_source_shows_all_and_passes_none(env: Env) -> None:
@@ -1233,7 +1281,7 @@ def test_an_opened_document_shows_its_full_text_read_only(env: Env) -> None:
     text = "a" * 150_000 + " Art. 999"
     at = _opened(env, text)
     assert text in _texts(at)
-    assert [b.label for b in at.button] == ["All documents"]
+    assert [b.label for b in at.button] == ["Show all documents"]
     assert [b.proto.label for b in at.get("link_button")] == ["Official source", "PDF"]
     assert env.store.list_calls() == []
 
@@ -1320,9 +1368,9 @@ def test_related_laws_are_listed_and_one_opens(env: Env) -> None:
         "Laws that refer to this law",
     ]
     for line in (
-        "Civil Code (amends, cites)",
+        "Kodeks cywilny (amends, cites)",
         "Journal of Laws 1999, item 1 (cites), not in Documents",
-        "Civil Code (repeals)",
+        "Kodeks cywilny (repeals)",
     ):
         assert line in _texts(at)
     # One law in both lists has a button in each; one outside Documents has none to open it.
@@ -1378,7 +1426,7 @@ def test_a_law_outside_documents_shows_its_title_and_where_to_read_it(env: Env) 
     # Only the files that the Sejm has.
     assert not [url for _, url in links if "DU/2000/7/text.html" in url or "MP/" in url]
     assert [b.label for b in at.button if b.label.startswith("Read in")] == [
-        "Read in Law on a date: DU/1964/93"
+        "Read in Law on a date: Kodeks cywilny"
     ]
 
 

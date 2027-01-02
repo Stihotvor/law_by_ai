@@ -435,10 +435,10 @@ def test_invalid_input_shows_its_reason_and_no_trace(
 def test_page_problems_show_every_reason_in_one_render(service: FakeService) -> None:
     service.refuse_create = True
     at = _submit(_page(), "abc", "short", "n" * 257)
-    errors = at.error
-    assert len(errors) == 1
-    for reason in (EMAIL_RULE, NAME_RULE, PASSWORD_RULE):
-        assert reason in str(errors[0].value)
+    assert [e.value for e in at.error] == [f"- {r}" for r in (EMAIL_RULE, NAME_RULE, PASSWORD_RULE)]
+    order = [getattr(node, "label", getattr(node, "value", None)) for node in at.main]
+    for label, reason in (("Email", EMAIL_RULE), ("Name", NAME_RULE), ("Password", PASSWORD_RULE)):
+        assert order[order.index(label) + 1] == f"- {reason}"
     assert service.created == []
     text = _all_text(at)
     assert "abc" not in text.replace("abcdef", "")
@@ -1339,3 +1339,12 @@ def test_stale_pending_activate_is_dropped(service: FakeService, target: str) ->
     at = at.run()
     assert CONFIRM_KEY not in at.session_state
     assert service.activated == []
+
+
+def test_wrong_own_password_is_said_below_its_field(service: FakeService) -> None:
+    service.create_error = StepUpFailedError()
+    at = _create(_page())
+
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in at.main]
+    wrong = "Your password is wrong. Nothing was changed."
+    assert order[order.index(wrong) - 1] == "Your password"
