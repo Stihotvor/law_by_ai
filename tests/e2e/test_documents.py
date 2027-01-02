@@ -178,6 +178,24 @@ def test_date_filter_combines_with_the_status(
     expect(page.get_by_role("spinbutton", name="year, Updated here from")).to_have_text("yyyy")
 
 
+def test_wrong_dates_are_said_while_the_filters_are_closed(
+    page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
+) -> None:
+    _open_documents(page, *admin_credentials)
+    today = datetime.now(UTC).date()
+    open_filters(page)
+    fill_day(page, "Updated here from", today)
+    open_filters(page)
+    fill_day(page, "Updated here to", today - timedelta(days=1))
+    page.mouse.click(5, 5)  # outside the popover: it closes
+    expect(page.get_by_test_id("stPopoverBody")).to_be_hidden(timeout=WAIT_MS)
+
+    search_button(page).click()
+
+    message = page.get_by_text("The first date must not be after the last date.")
+    expect(message.filter(visible=True)).to_have_count(1, timeout=WAIT_MS)
+
+
 def test_admin_must_read_a_text_that_changed_before_confirm(
     page: Any,
     admin_credentials: tuple[str, str],

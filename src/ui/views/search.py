@@ -151,6 +151,7 @@ def _filters() -> DocumentFilters | None:
         updated_from, updated_before = updated_range(first, last)
     except ValueError:
         dates_error.error(updated_dates.BAD_ORDER)
+        st.error(updated_dates.BAD_ORDER)  # the popover can be closed
         return None
     return DocumentFilters(
         area=values["area"],

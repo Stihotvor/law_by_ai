@@ -83,6 +83,22 @@ def test_user_narrows_by_date_together_with_the_area(
     expect(taxes).to_be_visible()
 
 
+def test_wrong_dates_are_said_while_the_filters_are_closed(
+    page: Any, make_user: Callable[[str], tuple[str, str]]
+) -> None:
+    _open(page, make_user)
+    today = datetime.now(UTC).date()
+    open_filters(page)
+    fill_day(page, "Updated here from", today)
+    open_filters(page)
+    fill_day(page, "Updated here to", today - timedelta(days=1))
+    page.mouse.click(5, 5)  # outside the popover: it closes
+    expect(page.get_by_test_id("stPopoverBody")).to_be_hidden(timeout=WAIT_MS)
+
+    message = page.get_by_text("The first date must not be after the last date.")
+    expect(message.filter(visible=True)).to_have_count(1, timeout=WAIT_MS)
+
+
 def test_local_version_opens_the_document(
     page: Any, make_user: Callable[[str], tuple[str, str]]
 ) -> None:

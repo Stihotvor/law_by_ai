@@ -1339,3 +1339,12 @@ def test_stale_pending_activate_is_dropped(service: FakeService, target: str) ->
     at = at.run()
     assert CONFIRM_KEY not in at.session_state
     assert service.activated == []
+
+
+def test_wrong_own_password_is_said_below_its_field(service: FakeService) -> None:
+    service.create_error = StepUpFailedError()
+    at = _create(_page())
+
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in at.main]
+    wrong = "Your password is wrong. Nothing was changed."
+    assert order[order.index(wrong) - 1] == "Your password"

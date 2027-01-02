@@ -176,9 +176,15 @@ def _run(
     try:
         action()
     except Exception as exc:
-        st.session_state[FLASH_KEY] = ("error", _message(exc, label, messages))
-        if pending is not None and isinstance(exc, StepUpFailedError):
-            st.session_state[PENDING_KEY] = pending
+        text = _message(exc, label, messages)
+        if isinstance(exc, StepUpFailedError):
+            # The wrong value was the own password: say it below that field.
+            field = CREATE_OWN_CRED_KEY if pending is None else PANEL_OWN_CRED_KEY
+            st.session_state[FIELD_ERRORS_KEY] = {field: [text]}
+            if pending is not None:
+                st.session_state[PENDING_KEY] = pending
+        else:
+            st.session_state[FLASH_KEY] = ("error", text)
     else:
         st.session_state[FLASH_KEY] = ("success", success)
         if clears_form:
@@ -213,14 +219,16 @@ def _reject(problems: dict[str, list[str]], label: str) -> None:
     """Show each failed rule at its field on the next run; the service is not called."""
     count = sum(map(len, problems.values()))
     _log.info("user %s refused by page check: %d problems", label, count)
-    st.session_state[FIELD_ERRORS_KEY] = problems
+    st.session_state[FIELD_ERRORS_KEY] = {
+        field: [f"- {reason}" for reason in reasons] for field, reasons in problems.items()
+    }
     st.rerun()
 
 
 def _field_error(errors: Mapping[str, list[str]], key: str) -> None:
     """Below the field with widget key *key*."""
     if reasons := errors.get(key):
-        st.error("\n".join(f"- {reason}" for reason in reasons))
+        st.error("\n".join(reasons))
 
 
 def _own_password(key: str) -> str:

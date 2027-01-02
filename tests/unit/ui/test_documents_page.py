@@ -287,7 +287,8 @@ def test_date_filter_in_the_wrong_order_applies_nothing(env: Env) -> None:
     at.date_input[0].set_value(date(2026, 1, 3))
     at.date_input[1].set_value(date(2026, 1, 2))
     _apply(at)
-    assert [e.value for e in at.error] == ["The first date must not be after the last date."]
+    # At the dates, and below the form for a closed popover.
+    assert [e.value for e in at.error] == ["The first date must not be after the last date."] * 2
     last = env.store.list_calls()[-1]
     assert (last["query"], last["updated_from"], last["offset"]) == ("", None, 40)
 

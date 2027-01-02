@@ -284,11 +284,14 @@ def _filter_form(sources: list[str], *, admin: bool) -> None:
             # The first submit button: Enter in the search box presses it.
             applied = st.form_submit_button("Apply filters", on_click=_close_filters)
         searched = st.form_submit_button("Search", on_click=_close_filters)
+        # The dates can sit in a closed popover, so the reason also shows here.
+        not_searched = st.empty()
     if applied or searched:
         try:
             updated_range(first, last)
         except ValueError:
             dates_error.error(updated_dates.BAD_ORDER)
+            not_searched.error(updated_dates.BAD_ORDER)
             return
         st.session_state[_FROM] = first
         st.session_state[_TO] = last

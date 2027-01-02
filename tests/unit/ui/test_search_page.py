@@ -220,7 +220,7 @@ def test_dates_in_the_wrong_order_run_no_search(env: Env) -> None:
     at.date_input[1].set_value(date(2026, 1, 2))
     before = len(env.searches)
     _run(at)
-    assert _errors(at) == ["The first date must not be after the last date."]
+    assert _errors(at) == ["The first date must not be after the last date."] * 2
     assert len(env.searches) == before
 
 
