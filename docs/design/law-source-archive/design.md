@@ -1,6 +1,6 @@
 # Keeping the official law files
 
-Status: proposed, waiting for the owner. No code yet.
+Status: approved by the owner on 2027-01-02, with the recommended choice (A) for all three.
 
 ## In short
 
@@ -102,6 +102,8 @@ A saved file is never overwritten. A changed file is saved next to the old one.
 An admin can also start a **full check** that downloads everything again and compares. It is
 the way out if the change list of the Sejm misses something.
 
+Only a whole file is saved. If the file store is down, the run goes on and downloads as before.
+
 If the Sejm is down, the run fails as today and the earlier article versions stay. A rebuild
 after a change of our own code works without the Sejm.
 
@@ -117,7 +119,9 @@ after a change of our own code works without the Sejm.
 
 Each step is one pull request.
 
-1. The source archive, used by the article versions. The first run downloads and saves.
+1. The source archive, used by the article versions. The first run downloads and saves. The
+   record of each act is still read on each run, and a text is downloaded again only when the
+   record has a new change date.
 2. The weekly update asks for changes only. The full check.
 3. An admin's fetch of an official act uses the archive too, so the original file is kept.
 

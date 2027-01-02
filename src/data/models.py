@@ -374,6 +374,29 @@ class ActTitleRow(Base):
     )
 
 
+class SourceFileRow(Base):
+    """One file received from an official source, kept in the file store.
+
+    Public data: no ``tenant_id`` and no row level security. Rows are only added; the
+    newest of an address is the current one.
+    """
+
+    __tablename__ = "source_file"
+    __table_args__ = (
+        PrimaryKeyConstraint("address", "received_at", name=conv("pk_source_file")),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name=conv("ck_source_file_sha256")),
+        CheckConstraint("size >= 0", name=conv("ck_source_file_size")),
+    )
+
+    address: Mapped[str] = mapped_column(String(256))
+    received_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=text("clock_timestamp()")
+    )
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(BigInteger)
+    changed: Mapped[str] = mapped_column(String(32), server_default="")
+
+
 class GraphSyncRow(Base):
     """A document whose graph data is out of date (queue of the graph sync).
 
