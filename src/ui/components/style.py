@@ -10,29 +10,36 @@ import streamlit as st
 
 __all__ = ["apply_style"]
 
-# The link colors of the two themes in .streamlit/config.toml.
-_LINK = {"light": "#0b5cad", "dark": "#7ab8ff"}
-_DANGER = {"light": "#b3261e", "dark": "#ff8a80"}
+# Light and dark value. The browser picks by the colour scheme of the page, so the colour follows
+# a theme change at once. A dialog is outside that scheme and gets the light value; no dialog
+# has a borderless or delete button.
+_LINK = "light-dark(#0b5cad,#7ab8ff)"
+_DANGER = "light-dark(#b3261e,#ff8a80)"
 # Widget keys of the buttons that delete; Streamlit puts each key in a class of the element.
-_DANGER_KEYS = ('[class*="st-key-delete-"]', ".st-key-erase_own_data", ".st-key-documents_reject")
+_DANGER_KEYS = (
+    '[class*="st-key-delete-"]',
+    '[class*="st-key-erase_data_"]',
+    ".st-key-erase_own_data",
+    ".st-key-documents_reject",
+)
 
 
-def _css(theme: str) -> str:
-    link, danger = _LINK[theme], _DANGER[theme]
-    red = ",".join(f"{key} button" for key in _DANGER_KEYS)
+def _css() -> str:
+    # "!important" holds the colour on hover and focus; a disabled button stays grey.
+    red = ",".join(f"{key} button:not(:disabled)" for key in _DANGER_KEYS)
     return (
         "<style>"
         '[data-testid^="stBaseButton-primary"],[data-testid^="stBaseButton-secondary"],'
         '[data-testid^="stBaseButton-tertiary"],[data-testid^="stBaseLinkButton-"],'
         '[data-testid="stPageLink"] a{min-height:44px}'
-        f'[data-testid^="stBaseButton-tertiary"],[data-testid="stBaseLinkButton-tertiary"]'
-        f"{{color:{link}}}"
-        f"{red}{{color:{danger}}}"
+        '[data-testid^="stBaseButton-tertiary"]:not(:disabled),'
+        '[data-testid="stBaseLinkButton-tertiary"]'
+        f"{{color:{_LINK}!important}}"
+        f"{red}{{color:{_DANGER}!important}}"
         "</style>"
     )
 
 
 def apply_style() -> None:
-    """Add the style rules to the page, for the theme that the browser shows."""
-    theme = "dark" if st.context.theme.type == "dark" else "light"
-    st.html(_css(theme))
+    """Add the style rules to the page."""
+    st.html(_css())

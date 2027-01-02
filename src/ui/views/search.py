@@ -241,7 +241,7 @@ def _show_guidance() -> None:
 
 
 def _show_answer(answer: CitedAnswer) -> None:
-    """Show every citation with its score, or a refusal without sources; always the notice."""
+    """Show every citation with its score, or a refusal without sources."""
     if answer.found.unavailable:
         st.warning(_PARTIAL)
     documents = {hit.document.document_id: hit.document for hit in answer.found.hits}
@@ -257,7 +257,6 @@ def _show_answer(answer: CitedAnswer) -> None:
             st.warning(WEAK_MATCH_NOTICE)
         for number, citation in enumerate(answer.result.citations):
             _show_hit(number, citation, documents)
-    # The weak-match sentence of the stored notice is already above the quotes.
 
 
 def _save(service: CitedAnswerService, user_id: str, query: str, answer: CitedAnswer) -> None:

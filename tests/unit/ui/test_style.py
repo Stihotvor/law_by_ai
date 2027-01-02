@@ -33,7 +33,10 @@ def test_style_gives_44px_buttons_blue_links_and_red_delete() -> None:
 
     [css] = [element.proto.body for element in at.get("html")]
     assert "min-height:44px" in css
-    assert _theme()["light"]["linkColor"] in css
+    for theme in ("light", "dark"):
+        assert _theme()[theme]["linkColor"] in css
+    assert "light-dark(#b3261e,#ff8a80)!important" in css  # also on hover
+    assert '[class*="st-key-erase_data_"] button' in css
     assert '[class*="st-key-delete-"] button' in css
     assert ".st-key-documents_reject button" in css
     assert ".st-key-erase_own_data button" in css

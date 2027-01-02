@@ -46,6 +46,8 @@ def test_buttons_are_44px_high_and_rare_ones_are_blue_links(
     download = page.get_by_role("button", name="Download as Markdown", exact=True)
     expect(download).to_be_visible(timeout=WAIT_MS)
     expect(download).to_have_css("color", "rgb(11, 92, 173)")
+    download.hover()
+    expect(download).to_have_css("color", "rgb(11, 92, 173)")
     main_button = page.get_by_role("button", name="Find law", exact=True)
     expect(main_button).to_have_css("background-color", "rgb(11, 92, 173)")
     for button in (download, main_button):

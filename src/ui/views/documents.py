@@ -557,7 +557,7 @@ def _related_list(
         if law.document_id is None:
             _outside_law(direction, law, how)
             continue
-        st.text(f"{law.title} ({how})")
+        st.text(f"{_law_name(law)} ({how})")
         # A law can be in both lists, so the key holds the list too.
         if st.button(f"Open {law.law_key}", key=f"documents_{direction}_{law.law_key}"):
             st.query_params[_OPEN] = law.document_id

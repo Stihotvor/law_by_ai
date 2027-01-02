@@ -1320,9 +1320,9 @@ def test_related_laws_are_listed_and_one_opens(env: Env) -> None:
         "Laws that refer to this law",
     ]
     for line in (
-        "Civil Code (amends, cites)",
+        "Kodeks cywilny (amends, cites)",
         "Journal of Laws 1999, item 1 (cites), not in Documents",
-        "Civil Code (repeals)",
+        "Kodeks cywilny (repeals)",
     ):
         assert line in _texts(at)
     # One law in both lists has a button in each; one outside Documents has none to open it.
