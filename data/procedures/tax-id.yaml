@@ -1,6 +1,11 @@
-schema_version: 2
+# The Polish text was written by an AI. Eugen checked it on 2027-01-02.
+# Not checked against a Polish source today: step pesel-or-nip (www.gov.pl resets the connection).
+schema_version: 3
 slug: tax-id
-title: "Tax identification number (PESEL or NIP) for a foreign national"
+title: "Identyfikator podatkowy (PESEL lub NIP) dla cudzoziemca"
+translations:
+  en:
+    title: "Tax identification number (PESEL or NIP) for a foreign national"
 aliases:
   - "NIP"
   - "NIP-7"
@@ -24,17 +29,29 @@ aliases:
   - "песель або податковий номер"
 steps:
   - key: pesel-or-nip
-    text: "A foreign national in Poland may need a PESEL or a NIP to settle tax matters. If you register your residence in Poland for more than 30 days, you get a PESEL automatically. Otherwise you can apply for one at the municipal office, free of charge. This page is dated 26 January 2021, so check that it is still current."
+    text: "Cudzoziemiec w Polsce może potrzebować numeru PESEL lub NIP do załatwienia spraw podatkowych. Jeśli zameldujesz się w Polsce na ponad 30 dni, otrzymasz PESEL automatycznie. W innym przypadku możesz bezpłatnie złożyć wniosek w urzędzie gminy. Strona źródłowa ma datę 26 stycznia 2021 r., więc sprawdź, czy jest aktualna."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "A foreign national in Poland may need a PESEL or a NIP to settle tax matters. If you register your residence in Poland for more than 30 days, you get a PESEL automatically. Otherwise you can apply for one at the municipal office, free of charge. This page is dated 26 January 2021, so check that it is still current."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://www.gov.pl/web/uw-warminsko-mazurski/jestes-cudzoziemcem-potrzebujesz-pesel-lub-nip-do-zalatwienia-spraw-podatkowych
     last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
   - key: use-form-nip-7
-    text: "If you need a NIP, use the NIP-7 identification form. People who do not run a business, and people with no PESEL, can also file it."
+    text: "Jeśli potrzebujesz NIP, użyj formularza zgłoszenia identyfikacyjnego NIP-7. Składają go także osoby, które nie prowadzą działalności gospodarczej, np. nieposiadające numeru PESEL."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "If you need a NIP, use the NIP-7 identification form. People who do not run a business, and people with no PESEL, can also file it."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://www.biznes.gov.pl/pl/portal/ou1460
-    last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
+    last_checked: 2027-01-02
   - key: file-nip-7
-    text: "File the NIP-7 at a tax office, by post or electronically. Electronic filing needs a qualified electronic signature. Filing is free, and the office issues the NIP within 3 days."
+    text: "Złóż NIP-7 w urzędzie skarbowym: osobiście, listownie lub elektronicznie. Do złożenia elektronicznego potrzebny jest kwalifikowany podpis elektroniczny. Złożenie jest bezpłatne, a urząd nadaje NIP w ciągu 3 dni od otrzymania poprawnie wypełnionego zgłoszenia."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "File the NIP-7 at a tax office, by post or electronically. Electronic filing needs a qualified electronic signature. Filing is free, and the office issues the NIP within 3 days."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://www.biznes.gov.pl/pl/portal/ou1460
-    last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
+    last_checked: 2027-01-02
