@@ -82,6 +82,21 @@ def _lead_ins(run: Sequence[Row], following: Row) -> set[int]:
     return kept
 
 
+def _lead_ins_of_sides(run: Sequence[Row], after: Sequence[Row]) -> set[int]:
+    """The lead-ins of the first line of each side after *run*.
+
+    A rewritten next paragraph can come before an added point, so each side is read alone.
+    """
+    kept: set[int] = set()
+    for other in (ADDED, REMOVED):
+        for row in after:
+            ops = tuple((kind, text) for kind, text in row.ops if kind != other)
+            if ops:
+                kept |= _lead_ins(run, Row(ops))
+                break
+    return kept
+
+
 def _starts_paragraph(rows: Sequence[Row], other: str) -> bool:
     """Whether the next line of the side without *other* pieces starts a paragraph, if any.
 
@@ -130,7 +145,7 @@ def _folded(rows: Sequence[Row], side_by_side: bool) -> str:
         if not row.changed:
             run.append(row)
             continue
-        close(_lead_ins(run, row), index)
+        close(_lead_ins_of_sides(run, rows[index:]), index)
         out.append(_row(row, side_by_side))
     close(set(), len(rows))
     return "".join(out)

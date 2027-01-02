@@ -115,7 +115,7 @@ _AFTER_REWRITE = [
 @pytest.mark.parametrize(
     ("old", "new", "folded"),
     [
-        (_BEFORE_REWRITE, _AFTER_REWRITE, "2 parts unchanged"),
+        (_BEFORE_REWRITE, _AFTER_REWRITE, "1 point unchanged"),
         (_AFTER_REWRITE, _BEFORE_REWRITE, "1 point unchanged"),
     ],
     ids=["point-added", "point-removed"],
@@ -129,4 +129,5 @@ def test_a_point_after_a_rewritten_paragraph_still_counts(
         )
 
         assert "§ 1 unchanged" not in html
+        assert "<b>§ 1:</b> Wniosek" in html.split("<details>")[0]
         assert f"<summary>{folded}</summary>" in html

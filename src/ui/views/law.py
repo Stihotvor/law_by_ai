@@ -310,6 +310,8 @@ def _actions(hit: LawHit | InForce, on: date, act: str, prefix: str) -> None:
     key = f"{prefix}{hit.law_key}:{article}"
     with st.container(horizontal=True):
         if st.button("Show history", key=f"law_history:{key}", icon=":material/history:"):
+            # A window that opens again starts at the newest wording.
+            st.session_state.pop(f"law_wording:{hit.law_key}:{article}", None)
             _history(hit.law_key, article)
         if act:
             st.link_button(

@@ -865,3 +865,12 @@ def test_the_missing_field_says_so(
     order = [getattr(n, "label", getattr(n, "value", None)) for n in _ask(question, on).main]
 
     assert order[order.index("Enter a question and the date of the case.") - 1] == field
+
+
+def test_history_opens_again_at_the_newest_wording(world: SimpleNamespace) -> None:
+    at = _history(world, _wording(2019, 2021, "ten years"), _wording(2021, None, "six years"))
+    at = _pick(at, 0)
+
+    at = at.button(key="law_history:DU/1964/93:1").click().run()
+
+    assert _headings(at) == ["In force from 2021-01-01"]

@@ -121,3 +121,15 @@ def test_a_long_paragraph_still_has_word_marks() -> None:
 
     assert (REMOVED, "word200") in row.ops
     assert (ADDED, "other") in row.ops
+
+
+def test_a_very_long_repetitive_article_is_aligned_quickly() -> None:
+    old = ["| - | - |"] * 8000 + ["end"]
+    new = ["| - | - |"] * 8000 + ["new end"]
+    started = time.perf_counter()
+
+    rows = compare_lines(old, new)
+
+    assert time.perf_counter() - started < 5
+    assert ["".join(t for k, t in r.ops if k != ADDED) for r in rows if r.changed][-1] == "end"
+    assert "".join(t for r in rows for k, t in r.ops if k != REMOVED) == "".join(new)

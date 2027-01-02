@@ -20,6 +20,8 @@ _PAIR_COST = 20_000
 _TOTAL_COST = 200_000
 # A changed line looks this far for its partner, so a large rewrite stays fast.
 _LOOK_AHEAD = 20
+# Longer than this, lines that repeat often are no anchors for the line alignment.
+_MAX_EXACT_LINES = 1000
 # Share of equal words from which two lines count as one line that changed.
 _ALIKE = 0.4
 
@@ -117,7 +119,8 @@ def compare_lines(old: Sequence[str], new: Sequence[str]) -> list[Row]:
     """All lines of both texts, in order."""
     rows: list[Row] = []
     budget = _Budget()
-    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    # Many repeated lines make matching grow with their square; a very long article skips them.
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=len(new) > _MAX_EXACT_LINES)
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             rows += [Row(((SAME, line),)) for line in old[i1:i2]]
