@@ -30,7 +30,7 @@ def _open_ask(page: Any) -> None:
     # The cookie is written by the page script: a full navigation needs it set first.
     page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/ask")
-    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    wait_idle(page, page.get_by_role("heading", name="What do you need to know?"))
 
 
 def test_user_asks_seed_question_and_sees_cited_checklist(
@@ -46,7 +46,7 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     expect(notice).to_be_visible()
 
     page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
-    page.get_by_role("button", name="Ask", exact=True).click()
+    page.get_by_role("button", name="Find an answer", exact=True).click()
 
     source = page.get_by_role("link", name="Source", exact=True).first
     expect(source).to_be_visible(timeout=WAIT_MS)
@@ -58,6 +58,13 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     expect(line).to_have_count(1)
     expect(line).to_be_visible()
     expect(page.get_by_text(UNAVAILABLE)).to_have_count(0)
+    # One question, three groups.
+    for group in ("Steps to follow", "What the law says", "Documents"):
+        expect(page.get_by_role("heading", name=group, exact=True)).to_be_visible()
+    # Later steps are folded until asked.
+    expect(_state(page, 3)).to_have_count(0)
+    page.get_by_role("button", name=re.compile(r"^Show all \d+ steps$")).click()
+    expect(_state(page, 3)).to_be_visible(timeout=WAIT_MS)
     with page.expect_download() as download:
         page.get_by_role("button", name="Download checklist").first.click()
     text = Path(download.value.path()).read_text(encoding="utf-8")
@@ -88,7 +95,7 @@ def test_ticked_step_is_there_after_a_new_login(
     login(page, email, password)
     _open_ask(page)
     page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
-    page.get_by_role("button", name="Ask", exact=True).click()
+    page.get_by_role("button", name="Find an answer", exact=True).click()
     expect(_state(page, 1)).not_to_be_checked(timeout=WAIT_MS)
     _box(page, 1).locator("label").click()
     expect(page.get_by_text("Ticked on")).to_have_count(1, timeout=WAIT_MS)
@@ -127,7 +134,7 @@ def test_user_erases_own_data(page: Any, make_user: Callable[[str], tuple[str, s
     login(page, email, password)
     _open_ask(page)
     page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
-    page.get_by_role("button", name="Ask", exact=True).click()
+    page.get_by_role("button", name="Find an answer", exact=True).click()
     expect(_state(page, 1)).not_to_be_checked(timeout=WAIT_MS)
     _box(page, 1).locator("label").click()
     expect(page.get_by_text("Ticked on")).to_have_count(1, timeout=WAIT_MS)
@@ -140,7 +147,7 @@ def test_user_erases_own_data(page: Any, make_user: Callable[[str], tuple[str, s
 
     # Also from the database: a new page load has no session state.
     page.goto("/ask")
-    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    wait_idle(page, page.get_by_role("heading", name="What do you need to know?"))
     expect(page.get_by_text("No answers yet.", exact=True)).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_role("heading", name="Saved checklists")).to_have_count(0)
 
@@ -152,7 +159,7 @@ def test_user_deletes_one_history_entry(
     login(page, email, password)
     _open_ask(page)
     page.get_by_label("Question", exact=True).fill(SEED_QUESTION)
-    page.get_by_role("button", name="Ask", exact=True).click()
+    page.get_by_role("button", name="Find an answer", exact=True).click()
     entry = page.get_by_test_id("stExpander").filter(has_text=re.compile(r"\d{2}:\d{2} Answer"))
     expect(entry).to_have_count(1, timeout=WAIT_MS)
 
@@ -192,7 +199,7 @@ def test_history_warns_after_a_newer_revision_is_approved(
     login(page, email, password)
     _open_ask(page)
     page.get_by_label("Question", exact=True).fill(slug)
-    page.get_by_role("button", name="Ask", exact=True).click()
+    page.get_by_role("button", name="Find an answer", exact=True).click()
     entry = page.get_by_test_id("stExpander").filter(has_text=re.compile(r"\d{2}:\d{2} Answer"))
     expect(entry).to_have_count(1, timeout=WAIT_MS)
     warning = page.get_by_text("Revision 2 is approved now.")
@@ -200,5 +207,5 @@ def test_history_warns_after_a_newer_revision_is_approved(
 
     _approve_revision(store, slug, "Second text.")
     page.goto("/ask")
-    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    wait_idle(page, page.get_by_role("heading", name="What do you need to know?"))
     expect(warning).to_be_visible(timeout=WAIT_MS)
