@@ -22,6 +22,7 @@ from core.procedures import (
     ProcedureService,
     ProcedureStoreError,
     Step,
+    shown,
 )
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -311,7 +312,8 @@ def test_qa_025_other_language() -> None:
     result = _agent(Chat()).answer("Wie bekomme ich eine PESEL Nummer")
     if isinstance(result, Checklist):
         assert result.language == "en"
-        assert [s.text for s in result.steps] == [s.text for s in _seeds()[result.slug].steps]
+        english = shown(_seeds()[result.slug], "en")
+        assert [s.text for s in result.steps] == [s.text for s in english.steps]
     else:
         assert result.notice == NOT_LEGAL_ADVICE_NOTICE
 

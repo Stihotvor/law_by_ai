@@ -33,7 +33,7 @@ SCRIPT = ROOT / "scripts" / "seed_db.py"
 DOC = ROOT / "docs" / "migrations.md"
 SEED_HEADING = "## Seed the procedures"
 seed_module = importlib.import_module("core.procedures.seed")
-TODAY = date(2026, 11, 27)
+TODAY = date(2027, 1, 2)
 
 STEP = """\
   - key: get-form

@@ -33,8 +33,8 @@ from core.procedures.models import (
 from core.procedures.parse import parse_procedure_yaml
 from core.security import ADMIN, USER, PrincipalRequiredError, RequestPrincipal, principal_context
 
-TODAY = date(2026, 11, 27)
-NOW = datetime(2026, 11, 27, tzinfo=UTC)
+TODAY = date(2027, 1, 2)
+NOW = datetime(2027, 1, 2, tzinfo=UTC)
 
 STEP = """\
   - key: get-form

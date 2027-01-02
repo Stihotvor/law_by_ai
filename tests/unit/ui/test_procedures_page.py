@@ -388,7 +388,7 @@ def test_every_role_menu_has_procedures_page(role: str) -> None:
 # --- reader view ----------------------------------------------------------------
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "procedures"
-TODAY = datetime(2026, 12, 1, tzinfo=UTC).date()
+TODAY = datetime(2027, 1, 2, tzinfo=UTC).date()
 NOTICE = (
     "These procedures were drafted by an AI. A legal professional may not have checked them. "
     "Verify with the office before you act."
@@ -550,7 +550,9 @@ def test_admin_view(repo: SavingRepository) -> None:
 
 def test_upload_raises_revision(repo: SavingRepository) -> None:
     slug = "pesel"
-    changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
+    changed = (
+        (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number for", "PESEL numbers for", 1)
+    )
     at = _page("admin")
     at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
     next(b for b in at.button if b.label == "Import").click()
@@ -624,9 +626,9 @@ def test_upload_keeps_the_approved_title_in_the_table(repo: SavingRepository) ->
     next(b for b in at.button if b.label == "Import").click()
     at.run()
     assert any("pesel: revision" in str(s.value) for s in at.success)
-    assert repo.newest["pesel"].title.startswith("PESEL numbers")
+    assert repo.newest["pesel"].translations["en"].title.startswith("PESEL numbers")
     titles = at.dataframe[0].value["Title"].tolist()
-    assert repo.items["pesel"].title in titles
+    assert repo.items["pesel"].translations["en"].title in titles
     assert not any("PESEL numbers" in title for title in titles)
 
 

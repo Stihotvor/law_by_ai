@@ -64,7 +64,7 @@ Open gaps:
 
 Not built: rerank, LLM-written answers in Search and Ask, annotations, page that reads Memgraph, whole-tenant erasure, export to Grafana Cloud.
 Not measured: the small local language model (so the 6 GB budget is not shown to be met), document search latency on a corpus of real size, and the reference CPU (`docs/budget.md`).
-Waiting for the owner: Polish step texts in `docs/design/polish-procedure-data/text-pl-draft/`, the judgement in `docs/evals/bureaucracy.md`, the sample in `docs/evals/law-links.md`, and the check and approval of the three draft procedures (the `decision.md` of each draft in `docs/design/` lists what to check).
+Waiting for the owner: the Polish procedure texts (an AI wrote them; see `docs/design/procedure-languages/`), the judgement in `docs/evals/bureaucracy.md`, the sample in `docs/evals/law-links.md`, and the check and approval of the three draft procedures (the `decision.md` of each draft in `docs/design/` lists what to check).
 
 ## Work hierarchy
 ADR > milestone > issue > branch > PR. An ADR records a decision. A milestone groups the issues that deliver it. An issue is one task. A branch is named after its issue. A PR closes the issue (`Closes #N`). Status, phase, priority and size live on the board (Project 5).
