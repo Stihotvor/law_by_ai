@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import date
+from typing import Protocol
 
 import streamlit as st
 
@@ -44,10 +45,17 @@ _NO_VERSIONS = "No law texts with dates are stored yet."
 _BEFORE = "No loaded law has a wording for this date."
 _NOTHING = "No article close to the question was found for that date."
 _PAST = "The loaded law texts do not reach {}. They go up to:"
+_OTHER_DAY = "Your case date is {}. The law below is shown as on {}."
 _DOCS_DOWN = "The documents cannot be searched now. Try again later."
 _PARTIAL = "One part of the search is not available now. Some results can be missing."
 _NO_DOCUMENT = "No approved document answers this with enough confidence."
 _APPROVED_ONLY = "Only approved documents are searched."
+
+
+class _Coverage(Protocol):
+    def laws(self, on: date) -> list[tuple[str, str]]:
+        """``(law_key, title)`` of each law that has a wording on *on*."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -58,8 +66,10 @@ class LawPart:
     answer: DatedAnswer | None = None
     laws: tuple[tuple[str, str], ...] = ()
     left_out: tuple[str, ...] = ()
-    # ``(key, title, last day)`` of each loaded law when none reaches the day.
+    # ``(key, title, last day)`` of each loaded law when none reaches the case date.
     short: tuple[tuple[str, str, date], ...] = ()
+    # ``(button label, day)`` offered instead; kept after a click, so the other day stays.
+    offers: tuple[tuple[str, date], ...] = ()
     note: str = ""
     failed: bool = False
 
@@ -87,7 +97,7 @@ def search_law(question: str, on: date) -> LawPart:
         laws = store.laws(on)
         if not laws:
             if on > max(until for _, _, until in loaded):
-                return LawPart(on, short=tuple(loaded))
+                return LawPart(on, short=tuple(loaded), offers=_offered(store, loaded))
             return LawPart(on, note=_BEFORE)
         search = search_service.get_law_search()
         answer = answer_on_date(search, None, question, on, "pl")
@@ -99,6 +109,18 @@ def search_law(question: str, on: date) -> LawPart:
     return LawPart(on, answer, tuple(laws), left_out)
 
 
+def _offered(store: _Coverage, loaded: list[tuple[str, str, date]]) -> tuple[tuple[str, date], ...]:
+    """The newest day a law reaches, and the day all of them reach."""
+    untils = [until for _, _, until in loaded]
+    newest, common = max(untils), min(untils)
+    offers = [(f"Show the law on {newest}", newest)]
+    if common != newest:
+        # A law whose first text is later than that day is not covered: do not say "all".
+        what = "all laws" if len(store.laws(common)) == len(loaded) else "the law"
+        offers.append((f"Show {what} on {common}", common))
+    return tuple(offers)
+
+
 def search_documents(question: str) -> DocumentsPart:
     """Quotes of approved documents; nothing is saved here."""
     try:
@@ -106,18 +128,6 @@ def search_documents(question: str) -> DocumentsPart:
     except Exception as exc:
         _log.error("document search failed: %s", type(exc).__name__)
         return DocumentsPart()
-
-
-def _offered(short: tuple[tuple[str, str, date], ...]) -> list[tuple[str, date]]:
-    """The buttons for a day that no law reaches: the newest day, and the day all reach."""
-    untils = [until for _, _, until in short]
-    newest, common = max(untils), min(untils)
-    if newest == common:
-        return [(f"Show the law on {newest}", newest)]
-    return [
-        (f"Show the law on {newest}", newest),
-        (f"Show all laws on {common}", common),
-    ]
 
 
 def _folded(hit: LawHit | InForce, on: date, via: str = "") -> None:
@@ -129,7 +139,15 @@ def _folded(hit: LawHit | InForce, on: date, via: str = "") -> None:
         card_body(hit, on, via, prefix="ask:")
 
 
-def show_law(part: LawPart, more_key: str) -> date | None:
+def _offer_buttons(offers: tuple[tuple[str, date], ...], shown: date) -> date | None:
+    chosen = None
+    for label, day in offers:
+        if day != shown and st.button(label, key=f"ask_law_day:{day}"):
+            chosen = day
+    return chosen
+
+
+def show_law(part: LawPart, case_date: date, more_key: str) -> date | None:
     """Show the law group; return the day of a clicked offer."""
     st.subheader(LAW_TITLE, anchor=False)
     if part.failed:
@@ -139,22 +157,20 @@ def show_law(part: LawPart, more_key: str) -> date | None:
         st.text(part.note)
         return None
     if part.short:
-        st.text(_PAST.format(part.on))
+        st.text(_PAST.format(case_date))
         for key, title, until in part.short:
             st.text(f"{short_name(key, title)}: {until}")
-        chosen = None
-        for label, day in _offered(part.short):
-            if st.button(label, key=f"ask_law_day:{label}"):
-                chosen = day
-        return chosen
+    if part.on != case_date:
+        st.warning(_OTHER_DAY.format(case_date, part.on))
+    chosen = _offer_buttons(part.offers, part.on)
     answer = part.answer
     if answer is None:
-        return None
+        return chosen
     for line in scope_lines(part.on, list(part.laws), list(part.left_out)):
         st.text(line)
     if not answer.hits:
         st.text(_NOTHING)
-        return None
+        return chosen
     st.caption(TRANSITIONAL)
     for hit in answer.hits:
         _folded(hit, part.on)
@@ -172,7 +188,7 @@ def show_law(part: LawPart, more_key: str) -> date | None:
         st.text("Articles they refer to")
     for item in answer.linked:
         _folded(item.wording, part.on, referred(item))
-    return None
+    return chosen
 
 
 def _readable(citations: list[Citation], found: dict[str, FoundDocument]) -> list[Citation]:

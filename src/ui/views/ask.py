@@ -311,13 +311,8 @@ def _save(
         st.error(_NOT_SAVED)
 
 
-def _refuse(message: str) -> None:
-    st.error(message)
-    st.stop()
-
-
-def _check_quota(user_id: str) -> None:
-    """Count one question of the user; over the quota or on any limiter error, stop the run."""
+def _quota_refusal(user_id: str) -> str | None:
+    """Count one question of the user; the fixed text when over the quota or on any error."""
     try:
         s = get_settings()
         limiter = ActorThrottle(
@@ -326,11 +321,18 @@ def _check_quota(user_id: str) -> None:
         allowed = limiter.hit(user_id)
     except Exception as exc:  # RedisError, or a bad setting: never let the question through
         _log.error("ask quota unavailable: %s", type(exc).__name__)
-        _refuse(_LIMIT_DOWN)
-        return
+        return _LIMIT_DOWN
     if not allowed:
         _log.warning("ask question throttled user_id=%s", user_id, extra={"user_id": user_id})
-        _refuse(_THROTTLED)
+        return _THROTTLED
+    return None
+
+
+def _check_quota(user_id: str) -> None:
+    """Stop the run when the question must not be answered."""
+    if refusal := _quota_refusal(user_id):
+        st.error(refusal)
+        st.stop()
 
 
 def _load_ticks(user_id: str) -> Ticks | None:
@@ -361,7 +363,6 @@ def _forget() -> None:
 
 def _ask(user_id: str, question: str, on: date) -> _Kept:
     """Replace the answer of this session by the three answers to *question*."""
-    _forget()
     with st.spinner(_SEARCHING):
         steps, failure = _call_agent(question)
         law = search_law(question, on)
@@ -579,12 +580,18 @@ def _show_steps_group(kept: _Kept, ticks: Ticks | None) -> None:
 
 
 def _search_other_day(kept: _Kept, on: date) -> None:
-    """Search the law of the stored question on *on*; nothing is saved."""
-    _check_quota(kept.user_id)
+    """Search the law of the stored question on *on*; nothing is saved.
+
+    The case date stays. A refusal shows here, under the law group.
+    """
+    if refusal := _quota_refusal(kept.user_id):
+        st.error(refusal)
+        return
     st.session_state.pop(_MORE_KEY, None)
     with st.spinner(_SEARCHING):
         law = search_law(kept.question, on)
-    st.session_state[_ANSWER_KEY] = replace(kept, on=on, law=law)
+    law = replace(law, short=kept.law.short, offers=kept.law.offers)
+    st.session_state[_ANSWER_KEY] = replace(kept, law=law)
     st.rerun()
 
 
@@ -602,6 +609,8 @@ def _page() -> None:
     # Also before the first answer: a reader must know this before the first question.
     st.caption(NOT_LEGAL_ADVICE_NOTICE)
     submitted, question, on = _form()
+    if submitted:
+        _forget()  # an old answer never stands under a new question
     user_id = str(user["id"])
     asked = submitted and bool(question.strip()) and on is not None
     if asked:
@@ -611,10 +620,12 @@ def _page() -> None:
     if flash := st.session_state.pop(_FLASH_KEY, None):
         st.error(flash)
     ticks = _load_ticks(user_id)
-    other_day = None
     if kept is not None:
+        st.text(f"Question: {kept.question}")
         _show_steps_group(kept, ticks)
-        other_day = show_law(kept.law, _MORE_KEY)
+        other_day = show_law(kept.law, kept.on, _MORE_KEY)
+        if other_day is not None:
+            _search_other_day(kept, other_day)
         show_documents(kept.documents)
         if asked and (result := _to_save(kept)) is not None:
             _save(answers, user_id, question, result)
@@ -624,8 +635,6 @@ def _page() -> None:
     _show_history(answers, user_id)
     if ticks is not None and ticks.changes:
         _save_ticks(user_id, ticks)
-    if kept is not None and other_day is not None:
-        _search_other_day(kept, other_day)
     _show_erase(user_id)
 
 

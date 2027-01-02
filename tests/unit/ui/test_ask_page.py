@@ -1504,7 +1504,7 @@ def test_more_articles_show_after_a_click(env: Env) -> None:
 def test_a_date_past_every_law_offers_two_days_and_saves_no_second_row(env: Env) -> None:
     _with_law(env)
     env.store.laws.laws.side_effect = lambda on: (
-        [("DU/1964/93", "Kodeks cywilny")] if on <= UNTIL else []
+        [(key, title) for key, title, until in LOADED if on <= until]
     )
     at = _ask()
     assert f"Kodeks cywilny: {UNTIL}" in _texts(at)
@@ -1515,7 +1515,13 @@ def test_a_date_past_every_law_offers_two_days_and_saves_no_second_row(env: Env)
     _button(at, f"Show all laws on {OLDEST}").click().run()
     assert env.law_search.search.call_args.args[1] == OLDEST
     assert f"The law as it read on {OLDEST}." in _texts(at)
-    assert "Steps and documents are as they are now." in " ".join(c.value for c in at.caption)
+    # The case date stays: the page says which day the law is shown for, and offers the other.
+    assert any(f"The law below is shown as on {OLDEST}." in w.value for w in at.warning)
+    assert "Steps and documents are as they are now." not in " ".join(c.value for c in at.caption)
+    labels = [b.label for b in at.button]
+    assert f"Show the law on {UNTIL}" in labels
+    assert f"Show all laws on {OLDEST}" not in labels
+    assert f"Question: {QUESTION}" in _texts(at)
     assert len(env.answers.saved) == 1
     assert env.redis.get(f"ask:question:{USER_ID}") is not None
 
@@ -1636,3 +1642,31 @@ def test_a_ticked_later_step_is_never_folded(env: Env) -> None:
     env.agent.result = replace(base, steps=(*base.steps, third))
     env.store.progress.put(USER_ID, "pesel", "k3")
     assert "Third step" in _texts(_ask())
+
+
+def test_a_day_that_a_law_does_not_cover_is_not_offered_as_all_laws(env: Env) -> None:
+    env.store.laws.loaded.return_value = LOADED
+    env.store.laws.laws.return_value = []
+    assert f"Show the law on {OLDEST}" in [b.label for b in _ask().button]
+
+
+def test_a_refused_offer_says_so_and_keeps_the_page(env: Env) -> None:
+    env.settings.ask_questions_max = 1
+    env.store.laws.loaded.return_value = LOADED[:1]
+    env.store.laws.laws.return_value = []
+    at = _ask()
+    _button(at, f"Show the law on {UNTIL}").click().run()
+    assert THROTTLED in _errors(at)
+    assert _headings(at)[:3] == [STEPS, LAW, DOCUMENTS]
+
+
+@pytest.mark.parametrize("second", ["no date", "over quota"])
+def test_an_old_answer_never_stands_under_a_new_question(env: Env, second: str) -> None:
+    env.settings.ask_questions_max = 1
+    at = _ask()
+    at.text_area[0].input("Another question")
+    if second == "no date":
+        at.date_input[0].set_value(None)
+    at.button[0].click().run()
+    at.run()
+    assert STEPS not in _headings(at)

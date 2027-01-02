@@ -38,7 +38,10 @@ date stay as they are; the menu task removes what the box replaces.
   (laws left out are named) and the latest date every loaded law reaches (one button when the two
   are equal, owner decision pending). A date before every text says there is no wording. The date
   never changes by itself; a button searches only the law group again for the stored question and
-  saves nothing. Steps and documents are not dated; a grey line says so when the date is not today.
+  saves nothing. The case date stays: the law group then says which day its law is shown for and
+  keeps the other offer. "All laws" is written only when every loaded law covers that day. The
+  kept question shows above the groups, and each submit forgets the old answer. Steps and
+  documents are not dated; a grey line says so when the date is not today.
 - A failure to build the agent or a search client shows its fixed text in its own group only.
 - **History** keeps one result, as today's columns allow: the checklist when there is one, else the
   document quotes, else a refusal. A refusal is kept only when no part failed and no article was
