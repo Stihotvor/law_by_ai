@@ -1,0 +1,58 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Store: SelfPasswordResetError, password_problems, reset_password and _set_password_hash, tests",
+   "size": "M",
+   "depends_on": [],
+   "done_when": ".venv/bin/pytest tests/unit/core/users tests/unit/plugins -m 'not integration' passes: password_problems boundaries (MIN_PASSWORD_CHARS - 1, MIN_PASSWORD_CHARS, MAX_PASSWORD_BYTES bytes, one byte more with a multi-byte character) and create_input_problems output unchanged; test_postgres_reset_password_port.py checks the order (no tenant runs no SQL, not found, own row, actor refused by the lock), one FOR UPDATE statement ordered by id, an update with the password_hash distinct condition and no is_active condition, a failed audit insert rolls back with no commit, a False update writes no audit row. Docker integration tests pass (the whole suite, so the migrations run first: docker compose --profile test -f docker/docker-compose.yml run --rm test; a pytest argument would replace the migration step): reset of an active user, an inactive user (stays inactive) and another admin (keeps admin role) returns True, writes one reset_password audit row with the actor id and raises session_version by exactly 1; the same hash twice returns False with no audit row and no bump; own row, missing id, non-admin actor and no tenant are refused; tenant leak: an admin of tenant A with a tenant B user id gets UserNotFoundError and the hash, session_version and audit rows of tenant B and tenant A do not change; the audit row holds no value equal to the password or hash; lawbyai_app updates password_hash without SQLSTATE 42501. ruff check, ruff format --check and pyright pass",
+   "files": [
+    "src/core/users/rules.py",
+    "src/core/users/errors.py",
+    "src/plugins/relational_db/user_store.py",
+    "tests/unit/core/users/test_rules.py",
+    "tests/unit/plugins/test_postgres_reset_password_port.py",
+    "tests/integration/test_user_store_reset_password.py"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T2",
+   "title": "Service: port method, ResetRateLimiter, required reset_limiter, reset_password, second throttle, callers, fakes, tests",
+   "size": "M",
+   "depends_on": [
+    "T1"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit -m 'not integration' passes: service reset_password order is _actor(), own row (SelfPasswordResetError, no hit, no hash, no store call), password_problems (UserCreateRefusedError, no hit), reset_limiter.hit (False raises UserCreateThrottledError, RedisError propagates, no store call), then hash and one store call with actor_id; only the reset limiter is hit on a reset and only the create limiter on a create; the store gets a bcrypt hash that check_password accepts, never the plain password; no tenant and non-admin give PrincipalRequiredError; a log capture over every path finds no password and no hash, a refusal logs the class name at WARNING and the audit line has action=reset_password and changed. Docker integration tests pass (the whole suite, so the migrations run first: docker compose --profile test -f docker/docker-compose.yml run --rm test; a pytest argument would replace the migration step): a real ActorThrottle with prefix user:reset: refuses above the create limit and leaves the user:create: key unchanged; after a reset the real credential lookup fails for the old password and passes for the new one, and a cookie with the old session version is refused; all eight UserService( callers pass a reset limiter. ruff check, ruff format --check and pyright pass",
+   "files": [
+    "src/core/users/ports.py",
+    "src/core/users/service.py",
+    "src/core/users/__init__.py",
+    "src/ui/views/users.py",
+    "tests/fakes/users.py",
+    "tests/unit/core/users/conftest.py",
+    "tests/unit/core/users/test_service.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/integration/test_user_role_login.py",
+    "tests/integration/test_user_service.py",
+    "tests/integration/test_user_store_activate.py"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T3",
+   "title": "Users page: Reset password button, confirm form, clear flag, texts, stale rule, unit and e2e tests",
+   "size": "M",
+   "depends_on": [
+    "T2"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: the 7-column layout (own row shows 'you', active other row shows Deactivate, role button and Reset password, inactive other row shows Activate and Reset password); a click opens the form, Cancel calls nothing and drops the pending action, Confirm with a valid password calls reset_password once with the pending id; after success, rule refusal, throttle refusal and not-found refusal RESET_CRED_KEY equals '' and no session-state value equals the password; a broken rule shows the fixed reasons, calls no service method and keeps the form open; each error maps to its text including a RedisError subclass (reset text on a reset, create text on a create) and the per-action map wins over _MESSAGES; the Redis log line names the action; a stale reset on a gone target or the own row drops and one on an inactive target stays; the two prefixes user:create: and user:reset: both get the create limit values. scripts/e2e.sh passes with the new case: reset with Confirm shows the success text, the New password field is empty, the user logs in with the new password and not the old one, and the 768 px label check covers the Reset password button. ruff check, ruff format --check, pyright, .venv/bin/pytest -m 'not integration', the Docker integration suite, and the coverage and mutation gates of CONTRIBUTING.md pass with no relaxed threshold",
+   "files": [
+    "src/ui/views/users.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/e2e/test_users_page.py"
+   ],
+   "agent": "python-lead"
+  }
+ ]
+}

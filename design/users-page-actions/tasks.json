@@ -1,0 +1,74 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Migration: audit CHECK with six names, session trigger on role, guarded downgrade",
+   "size": "M",
+   "depends_on": [],
+   "done_when": "docker compose --profile test -f docker/docker-compose.yml run --rm test pytest tests/integration/test_migration_audit_actions_role_bump.py passes: upgrade leaves ck_admin_action_audit_action accepting exactly create_user, deactivate_user, activate_user, promote_user, demote_user, reset_password (a seventh name is refused); the trg_users_session_version definition lists role; an is_active update with an unchanged role bumps session_version exactly once, a role update bumps it once; downgrade restores the two-name CHECK and the old two-column trigger, is refused with a new-action row present, and relforcerowsecurity on admin_action_audit is still true after the refused downgrade; alembic heads shows one head after a8d3f6b21c09; ruff check, ruff format --check and pyright pass",
+   "files": [
+    "migrations/versions/<new>_audit_actions_and_role_session_bump.py",
+    "tests/integration/test_migration_audit_actions_role_bump.py"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T2",
+   "title": "activate_user end to end: port, service, store with _set_active, fake, tests",
+   "size": "M",
+   "depends_on": [
+    "T1"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/core/users tests/unit/plugins -m 'not integration' passes: service activate_user checks tenant then admin actor before one store call, logs a refusal, returns the store bool; port conformance for activate_user; the fake repo refuses on a switch. Docker integration tests for activate_user pass (docker compose --profile test -f docker/docker-compose.yml run --rm test pytest tests/integration -k activate_user): inactive user becomes active with one activate_user audit row and session_version +1, an already active user returns False with no audit row and no bump, a foreign-tenant id and a missing id raise UserNotFoundError, a service call by a non-admin is refused, and a store call with an inactive-admin actor or a user-role actor raises PrincipalRequiredError and changes nothing, the real service works with the real store, and the activated user logs in again. Existing deactivate tests still pass; ruff check, ruff format --check and pyright pass",
+   "files": [
+    "src/core/users/ports.py",
+    "src/core/users/service.py",
+    "src/core/users/__init__.py",
+    "src/plugins/relational_db/user_store.py",
+    "tests/fakes/users.py",
+    "tests/unit/core/users/test_service.py",
+    "tests/unit/plugins/test_postgres_activate_port.py",
+    "tests/integration/test_user_store_activate.py"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T3",
+   "title": "set_role end to end: SelfRoleChangeError, port, service, store lock paths, 23514 mapping, fake, tests",
+   "size": "M",
+   "depends_on": [
+    "T2"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/core/users tests/unit/plugins -m 'not integration' passes: service set_role order is _actor() then valid_role (invalid role raises UserCreateRefusedError) then one store call, the INFO audit log holds changed and role=<new role>, SelfRoleChangeError is in _REFUSALS; a fake IntegrityError with SQLSTATE 23514 and constraint trg_users_last_admin maps to LastAdminError while another constraint re-raises unmapped; port conformance for set_role. Docker integration tests pass (docker compose --profile test -f docker/docker-compose.yml run --rm test pytest tests/integration -k 'set_role or role_login'): promote writes one promote_user row, demote writes one demote_user row, session_version +1 on a real change and +0 on a no-op, inactive target and inactive admin target return False, self raises SelfRoleChangeError, foreign tenant id raises UserNotFoundError, a store call with an inactive-admin actor or a user-role actor raises PrincipalRequiredError and changes nothing, a fake IntegrityError on constraint trg_users_last_admin maps to LastAdminError (unit test), the real service works with the real store; login test: the new role works after re-login and the old cookie fails. ruff check, ruff format --check and pyright pass",
+   "files": [
+    "src/core/users/errors.py",
+    "src/core/users/ports.py",
+    "src/core/users/service.py",
+    "src/core/users/__init__.py",
+    "src/plugins/relational_db/user_store.py",
+    "tests/fakes/users.py",
+    "tests/unit/core/users/test_service.py",
+    "tests/unit/plugins/test_postgres_set_role_port.py",
+    "tests/unit/plugins/test_user_store_last_admin_mapping.py",
+    "tests/integration/test_user_store_set_role.py",
+    "tests/integration/test_user_role_login.py"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T4",
+   "title": "Users page: new column, Activate and role buttons, pending state, messages, e2e cases",
+   "size": "M",
+   "depends_on": [
+    "T3"
+   ],
+   "done_when": ".venv/bin/pytest tests/unit/ui/test_users_page.py passes: inactive row shows Activate (activate_<id>) with no confirm, active other row shows Deactivate and Make admin or Make user (setrole_<id>), own row shows 'you' only; PENDING_KEY users_pending_action holds (action, user_id, new_role), Confirm sends the stored role, Cancel drops it, a stale pending role change (target gone, inactive, own, or already new_role) drops with no service call; SelfRoleChangeError shows 'You cannot change your own role.' and the last-admin text is 'Cannot remove the last admin.'; _COLUMNS and _WIDTHS lengths match. scripts/e2e.sh passes with the new cases (Activate on an inactive user, role change with Confirm). ruff check, ruff format --check, pyright, .venv/bin/pytest -m 'not integration', the Docker integration suite, and the coverage and mutation gates of CONTRIBUTING.md pass with no relaxed threshold",
+   "files": [
+    "src/ui/views/users.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/e2e/test_users_page.py"
+   ],
+   "agent": "python-lead"
+  }
+ ]
+}

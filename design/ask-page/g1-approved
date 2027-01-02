@@ -1,0 +1,2 @@
+agent review, /sdlc-to-afk
+Round 1: solution-architect (opus, high) PASS after fixes. Round 2: egm-implementation-readiness not ready (2 blockers), egm-design no blocker (4 majors). All fixed by the architect and checked by grep. No third round.

@@ -1,0 +1,66 @@
+{
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Move src/ui/pages to src/ui/views, update paths, set client config",
+   "size": "M",
+   "depends_on": [],
+   "done_when": "`.venv/bin/pytest tests/unit/ui/test_ui_layout.py tests/unit/test_skeleton.py tests/unit/ui -q` passes: src/ui/pages is gone, config.toml has client.toolbarMode=\"viewer\" and client.showErrorDetails=\"none\". Gate: ruff check, ruff format --check, pyright and `.venv/bin/pytest -m \"not integration\"` pass.",
+   "files": [
+    "src/ui/pages/",
+    "src/ui/views/",
+    "src/ui/app.py",
+    ".streamlit/config.toml",
+    "src/ui/README.md",
+    "tests/unit/test_skeleton.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/unit/ui/test_auth_app.py",
+    "tests/unit/ui/test_procedures_page.py",
+    "tests/unit/ui/test_ui_layout.py",
+    "docs/architecture.md",
+    "CLAUDE.md"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T2",
+   "title": "Auth helpers: current_user, login_gate, remember/follow target, no-access view",
+   "size": "M",
+   "depends_on": [
+    "T1"
+   ],
+   "done_when": "`.venv/bin/pytest tests/unit/ui -q` passes: current_user(cookie) never stops; login_gate(cookie) stops; enter_session sets tenant, principal, cookie op, logout button; require_admin shows 'You do not have access to this page.' and a Home link; return key written once, kept by a failed login, popped before switch_page, cleared on logout and in the _sign_out delete branch only, matched only against url_path values. Gate: ruff check, ruff format --check, pyright and `.venv/bin/pytest -m \"not integration\"` pass.",
+   "files": [
+    "src/ui/components/auth.py",
+    "src/ui/components/no_access.py",
+    "tests/unit/ui/test_auth_role_guard.py",
+    "tests/unit/ui/test_auth_app.py",
+    "tests/unit/ui/test_auth_escalation.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/unit/ui/test_procedures_page.py"
+   ],
+   "agent": "python-lead"
+  },
+  {
+   "id": "T3",
+   "title": "Navigate before login in app.py, role page lists, return-to-page, e2e",
+   "size": "M",
+   "depends_on": [
+    "T1",
+    "T2"
+   ],
+   "done_when": "`.venv/bin/pytest tests/unit/ui/test_navigation.py -q` passes with these cases: anonymous login form and zero page links; user menu Home and Procedures; admin four pages; missing or unknown role Home only; anonymous /users then admin login lands on Users; /users then failed then good login lands on Users; admin logout on /users then user login lands on Home (logout block); user on /users sees no-access text and Home link and the Users module never runs; unknown path then login gives Home. `scripts/e2e.sh` passes: anonymous no page names and no Deploy; /users then admin login lands on Users; user on /users sees no-access; 375 px sidebar aria-expanded=false. Coverage and mutation gates of CONTRIBUTING.md pass. Gate: ruff check, ruff format --check, pyright and `.venv/bin/pytest -m \"not integration\"` pass.",
+   "files": [
+    "src/ui/app.py",
+    "src/ui/views/procedures.py",
+    "docs/architecture.md",
+    "tests/unit/ui/test_navigation.py",
+    "tests/unit/ui/test_procedures_page.py",
+    "tests/e2e/test_auth_flows.py",
+    "tests/unit/ui/test_users_page.py",
+    "tests/unit/ui/test_auth_app.py"
+   ],
+   "agent": "python-lead"
+  }
+ ]
+}

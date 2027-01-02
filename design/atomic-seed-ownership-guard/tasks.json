@@ -1,0 +1,56 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Add skipped flag, port flag and owner check in the PostgreSQL save",
+      "size": "M",
+      "depends_on": [],
+      "done_when": "Run `.venv/bin/pytest tests/unit -k procedure -q`: passes, including the ImportResult validator test (skipped=True with changed=True raises) and the fake owner-rule cases. Run `.venv/bin/pytest tests/integration/test_procedure_repository.py -q` (Docker test profile): passes, including new slug, same actor, other actor equal and changed content with only_if_owner=True (skipped=True, revision unchanged, no row change after rollback) and only_if_owner=False writes as before. Run `.venv/bin/ruff check`, `.venv/bin/ruff format --check` and `.venv/bin/pyright`: 0 findings. All six repository fakes accept only_if_owner; tests/procedure_owner_cases.py is parametrized in the fake unit test and in tests/integration/test_procedure_repository.py; `.venv/bin/pyright` reports 0 errors.",
+      "files": [
+        "src/core/procedures/models.py",
+        "src/core/procedures/ports.py",
+        "src/plugins/relational_db/procedures.py",
+        "tests/fakes/procedures.py",
+        "tests/unit/bootstrap/fakes.py",
+        "tests/unit/core/procedures/test_models_parse.py",
+        "tests/integration/test_procedure_repository.py",
+        "tests/unit/core/procedures/test_seed.py",
+        "tests/unit/core/procedures/test_procedure_service.py",
+        "tests/unit/core/procedures/test_service_bytes.py",
+        "tests/unit/ui/test_procedures_page.py",
+        "tests/procedure_owner_cases.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T2",
+      "title": "Pass only_if_owner through the service and remove _admin_owns from the seed",
+      "size": "M",
+      "depends_on": [
+        "T1"
+      ],
+      "done_when": "Run `.venv/bin/pytest tests/unit/core/procedures -q`: passes, including seed cases new, seed-owned equal, seed-owned changed, admin-owned equal and admin-owned changed (SeedReport.skipped counts the admin-owned files, results omit them) and a service test that import_procedure passes the flag and import_procedure_bytes does not. `grep -n _admin_owns src/core/procedures/seed.py` prints nothing. Run `.venv/bin/pytest -m \"not integration\"`, `.venv/bin/ruff check`, `.venv/bin/ruff format --check` and `.venv/bin/pyright`: 0 findings. A caplog assertion checks the info line `seed skipped <slug>: newest revision by another actor` for each admin-owned file.",
+      "files": [
+        "src/core/procedures/service.py",
+        "src/core/procedures/seed.py",
+        "tests/unit/core/procedures/test_seed.py",
+        "tests/unit/core/procedures/test_procedure_service.py",
+        "tests/unit/core/procedures/test_service_bytes.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T3",
+      "title": "Race integration tests for the seed against a concurrent admin upload",
+      "size": "M",
+      "depends_on": [
+        "T2"
+      ],
+      "done_when": "Run `.venv/bin/pytest tests/integration/test_seed_race.py -q` (Docker test profile): passes. Cases: existing slug and brand-new slug, where a raw session holds the admin write, a pg_locks barrier shows the seed waiting, the admin commits, the seed reports 1 skip and the newest revision stays the admin revision; a negative control with the check before the lock loses the admin content; a lock-timeout test (`_SET_LOCK_TIMEOUT` monkeypatched to `SET LOCAL lock_timeout = '200ms'`) ends in SeedError naming the file. Run `.venv/bin/ruff check`, `.venv/bin/ruff format --check` and `.venv/bin/pyright`: 0 findings. PR-level: the CI mutation gate (scripts/mutation_score.py, CI only) passes. The negative control rebuilds the old check order in the test itself.",
+      "files": [
+        "tests/integration/test_seed_race.py"
+      ],
+      "agent": "python-lead"
+    }
+  ]
+}

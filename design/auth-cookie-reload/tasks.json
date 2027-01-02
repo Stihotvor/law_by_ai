@@ -1,0 +1,36 @@
+{
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Defer cookie set and delete to the next run in auth.py, with unit tests",
+      "size": "M",
+      "depends_on": [],
+      "done_when": ".venv/bin/pytest tests/unit/ui/test_auth_login.py tests/unit/ui/test_auth_logout.py tests/unit/ui/test_auth_session.py passes (login run sets auth_cookie_pending and calls no cookie method, next run calls set_cookie once with no st.rerun after it, logout next run calls delete_cookie once, rejected claim with pending set writes no cookie, stale sent cookie deleted once), and ruff check, ruff format --check, pyright and .venv/bin/pytest -m 'not integration' pass; tests/integration/test_login_flow.py and tests/integration/test_user_service.py pass in the Docker test run; src/ui/app.py and src/ui/pages/*.py audited for no st.rerun()/st.switch_page() on a plain load in the first run after login, with the result in qa/results.md and any hit fixed or listed as residual risk",
+      "files": [
+        "src/ui/components/auth.py",
+        "tests/factories/auth.py",
+        "tests/unit/ui/test_auth_login.py",
+        "tests/unit/ui/test_auth_logout.py",
+        "tests/unit/ui/test_auth_session.py",
+        "tests/integration/test_login_flow.py",
+        "tests/integration/test_user_service.py",
+        "src/ui/app.py",
+        "src/ui/pages/users.py"
+      ],
+      "agent": "python-lead"
+    },
+    {
+      "id": "T2",
+      "title": "Manual Chromium check on the local Docker stack",
+      "size": "S",
+      "depends_on": [
+        "T1"
+      ],
+      "done_when": "In Chromium on the local Docker stack the auth cookie exists after login and F5 shows Home; logout plus F5 shows the login form; a changed session_version plus F5 shows the login form; login after logout in one session plus F5 keeps the user signed in; all 4 recorded pass in docs/design/auth-cookie-reload/qa/results.md",
+      "files": [
+        "docs/design/auth-cookie-reload/qa/results.md"
+      ],
+      "agent": "test-engineer"
+    }
+  ]
+}
