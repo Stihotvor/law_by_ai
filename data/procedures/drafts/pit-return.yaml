@@ -1,7 +1,12 @@
-# Draft. Not seeded: upload it on the Procedures page, check it, and approve it there.
-schema_version: 2
+# The Polish text was written by an AI. Eugen checked it on 2027-01-02.
+# Translated from the English text; the Polish sources were not re-read.
+# podatki.gov.pl refuses automated visitors, so its pages need a check by you.
+schema_version: 3
 slug: pit-return
-title: "Filing the yearly PIT return in Poland"
+title: "Roczne rozliczenie podatku dochodowego (PIT) w Polsce"
+translations:
+  en:
+    title: "Filing the yearly PIT return in Poland"
 aliases:
   - "PIT return"
   - "annual income tax return"
@@ -21,67 +26,119 @@ aliases:
   - "rozliczyć PIT"
 steps:
   - key: deadline
-    text: "These steps are for the yearly income tax (PIT) return for 2026. File it from 15 February to 30 April 2027. A return sent earlier counts as filed on 15 February. Other deadlines can apply to some special cases."
+    text: "Te kroki dotyczą rocznego zeznania PIT za 2026 r. Złóż je od 15 lutego do 30 kwietnia 2027 r. Zeznanie złożone wcześniej uznaje się za złożone 15 lutego. W szczególnych przypadkach obowiązują inne terminy."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "These steps are for the yearly income tax (PIT) return for 2026. File it from 15 February to 30 April 2027. A return sent earlier counts as filed on 15 February. Other deadlines can apply to some special cases."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/592/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: residency
-    text: "Check your tax residency. You are a Polish tax resident if your centre of personal or economic interests is in Poland, or you are in Poland for more than 183 days in the tax year. A resident declares income from all countries; a non-resident declares only income from Polish sources. A double taxation agreement with another country can change the result."
+    text: "Sprawdź swoją rezydencję podatkową. Jesteś polskim rezydentem podatkowym, jeśli masz w Polsce centrum interesów osobistych lub gospodarczych albo przebywasz w Polsce dłużej niż 183 dni w roku podatkowym. Rezydent wykazuje dochody z całego świata, a nierezydent tylko z polskich źródeł. Umowa o unikaniu podwójnego opodatkowania z innym państwem może to zmienić."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Check your tax residency. You are a Polish tax resident if your centre of personal or economic interests is in Poland, or you are in Poland for more than 183 days in the tax year. A resident declares income from all countries; a non-resident declares only income from Polish sources. A double taxation agreement with another country can change the result."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/592/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: income-forms
-    text: "Collect your income forms, for example PIT-11 from each employer, or PIT-11A or PIT-40A from ZUS. For 2026, an employer must give you PIT-11 by the end of February; as 28 February 2027 is a Sunday, that is 1 March 2027. If it does not arrive, ask the employer. You must still file: use your contract, pay slips and bank confirmations, and correct the return if PIT-11 arrives later."
+    text: "Zbierz informacje o dochodach, np. PIT-11 od każdego pracodawcy albo PIT-11A lub PIT-40A z ZUS. Za 2026 r. pracodawca ma przekazać PIT-11 do końca lutego; 28 lutego 2027 r. to niedziela, więc do 1 marca 2027 r. Jeśli nie dotrze, poproś pracodawcę. I tak musisz się rozliczyć: użyj umowy, pasków płacowych i potwierdzeń przelewów, a gdy PIT-11 przyjdzie później, skoryguj zeznanie."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Collect your income forms, for example PIT-11 from each employer, or PIT-11A or PIT-40A from ZUS. For 2026, an employer must give you PIT-11 by the end of February; as 28 February 2027 is a Sunday, that is 1 March 2027. If it does not arrive, ask the employer. You must still file: use your contract, pay slips and bank confirmations, and correct the return if PIT-11 arrives later."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://podatki.gov.pl/poradniki-i-informatory/brak-pit-11-od-pracodawcy
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: choose-form
-    text: "Find your form. PIT-37 is for income taxed on the tax scale that Polish payers reported, such as wages and pensions, if you ran no business taxed on the scale (even a suspended one), do not add your minor child's income and deduct no losses from earlier years. The ministry's guide lists all conditions (the guide for 2025 is the newest one checked). Otherwise scale income goes on PIT-36, including income from abroad that has to be declared on the scale. Other forms include PIT-36L (business at the flat rate), PIT-38 (capital gains) and PIT-39 (sale of property); you may have to file more than one."
+    text: "Znajdź właściwy formularz. PIT-37 służy do dochodów opodatkowanych według skali, wykazanych przez polskich płatników, np. z pracy i emerytur, jeśli nie prowadziłeś działalności opodatkowanej według skali (nawet zawieszonej), nie doliczasz dochodów małoletniego dziecka i nie odliczasz strat z lat ubiegłych. Wszystkie warunki wymienia broszura ministerstwa (najnowsza sprawdzona dotyczy 2025 r.). W pozostałych przypadkach dochody ze skali wykazuje się w PIT-36, także dochody z zagranicy, które trzeba wykazać według skali. Inne formularze to m.in. PIT-36L (działalność podatkiem liniowym), PIT-38 (zyski kapitałowe) i PIT-39 (sprzedaż nieruchomości); może być potrzebnych kilka."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Find your form. PIT-37 is for income taxed on the tax scale that Polish payers reported, such as wages and pensions, if you ran no business taxed on the scale (even a suspended one), do not add your minor child's income and deduct no losses from earlier years. The ministry's guide lists all conditions (the guide for 2025 is the newest one checked). Otherwise scale income goes on PIT-36, including income from abroad that has to be declared on the scale. Other forms include PIT-36L (business at the flat rate), PIT-38 (capital gains) and PIT-39 (sale of property); you may have to file more than one."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://podatki.gov.pl/media/zzfhmt2c/broszura-pit-37-za-2025-r.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: forms-other
-    text: "Lump-sum (ryczałt) income is reported on PIT-28. The ministry's page for residents lists the forms."
+    text: "Dochody opodatkowane ryczałtem wykazuje się w PIT-28. Formularze wymienia strona ministerstwa dla rezydentów."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Lump-sum (ryczałt) income is reported on PIT-28. The ministry's page for residents lists the forms."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://podatki.gov.pl/en/residents
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: log-in
-    text: "Open Your e-PIT (Twój e-PIT) in the e-Tax Office (e-Urząd Skarbowy) through the button on podatki.gov.pl. You can log in with the trusted profile, the mObywatel app, an e-ID card or your bank. A login with your tax data needs your PESEL or NIP, date of birth and amounts from earlier tax documents."
+    text: "Otwórz usługę Twój e-PIT w e-Urzędzie Skarbowym przyciskiem na podatki.gov.pl. Możesz zalogować się profilem zaufanym, aplikacją mObywatel, e-dowodem lub przez bank. Logowanie danymi podatkowymi wymaga PESEL lub NIP, daty urodzenia i kwot z wcześniejszych dokumentów podatkowych."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Open Your e-PIT (Twój e-PIT) in the e-Tax Office (e-Urząd Skarbowy) through the button on podatki.gov.pl. You can log in with the trusted profile, the mObywatel app, an e-ID card or your bank. A login with your tax data needs your PESEL or NIP, date of birth and amounts from earlier tax documents."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://podatki.gov.pl/en/your-e-pit/questions-and-answers/logging-in-and-submission/31-how-do-i-log-into-the-your-e-pit-service
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: check-and-accept
-    text: "Check the prepared return before you accept it: add missing income, tax relief and your bank account. Do not rely on it being filed or correct without you. The law allows a prepared return with enough data to be accepted automatically when the deadline passes, and any tax due must still be paid. The rules changed on 1 January 2027, so check podatki.gov.pl for which forms are covered. If you file outside the e-Tax Office, you can reject the prepared return."
+    text: "Sprawdź przygotowane zeznanie, zanim je zaakceptujesz: dodaj brakujące dochody, ulgi i numer rachunku. Nie zakładaj, że zostanie złożone lub jest poprawne bez Twojego udziału. Prawo pozwala automatycznie zaakceptować przygotowane zeznanie z wystarczającymi danymi po upływie terminu, a należny podatek i tak trzeba zapłacić. Zasady zmieniły się 1 stycznia 2027 r., więc sprawdź na podatki.gov.pl, których formularzy to dotyczy. Jeśli rozliczasz się poza e-Urzędem Skarbowym, możesz odrzucić przygotowane zeznanie."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Check the prepared return before you accept it: add missing income, tax relief and your bank account. Do not rely on it being filed or correct without you. The law allows a prepared return with enough data to be accepted automatically when the deadline passes, and any tax due must still be paid. The rules changed on 1 January 2027, so check podatki.gov.pl for which forms are covered. If you file outside the e-Tax Office, you can reject the prepared return."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/1098/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: pensioners
-    text: "If your only income is a pension or benefit from ZUS or another pension body, its yearly calculation (PIT-40A) can be final, and you then need not file for it. This is not so if you have other income on the tax scale, claim deductions, or want joint or single-parent taxation. Capital gains or a property sale do not change this, but you must still file PIT-38 or PIT-39 for them."
+    text: "Jeśli Twój jedyny dochód to emerytura lub świadczenie z ZUS albo innego organu rentowego, roczne obliczenie (PIT-40A) może być ostateczne i wtedy nie musisz z jego tytułu składać zeznania. Nie dotyczy to sytuacji, gdy masz inne dochody według skali, odliczasz ulgi lub chcesz rozliczyć się wspólnie albo jako samotny rodzic. Zyski kapitałowe lub sprzedaż nieruchomości tego nie zmieniają, ale i tak musisz złożyć PIT-38 lub PIT-39."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "If your only income is a pension or benefit from ZUS or another pension body, its yearly calculation (PIT-40A) can be final, and you then need not file for it. This is not so if you have other income on the tax scale, claim deductions, or want joint or single-parent taxation. Capital gains or a property sale do not change this, but you must still file PIT-38 or PIT-39 for them."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/592/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: joint-and-reliefs
-    text: "Reliefs and special ways of settling are claimed in the return, for example the child relief. Spouses with shared property can choose joint taxation, and a single parent can choose the single-parent way, if the conditions of the law are met. These are mainly for Polish tax residents. People resident in another EU or EEA state or Switzerland qualify only if at least 75% of their total revenue is taxable in Poland and they have a certificate of tax residence. Others generally cannot use them, for example when a spouse is tax resident outside these countries."
+    text: "Ulgi i szczególne sposoby rozliczenia wykazuje się w zeznaniu, np. ulgę na dziecko. Małżonkowie ze wspólnością majątkową mogą rozliczyć się wspólnie, a samotny rodzic w sposób przewidziany dla samotnych rodziców, jeśli spełniają warunki ustawy. Dotyczy to przede wszystkim polskich rezydentów podatkowych. Rezydenci innego państwa UE lub EOG albo Szwajcarii korzystają z tego tylko, gdy co najmniej 75% ich całkowitego przychodu podlega opodatkowaniu w Polsce i mają certyfikat rezydencji. Inni co do zasady nie mogą, np. gdy małżonek jest rezydentem spoza tych państw."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Reliefs and special ways of settling are claimed in the return, for example the child relief. Spouses with shared property can choose joint taxation, and a single parent can choose the single-parent way, if the conditions of the law are met. These are mainly for Polish tax residents. People resident in another EU or EEA state or Switzerland qualify only if at least 75% of their total revenue is taxable in Poland and they have a certificate of tax residence. Others generally cannot use them, for example when a spouse is tax resident outside these countries."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/592/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: pay-or-refund
-    text: "If tax is due, pay it by 30 April 2027 to your own tax micro-account. A refund is paid within 45 days for an electronic return and within 3 months for a paper one."
+    text: "Jeśli wychodzi podatek do zapłaty, wpłać go do 30 kwietnia 2027 r. na swój mikrorachunek podatkowy. Nadpłata jest zwracana w ciągu 45 dni przy zeznaniu elektronicznym i w ciągu 3 miesięcy przy papierowym."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "If tax is due, pay it by 30 April 2027 to your own tax micro-account. A refund is paid within 45 days for an electronic return and within 3 months for a paper one."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://podatki.gov.pl/media/zzfhmt2c/broszura-pit-37-za-2025-r.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: charity
-    text: "You can give up to 1.5% of your tax to one public benefit organisation: enter its KRS number and the amount in the return. The return must be on time (or corrected within a month after the deadline), and the tax must be paid within 2 months after the deadline."
+    text: "Możesz przekazać do 1,5% podatku jednej organizacji pożytku publicznego: wpisz w zeznaniu jej numer KRS i kwotę. Zeznanie musi być złożone w terminie (lub skorygowane w ciągu miesiąca po terminie), a podatek zapłacony w ciągu 2 miesięcy po terminie."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "You can give up to 1.5% of your tax to one public benefit organisation: enter its KRS number and the amount in the return. The return must be on time (or corrected within a month after the deadline), and the tax must be paid within 2 months after the deadline."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/592/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: leaving-poland
-    text: "Non-residents: send the return to the tax office that handles foreigners' taxation. If you had Polish income without a payer, or from a payer who does not make the yearly calculation, or capital gains, and you plan to leave Poland before the filing period ends, you must file before you leave. Some choices of taxation keep the usual deadline and need a certificate of tax residence."
+    text: "Nierezydenci: wyślij zeznanie do urzędu skarbowego właściwego w sprawach opodatkowania osób zagranicznych. Jeśli miałeś polskie dochody bez płatnika albo od płatnika, który nie robi rocznego obliczenia, lub zyski kapitałowe i planujesz wyjechać z Polski przed końcem okresu rozliczeń, musisz złożyć zeznanie przed wyjazdem. Przy niektórych sposobach opodatkowania obowiązuje zwykły termin i potrzebny jest certyfikat rezydencji."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Non-residents: send the return to the tax office that handles foreigners' taxation. If you had Polish income without a payer, or from a payer who does not make the yearly calculation, or capital gains, and you plan to leave Poland before the filing period ends, you must file before you leave. Some choices of taxation keep the usual deadline and need a certificate of tax residence."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://api.sejm.gov.pl/eli/acts/DU/2026/592/text.pdf
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."
   - key: correction
-    text: "If you find a mistake or a missed relief after filing, you can send a corrected return. Keep the confirmation of filing and your documents."
+    text: "Jeśli po złożeniu znajdziesz błąd lub pominiętą ulgę, możesz wysłać korektę. Zachowaj potwierdzenie złożenia i dokumenty."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "If you find a mistake or a missed relief after filing, you can send a corrected return. Keep the confirmation of filing and your documents."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://podatki.gov.pl/en/residents
     last_checked: 2027-01-01
-    verify_with_office: "Verify with the office before you act."

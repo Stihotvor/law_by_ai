@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from alembic import command
 from alembic.config import Config
 from factories.scratch_db import ScratchDb, scratch_database
@@ -293,11 +294,29 @@ def _reader_view(service: ProcedureService) -> tuple[object, ...]:
     return listed, [service.get_procedure(p.slug) for p in listed], answers
 
 
+def _old_seed_files(directory: Path) -> Path:
+    """The seed files as a database of that time held them: schema version 2, English only.
+
+    The downgrade refuses a version 3 revision, which such a database cannot hold.
+    """
+    for path in SEED_DIR.glob("*.yaml"):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if data["schema_version"] == 3:
+            data["schema_version"] = 2
+            data["title"] = data.pop("translations")["en"]["title"]
+            for step in data["steps"]:
+                step.update(step.pop("translations")["en"])
+        text = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+        (directory / path.name).write_text(text, encoding="utf-8")
+    return directory
+
+
 def test_published_procedures_stay_visible_after_the_upgrade(
-    service: ProcedureService, scratch: ScratchDb
+    service: ProcedureService, scratch: ScratchDb, tmp_path: Path
 ) -> None:
     """A database from before the approvals: the seed files, and one admin file with 2 revisions."""
-    seed(SEED_DIR, service, date.today())
+    seed_dir = _old_seed_files(tmp_path)
+    seed(seed_dir, service, date.today())
     for number, title in enumerate(("form Zq8", "form Zq9"), start=1):
         _upload(service, title, slug="admin-form")
         _approve(service, number, slug="admin-form")
@@ -314,7 +333,7 @@ def test_published_procedures_stay_visible_after_the_upgrade(
     assert _reader_view(service) == before
     assert _drafts(service) == []
     # The next start runs the seed again. It changes nothing.
-    assert not any(r.changed for r in seed(SEED_DIR, service, date.today()).results)
+    assert not any(r.changed for r in seed(seed_dir, service, date.today()).results)
     assert _reader_view(service) == before
 
 

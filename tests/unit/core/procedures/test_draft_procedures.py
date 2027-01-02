@@ -9,7 +9,7 @@ import pytest
 
 from agents.bureaucracy_assistant.lexical_retriever import LexicalRetriever
 from bootstrap.init_stack import PROCEDURES_DIR
-from core.procedures import ProcedureService, ProcedureSummary, parse_procedure_yaml
+from core.procedures import ProcedureService, ProcedureSummary, parse_procedure_yaml, shown
 from core.procedures.service import check_caps
 
 DRAFTS_DIR = PROCEDURES_DIR / "drafts"
@@ -37,8 +37,9 @@ def test_draft_parses_and_cites_official_pages(path: Path) -> None:
     assert procedure.slug not in SEEDED_SLUGS
     assert procedure.aliases
     assert {urlsplit(step.source_url).hostname for step in procedure.steps} <= OFFICIAL_HOSTS
-    # Polish step text needs the owner's review first.
-    assert all(step.text_pl is None for step in procedure.steps)
+    # Polish is the main version, and every draft keeps a full English translation.
+    assert procedure.schema_version == 3
+    assert shown(procedure, "en").note is None
 
 
 def test_child_benefit_draft_exists() -> None:
@@ -179,7 +180,8 @@ def _steps(slug: str) -> dict[str, tuple[str, str]]:
     text = (DRAFTS_DIR / f"{slug}.yaml").read_text(encoding="utf-8")
     procedure = parse_procedure_yaml(text, date.today())
 
-    return {step.key: (step.text, step.source_url) for step in procedure.steps}
+    view = shown(procedure, "en")
+    return {step.key: (step.text, step.source_url) for step in view.steps}
 
 
 def test_child_benefit_work_condition_says_whom_it_excludes() -> None:
