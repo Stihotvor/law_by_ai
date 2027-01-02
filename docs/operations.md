@@ -411,6 +411,11 @@ An article that a question names without its law ("art. 415") is found only when
 law covers the date. With this line that is 2024-02-06 to 2024-06-10, while the Civil Code
 alone works on each of its days.
 
+The run keeps every file it receives from the Sejm, compressed, in the S3 bucket under
+`sources/`, and lists it in the table `source_file`. It keeps the PDF of an act that has no web
+page text too. Nothing is overwritten. The record of each act is read on each run, about 800
+requests for the six laws. A text is downloaded again only when the record has a new change date.
+
 The first run makes about 1,600 requests to the Sejm API, one each `SEJM_MIN_INTERVAL` seconds,
 so the requests alone add up to at least 13 minutes. Embedding the wordings takes longer and
 was not measured for all these laws. Home stops waiting after 30 minutes and says that there is
@@ -462,22 +467,37 @@ The S3 key pair comes from `docker/.env` on each start of the `s3` service. To c
 
 Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not change an existing admin. Every user changes their own password on the Account page, which needs the current one. A forgotten password is reset by another admin on the Users page.
 
-## Back up the document versions
+## Back up the document versions and the source files
 
-The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
+The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). The official source files are in the volume `s3data`, and their list is the table `source_file` in `pgdata`. An old copy of a file that changed at the source cannot be downloaded again. Stop the worker and the file store, then back up all three together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
 
 ```bash
 B="backup-$(date +%Y%m%d-%H%M%S)"
 mkdir "$B"
-$COMPOSE stop celery-worker
+$COMPOSE stop celery-worker s3
 $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B/dump.sql" \
   && $COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > "$B/versions.tar" \
   && tar -tf "$B/versions.tar" > /dev/null \
+  && $COMPOSE run --rm --no-deps -T --entrypoint tar s3 -C /data -cf - . > "$B/s3data.tar" \
+  && tar -tf "$B/s3data.tar" > /dev/null \
   && echo "backup complete: $B"
-$COMPOSE start celery-worker
+$COMPOSE start s3 celery-worker
 ```
 
-Delete an older backup only after you see `backup complete`. Restore the two files of one directory together.
+Delete an older backup only after you see `backup complete`. Restore the three files of one directory together. Keep the worker and the file store stopped until all three are back. To put `s3data.tar` into an empty `s3data` volume, with the directory in `B`:
+
+```bash
+$COMPOSE stop celery-worker s3
+$COMPOSE run --rm --no-deps -T --entrypoint tar s3 -C /data -xf - < "$B/s3data.tar"
+```
+
+When the database and the document versions are restored too, start both:
+
+```bash
+$COMPOSE start s3 celery-worker
+```
+
+A source file that the volume lost is downloaded again on the next run, but only as the Sejm serves it then.
 
 Each version adds three small files. The worker packs them into one file each night at 03:40 (the task `pack_document_versions`). Packing deletes nothing.
 

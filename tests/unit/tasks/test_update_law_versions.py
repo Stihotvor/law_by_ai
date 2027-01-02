@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from contextlib import AbstractContextManager, nullcontext
 from datetime import date
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import pytest
+from sqlalchemy import Engine
 
 from config.settings import get_settings
 from core.law_versions.update import LawBuild
 from storage.advisory_lock import AdvisoryLockTimeout
+from storage.source_archive import SourceArchive
 from tasks import law_versions as task
 
 indexed: list[str] = []
@@ -17,7 +19,8 @@ indexed: list[str] = []
 class FakeSource:
     made: ClassVar[list[FakeSource]] = []
 
-    def __init__(self) -> None:
+    def __init__(self, archive: object = None) -> None:
+        self.archive = archive
         self.closed = False
         FakeSource.made.append(self)
 
@@ -61,6 +64,7 @@ def _patch(monkeypatch: pytest.MonkeyPatch, laws: str) -> None:
     get_settings.cache_clear()
     FakeSource.made = []
     monkeypatch.setattr(task, "SejmActSource", FakeSource)
+    monkeypatch.setattr(task, "_archive", lambda _engine: "the archive")
     monkeypatch.setattr(task, "PostgresLawVersionStore", FakeStore)
     monkeypatch.setattr(task, "create_engine", lambda *_, **__: FakeEngine())
     monkeypatch.setattr(task, "build_law", _build)
@@ -80,6 +84,7 @@ def test_counts_what_happened_to_each_law(monkeypatch: pytest.MonkeyPatch) -> No
         "busy": 0,
     }
     # A source keeps what it read, so each law has its own and gives it up.
+    assert {source.archive for source in FakeSource.made} == {"the archive"}
     assert [source.closed for source in FakeSource.made] == [True, True, True]
     # The law whose new build failed gets its stored build indexed too.
     assert indexed == ["DU/2000/1", "DU/2000/2", "DU/2000/3"]
@@ -123,3 +128,10 @@ def test_changes_nothing_while_another_run_holds_the_lock(
 
     assert counts == {"saved": 0, "unchanged": 0, "failed": 0, "unindexed": 0, "busy": 1}
     assert indexed == []
+
+
+def test_builds_the_archive_from_the_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MINIO_ENDPOINT", "files.test:8333")
+    get_settings.cache_clear()
+
+    assert isinstance(task._archive(cast(Engine, FakeEngine())), SourceArchive)

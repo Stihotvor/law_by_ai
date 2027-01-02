@@ -7,6 +7,8 @@ from contextlib import closing
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+import urllib3
+from minio import Minio
 from sqlalchemy import Engine, create_engine
 
 from agents.law_versions import SejmActSource
@@ -16,8 +18,10 @@ from core.embeddings import EmbeddingClient
 from core.law_versions.build import ArticleVersion
 from core.law_versions.update import build_law
 from plugins.relational_db.law_versions import PostgresLawVersionStore
+from plugins.relational_db.source_files import PostgresSourceIndex
 from storage.advisory_lock import AdvisoryLockTimeout, advisory_lock
 from storage.qdrant_law import QdrantLawStore
+from storage.source_archive import SourceArchive
 from tasks.celery_app import UPDATE_LAW_VERSIONS, app
 
 _log = logging.getLogger(__name__)
@@ -51,6 +55,21 @@ def _update(
         built.known_until,
         added,
     )
+
+
+def _archive(engine: Engine) -> SourceArchive:
+    settings = get_settings()
+    http = urllib3.PoolManager(
+        timeout=urllib3.Timeout(settings.fetch_http_timeout), retries=urllib3.Retry(total=2)
+    )
+    client = Minio(
+        settings.minio_endpoint,
+        access_key=settings.minio_access_key,
+        secret_key=settings.minio_secret_key,
+        secure=settings.minio_secure,
+        http_client=http,
+    )
+    return SourceArchive(PostgresSourceIndex(engine), client, settings.minio_bucket)
 
 
 def _index(law: str, versions: list[ArticleVersion]) -> None:
@@ -89,9 +108,10 @@ def update_law_versions() -> dict[str, int]:
 def _update_all(engine: Engine, laws: list[tuple[str, str]], counts: dict[str, int]) -> None:
     today = datetime.now(ZoneInfo("Europe/Warsaw")).date()
     store = PostgresLawVersionStore(engine)
+    archive = _archive(engine)
     for law, first in laws:
         # One source a law: it keeps every act it read, too much for all laws together.
-        with closing(SejmActSource()) as source:
+        with closing(SejmActSource(archive=archive)) as source:
             _update(store, source, law, first, today, counts)
         # From the stored build, so that vectors recover when a new build fails.
         try:
