@@ -120,7 +120,7 @@ The files that come with the app are approved when they are installed. This is n
 
 ## Read the history
 
-The history lists the revisions of one procedure, newest first. For a procedure that has drafts only, choose its draft in **Review draft** to see the history. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
+The history lists the revisions of one procedure, newest first. For a procedure that has drafts only, open its draft with **Review** on the **To approve** page to see the history. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
 
 To see the content of a revision, choose it in **Show revision**. The page shows the YAML.
 

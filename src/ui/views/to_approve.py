@@ -238,7 +238,8 @@ def _show_list() -> None:
         st.session_state[_PAGE] = last
         st.rerun()
 
-    if kind == "wordings" and shown_wordings:
+    # Also for an empty list: it does not mean that every wording is certain.
+    if kind == "wordings" and wordings is not None:
         st.text(_ABOUT)
     rows = [_draft_row(_service(), d) for d in draft_rows]
     rows += documents[0] if documents and limit else []

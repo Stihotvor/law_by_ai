@@ -72,8 +72,10 @@ A kind whose read failed shows no count, and All counts only what was read.
 ## Code
 
 - `ui/views/to_approve.py`: the list and the three review views. Replaces `ui/views/law_review.py`.
-- `ui/components/document_review.py`: the document detail and the approve, reject and delete flow,
-  moved from `ui/views/documents.py`; Documents and To approve use it.
+- `ui/components/document_view.py`: the document detail (`show_document`), used by Documents and
+  To approve.
+- `ui/components/document_review.py`: approve and reject on To approve, and the handoff from
+  Documents. Deleting an approved document stays in `ui/views/documents.py`.
 - `ui/components/procedure_review.py`: the draft review, history and comparison, moved from
   `ui/views/procedures.py`.
 - The open item and the kind filter are session values, cleared when the user changes.

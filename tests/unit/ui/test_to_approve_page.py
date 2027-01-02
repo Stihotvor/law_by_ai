@@ -311,6 +311,17 @@ def test_nothing_waits(store: Store) -> None:
     assert _filter(at)[0] == "All (0)"
 
 
+def test_the_wording_warning_stays_when_none_is_marked(store: Store) -> None:
+    at = _open()
+
+    at.button_group[0].set_value("wordings")
+    _run(at)
+
+    texts = _texts(at)
+    assert any(t.startswith("These wordings are not certain") for t in texts)
+    assert "No stored wording is marked for review." in texts
+
+
 def test_paging_runs_across_the_kinds_and_clamps(store: Store) -> None:
     store.repo.drafts = [_draft(f"d{n}", 1) for n in range(15)]
     for n in range(15):
