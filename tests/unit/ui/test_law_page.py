@@ -196,7 +196,8 @@ def test_each_article_says_what_it_is_and_where_to_read_it(world: SimpleNamespac
     assert "Księga TRZECIA / Tytuł VI" in texts
     assert "Wording set by DU/2023/1615 art. 1 pkt 2" in texts
     assert "Searched only: Kodeks cywilny. Other laws may apply." in texts
-    links = [e.proto.url for e in at.get("link_button")]
+    # "Open in new tab" leads to this app; the others lead to the Sejm.
+    links = [e.proto.url for e in at.get("link_button") if not e.proto.url.startswith("?")]
     acts = "https://api.sejm.gov.pl/eli/acts/"
     assert links == [
         f"{acts}DU/2024/1061/text.html",
@@ -210,14 +211,43 @@ def test_each_article_says_what_it_is_and_where_to_read_it(world: SimpleNamespac
     ]
 
 
-def test_the_local_version_keeps_the_result_without_a_new_search(world: SimpleNamespace) -> None:
+def _actions(at: AppTest) -> list[tuple[str, str, str]]:
+    """``(label, kind, address)`` of every button and link of the result, in page order."""
+    found = []
+    for element in at.main:
+        if element.type in ("button", "link_button"):
+            proto = element.proto
+            found.append((proto.label, proto.type, getattr(proto, "url", "")))
+    return found
+
+
+def test_a_card_has_two_buttons_and_three_links(world: SimpleNamespace) -> None:
+    world.search.search.return_value = [_hit("1", Status.VERIFIED)]
+
     at = _ask()
 
-    at.button(key="law_local:DU/1964/93:1").click().run()
+    act = "https://api.sejm.gov.pl/eli/acts/DU/1964/93/text"
+    address = "?law=DU%2F1964%2F93&article=1&date=2023-05-01"
+    card = _actions(at)
+    assert card[-5:] == [
+        ("Show history", "secondary", ""),
+        ("Open official text (Sejm)", "secondary", f"{act}.html"),
+        ("Open in new tab", "tertiary", address),
+        ("Copy address", "tertiary", ""),
+        ("Open PDF", "tertiary", f"{act}.pdf"),
+    ]
+    assert "Local version" not in [label for label, _, _ in card]
 
-    assert not at.exception
-    assert _texts(at).count("text 1") == 2  # the article and the window
-    world.search.search.assert_called_once()
+
+def test_a_wording_with_no_recorded_act_has_no_official_actions(world: SimpleNamespace) -> None:
+    hit = _hit("1", Status.VERIFIED)
+    world.search.search.return_value = [replace(hit, version=replace(hit.version, law_title=""))]
+
+    at = _ask()
+
+    labels = [label for label, _, _ in _actions(at)]
+    assert labels[-3:] == ["Show history", "Open in new tab", "Copy address"]
+    assert "Open official text (Sejm)" not in labels
 
 
 def test_nothing_found_still_says_what_was_searched(world: SimpleNamespace) -> None:
@@ -254,7 +284,7 @@ def test_a_wording_built_earlier_claims_no_official_text(world: SimpleNamespace)
 
     at = _ask()
 
-    assert not at.get("link_button")
+    assert [b.proto.label for b in at.get("link_button")] == ["Open in new tab"]
     assert at.caption[-1].value == "The official text of this wording is not recorded yet."
 
 
@@ -678,7 +708,7 @@ def test_a_new_question_drops_the_link(world: SimpleNamespace) -> None:
 
 def test_a_card_gives_its_link(world: SimpleNamespace) -> None:
     at = _ask()
-    next(b for b in at.button if b.label == "Link").click().run()
+    next(b for b in at.button if b.label == "Copy address").click().run()
 
     assert "?law=DU%2F1964%2F93&article=1&date=2023-05-01" in [c.value for c in at.code]
 

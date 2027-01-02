@@ -2,6 +2,7 @@
 
 import threading
 import time
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -109,10 +110,14 @@ OLD = "Termin przedawnienia roszczeń wynosi dziesięć lat."
 NEW = "Termin przedawnienia roszczeń wynosi sześć lat, z zastrzeżeniem art. 2."
 # It shares no word with the question, so only the reference from art. 1 can show it.
 REFERRED = "Bieg rozpoczyna się w dniu wymagalności."
+# A title (here the key itself) makes a wording name an act, so its card links to the Sejm.
 VERSIONS = [
-    ArticleVersion("1", 0, date(2019, 1, 1), CHANGED, OLD, Status.VERIFIED),
-    ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
-    ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
+    replace(version, law_title=LAW)
+    for version in (
+        ArticleVersion("1", 0, date(2019, 1, 1), CHANGED, OLD, Status.VERIFIED),
+        ArticleVersion("1", 1, CHANGED, None, NEW, Status.VERIFIED),
+        ArticleVersion("2", 0, date(2019, 1, 1), None, REFERRED, Status.VERIFIED),
+    )
 ]
 
 
