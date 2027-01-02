@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
@@ -24,7 +24,7 @@ import streamlit as st
 
 from core.citations import Citation
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import Procedure
+from core.procedures import Procedure, StepTranslation, TranslationLanguage, shown
 from core.progress import Progress, ProgressStore, ProgressStoreError, StepTick
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
@@ -182,13 +182,20 @@ def _document(title: str, notice: str, header: list[str], steps: list[list[str]]
 
 
 def checklist_markdown(
-    title: str, steps: Iterable[StepView], *, question: str, asked_on: date, confidence: float
+    title: str,
+    steps: Iterable[StepView],
+    *,
+    question: str,
+    asked_on: date,
+    confidence: float,
+    note: str | None = None,
 ) -> str:
     """The download of a new checklist."""
     header = [
         f"Date: {asked_on.isoformat()}",
         f"Question: {plain(question)}",
         f"Confidence: {confidence:.2f}",
+        *([plain(note)] if note is not None else []),
     ]
     body = [
         [
@@ -225,20 +232,41 @@ def saved_answer_markdown(
     return _document(title, plain(notice), header, body)
 
 
+LANGUAGE_NAMES = {"en": "English", "uk": "Ukrainian"}
+
+
+def translation_lines(
+    translations: Mapping[TranslationLanguage, StepTranslation],
+) -> list[tuple[str, str]]:
+    """Return (label, text) for each translated field of a step, by language."""
+    lines: list[tuple[str, str]] = []
+    for language, found in sorted(translations.items()):
+        name = LANGUAGE_NAMES[language]
+        if found.text is not None:
+            lines.append((name, found.text))
+        if found.verify_with_office is not None:
+            lines.append((f"{name} office note", found.verify_with_office))
+    return lines
+
+
 def procedure_markdown(procedure: Procedure) -> str:
     """The download of a procedure: its steps as the reader sees them. Aliases are left out."""
     header = [f"Procedure: {procedure.slug}, revision {procedure.revision}"]
+    view = shown(procedure, "en")  # the app is in English
+    if view.note is not None:
+        header.append(plain(view.note))
     body = [
         [
             plain(step.text),
             *([f"Polish: {plain(step.text_pl)}"] if step.text_pl is not None else []),
+            *(f"{label}: {plain(text)}" for label, text in translation_lines(step.translations)),
             _link(step.source_url),
             f"Verify with the office: {plain(step.verify_with_office)}",
             f"Last checked: {plain(step.last_checked.isoformat())}",
         ]
         for step in procedure.steps
     ]
-    return _document(procedure.title, NOT_LEGAL_ADVICE_NOTICE, header, body)
+    return _document(view.title, NOT_LEGAL_ADVICE_NOTICE, header, body)
 
 
 def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:

@@ -18,8 +18,8 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-# The newest accepted version. Version 1 files stay valid; they cannot carry the v2 fields.
-SCHEMA_VERSION = 2
+# The newest accepted version. Older files stay valid; they cannot carry the newer fields.
+SCHEMA_VERSION = 3
 
 KEBAB_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -79,11 +79,38 @@ HttpsUrl = Annotated[str, AfterValidator(_check_source_url)]
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
 
 
+TranslationLanguage = Literal["en", "uk"]
+
+
+class TitleTranslation(BaseModel):
+    """The title in one language."""
+
+    model_config = _FROZEN
+
+    title: NonEmptyStr
+
+
+class StepTranslation(BaseModel):
+    """The texts of one step in one language. A missing field shows the Polish one."""
+
+    model_config = _FROZEN
+
+    text: NonEmptyStr | None = None
+    verify_with_office: NonEmptyStr | None = None
+
+    @model_validator(mode="after")
+    def _holds_something(self) -> Self:
+        if self.text is None and self.verify_with_office is None:
+            raise PydanticCustomError("empty_translation", "a translation needs a field")
+        return self
+
+
 class Step(BaseModel):
     """One curated step. ``last_checked`` must not lie after ``context['today']``.
 
-    ``text_pl`` is the reviewed Polish text (schema version 2). ``None`` means that no
-    reviewed text exists, so a reader shows ``text``.
+    From schema version 3 ``text`` and ``verify_with_office`` are Polish, and
+    ``translations`` holds other languages. In versions 1 and 2 they are English, and
+    ``text_pl`` is the Polish text (version 2), or ``None``.
     """
 
     model_config = _FROZEN
@@ -94,6 +121,7 @@ class Step(BaseModel):
     last_checked: date
     verify_with_office: NonEmptyStr
     text_pl: NonEmptyStr | None = None
+    translations: dict[TranslationLanguage, StepTranslation] = {}
 
     @field_validator("last_checked")
     @classmethod
@@ -109,18 +137,20 @@ class Procedure(BaseModel):
     """A procedure with ordered steps. ``revision`` is set by the repository on read.
 
     ``aliases`` (schema version 2) are the phrases a question is matched against. A
-    procedure with no alias is never matched by the assistant.
+    procedure with no alias is never matched by the assistant. From schema version 3
+    ``title`` is Polish and ``translations`` holds other languages.
     """
 
     model_config = _FROZEN
 
     # The last value must equal SCHEMA_VERSION; a unit test pins both.
-    schema_version: Literal[1, 2]
+    schema_version: Literal[1, 2, 3]
     slug: KebabStr
     title: NonEmptyStr
     steps: Annotated[tuple[Step, ...], Field(min_length=1)]
     aliases: Annotated[tuple[Alias, ...], Field(max_length=MAX_ALIASES)] = ()
     revision: Annotated[int, Field(ge=1)] | None = None
+    translations: dict[TranslationLanguage, TitleTranslation] = {}
 
     @field_validator("steps")
     @classmethod
@@ -135,29 +165,45 @@ class Procedure(BaseModel):
         return steps
 
     @model_validator(mode="after")
-    def _version_1_has_no_version_2_fields(self) -> Self:
-        if self.schema_version >= 2:
-            return self
-        if self.aliases:
+    def _fields_match_the_version(self) -> Self:
+        if self.schema_version == 1 and self.aliases:
             raise PydanticCustomError("aliases_need_version_2", "aliases need schema_version 2")
+        if self.schema_version < 3 and self.translations:
+            raise PydanticCustomError(
+                "translations_need_version_3", "translations need schema_version 3"
+            )
         for step in self.steps:
-            if step.text_pl is not None:
-                raise PydanticCustomError(
-                    "text_pl_needs_version_2",
-                    "text_pl needs schema_version 2",
-                    {"step_key": step.key},
-                )
+            self._check_step_version(step)
         return self
+
+    def _check_step_version(self, step: Step) -> None:
+        problem: tuple[str, str] | None = None
+        if self.schema_version == 1 and step.text_pl is not None:
+            problem = ("text_pl_needs_version_2", "text_pl needs schema_version 2")
+        elif self.schema_version >= 3 and step.text_pl is not None:
+            problem = ("text_pl_not_in_version_3", "schema_version 3 text is Polish already")
+        elif self.schema_version < 3 and step.translations:
+            problem = ("translations_need_version_3", "translations need schema_version 3")
+        if problem is not None:
+            raise PydanticCustomError(problem[0], problem[1], {"step_key": step.key})
 
     def content(self) -> dict[str, Any]:
         """Return the JSON content of a revision row, without ``revision``.
 
-        A version 1 procedure leaves the version 2 fields out, so it still equals the
-        rows that were stored before those fields existed and a re-import changes nothing.
+        An older version leaves the newer fields out, so it still equals the rows that
+        were stored before those fields existed and a re-import changes nothing.
         """
         exclude: dict[str, Any] = {"revision": True}
+        newer: set[str] = set()
         if self.schema_version == 1:
-            exclude |= {"aliases": True, "steps": {"__all__": {"text_pl"}}}
+            exclude["aliases"] = True
+            newer |= {"text_pl"}
+        if self.schema_version < 3:
+            exclude["translations"] = True
+            newer |= {"translations"}
+        else:
+            newer |= {"text_pl"}
+        exclude["steps"] = {"__all__": newer}
         return self.model_dump(mode="json", exclude=exclude)
 
 
@@ -171,6 +217,7 @@ class ProcedureSummary(BaseModel):
     revision: int
     updated_at: datetime
     aliases: tuple[str, ...] = ()
+    translations: dict[TranslationLanguage, TitleTranslation] = {}
 
 
 class RevisionState(StrEnum):

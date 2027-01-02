@@ -1334,3 +1334,25 @@ def test_history_without_procedure_reads_no_procedures(env: Env) -> None:
     env.answers.entries = [_stored("Asked A", _answer()), _stored("Asked B", _refusal())]
     assert _warnings(_page()) == []
     assert env.summary_reads == 0
+
+
+def test_checklist_shows_the_note_about_a_missing_translation(env: Env) -> None:
+    env.agent.result = replace(_checklist(), note="Part of this is Polish.")
+
+    assert "Part of this is Polish." in _texts(_ask())
+    assert "Part of this is Polish\\." in env.downloads[-1]["data"]
+
+
+def test_saved_checklist_of_version_3_is_english_with_a_note(env: Env) -> None:
+    _tick(_ask(), 0)
+    old = _procedure()
+    steps = [
+        step.model_dump() | {"translations": {"en": {"text": f"English {step.key}"}}}
+        for step in old.steps
+    ]
+    env.procedures["pesel"] = Procedure.model_validate(
+        old.model_dump() | {"schema_version": 3, "steps": steps}
+    )
+    texts = _texts(_page())
+    assert "English k1" in texts
+    assert any("not translated yet" in t for t in texts)

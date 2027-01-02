@@ -214,7 +214,7 @@ def test_bad_url_is_rejected(url: str) -> None:
         "slug: [unclosed\n",
         "- a list\n",
         "",
-        _yaml(STEP_A, header=HEADER.replace("schema_version: 1", "schema_version: 3")),
+        _yaml(STEP_A, header=HEADER.replace("schema_version: 1", "schema_version: 4")),
         _yaml(STEP_A, header=HEADER.replace("pesel", "Bad Slug")),
     ],
     ids=[
@@ -328,8 +328,9 @@ def test_step_schema_is_pinned() -> None:
         "last_checked",
         "verify_with_office",
         "text_pl",
+        "translations",
     ]
-    assert SCHEMA_VERSION == 2
+    assert SCHEMA_VERSION == 3
     assert Procedure.model_fields["schema_version"].annotation is not None
 
 
@@ -346,7 +347,7 @@ def _aliases(*aliases: str) -> str:
 def test_version_2_file_carries_aliases_and_text_pl() -> None:
     text = _yaml(STEP_PL, STEP_B, header=HEADER_V2 + _aliases("PESEL", "numer PESEL"))
     procedure = parse_procedure_yaml(text, TODAY)
-    assert procedure.schema_version == SCHEMA_VERSION
+    assert procedure.schema_version == 2
     assert procedure.aliases == ("PESEL", "numer PESEL")
     assert [s.text_pl for s in procedure.steps] == ["Pobierz formularz.", None]
 
