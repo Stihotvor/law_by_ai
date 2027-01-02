@@ -511,6 +511,9 @@ services:
         condition: service_healthy
       memgraph:
         condition: service_healthy
+      # The law update keeps the files it receives (tests/integration/tasks).
+      s3:
+        condition: service_healthy
     networks: [backend]
     # initialize() no longer migrates: migrate as lawbyai_owner before pytest.
     command: ["sh", "-c", "alembic upgrade head && exec pytest -q -p no:cacheprovider"]
