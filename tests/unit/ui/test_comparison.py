@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from core.textdiff import compare_lines, from_unified
 from ui.components.comparison import comparison_html
 
@@ -96,3 +98,30 @@ def test_a_paragraph_with_a_changed_point_is_not_called_unchanged() -> None:
     assert "§ 1 unchanged" not in html
     assert "<summary>1 point unchanged</summary>" in html
     assert "<b>§ 1:</b> The taxpayer" in html.split("<details>")[0]
+
+
+_BEFORE_REWRITE = [
+    "§ 1: Wniosek zawiera:",
+    "pkt 1: imię i nazwisko;",
+    "§ 2: Organ wydaje decyzję w terminie miesiąca.",
+]
+_AFTER_REWRITE = [
+    *_BEFORE_REWRITE[:2],
+    "pkt 2: numer telefonu;",
+    "§ 2: Minister określi, w drodze rozporządzenia, wzór formularza.",
+]
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [(_BEFORE_REWRITE, _AFTER_REWRITE), (_AFTER_REWRITE, _BEFORE_REWRITE)],
+    ids=["point-added", "point-removed"],
+)
+def test_a_point_after_a_rewritten_paragraph_still_counts(old: list[str], new: list[str]) -> None:
+    for side in (False, True):
+        html = comparison_html(
+            [compare_lines(old, new)], labels=("a", "b"), fold=True, side_by_side=side
+        )
+
+        assert "§ 1 unchanged" not in html
+        assert "<summary>1 point unchanged</summary>" in html

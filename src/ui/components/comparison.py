@@ -82,11 +82,23 @@ def _lead_ins(run: Sequence[Row], following: Row) -> set[int]:
     return kept
 
 
-def _folded_label(run: Sequence[Row], following: Row | None) -> str:
+def _starts_paragraph(rows: Sequence[Row], other: str) -> bool:
+    """Whether the next line of the side without *other* pieces starts a paragraph, if any.
+
+    Each side is read alone: a rewritten next paragraph can come before an added point.
+    """
+    for row in rows:
+        texts = [text for kind, text in row.ops if kind != other]
+        if texts:
+            return _level("".join(texts)) == 1
+    return True
+
+
+def _folded_label(run: Sequence[Row], after: Sequence[Row]) -> str:
     lines = [_line(row) for row in run]
     levels = [_level(line) for line in lines]
     # A whole paragraph only when the next line is not a part of it.
-    ends = following is None or _level(_line(following)) == 1
+    ends = _starts_paragraph(after, ADDED) and _starts_paragraph(after, REMOVED)
     if ends and levels[0] == 1 and all(level > 1 for level in levels[1:]):
         return f"{lines[0].partition(':')[0]} unchanged"
     noun = "point" if all(level == 2 for level in levels) else "part"
@@ -97,7 +109,9 @@ def _folded(rows: Sequence[Row], side_by_side: bool) -> str:
     out: list[str] = []
     run: list[Row] = []
 
-    def close(kept: set[int], following: Row | None) -> None:
+    def close(kept: set[int], end: int) -> None:
+        """Write the unchanged *run*, which ends before ``rows[end]``."""
+        start = end - len(run)
         part: list[Row] = []
         for at, row in enumerate([*run, None]):
             if row is not None and at not in kept:
@@ -105,20 +119,20 @@ def _folded(rows: Sequence[Row], side_by_side: bool) -> str:
                 continue
             if part:
                 body = "".join(_row(r, side_by_side) for r in part)
-                label = escape(_folded_label(part, following if row is None else row))
+                label = escape(_folded_label(part, rows[start + at :]))
                 out.append(f"<details><summary>{label}</summary>{body}</details>")
                 part = []
             if row is not None:
                 out.append(_row(row, side_by_side))
         run.clear()
 
-    for row in rows:
+    for index, row in enumerate(rows):
         if not row.changed:
             run.append(row)
             continue
-        close(_lead_ins(run, row), row)
+        close(_lead_ins(run, row), index)
         out.append(_row(row, side_by_side))
-    close(set(), None)
+    close(set(), len(rows))
     return "".join(out)
 
 
