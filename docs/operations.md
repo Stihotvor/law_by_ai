@@ -469,33 +469,30 @@ Init creates the first admin only once. A new `INIT_ADMIN_PASSWORD` does not cha
 
 ## Back up the document versions and the source files
 
-The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). Stop the worker, then back up both together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
+The table `document_version` is in `pgdata`, and the texts of the versions are in the volume `document_versions` (a bare Git repository). The official source files are in the volume `s3data`, and their list is the table `source_file` in `pgdata`. An old copy of a file that changed at the source cannot be downloaded again. Stop the worker and the file store, then back up all three together. Each backup gets a new directory, so a backup that fails does not damage the last good one:
 
 ```bash
 B="backup-$(date +%Y%m%d-%H%M%S)"
 mkdir "$B"
-$COMPOSE stop celery-worker
+$COMPOSE stop celery-worker s3
 $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B/dump.sql" \
   && $COMPOSE run --rm --no-deps -T celery-worker tar -C /var/lib/law-by-ai -cf - versions > "$B/versions.tar" \
   && tar -tf "$B/versions.tar" > /dev/null \
+  && $COMPOSE run --rm --no-deps -T --entrypoint tar s3 -C /data -cf - . > "$B/s3data.tar" \
+  && tar -tf "$B/s3data.tar" > /dev/null \
   && echo "backup complete: $B"
-$COMPOSE start celery-worker
-```
-
-Delete an older backup only after you see `backup complete`. Restore the two files of one directory together.
-
-The official source files are in the volume `s3data`, and their list is the table `source_file` in
-`pgdata`. An old copy of a file that changed at the source cannot be downloaded again. Back the
-volume up too:
-
-```bash
-$COMPOSE stop celery-worker s3
-$COMPOSE run --rm --no-deps -T --entrypoint tar s3 -C /data -cf - . > "$B/s3data.tar" \
-  && tar -tf "$B/s3data.tar" > /dev/null && echo "backup complete: $B/s3data.tar"
 $COMPOSE start s3 celery-worker
 ```
 
-A file that the volume lost is downloaded again on the next run.
+Delete an older backup only after you see `backup complete`. Restore the three files of one directory together. To put `s3data.tar` back into an empty `s3data` volume, with the directory in `B`:
+
+```bash
+$COMPOSE stop celery-worker s3
+$COMPOSE run --rm --no-deps -T --entrypoint tar s3 -C /data -xf - < "$B/s3data.tar"
+$COMPOSE start s3 celery-worker
+```
+
+A source file that the volume lost is downloaded again on the next run, but only as the Sejm serves it then.
 
 Each version adds three small files. The worker packs them into one file each night at 03:40 (the task `pack_document_versions`). Packing deletes nothing.
 

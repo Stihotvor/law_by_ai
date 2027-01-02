@@ -28,6 +28,10 @@ _API = "https://api.sejm.gov.pl/eli/acts/"
 # The HTML of the Civil Code is about 3 MB; more than this is not a law.
 _MAX_BYTES = 20 * 1024 * 1024
 _TIMEOUT_S = 60.0
+# A scanned or long act can be a large PDF: the Civil Code of 1964 is 35 MB.
+_MAX_PDF_BYTES = 64 * 1024 * 1024
+# A PDF ends with its end mark; some writers add a few bytes after it.
+_PDF_TAIL = 1024
 _THROTTLE = Throttle(lambda: get_settings().sejm_min_interval)
 
 
@@ -35,7 +39,16 @@ def _whole_text(body: bytes) -> bool:
     """Say if *body* is a whole page of an act: one that is cut off or empty is not kept."""
     if not body.rstrip().endswith(b"</html>"):
         return False
-    return bool(parse_act(body.decode("utf-8", errors="replace")))
+    try:
+        page = body.decode("utf-8")  # strict, as units() reads it
+    except UnicodeDecodeError:
+        return False
+    return bool(parse_act(page))
+
+
+def _whole_pdf(body: bytes) -> bool:
+    """Say if *body* has the start and the end mark of a PDF file."""
+    return body.startswith(b"%PDF") and b"%%EOF" in body[-_PDF_TAIL:]
 
 
 class SejmActSource:
@@ -96,10 +109,10 @@ class SejmActSource:
             _log.warning("PDF not kept: path=%s error=%s", path, type(error).__name__)
             return
         del self._read[path]  # nothing reads it in this run
-        if body.startswith(b"%PDF"):
+        if _whole_pdf(body):
             self._save(archive, path, body, changed)
         else:
-            _log.warning("PDF not kept, it is not a PDF: path=%s", path)
+            _log.warning("PDF not kept, it is not a whole PDF: path=%s", path)
 
     def _saved(self, archive: SourceArchive, path: str, changed: str) -> bytes | None:
         try:
@@ -115,6 +128,7 @@ class SejmActSource:
             _log.warning("source file not kept: path=%s error=%s", path, type(error).__name__)
 
     def _get(self, path: str) -> bytes:
+        limit = _MAX_PDF_BYTES if path.endswith(".pdf") else _MAX_BYTES
         if path not in self._read:
             _THROTTLE.wait()
             body = bytearray()
@@ -122,7 +136,7 @@ class SejmActSource:
                 response.raise_for_status()
                 for part in response.iter_bytes():
                     body += part
-                    if len(body) > _MAX_BYTES:
-                        raise ValueError(f"{path} is larger than {_MAX_BYTES} bytes")
+                    if len(body) > limit:
+                        raise ValueError(f"{path} is larger than {limit} bytes")
             self._read[path] = bytes(body)
         return self._read[path]

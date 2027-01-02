@@ -88,7 +88,7 @@ def _archived(
         if request.url.path.endswith("text.html"):
             return httpx.Response(200, text=HTML)
         if request.url.path.endswith("text.pdf"):
-            return httpx.Response(pdf, content=b"%PDF")
+            return httpx.Response(pdf, content=b"%PDF-1.7\n%%EOF\n")
         return httpx.Response(200, json=meta)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
@@ -117,7 +117,7 @@ def test_keeps_the_pdf_of_an_act_with_no_web_text_once() -> None:
         _archived(archive, asked, meta).meta("DU/2000/1")
 
     assert asked == ["", "/text.pdf", ""]
-    assert archive.files[f"{ACT}/text.pdf"] == (b"%PDF", "2026-01-01")
+    assert archive.files[f"{ACT}/text.pdf"] == (b"%PDF-1.7\n%%EOF\n", "2026-01-01")
 
 
 def test_a_pdf_that_cannot_be_read_stops_nothing(caplog: pytest.LogCaptureFixture) -> None:
@@ -142,12 +142,13 @@ def test_a_page_that_is_not_a_whole_act_is_not_kept(
     assert set(archive.files) == {ACT}
 
 
-def test_an_answer_that_is_not_a_pdf_is_not_kept() -> None:
+@pytest.mark.parametrize("body", [b"<html>Error</html>", b"%PDF-1.7\ncut off"])
+def test_an_answer_that_is_not_a_whole_pdf_is_not_kept(body: bytes) -> None:
     archive = Archive()
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("text.pdf"):
-            return httpx.Response(200, text="<html>Error</html>")
+            return httpx.Response(200, content=body)
         return httpx.Response(200, json={"textPDF": True, "changeDate": "a"})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
@@ -169,3 +170,18 @@ def test_a_broken_archive_stops_nothing(caplog: pytest.LogCaptureFixture) -> Non
     assert source.units("DU/2000/1")[0].number == "1"
     assert "source file not kept" in caplog.text
     assert "source archive not read" in caplog.text
+
+
+def test_a_page_with_bytes_that_are_not_utf8_is_not_kept() -> None:
+    archive = Archive()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("text.html"):
+            return httpx.Response(200, content=b"\xff" + HTML.encode())
+        return httpx.Response(200, json={"textHTML": True, "changeDate": "a"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(UnicodeDecodeError):
+        SejmActSource(client, cast(SourceArchive, archive)).units("DU/2000/1")
+
+    assert set(archive.files) == {ACT}

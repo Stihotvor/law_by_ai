@@ -485,7 +485,7 @@ services:
     environment:
       # Same database and broker settings as the app services (shell overrides
       # included). Empty URLs fall back to the POSTGRES_* and REDIS_* values.
-      <<: *app-env
+      <<: [*app-env, *s3-env]
       QDRANT_URL: http://qdrant:6333
       POSTGRES_URL: ""
       POSTGRES_OWNER_URL: ""
