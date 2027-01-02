@@ -30,7 +30,7 @@ Self-hosted, multi-tenant AI legal assistant (information, not advice) for EU (P
 - Multi-tenancy: shared documents, per-tenant data isolated by `tenant_id` and PostgreSQL RLS (ADR-0003).
 - Celery + Redis, failed tasks persisted in DB, user re-runs from UI (ADR-0006). Observability: structlog + OTel to Grafana Alloy (ADR-0005).
 - ADR-0006, ADR-0009, ADR-0010, ADR-0012, ADR-0015, ADR-0016 and ADR-0017 are still `proposed`.
-  ADR-0001 is superseded. ADR-0002 is superseded by ADR-0019 (accepted). ADR-0004 is superseded by ADR-0013. ADR-0003, ADR-0005, ADR-0007, ADR-0008, ADR-0011, ADR-0013, ADR-0014, ADR-0018, ADR-0019 and ADR-0020 are accepted.
+  ADR-0001 is superseded. ADR-0002 is superseded by ADR-0019 (accepted). ADR-0004 is superseded by ADR-0013. ADR-0003, ADR-0005, ADR-0007, ADR-0008, ADR-0011, ADR-0013, ADR-0014, ADR-0018, ADR-0019, ADR-0020 and ADR-0021 are accepted.
 
 ## Current state (as of 2027-01-01)
 Each part has a design record in `docs/design/`. Read it before you change the part.
