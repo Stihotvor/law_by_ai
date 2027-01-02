@@ -39,8 +39,12 @@ def agent(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     fake.answer.return_value = NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
     store = MagicMock()
     store.answer_store.return_value.list_for_user.return_value = []
+    store.law_version_store.return_value.loaded.return_value = []
+    documents = MagicMock()
+    documents.evaluate.side_effect = OSError("no search in this test")
     with (
         patch("ui.components.auth.get_store", lambda: store),
+        patch("ui.search_service.get_answer_service", lambda: documents),
         patch("core.security.tenant.get_current_tenant", lambda: "ask-quota-test"),
         patch("agents.bureaucracy_assistant.BureaucracyAssistantAgent", lambda *a: fake),
         # The page runs alone here, with no st.navigation that knows the linked pages.
@@ -67,7 +71,7 @@ def _ask(at: AppTest) -> list[Any]:
     at.button[0].click()
     at.run()
     assert not at.exception
-    return [e.value for e in at.error]
+    return [e.value for e in at.error if not e.value.startswith("The documents cannot")]
 
 
 def test_two_sessions_share_one_quota(

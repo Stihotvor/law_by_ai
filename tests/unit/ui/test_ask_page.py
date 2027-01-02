@@ -13,11 +13,11 @@ import logging
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from uuid import UUID, uuid4
 
 import pytest
@@ -34,9 +34,13 @@ from agents.bureaucracy_assistant import (
 )
 from core.answers import MAX_QUESTION_LENGTH, AnswerStoreError, ProcedureRef, StoredAnswer
 from core.citations import Answer, Citation, NoReliableAnswer
-from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.law_versions.build import ArticleVersion, StartBasis, Status
+from core.law_versions.search import LawHit
+from core.notices import NOT_LEGAL_ADVICE_NOTICE, WEAK_MATCH_NOTICE
 from core.procedures import Procedure, ProcedureSummary
 from core.progress import Progress, ProgressStoreError, StepTick
+from core.search.cited_answers import CitedAnswer
+from core.search.hybrid import FoundDocument, SearchHit, SearchResult
 from core.security import PrincipalRequiredError
 from plugins.relational_db.schema_check import SchemaNotAtHeadError
 from ui.components.checklist import CHANGED, OUTDATED
@@ -205,6 +209,17 @@ class FakeStore:
         self.answer_store_calls = 0
         self.progress = FakeProgressStore()
         self.progress_error: Exception | None = None
+        # No law is loaded and no document found unless a test sets them.
+        self.laws = MagicMock()
+        self.laws.loaded.return_value = []
+        self.reader = MagicMock()
+        self.reader.documents.return_value = {}
+
+    def law_version_store(self) -> MagicMock:
+        return self.laws
+
+    def search_reader(self) -> MagicMock:
+        return self.reader
 
     def progress_store(self) -> FakeProgressStore:
         if self.progress_error is not None:
@@ -239,11 +254,20 @@ class Env:
     erased: list[object] = field(default_factory=list)
     erase_error: Exception | None = None
     downloads: list[dict[str, Any]] = field(default_factory=list)
+    law_search: MagicMock = field(default_factory=MagicMock)
+    documents: MagicMock = field(default_factory=lambda: _documents_service())
     settings: SimpleNamespace = field(
         default_factory=lambda: SimpleNamespace(
             min_confidence=0.5, ask_questions_max=QUOTA, ask_questions_window_seconds=WINDOW
         )
     )
+
+
+def _documents_service() -> MagicMock:
+    service = MagicMock()
+    refusal = NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)
+    service.evaluate.return_value = CitedAnswer(refusal, SearchResult(()))
+    return service
 
 
 def _fake_current_user() -> dict[str, Any] | None:
@@ -292,6 +316,8 @@ def env() -> Iterator[Env]:
             "agents.bureaucracy_assistant.lexical_retriever.LexicalRetriever", lambda s: object()
         ),
         patch("core.llm.client.LLMClient", make_llm),
+        patch("ui.search_service.get_law_search", lambda: state.law_search),
+        patch("ui.search_service.get_answer_service", lambda: state.documents),
         patch(
             "agents.bureaucracy_assistant.BureaucracyAssistantAgent",
             lambda retriever, service, llm, min_confidence: state.agent,
@@ -387,7 +413,7 @@ def test_refusal_shows_message_hint_and_no_sources_and_saves_one_row(env: Env) -
 
 _COVERS = "Ask covers these procedures:"
 _LINKS = [
-    (("views/search.py",), {"label": "Search"}),
+    (("views/procedures.py",), {"label": "Procedures"}),
     (("views/law.py",), {"label": "Law on a date"}),
 ]
 
@@ -449,10 +475,11 @@ def test_save_gets_checklist_answer_and_session_user_id(env: Env) -> None:
     assert question == QUESTION
 
 
-def test_draft_notice_shows(env: Env) -> None:
-    at = _page()
+def test_draft_notice_shows_with_the_steps(env: Env) -> None:
+    at = _ask()
     assert PROCEDURE_DRAFT_NOTICE in [c.value for c in at.caption]
-    assert [t.value for t in at.title] == ["Ask"]
+    assert [t.value for t in at.title] == ["What do you need to know?"]
+    assert next(b.label for b in at.button) == "Find an answer"
 
 
 def test_legal_notice_shows_before_the_first_answer(env: Env) -> None:
@@ -969,7 +996,7 @@ def test_the_checklist_on_the_screen_is_not_repeated_as_saved(env: Env) -> None:
     env.procedures["pesel"] = _procedure()
     at = _tick(_ask(), 0)
     assert len(at.checkbox) == 2
-    assert [s.value for s in at.subheader] == [YOUR_DATA]
+    assert SAVED not in [s.value for s in at.subheader]
 
 
 def test_tick_of_an_older_revision_shows_procedure_changed(env: Env) -> None:
@@ -1373,3 +1400,239 @@ def test_saved_checklist_of_version_3_is_english_with_a_note(env: Env) -> None:
     texts = _texts(_page())
     assert "English k1" in texts
     assert any("not translated yet" in t for t in texts)
+
+
+# --- one box: the three groups ----------------------------------------------------------
+
+STEPS, LAW, DOCUMENTS = "Steps to follow", "What the law says", "Documents"
+NO_DOCUMENT = "No approved document answers this with enough confidence."
+UNTIL, OLDEST = date(2025, 10, 7), date(2024, 6, 10)
+LOADED = [
+    ("DU/1964/93", "Kodeks cywilny", UNTIL),
+    ("DU/1974/141", "Kodeks pracy", OLDEST),
+]
+UPDATED = datetime(2026, 5, 1, tzinfo=UTC)
+
+
+def _found_document(updated: datetime = UPDATED) -> FoundDocument:
+    return FoundDocument("d1", "Rules **of** PESEL", "gov.pl", "https://gov.pl/x", updated)
+
+
+def _with_documents(
+    env: Env, *, weak: bool = False, unavailable: frozenset[str] = frozenset()
+) -> Answer:
+    citation = Citation("https://gov.pl/x", "Quote of the page", 0.9, document_id="d1")
+    found = SearchResult(
+        (SearchHit(_found_document(), "Quote of the page", 0.9),), unavailable, weak
+    )
+    answer = Answer((citation,), 0.9, NOT_LEGAL_ADVICE_NOTICE)
+    env.documents.evaluate.return_value = CitedAnswer(answer, found)
+    env.store.reader.documents.return_value = {"d1": _found_document()}
+    return answer
+
+
+def _with_law(env: Env, *, hits: int = 1, status: Status = Status.VERIFIED) -> None:
+    env.store.laws.loaded.return_value = LOADED
+    env.store.laws.laws.return_value = [("DU/1964/93", "Kodeks cywilny")]
+    env.law_search.search.return_value = [
+        LawHit(
+            "DU/1964/93",
+            ArticleVersion(
+                str(n),
+                0,
+                date(2020, 1, 1),
+                None,
+                f"Treść {n}",
+                status,
+                "DU/2020/1 art. 1",
+                StartBasis.PARSED,
+                "Kodeks cywilny",
+            ),
+            UNTIL,
+            0.9,
+            None,
+        )
+        for n in range(1, hits + 1)
+    ]
+    env.law_search.read.return_value = []
+
+
+def _headings(at: AppTest) -> list[str]:
+    return [s.value for s in at.subheader]
+
+
+def _folded(at: AppTest) -> list[str]:
+    """The folded labels without the Markdown escapes."""
+    return [e.label.replace("\\", "") for e in at.expander]
+
+
+def _button(at: AppTest, label: str) -> Any:
+    return next(b for b in at.button if b.label == label)
+
+
+def test_one_question_shows_steps_law_and_documents(env: Env) -> None:
+    _with_law(env)
+    _with_documents(env)
+    at = _ask()
+    assert _headings(at)[:3] == [STEPS, LAW, DOCUMENTS]
+    assert "Art. 1 · Kodeks cywilny" in _folded(at)
+    assert "Rules **of** PESEL · gov.pl" in _folded(at)
+    assert any(r"\*\*of" in e.label for e in at.expander)  # a title is never Markdown
+    assert "Treść 1" in _texts(at)
+    assert "Quote of the page" in _texts(at)
+    assert "Searched only: Kodeks cywilny. Other laws may apply." in _texts(at)
+    assert "Not searched for this date: Kodeks pracy." in _texts(at)
+    assert len(env.answers.saved) == 1
+    assert env.answers.procedures == [ProcedureRef("pesel", 3)]
+    assert len(env.llms) == 1  # the tie break of the procedures only; no written law text
+
+
+def test_an_uncertain_wording_says_so_while_folded(env: Env) -> None:
+    _with_law(env, status=Status.REVIEW)
+    assert "Art. 1 · Kodeks cywilny · needs a check" in _folded(_ask())
+
+
+def test_more_articles_show_after_a_click(env: Env) -> None:
+    _with_law(env, hits=8)
+    at = _ask()
+    assert "Art. 7 · Kodeks cywilny" not in _folded(at)
+    _button(at, "Show more (2)").click().run()
+    assert "Art. 8 · Kodeks cywilny" in _folded(at)
+    assert len(env.law_search.search.call_args_list) == 1  # kept, not searched again
+
+
+def test_a_date_past_every_law_offers_two_days_and_saves_no_second_row(env: Env) -> None:
+    _with_law(env)
+    env.store.laws.laws.side_effect = lambda on: (
+        [("DU/1964/93", "Kodeks cywilny")] if on <= UNTIL else []
+    )
+    at = _ask()
+    assert f"Kodeks cywilny: {UNTIL}" in _texts(at)
+    labels = [b.label for b in at.button]
+    assert f"Show the law on {UNTIL}" in labels
+    assert f"Show all laws on {OLDEST}" in labels
+    assert env.law_search.search.call_count == 0
+    _button(at, f"Show all laws on {OLDEST}").click().run()
+    assert env.law_search.search.call_args.args[1] == OLDEST
+    assert f"The law as it read on {OLDEST}." in _texts(at)
+    assert "Steps and documents are as they are now." in " ".join(c.value for c in at.caption)
+    assert len(env.answers.saved) == 1
+    assert env.redis.get(f"ask:question:{USER_ID}") is not None
+
+
+def test_one_offer_when_all_laws_end_on_one_day(env: Env) -> None:
+    env.store.laws.loaded.return_value = LOADED[:1]
+    env.store.laws.laws.return_value = []
+    offers = [b.label for b in _ask().button if b.label.startswith("Show ")]
+    assert offers == [f"Show the law on {UNTIL}"]
+
+
+def test_a_date_before_every_text_offers_nothing(env: Env) -> None:
+    env.store.laws.loaded.return_value = LOADED
+    env.store.laws.laws.return_value = []
+    at = _page()
+    at.text_area[0].input(QUESTION)
+    at.date_input[0].set_value(date(1950, 1, 1))
+    at.button[0].click().run()
+    assert "No loaded law has a wording for this date." in _texts(at)
+    assert not [b for b in at.button if b.label.startswith("Show the law")]
+
+
+def test_no_date_asks_nothing(env: Env) -> None:
+    at = _page()
+    at.text_area[0].input(QUESTION)
+    at.date_input[0].set_value(None)
+    at.button[0].click().run()
+    assert "Enter the date of the case." in _errors(at)
+    assert env.agent.questions == []
+
+
+def test_no_article_found_says_so(env: Env) -> None:
+    _with_law(env, hits=0)
+    assert "No article close to the question was found for that date." in _texts(_ask())
+
+
+def test_a_document_that_is_no_longer_readable_is_not_quoted(env: Env) -> None:
+    _with_documents(env)
+    at = _ask()
+    env.store.reader.documents.return_value = {}
+    at.run()
+    assert "Quote of the page" not in _texts(at)
+    assert NO_DOCUMENT in _texts(at)
+
+
+def test_a_changed_document_is_not_quoted(env: Env) -> None:
+    _with_documents(env)
+    at = _ask()
+    env.store.reader.documents.return_value = {"d1": _found_document(WHEN)}
+    at.run()
+    assert "Quote of the page" not in _texts(at)
+
+
+def test_unreadable_documents_show_no_quote(env: Env) -> None:
+    _with_documents(env)
+    env.store.reader.documents.side_effect = OSError(SECRET)
+    at = _ask()
+    assert "The documents cannot be searched now. Try again later." in _errors(at)
+    assert "Quote of the page" not in _texts(at)
+    assert SECRET not in _screen(at)
+
+
+def test_weak_and_partial_search_warn(env: Env) -> None:
+    _with_documents(env, weak=True, unavailable=frozenset({"vector"}))
+    warnings = [w.value for w in _ask().warning]
+    assert WEAK_MATCH_NOTICE in warnings
+    assert "One part of the search is not available now. Some results can be missing." in warnings
+
+
+def test_document_quotes_are_saved_when_there_is_no_checklist(env: Env) -> None:
+    env.agent.result = _refusal()
+    answer = _with_documents(env)
+    _ask()
+    assert env.answers.saved == [(USER_ID, QUESTION, answer)]
+    assert env.answers.procedures == [None]
+
+
+def test_an_answer_with_articles_only_is_not_saved_as_a_refusal(env: Env) -> None:
+    env.agent.result = _refusal()
+    _with_law(env)
+    _ask()
+    assert env.answers.saved == []
+
+
+@pytest.mark.parametrize("broken", ["agent", "law", "documents"])
+def test_one_failed_part_keeps_the_others_and_saves_no_refusal(env: Env, broken: str) -> None:
+    env.agent.result = _refusal()
+    _with_law(env, hits=0)
+    if broken == "agent":
+        env.agent.error = RuntimeError(SECRET)
+    elif broken == "law":
+        env.law_search.search.side_effect = OSError(SECRET)
+    else:
+        env.documents.evaluate.side_effect = OSError(SECRET)
+    at = _ask()
+    assert _headings(at)[:3] == [STEPS, LAW, DOCUMENTS]
+    assert env.answers.saved == []
+    assert len(_errors(at)) == 1
+    assert SECRET not in _screen(at)
+
+
+def test_later_steps_are_folded_until_asked(env: Env) -> None:
+    base = env.agent.result
+    assert isinstance(base, Checklist)
+    third = Step("k3", "Third step", "https://example.org/c", WHEN.date(), "Call")
+    env.agent.result = replace(base, steps=(*base.steps, third))
+    at = _ask()
+    assert "Third step" not in _texts(at)
+    _button(at, "Show all 3 steps").click().run()
+    assert "Third step" in _texts(at)
+    assert [c.label for c in at.checkbox][-1] == "Step 3 done"
+
+
+def test_a_ticked_later_step_is_never_folded(env: Env) -> None:
+    base = env.agent.result
+    assert isinstance(base, Checklist)
+    third = Step("k3", "Third step", "https://example.org/c", WHEN.date(), "Call")
+    env.agent.result = replace(base, steps=(*base.steps, third))
+    env.store.progress.put(USER_ID, "pesel", "k3")
+    assert "Third step" in _texts(_ask())

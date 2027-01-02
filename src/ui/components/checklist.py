@@ -98,10 +98,18 @@ def _show_box(ticks: Ticks, slug: str, revision: int, step_key: str, number: int
 
 
 def show_steps(
-    slug: str, revision: int | None, steps: Iterable[StepView], ticks: Ticks | None
+    slug: str,
+    revision: int | None,
+    steps: Iterable[StepView],
+    ticks: Ticks | None,
+    *,
+    start: int = 1,
 ) -> None:
-    """Show the steps. No boxes when the ticks are unreadable or the revision is unknown."""
-    for number, step in enumerate(steps, start=1):
+    """Show the steps, numbered from *start*.
+
+    No boxes when the ticks are unreadable or the revision is unknown.
+    """
+    for number, step in enumerate(steps, start=start):
         if ticks is not None and revision is not None:
             _show_box(ticks, slug, revision, step.key, number)
         st.text(step.text)

@@ -1,21 +1,29 @@
-"""Ask page: a question gives a cited checklist or a refusal, saved and listed as history.
+"""Ask page: one question box; the answer is steps, law and documents on one page.
 
-A live refusal lists the procedures that Ask covers and links to Search and Law on a date.
+The steps are a cited checklist of the bureaucracy assistant, or a refusal that lists the
+covered procedures. The law group holds the article wordings of the date of the case, the
+document group quotes of approved documents (``ui.components.answer_groups``). No model
+writes text on this page.
 
-The agent runs in the request. The script body does the work after ``app.py`` signed the
-user in (never a widget callback). Question text, titles and stored text can hold markup,
+The agent and the searches run in the request, in the script body after ``app.py`` signed
+the user in (never a widget callback). Question text, titles and stored text can hold markup,
 so they are shown with ``st.text``, never in a markdown label. Every failure shows one
 fixed text. The log holds class names (and the store operation) only, never the question.
 
-Each question counts against a quota per user in Redis before the agent runs. Over the quota,
-or when Redis is down (fail closed), the run stops with no agent and no answer store call.
+Each question counts once against a quota per user in Redis before anything runs. Over the
+quota, or when Redis is down (fail closed), the run stops with no agent, no search and no
+answer store call. A button that searches the law on another day counts once more.
+
+The history keeps one result per question: the checklist, else the document quotes, else a
+refusal. Articles are not saved.
 
 Each history entry shows its question. One from an older procedure revision than the
 approved one says so, on the page and in its download. The check runs on each view; the
 stored steps stay unchanged.
 
-The last checklist stays in the session, so a tick (which reruns the page) does not remove
-it. Ticks are stored per user and step. After a new login they show under "Saved checklists".
+The three results stay in the session of their user, so a tick (which reruns the page) does
+not remove them. Ticks are stored per user and step. After a new login they show under
+"Saved checklists".
 
 A checklist, new or in the history, can be downloaded as Markdown. A refusal cannot.
 
@@ -26,8 +34,10 @@ The last section erases the stored answers and ticks of the signed-in user.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
@@ -54,6 +64,14 @@ from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from core.users import erase_own_data
+from ui.components.answer_groups import (
+    DocumentsPart,
+    LawPart,
+    search_documents,
+    search_law,
+    show_documents,
+    show_law,
+)
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.checklist import (
     OUTDATED,
@@ -68,12 +86,23 @@ from ui.components.checklist import (
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_citation
 from ui.components.delete_item import show_delete, show_delete_outcome
 from ui.components.erase_data import show_erase_outcome, show_erase_panel
+from ui.components.law_source import FIRST_DAY
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
 
 _HISTORY_LIMIT = 20
+_TITLE = "What do you need to know?"
+_STEPS_TITLE = "Steps to follow"
+_NOT_DATED = "Steps and documents are as they are now. The date of the case applies to the law."
+_SEARCHING = "Searching"
+_WARSAW = ZoneInfo("Europe/Warsaw")
+# The last day the date box accepts; a case can be in the future.
+_LAST_DAY = date(2100, 12, 31)
+# Steps shown before "Show all".
+_FIRST_STEPS = 2
 _BLANK = "Enter a question."
+_NO_DATE = "Enter the date of the case."
 _TOO_LONG = "The question is too long."
 _UNAVAILABLE = "The assistant is not available. Try again later."
 _THROTTLE_PREFIX = "ask:question:"
@@ -100,10 +129,26 @@ _DELETE_LAST = "If it is your last answer for this procedure, its ticked steps a
 _DELETE_CHECKLIST = (
     "Delete the ticked steps of this checklist? Answers in the history stay. You cannot undo this."
 )
-# Session keys: (user id, last checklist, its question, the day it was asked), and the text
+# Session keys: the last answer, whether its later steps and articles are open, and the text
 # of a failed tick for the next run.
-_CHECKLIST_KEY = "ask_checklist"
+_ANSWER_KEY = "ask_answer"
+_ALL_STEPS_KEY = "ask_all_steps"
+_MORE_KEY = "ask_more_articles"
 _FLASH_KEY = "ask_flash"
+
+
+@dataclass(frozen=True)
+class _Kept:
+    """The answer on the screen, for its user only. ``steps`` is ``None`` when it failed."""
+
+    user_id: str
+    question: str
+    asked_on: date
+    on: date
+    steps: Checklist | NoReliableAnswer | None
+    failure: str
+    law: LawPart
+    documents: DocumentsPart
 
 
 def _answer_store() -> AnswerStore:
@@ -151,7 +196,19 @@ def _show_checklist(result: Checklist, ticks: Ticks | None) -> None:
     st.text(f"Confidence: {result.answer.confidence:.2f}")
     if result.note is not None:
         st.text(result.note)
-    show_steps(result.slug, result.revision, result.steps, ticks)
+    first, later = result.steps[:_FIRST_STEPS], result.steps[_FIRST_STEPS:]
+    show_steps(result.slug, result.revision, first, ticks)
+    if not later:
+        return
+    # A ticked step is never folded away.
+    done = ticks.progress.get(result.slug, {}) if ticks is not None else {}
+    if st.session_state.get(_ALL_STEPS_KEY) or any(step.key in done for step in later):
+        show_steps(result.slug, result.revision, later, ticks, start=len(first) + 1)
+    else:
+        st.button(
+            f"Show all {len(result.steps)} steps",
+            on_click=lambda: st.session_state.update({_ALL_STEPS_KEY: True}),
+        )
 
 
 def _show_refusal() -> None:
@@ -176,7 +233,7 @@ def _show_covered() -> None:
         st.text(_COVERS if titles else _COVERS_NONE)
         for title in titles:
             st.text(title)
-    st.page_link("views/search.py", label="Search")
+    st.page_link("views/procedures.py", label="Procedures")
     st.page_link("views/law.py", label="Law on a date")
 
 
@@ -196,30 +253,43 @@ def _show_result(result: Checklist | NoReliableAnswer, ticks: Ticks | None) -> N
         _show_covered()
 
 
-def _call_agent(question: str) -> Checklist | NoReliableAnswer | None:
-    """Run the agent; on failure show the fixed text and return None."""
+def _call_agent(question: str) -> tuple[Checklist | NoReliableAnswer | None, str]:
+    """Run the agent; on failure return ``None`` and the fixed text of the steps group."""
     try:
         agent, llm = _build_agent()
     except Exception as exc:
-        _wiring_failed(exc)
-        return None
+        _log.error("ask wiring failed: %s", type(exc).__name__)
+        return None, _WIRING
     try:
         with llm:
-            return agent.answer(question)
+            return agent.answer(question), ""
     except QuestionTooLongError as exc:
         _log.error("question too long: %s", type(exc).__name__)
-        st.error(_TOO_LONG)
+        return None, _TOO_LONG
     except BureaucracyAssistantError as exc:
         _log.error("assistant failed: %s", type(exc).__name__)
-        st.error(_UNAVAILABLE)
     except Exception as exc:
         _log.error("assistant failed: %s", type(exc).__name__)
-        st.error(_UNAVAILABLE)
-    return None
+    return None, _UNAVAILABLE
+
+
+def _to_save(kept: _Kept) -> Checklist | Answer | NoReliableAnswer | None:
+    """The one result the history keeps: checklist, else document quotes, else a refusal."""
+    if isinstance(kept.steps, Checklist):
+        return kept.steps
+    cited = kept.documents.answer
+    if cited is not None and isinstance(cited.result, Answer):
+        return cited.result
+    if kept.documents.failed or kept.law.failed or kept.law.found:
+        return None
+    return kept.steps
 
 
 def _save(
-    answers: AnswerStore, user_id: str, question: str, result: Checklist | NoReliableAnswer
+    answers: AnswerStore,
+    user_id: str,
+    question: str,
+    result: Checklist | Answer | NoReliableAnswer,
 ) -> None:
     saved = result.answer if isinstance(result, Checklist) else result
     procedure = (
@@ -273,24 +343,33 @@ def _load_ticks(user_id: str) -> Ticks | None:
         return None
 
 
-def _kept(user_id: str) -> tuple[Checklist, str, date] | None:
-    """Return the last checklist of this session, never one of another user."""
-    kept = st.session_state.get(_CHECKLIST_KEY)
-    return kept[1:] if kept is not None and kept[0] == user_id else None
+def _kept(user_id: str) -> _Kept | None:
+    """Return the last answer of this session, never one of another user."""
+    kept = st.session_state.get(_ANSWER_KEY)
+    return kept if kept is not None and kept.user_id == user_id else None
 
 
 def _kept_checklist(user_id: str) -> Checklist | None:
     kept = _kept(user_id)
-    return None if kept is None else kept[0]
+    return kept.steps if kept is not None and isinstance(kept.steps, Checklist) else None
 
 
-def _ask(user_id: str, question: str) -> Checklist | NoReliableAnswer | None:
-    """Replace the checklist of this session by the answer to *question*."""
-    st.session_state.pop(_CHECKLIST_KEY, None)
-    result = _call_agent(question)
-    if isinstance(result, Checklist):
-        st.session_state[_CHECKLIST_KEY] = (user_id, result, question, datetime.now(UTC).date())
-    return result
+def _forget() -> None:
+    for key in (_ANSWER_KEY, _ALL_STEPS_KEY, _MORE_KEY):
+        st.session_state.pop(key, None)
+
+
+def _ask(user_id: str, question: str, on: date) -> _Kept:
+    """Replace the answer of this session by the three answers to *question*."""
+    _forget()
+    with st.spinner(_SEARCHING):
+        steps, failure = _call_agent(question)
+        law = search_law(question, on)
+        documents = search_documents(question)
+    today = datetime.now(UTC).date()
+    kept = _Kept(user_id, question, today, on, steps, failure, law, documents)
+    st.session_state[_ANSWER_KEY] = kept
+    return kept
 
 
 def _save_ticks(user_id: str, ticks: Ticks) -> None:
@@ -303,7 +382,7 @@ def _save_ticks(user_id: str, ticks: Ticks) -> None:
         st.stop()
         return
     if problem == OUTDATED:
-        st.session_state.pop(_CHECKLIST_KEY, None)
+        _forget()
     if problem is not None:
         st.session_state[_FLASH_KEY] = problem
     st.rerun()
@@ -313,7 +392,7 @@ def _drop_and_rerun(user_id: str, slug: str | None) -> None:
     """After a deletion: forget the checklist of this session if it is of that procedure."""
     kept = _kept_checklist(user_id)
     if kept is not None and kept.slug == slug:
-        st.session_state.pop(_CHECKLIST_KEY, None)
+        _forget()
     st.rerun()
 
 
@@ -350,6 +429,7 @@ def _show_saved(user_id: str, ticks: Ticks, shown_slug: str | None) -> None:
     if not slugs:
         return
     st.subheader(_SAVED_TITLE)
+    st.caption(PROCEDURE_DRAFT_NOTICE)
     try:
         service = ProcedureService(get_store().procedure_repository())
         procedures = [service.get_procedure(slug) for slug in slugs]
@@ -429,6 +509,7 @@ def _show_entry(
         else:
             st.text(f"Confidence: {result.confidence:.2f}")
             if entry.procedure is not None:
+                st.caption(PROCEDURE_DRAFT_NOTICE)
                 st.text(f"Procedure: {entry.procedure.slug}, revision {entry.procedure.revision}")
             for citation in result.citations:
                 show_citation(citation)
@@ -457,18 +538,54 @@ def _show_history(answers: AnswerStore, user_id: str) -> None:
 def _show_erase(user_id: str) -> None:
     """Show the erase panel; after an erasure also drop the checklist of this session."""
     if show_erase_panel(user_id, lambda: erase_own_data(get_store())):
-        st.session_state.pop(_CHECKLIST_KEY, None)
+        _forget()
         st.rerun()
 
 
-def _form() -> tuple[bool, str]:
+def _form() -> tuple[bool, str, date | None]:
     with st.form("ask_form"):
         question: Any = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
         blank = st.empty()
-        submitted = st.form_submit_button("Ask", type="primary")
+        on = st.date_input(
+            "Date of the case",
+            value=datetime.now(_WARSAW).date(),
+            min_value=FIRST_DAY,
+            max_value=_LAST_DAY,
+        )
+        no_date = st.empty()
+        submitted = st.form_submit_button("Find an answer", type="primary")
     if submitted and not str(question).strip():
         blank.error(_BLANK)
-    return bool(submitted), str(question)
+    if submitted and not isinstance(on, date):
+        no_date.error(_NO_DATE)
+    return bool(submitted), str(question), on if isinstance(on, date) else None
+
+
+def _show_steps_group(kept: _Kept, ticks: Ticks | None) -> None:
+    st.subheader(_STEPS_TITLE, anchor=False)
+    st.caption(PROCEDURE_DRAFT_NOTICE)
+    if kept.on != datetime.now(_WARSAW).date():
+        st.caption(_NOT_DATED)
+    if kept.failure:
+        st.error(kept.failure)
+    result = kept.steps
+    if result is None:
+        return
+    _show_result(result, ticks)
+    if isinstance(result, Checklist):
+        if ticks is not None and result.slug in ticks.progress:
+            _show_delete_checklist(kept.user_id, result.slug)
+        _show_checklist_download(result, kept.question, kept.asked_on)
+
+
+def _search_other_day(kept: _Kept, on: date) -> None:
+    """Search the law of the stored question on *on*; nothing is saved."""
+    _check_quota(kept.user_id)
+    st.session_state.pop(_MORE_KEY, None)
+    with st.spinner(_SEARCHING):
+        law = search_law(kept.question, on)
+    st.session_state[_ANSWER_KEY] = replace(kept, on=on, law=law)
+    st.rerun()
 
 
 def _page() -> None:
@@ -479,35 +596,36 @@ def _page() -> None:
     if not get_current_tenant():
         render_no_access()
         st.stop()
-    st.title("Ask")
+    st.title(_TITLE)
     show_erase_outcome()
     show_delete_outcome()
-    st.caption(PROCEDURE_DRAFT_NOTICE)
     # Also before the first answer: a reader must know this before the first question.
     st.caption(NOT_LEGAL_ADVICE_NOTICE)
-    submitted, question = _form()
+    submitted, question, on = _form()
     user_id = str(user["id"])
-    asked = submitted and bool(question.strip())
+    asked = submitted and bool(question.strip()) and on is not None
     if asked:
         _check_quota(user_id)
     answers = _store_or_stop()
-    result = _ask(user_id, question) if asked else _kept_checklist(user_id)
+    kept = _ask(user_id, question, on) if asked and on is not None else _kept(user_id)
     if flash := st.session_state.pop(_FLASH_KEY, None):
         st.error(flash)
     ticks = _load_ticks(user_id)
-    if result is not None:
-        _show_result(result, ticks)
-    if isinstance(result, Checklist) and ticks is not None and result.slug in ticks.progress:
-        _show_delete_checklist(user_id, result.slug)
-    if (kept := _kept(user_id)) is not None:
-        _show_checklist_download(*kept)
-    if asked and result is not None:
-        _save(answers, user_id, question, result)
+    other_day = None
+    if kept is not None:
+        _show_steps_group(kept, ticks)
+        other_day = show_law(kept.law, _MORE_KEY)
+        show_documents(kept.documents)
+        if asked and (result := _to_save(kept)) is not None:
+            _save(answers, user_id, question, result)
+    checklist = _kept_checklist(user_id)
     if ticks is not None:
-        _show_saved(user_id, ticks, result.slug if isinstance(result, Checklist) else None)
+        _show_saved(user_id, ticks, None if checklist is None else checklist.slug)
     _show_history(answers, user_id)
     if ticks is not None and ticks.changes:
         _save_ticks(user_id, ticks)
+    if kept is not None and other_day is not None:
+        _search_other_day(kept, other_day)
     _show_erase(user_id)
 
 

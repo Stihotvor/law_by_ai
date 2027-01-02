@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from datetime import UTC, date
+from datetime import date
 from typing import Any
 
 import streamlit as st
@@ -32,7 +32,7 @@ from data.models import DocumentStatus
 from ui.components import updated_dates
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
-from ui.components.citations import show_citation, show_official
+from ui.components.document_hit import show_document_hit
 from ui.components.filters import filters_button, show_active_filters
 from ui.components.no_access import render_no_access
 from ui.search_service import get_answer_service
@@ -218,30 +218,10 @@ def _run(service: CitedAnswerService, query: str, filters: DocumentFilters) -> C
     return None
 
 
-def _details(document: FoundDocument) -> str:
-    details = [document.source, document.doc_type, document.jurisdiction]
-    if document.area is not None:
-        details.append(AREA_LABELS.get(document.area, document.area))
-    details.append("Updated " + document.last_updated.astimezone(UTC).strftime("%Y-%m-%d"))
-    return " | ".join(d for d in details if d)
-
-
 def _show_hit(number: int, citation: Citation, documents: dict[str, FoundDocument]) -> None:
     with st.container(border=True):
-        show_citation(citation, score=True, source=False)
         document = documents.get(citation.document_id or "")
-        if document is not None:
-            st.text(_details(document))
-        local, official, pdf = st.columns(3)
-        if document is not None:
-            # The id is in the key: a click on a result that moved opens no other document.
-            key = f"search_local:{number}:{document.document_id}"
-            if local.button("Local version", key=key):
-                # The Documents page starts at the article that holds this quote.
-                st.session_state["documents_found"] = (document.document_id, citation.quote)
-                query = {"document": document.document_id}
-                st.switch_page("views/documents.py", query_params=query)
-        show_official(citation.source_url, official, pdf)
+        show_document_hit(citation, document, key=f"search_local:{number}")
 
 
 def _show_guidance() -> None:

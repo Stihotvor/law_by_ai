@@ -21,7 +21,7 @@ CARD_TITLE = "Temporary residence permit and residence card"
 
 def _ask(page: Any, question: str) -> None:
     page.get_by_label("Question", exact=True).fill(question)
-    page.get_by_role("button", name="Ask", exact=True).click()
+    page.get_by_role("button", name="Find an answer", exact=True).click()
 
 
 def test_live_findings(page: Any, make_user: Callable[[str], tuple[str, str]]) -> None:
@@ -29,7 +29,7 @@ def test_live_findings(page: Any, make_user: Callable[[str], tuple[str, str]]) -
     login(page, email, password)
     page.wait_for_function("name => document.cookie.includes(name + '=')", arg=COOKIE)
     page.goto("/ask")
-    wait_idle(page, page.get_by_role("heading", name="Ask"))
+    wait_idle(page, page.get_by_role("heading", name="What do you need to know?"))
 
     # The order makes each wait prove a new answer: the title or the result changes.
     _ask(page, "How do I get a PESEL number?")
@@ -58,7 +58,7 @@ def test_live_findings(page: Any, make_user: Callable[[str], tuple[str, str]]) -
     expect(main.get_by_text("Ask covers these procedures:", exact=True)).to_be_visible()
     expect(main.get_by_text(PESEL_TITLE, exact=True)).to_be_visible()
     expect(main.get_by_role("link", name="Source", exact=True)).to_have_count(0)
-    expect(main.get_by_role("link", name="Search", exact=True)).to_be_visible()
+    expect(main.get_by_role("link", name="Procedures", exact=True)).to_be_visible()
     main.get_by_role("link", name="Law on a date", exact=True).click()
     heading = page.get_by_role("heading", name="Law on a date", exact=True)
     expect(heading).to_be_visible(timeout=WAIT_MS)
