@@ -22,6 +22,7 @@ from ui.components.auth import (
 )
 from ui.components.health_status import render_health_status
 from ui.components.no_access import HOME_PAGE_KEY, render_no_access
+from ui.components.style import apply_style
 
 configure_logging()
 bind_request_id()
@@ -85,6 +86,7 @@ _page = st.navigation(_pages, position="hidden" if _user is None else "sidebar")
 # The only layout call of a run. The browser compares each layout message with a state
 # that React updates later, so "centered" then "wide" in one batch leaves "centered".
 st.set_page_config(layout=_layout(_page, signed_in=_user is not None))
+apply_style()
 st.session_state[HOME_PAGE_KEY] = _pages[0]
 if _user is None:
     remember_target(_page)

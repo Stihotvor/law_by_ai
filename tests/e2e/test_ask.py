@@ -52,11 +52,11 @@ def test_user_asks_seed_question_and_sees_cited_checklist(
     expect(source).to_be_visible(timeout=WAIT_MS)
     expect(source).to_have_attribute("href", re.compile(r"^https://"))
     expect(page.get_by_text("Confidence:").first).to_be_visible()
-    # Above the question box and under the live answer.
-    banners = page.get_by_test_id("stAlert").filter(has_text=NOT_LEGAL_ADVICE_NOTICE)
-    expect(banners).to_have_count(2)
-    expect(banners.first).to_be_visible()
-    expect(banners.last).to_be_visible()
+    # One grey line under the title; the live answer does not repeat it. A folded saved
+    # answer keeps its stored notice as text, which is not a grey line.
+    line = page.get_by_test_id("stCaptionContainer").filter(has_text=NOT_LEGAL_ADVICE_NOTICE)
+    expect(line).to_have_count(1)
+    expect(line).to_be_visible()
     expect(page.get_by_text(UNAVAILABLE)).to_have_count(0)
     with page.expect_download() as download:
         page.get_by_role("button", name="Download checklist").first.click()

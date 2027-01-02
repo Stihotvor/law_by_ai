@@ -85,7 +85,7 @@ def test_local_version_opens_the_document(
     _open(page, make_user)
     _search(page, "alimenty")
     page.get_by_role("button", name="Local version", exact=True).click()
-    back = page.get_by_role("button", name="All documents", exact=True)
+    back = page.get_by_role("button", name="Show all documents", exact=True)
     expect(back).to_be_visible(timeout=WAIT_MS)
     expect(page.get_by_text("E2E alimony act", exact=True)).to_be_visible()
     back.click()
@@ -127,8 +127,8 @@ def test_zero_hits_show_no_results(
     expect(page.get_by_text("No results.", exact=True)).to_be_visible(timeout=WAIT_MS)
     main = page.get_by_test_id("stMain")
     expect(main.get_by_role("link", name="Law on a date")).to_be_visible()
-    # The notice is the only box: no error and no warning.
-    expect(page.get_by_test_id("stAlert")).to_have_count(1)
+    # No box at all: the notice is a grey line, and nothing needs care.
+    expect(page.get_by_test_id("stAlert")).to_have_count(0)
     expect(page.get_by_text(NOT_LEGAL_ADVICE_NOTICE, exact=True)).to_be_visible()
 
 

@@ -24,7 +24,7 @@ def _open_documents(page: Any, email: str, password: str) -> None:
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
     page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
-    page.get_by_role("button", name="Apply", exact=True).click()
+    page.get_by_role("button", name="Apply filters", exact=True).click()
     wait_idle(page, page.get_by_text("3 documents."))
 
 
@@ -110,7 +110,7 @@ def test_user_does_not_see_documents_that_wait_for_review(
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
     page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
-    page.get_by_role("button", name="Apply", exact=True).click()
+    page.get_by_role("button", name="Apply filters", exact=True).click()
     wait_idle(page, page.get_by_text("1 documents."))
     expect(page.get_by_test_id("stSelectbox").filter(has_text="Status")).to_have_count(0)
 
@@ -128,7 +128,7 @@ def test_each_of_several_filters_counts(
     _approve_seeded(store, seeded_documents)
     _open_documents(page, *make_user("user"))
     box = page.get_by_role("textbox", name="Search", exact=True)
-    apply = page.get_by_role("button", name="Apply", exact=True)
+    apply = page.get_by_role("button", name="Apply filters", exact=True)
 
     for text, total in (("E2E link", 1), ("E2E", 3), ("E2E reject", 1)):
         box.fill(text)
@@ -141,7 +141,7 @@ def test_date_filter_combines_with_the_status(
     page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
 ) -> None:
     _open_documents(page, *admin_credentials)
-    apply = page.get_by_role("button", name="Apply", exact=True)
+    apply = page.get_by_role("button", name="Apply filters", exact=True)
     today = datetime.now(UTC).date()
 
     fill_day(page, "Updated here from", today + timedelta(days=1))

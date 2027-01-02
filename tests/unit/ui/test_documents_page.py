@@ -140,7 +140,7 @@ def _texts(at: AppTest) -> list[str]:
 
 
 def _apply(at: AppTest) -> AppTest:
-    at.button(key="FormSubmitter:documents_form-Apply").click()
+    at.button(key="FormSubmitter:documents_form-Apply filters").click()
     at.run()
     assert not at.exception
     return at
@@ -1233,7 +1233,7 @@ def test_an_opened_document_shows_its_full_text_read_only(env: Env) -> None:
     text = "a" * 150_000 + " Art. 999"
     at = _opened(env, text)
     assert text in _texts(at)
-    assert [b.label for b in at.button] == ["All documents"]
+    assert [b.label for b in at.button] == ["Show all documents"]
     assert [b.proto.label for b in at.get("link_button")] == ["Official source", "PDF"]
     assert env.store.list_calls() == []
 
@@ -1320,9 +1320,9 @@ def test_related_laws_are_listed_and_one_opens(env: Env) -> None:
         "Laws that refer to this law",
     ]
     for line in (
-        "Civil Code (amends, cites)",
+        "Kodeks cywilny (amends, cites)",
         "Journal of Laws 1999, item 1 (cites), not in Documents",
-        "Civil Code (repeals)",
+        "Kodeks cywilny (repeals)",
     ):
         assert line in _texts(at)
     # One law in both lists has a button in each; one outside Documents has none to open it.
@@ -1378,7 +1378,7 @@ def test_a_law_outside_documents_shows_its_title_and_where_to_read_it(env: Env) 
     # Only the files that the Sejm has.
     assert not [url for _, url in links if "DU/2000/7/text.html" in url or "MP/" in url]
     assert [b.label for b in at.button if b.label.startswith("Read in")] == [
-        "Read in Law on a date: DU/1964/93"
+        "Read in Law on a date: Kodeks cywilny"
     ]
 
 

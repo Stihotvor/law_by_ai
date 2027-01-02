@@ -37,7 +37,7 @@ def test_user_opens_a_change_and_sees_the_diff(
     expect(page.get_by_text("+New line.")).to_be_visible()
     expect(page.get_by_text("Version 1 |")).to_be_visible()
 
-    page.get_by_role("button", name="Back to the list", exact=True).click()
+    page.get_by_role("button", name="Go back to list", exact=True).click()
     expect(open_buttons.first).to_be_visible(timeout=WAIT_MS)
 
 

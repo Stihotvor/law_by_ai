@@ -21,6 +21,7 @@ from redis.exceptions import RedisError
 from config.settings import get_settings
 from core.citations import Citation, NoReliableAnswer
 from core.documents import DocumentFilters, FacetCount, updated_range
+from core.law_names import short_name
 from core.notices import NOT_LEGAL_ADVICE_NOTICE, WEAK_MATCH_NOTICE
 from core.search.cited_answers import CitedAnswer, CitedAnswerService
 from core.search.errors import SearchUnavailableError
@@ -234,14 +235,13 @@ def _show_guidance() -> None:
             return
         st.text(_LAW_PAGE_HAS)
         for key, title, until in laws:
-            name = f"{title} ({key})" if title else key
-            st.text(f"{name}: amendments included up to {until}")
+            st.text(f"{short_name(key, title)}: amendments included up to {until}")
         st.text(_NOT_COVERED)
     st.page_link("views/law.py", label="Law on a date")
 
 
 def _show_answer(answer: CitedAnswer) -> None:
-    """Show every citation with its score, or a refusal without sources; always the notice."""
+    """Show every citation with its score, or a refusal without sources."""
     if answer.found.unavailable:
         st.warning(_PARTIAL)
     documents = {hit.document.document_id: hit.document for hit in answer.found.hits}
@@ -257,8 +257,6 @@ def _show_answer(answer: CitedAnswer) -> None:
             st.warning(WEAK_MATCH_NOTICE)
         for number, citation in enumerate(answer.result.citations):
             _show_hit(number, citation, documents)
-    # The weak-match sentence of the stored notice is already above the quotes.
-    st.info(NOT_LEGAL_ADVICE_NOTICE)
 
 
 def _save(service: CitedAnswerService, user_id: str, query: str, answer: CitedAnswer) -> None:
@@ -277,7 +275,7 @@ def _form() -> bool:
             max_chars=_MAX_QUERY_CHARS,
             key=_BOX,
         )
-        submitted = st.form_submit_button("Search")
+        submitted = st.form_submit_button("Search", type="primary")
     if submitted:
         st.session_state[_QUERY] = str(text).strip()
         if not st.session_state[_QUERY]:
@@ -296,6 +294,7 @@ def _page() -> None:
     user_id = str(user["id"])
     _init_state(user_id)
     st.title("Search")
+    st.caption(NOT_LEGAL_ADVICE_NOTICE)
     submitted = _form()
     filters = _filters()
     query = st.session_state.get(_QUERY, "")
