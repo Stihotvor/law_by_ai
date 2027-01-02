@@ -47,6 +47,8 @@ _SLUG_KEY = "procedure_slug"
 _FLASH_KEY = "procedures_flash"
 _APPROVED_KEY = "procedures_approved"
 _UPLOADED_KEY = "procedures_uploaded"
+# Number in the key of the upload box: a new key gives an empty box.
+_BOX_KEY = "procedures_upload_box"
 
 _STORE_ERROR = "Procedure store error. Try again later."
 _HISTORY_ERROR = "Could not load the revision history."
@@ -269,7 +271,12 @@ def _approve(service: ProcedureService, slug: str, revision: int) -> None:
 @admin_only
 def _upload_form() -> None:
     with st.form("upload_procedure"):
-        file = st.file_uploader("Procedure YAML file", type=["yaml", "yml"], max_upload_size=1)
+        file = st.file_uploader(
+            "Procedure YAML file",
+            type=["yaml", "yml"],
+            max_upload_size=1,
+            key=f"procedures_file_{st.session_state.get(_BOX_KEY, 0)}",
+        )
         submitted = st.form_submit_button("Import")
     if not submitted:
         return
@@ -291,6 +298,7 @@ def _upload_form() -> None:
     # Rerun so the table and the detail show the new revision; the result is shown once.
     st.session_state[_FLASH_KEY] = result
     st.session_state[_UPLOADED_KEY] = result.slug
+    st.session_state[_BOX_KEY] = st.session_state.get(_BOX_KEY, 0) + 1
     st.rerun()
 
 

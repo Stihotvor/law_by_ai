@@ -825,7 +825,21 @@ def test_approve_hidden_for_approved_row_reject_stays(renv: Env) -> None:
     at = _open("admin")
     keys = [b.key for b in at.button]
     assert "documents_approve" not in keys
-    assert "documents_reject" in keys
+    assert at.button(key="documents_reject").label == "Delete document"
+
+
+def test_approved_document_is_deleted_not_rejected(renv: Env) -> None:
+    _rs(renv).doc = {**(_rs(renv).doc or {}), "status": "approved"}
+    at = _open("admin")
+    _click(at, "documents_reject")
+    assert "Delete this document? Its address is not fetched again." in _texts(at)
+    _click(at, "documents_confirm")
+    assert _store_calls(renv) == ["reject"]
+    assert [s.value for s in at.success] == ["Document deleted."]
+
+
+def test_unapproved_document_keeps_the_reject_label(renv: Env) -> None:
+    assert _open("admin").button(key="documents_reject").label == "Reject"
 
 
 def test_approve_click_asks_then_confirm_recheck_before_write(renv: Env) -> None:

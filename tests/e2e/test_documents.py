@@ -199,6 +199,12 @@ def test_admin_approves_one_row_and_rejects_another(
     _review(page, "Approve", "Document approved.")
     expect(page.get_by_text("Status: approved", exact=True)).to_be_visible(timeout=WAIT_MS)
 
+    _pick(page, "E2E approve me")
+    expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Delete document", exact=True)).to_be_visible(
+        timeout=WAIT_MS
+    )
+
     _pick(page, "E2E reject me")
     _review(page, "Reject", "Document rejected.")
     wait_idle(page, page.get_by_text("2 documents."))

@@ -39,18 +39,21 @@ def _open(page: Any, credentials: tuple[str, str]) -> None:
 
 def _upload(page: Any, slug: str, text: str, revision: int) -> None:
     body = YAML.format(slug=slug, title=f"E2E {slug}", text=text)
-    # A new name each time: the form still shows the file of the import before.
     name = f"{slug}-{revision}.yaml"
     # A file that is set while a rerun still draws the form is lost.
     wait_idle(page, page.get_by_role("button", name="Import", exact=True))
     page.locator('input[type="file"]').set_input_files(
         {"name": name, "mimeType": "application/x-yaml", "buffer": body.encode()}
     )
-    expect(page.get_by_text(name, exact=True)).to_be_visible(timeout=WAIT_MS)
+    # The widget cuts a long name, so the file is found by its remove button.
+    chosen = page.get_by_role("button", name=f"Remove {name}", exact=True)
+    expect(chosen).to_be_visible(timeout=WAIT_MS)
     page.get_by_role("button", name="Import", exact=True).click()
     expect(page.get_by_text(f"{slug}: revision {revision}, new draft")).to_be_visible(
         timeout=WAIT_MS
     )
+    # The box is empty again after the import.
+    expect(chosen).to_have_count(0, timeout=WAIT_MS)
 
 
 def _choose(page: Any, label: str, option: str) -> None:
@@ -126,3 +129,25 @@ def test_polish_text_is_shown_and_downloaded(page: Any, admin_credentials: tuple
         page.get_by_role("button", name="Download as Markdown", exact=True).click()
     assert download.value.suggested_filename == f"procedure-{slug}-r1.md"
     assert "Polish: Krok testowy" in Path(download.value.path()).read_text("utf-8")
+
+
+def _draft_rows(page: Any, slug: str) -> Any:
+    """The rows of *slug* in the drafts table. The grid draws its cells only when in view."""
+    table = page.get_by_test_id("stDataFrame").filter(has_text="Current revision")
+    table.scroll_into_view_if_needed()
+    return table.locator("td", has_text=slug)
+
+
+def test_an_approved_draft_leaves_the_drafts_table(
+    page: Any, admin_credentials: tuple[str, str]
+) -> None:
+    slugs = [f"e2e-d{number}-{uuid4().hex[:8]}" for number in range(3)]
+    _open(page, admin_credentials)
+    for slug in slugs:
+        _upload(page, slug, "Text.", 1)
+    # The last draft stays, so the table stays on the page.
+    for slug in slugs[:-1]:
+        expect(_draft_rows(page, slug)).to_have_count(1, timeout=WAIT_MS)
+        _approve(page, slug, 1, "Text.")
+        wait_idle(page, page.get_by_role("button", name="Import", exact=True))
+        expect(_draft_rows(page, slug)).to_have_count(0, timeout=WAIT_MS)

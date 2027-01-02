@@ -385,6 +385,10 @@ _QUESTIONS = {
     _APPROVE: "Approve this document?",
     _REJECT: "Reject this document? The document is deleted.",
 }
+# An approved document is deleted, not rejected; the store call is the same.
+_DELETE_LABEL = "Delete document"
+_DELETE_QUESTION = "Delete this document? Its address is not fetched again."
+_DELETED = "Document deleted."
 _NO_AREA = "Not set"
 _RELATED_UNREADABLE = "Related laws cannot be read now."
 _NOT_HERE = "not in Documents"
@@ -629,7 +633,8 @@ def _review_buttons(doc: dict[str, Any], marker: str, *, was_shown: bool) -> Non
         clicked = st.button("Approve", key="documents_approve")
         if clicked and was_shown:  # else the click was on an older text
             _start(_APPROVE, doc_id, marker)
-    if st.button("Reject", key="documents_reject"):
+    label = _DELETE_LABEL if doc["status"] == DocumentStatus.APPROVED.value else "Reject"
+    if st.button(label, key="documents_reject"):
         _start(_REJECT, doc_id, marker)
 
 
@@ -664,15 +669,17 @@ def _write(store: Any, pending: dict[str, Any], area: str | None) -> bool:
 def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: str | None) -> None:
     if not is_admin(user["role"]):
         return
-    # Only checks that the row exists. The marker stays the one of the text on the page.
-    if _read_document(store, str(pending["id"]), admin=True) is None:
+    # Checks that the row exists. The marker stays the one of the text on the page.
+    doc = _read_document(store, str(pending["id"]), admin=True)
+    if doc is None:
         st.error(_NOT_FOUND)
         _reset_selection()
         return
     if not _write(store, pending, area):
         return
     action = str(pending["action"])
-    st.session_state[_FLASH] = _DONE[action]
+    deleted = action == _REJECT and doc["status"] == DocumentStatus.APPROVED.value
+    st.session_state[_FLASH] = _DELETED if deleted else _DONE[action]
     st.session_state[_PENDING] = None
     st.session_state[_CHANGED] = None
     if action == _REJECT:
@@ -681,10 +688,12 @@ def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: st
 
 
 def _confirmation(
-    store: Any, user: dict[str, Any], pending: dict[str, Any], *, shortened: bool
+    store: Any, user: dict[str, Any], pending: dict[str, Any], doc: dict[str, Any]
 ) -> None:
     action = str(pending["action"])
-    st.text(_QUESTIONS[action])
+    approved = doc["status"] == DocumentStatus.APPROVED.value
+    st.text(_DELETE_QUESTION if action == _REJECT and approved else _QUESTIONS[action])
+    shortened = len(str(doc["content"])) > _MAX_TEXT
     area = None
     if action == _APPROVE:
         if shortened:
@@ -703,7 +712,7 @@ def _review(
     pending = st.session_state[_PENDING]
     valid = isinstance(pending, dict) and pending.get("action") in _QUESTIONS
     if valid and pending["id"] == doc["id"]:
-        _confirmation(store, user, pending, shortened=len(str(doc["content"])) > _MAX_TEXT)
+        _confirmation(store, user, pending, doc)
     else:
         _review_buttons(doc, marker, was_shown=was_shown)
 
