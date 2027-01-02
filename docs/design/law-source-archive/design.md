@@ -104,8 +104,9 @@ the way out if the change list of the Sejm misses something.
 
 Only a whole file is saved. If the file store is down, the run goes on and downloads as before.
 
-If the Sejm is down, the run fails as today and the earlier article versions stay. A rebuild
-after a change of our own code works without the Sejm.
+If the Sejm is down, the run fails as today and the earlier article versions stay. The records
+of the acts are saved too, so from step 2 a rebuild after a change of our own code can read
+everything from the saved copies and work without the Sejm. Step 1 still asks for the records.
 
 ## What this does not do
 
@@ -122,8 +123,13 @@ Each step is one pull request.
 1. The source archive, used by the article versions. The first run downloads and saves. The
    record of each act is still read on each run, and a text is downloaded again only when the
    record has a new change date.
-2. The weekly update asks for changes only. The full check.
+2. The weekly update asks for changes only. The full check. A rebuild without the Sejm.
 3. An admin's fetch of an official act uses the archive too, so the original file is kept.
+   Each build of article versions records the checksums of the files it read.
+
+Until step 3, only the weekly update writes to the archive, one run at a time. So the files of
+a build are the newest saved before it, unless the log says that a file could not be saved. A
+second writer makes that unsafe, which is why step 3 adds the record.
 
 Each step adds tests. Step 1 also adds the file store to the backup instructions, because
 old copies cannot be downloaded again.
