@@ -77,11 +77,16 @@ def _step_text(page: Any, text: str) -> Any:
 
 
 def _approve(page: Any, slug: str, revision: int, text: str) -> None:
-    _choose(page, "Review draft", f"{slug}, revision {revision}")
+    page.goto("/to-approve")
+    wait_idle(page, page.get_by_role("heading", name="To approve", exact=True))
+    row = page.get_by_test_id("stHorizontalBlock").filter(has_text=f"E2E {slug}")
+    row.get_by_role("button", name="Review", exact=True).click()
     draft = page.get_by_test_id("stCode").filter(has_text=f"slug: {slug}")
     expect(draft).to_contain_text(f"text: {text}", timeout=WAIT_MS)
     page.get_by_role("button", name="Approve draft", exact=True).click()
     expect(page.get_by_text(f"{slug}: revision {revision} approved")).to_be_visible(timeout=WAIT_MS)
+    page.goto("/procedures")
+    wait_idle(page, page.get_by_role("heading", name="Procedures", exact=True))
 
 
 def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[str, str]) -> None:
@@ -96,6 +101,7 @@ def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[
     expect(_step_text(page, "First text.")).to_be_visible(timeout=WAIT_MS)
     expect(_step_text(page, "Second text.")).to_have_count(0)
     _approve(page, slug, 2, "Second text.")
+    _choose(page, "Procedure", f"E2E {slug} ({slug})")
     expect(_step_text(page, "Second text.")).to_be_visible(timeout=WAIT_MS)
 
     code = page.get_by_test_id("stCode")
@@ -132,22 +138,27 @@ def test_polish_text_is_shown_and_downloaded(page: Any, admin_credentials: tuple
 
 
 def _draft_rows(page: Any, slug: str) -> Any:
-    """The rows of *slug* in the drafts table. The grid draws its cells only when in view."""
-    table = page.get_by_test_id("stDataFrame").filter(has_text="Current revision")
-    table.scroll_into_view_if_needed()
-    return table.locator("td", has_text=slug)
+    """The rows of *slug* in the To approve list."""
+    return page.get_by_test_id("stHorizontalBlock").filter(has_text=f"E2E {slug}")
 
 
-def test_an_approved_draft_leaves_the_drafts_table(
+def _open_to_approve(page: Any) -> None:
+    page.goto("/to-approve")
+    wait_idle(page, page.get_by_role("heading", name="To approve", exact=True))
+
+
+def test_an_approved_draft_leaves_the_to_approve_list(
     page: Any, admin_credentials: tuple[str, str]
 ) -> None:
     slugs = [f"e2e-d{number}-{uuid4().hex[:8]}" for number in range(3)]
     _open(page, admin_credentials)
     for slug in slugs:
         _upload(page, slug, "Text.", 1)
-    # The last draft stays, so the table stays on the page.
+    # The last draft stays, so the list stays on the page.
     for slug in slugs[:-1]:
+        _open_to_approve(page)
         expect(_draft_rows(page, slug)).to_have_count(1, timeout=WAIT_MS)
         _approve(page, slug, 1, "Text.")
-        wait_idle(page, page.get_by_role("button", name="Import procedure", exact=True))
-        expect(_draft_rows(page, slug)).to_have_count(0, timeout=WAIT_MS)
+        _open_to_approve(page)
+        expect(_draft_rows(page, slugs[-1])).to_have_count(1, timeout=WAIT_MS)
+        expect(_draft_rows(page, slug)).to_have_count(0)

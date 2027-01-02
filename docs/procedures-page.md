@@ -4,7 +4,7 @@ This page tells admins how to add, approve and update curated procedures. A proc
 
 ## Where to find the page
 
-Sign in and choose **Procedures** in the menu. Every signed-in user can read the approved procedures. Only admins see the upload form, the drafts and the history.
+Sign in and choose **Procedures** in the menu. Every signed-in user can read the approved procedures. Only admins see the upload form and the history. Admins approve drafts on the **To approve** page.
 
 A version 3 procedure shows the Polish text of each step, then each translation after a label such as "English:". An older procedure shows the English text, then `text_pl` after the label "Polish:". **Download as Markdown** saves the selected procedure as a file with the same texts.
 
@@ -104,9 +104,9 @@ A draft is not live. Readers still see the newest approved revision. A procedure
 
 ## Approve a draft
 
-The **Drafts** section lists the drafts that are newer than the approved revision. It shows up to 100 drafts, newest first.
+The **To approve** page lists the drafts that are newer than the approved revision, with the waiting documents and the law wordings that are not certain. It shows up to 100 drafts, newest first.
 
-1. Choose the draft in **Review draft**. The page shows its YAML and the changes from the current revision.
+1. Click **Review** at the draft. The page shows its YAML, the changes from the current revision and the history.
 2. Check the text.
 3. Click **Approve draft**. The button is missing if the page could not load the YAML or the changes.
 
@@ -120,7 +120,7 @@ The files that come with the app are approved when they are installed. This is n
 
 ## Read the history
 
-The history lists the revisions of one procedure, newest first. For a procedure that has drafts only, choose its draft in **Review draft** to see the history. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
+The history lists the revisions of one procedure, newest first. For a procedure that has drafts only, open its draft with **Review** on the **To approve** page to see the history. The page shows up to 100 revisions. Each row shows the revision number, the state, the actor and the time, and who approved the revision and when. A revision that was live before approvals existed has no approver.
 
 To see the content of a revision, choose it in **Show revision**. The page shows the YAML.
 

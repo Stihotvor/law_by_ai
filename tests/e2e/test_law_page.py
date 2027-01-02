@@ -1,5 +1,6 @@
 """Browser check of the "Law on a date" page against the Docker stack (fake embedding server)."""
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -178,8 +179,9 @@ def test_an_admin_sees_the_wordings_to_review(
     page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
 ) -> None:
     login(page, *make_user("admin"))
-    page.goto("/law-review")
-    wait_idle(page, page.get_by_role("heading", name="Wordings to review", exact=True))
+    page.goto("/to-approve")
+    wait_idle(page, page.get_by_role("heading", name="To approve", exact=True))
+    page.get_by_role("radio", name=re.compile(r"^Law wordings")).click()
     expect(page.get_by_text("These wordings are not certain", exact=False)).to_be_visible(
         timeout=WAIT_MS
     )

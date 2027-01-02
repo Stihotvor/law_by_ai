@@ -19,7 +19,6 @@ from streamlit.testing.v1 import AppTest
 
 from core.procedures import (
     MAX_YAML_BYTES,
-    ApprovalRefusedError,
     ImportResult,
     PendingDraft,
     Procedure,
@@ -736,169 +735,22 @@ def test_revision_failure_shows_a_fixed_text(
 # --- drafts and approval --------------------------------------------------------
 
 
-@pytest.fixture
-def drafts(repo: SavingRepository) -> SavingRepository:
-    """Two drafts: a change of "pesel" (current revision 1) and the new slug "new-one"."""
-    repo.newest["new-one"] = repo.items["pesel"].model_copy(update={"slug": "new-one"})
-    repo.drafts = [_draft("new-one", 1, None), _draft("pesel", 2, 1)]
-    return repo
-
-
-def _draft(slug: str, revision: int, current: int | None) -> PendingDraft:
-    return PendingDraft(
-        slug=slug,
-        revision=revision,
-        current_revision=current,
-        actor="up@x.com",
-        created_at=WHEN,
-        state=RevisionState.DRAFT,
-    )
-
-
-def _review(at: AppTest, label: str) -> AppTest:
-    return next(s for s in at.selectbox if s.label == "Review draft").set_value(label).run()
-
-
-def _approve(at: AppTest) -> AppTest:
-    return next(b for b in at.button if b.label == "Approve draft").click().run()
-
-
-def test_admin_sees_waiting_drafts(drafts: SavingRepository) -> None:
-    """Scenario: an upload creates a draft (the page shows it)."""
-    at = _page("admin")
-    assert not at.exception
-    table = at.dataframe[-1].value
-    assert table["Slug"].tolist() == ["new-one", "pesel"]
-    assert table["Revision"].tolist() == [1, 2]
-    assert not any(b.label == "Approve draft" for b in at.button)
-    assert drafts.content_calls == []
-
-
-def test_no_drafts_shows_a_note(repo: SavingRepository) -> None:
-    at = _page("admin")
-    assert "No drafts wait for approval." in [c.value for c in at.caption]
-
-
-def test_user_sees_no_drafts(drafts: SavingRepository) -> None:
-    at = _page("user")
-    assert _labels(at) == ["Procedure"]
-    assert len(at.dataframe) == 1
-    assert at.subheader.len == 0
-
-
-def test_review_shows_content_and_changes(drafts: SavingRepository) -> None:
-    at = _review(_page("admin"), "pesel, revision 2")
-    assert [c.language for c in at.code] == ["yaml"]
-    assert "title: Title 2 <b>" in at.code[0].value
-    (marked,) = _marked(at)
-    assert "<ins>2</ins> &lt;b&gt;" in marked
-
-
-def test_review_of_a_new_procedure_has_no_diff(drafts: SavingRepository) -> None:
-    at = _review(_page("admin"), "new-one, revision 1")
-    assert [c.language for c in at.code] == ["yaml"]
-
-
-def test_approve_calls_the_store_once_and_refreshes(drafts: SavingRepository) -> None:
-    """Scenario: an approval makes the draft current."""
-    at = _approve(_review(_page("admin"), "pesel, revision 2"))
-    assert not at.exception
-    assert drafts.approved == [("pesel", 2, "admin@x.com")]
-    assert [s.value for s in at.success] == ["pesel: revision 2 approved"]
-    assert at.dataframe[-1].value["Slug"].tolist() == ["new-one"]
-    assert [s.value for s in at.run().success] == []
-    assert len(drafts.approved) == 1
-
-
-@pytest.mark.parametrize(
-    ("error", "shown"),
-    [
-        (ProcedureStoreError("secret_sql"), STORE_ERROR),
-        (ProcedureNotFoundError(), "This draft no longer exists."),
-        (ApprovalRefusedError(), "You may not approve this draft. Ask another admin."),
-        (PrincipalRequiredError("secret_sql"), SIGN_IN),
-    ],
-)
-def test_failed_approval_shows_a_fixed_text(
-    drafts: SavingRepository, error: Exception, shown: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    at = _review(_page("admin"), "pesel, revision 2")
-    drafts.approve_error = error
-    at = _approve(at)
-    assert [e.value for e in at.error] == [shown]
-    assert len(at.success) == 0
-    assert "secret_sql" not in _all_text(at) + caplog.text
-
-
-@pytest.mark.parametrize(
-    ("error", "shown"),
-    [
-        (ProcedureStoreError("secret_sql"), "Could not load the drafts."),
-        (PrincipalRequiredError("secret_sql"), SIGN_IN),
-    ],
-)
-def test_failed_draft_list_shows_a_fixed_text(
-    drafts: SavingRepository, error: Exception, shown: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    drafts.drafts_error = error
-    at = _page("admin")
-    assert [e.value for e in at.error] == [shown]
-    assert "secret_sql" not in _all_text(at) + caplog.text
-
-
-@pytest.mark.parametrize("failed", ["get_revision", "diff_revisions"])
-def test_no_approval_when_the_review_did_not_load(drafts: SavingRepository, failed: str) -> None:
-    with patch.object(ProcedureService, failed, side_effect=ProcedureStoreError("secret_sql")):
-        at = _review(_page("admin"), "pesel, revision 2")
-    assert "Could not load the revision." in [e.value for e in at.error]
-    assert not any(b.label == "Approve draft" for b in at.button)
-
-
-def test_an_empty_diff_can_be_approved(drafts: SavingRepository) -> None:
-    drafts.drafts = [_draft("pesel", 3, 2)]
-    at = _review(_page("admin"), "pesel, revision 3")
-    assert "The two revisions have the same content." in [c.value for c in at.caption]
-    assert _approve(at).success[0].value == "pesel: revision 3 approved"
-
-
-@pytest.mark.parametrize("change", ["another revision is current", "the number was reused"])
-def test_a_click_after_a_change_shows_the_new_content_first(
-    drafts: SavingRepository, change: str
-) -> None:
-    drafts.drafts = [_draft("pesel", 3, 1)]
-    at = _review(_page("admin"), "pesel, revision 3")
-    later = WHEN.replace(year=2027)
-    new = _draft("pesel", 3, 2) if "current" in change else _draft("pesel", 3, 1)
-    if "reused" in change:
-        new = new.model_copy(update={"created_at": later})
-    drafts.drafts = [new]
-    at = _approve(at)
-    assert drafts.approved == []
-    assert len(at.success) == 0
-    assert f"Changes from the current revision {new.current_revision}:" in [
-        c.value for c in at.caption
-    ]
-    assert _approve(at).success[0].value == "pesel: revision 3 approved"
-
-
-def test_history_of_a_procedure_with_drafts_only(drafts: SavingRepository) -> None:
-    drafts.listed = 2
-    at = _review(_page("admin"), "new-one, revision 1")
-    assert "History of new-one:" in [c.value for c in at.caption]
-    at = next(s for s in at.selectbox if s.key == "Show revision new-one").set_value(2).run()
-    assert not at.exception
-    assert len(at.code) == 2
-    assert "History of new-one:" in [c.value for c in at.caption]
-
-
-def test_history_of_an_upload_stays_after_the_message(drafts: SavingRepository) -> None:
-    """The draft of the upload is under review too: one history, so no duplicate widget."""
+def test_history_of_an_upload_stays_after_the_message(repo: SavingRepository) -> None:
     text = (DATA / "pesel.yaml").read_text("utf-8").replace("slug: pesel", "slug: new-one", 1)
-    at = _review(_upload(_page("admin"), text.encode()), "new-one, revision 1")
+    at = _upload(_page("admin"), text.encode())
+    assert [s.value for s in at.success] == [
+        "new-one: revision 1, new draft. Approve it in To approve."
+    ]
     at = next(s for s in at.selectbox if s.key == "Show revision new-one").set_value(1).run()
     assert not at.exception
     assert len(at.success) == 0
     assert [c.value for c in at.caption].count("History of new-one:") == 1
+
+
+def test_no_approval_on_this_page(repo: SavingRepository) -> None:
+    at = _page("admin")
+    assert not any(b.label == "Approve draft" for b in at.button)
+    assert [s.value for s in at.subheader] == []
 
 
 # --- Polish text and download ---------------------------------------------------

@@ -20,7 +20,8 @@ _DANGER_KEYS = (
     '[class*="st-key-delete-"]',
     '[class*="st-key-erase_data_"]',
     ".st-key-erase_own_data",
-    ".st-key-documents_reject",
+    ".st-key-documents_delete",
+    ".st-key-to_approve_reject",
 )
 
 
