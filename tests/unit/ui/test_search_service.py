@@ -57,6 +57,7 @@ def test_get_answer_service_joins_the_shared_parts(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(search_service, "get_store", lambda: store)
     monkeypatch.setattr(search_service, "_embedder", lambda: embedder)
     monkeypatch.setattr(search_service, "_vectors", lambda: vectors)
+    monkeypatch.setenv("SEARCH_WEAK_MATCH_SIMILARITY", "0.6")
     service = search_service.get_answer_service()
     assert isinstance(service, CitedAnswerService)
     assert service._store is store.answer_store.return_value
@@ -66,7 +67,7 @@ def test_get_answer_service_joins_the_shared_parts(monkeypatch: pytest.MonkeyPat
     assert search._reader is store.search_reader.return_value
     assert (search._embedder, search._vectors) == (embedder, vectors)
     assert search._min_similarity == get_settings().search_min_similarity
-    assert search._weak_similarity == get_settings().search_weak_match_similarity == 0.75
+    assert search._weak_similarity == 0.6
 
 
 @pytest.mark.parametrize(
