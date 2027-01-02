@@ -46,7 +46,8 @@ flowchart TD
   there.
 - The language of a question changes only how the sources are found, never the
   language of the page or the answer.
-- The "Answer language" selector on Law on a date goes away.
+- The "Answer language" selector on Law on a date goes away when Ukrainian can be
+  picked as a language. Until then it stays, so Ukrainian written answers are not lost.
 
 Polish and English come with the first build. Ukrainian follows as a new message file
 and new procedure texts, with no code change.
@@ -73,8 +74,11 @@ may explain them in the person's language and cites the Polish text.
   "verify with the office".
 - Polish is the main version and is required. English and Ukrainian are
   translations of it and are optional.
-- An admin approves the whole revision, so a translation never belongs to an older
-  Polish text.
+- An admin approves the whole revision, not one language at a time. A translation
+  that nobody has checked is left out of the file.
+- When the Polish text of a step changes and a translation does not, the approval
+  page lists it. The admin keeps it (the change did not affect its meaning) or drops
+  it. A dropped translation counts as missing, so an urgent correction never waits.
 - A missing translation shows the Polish text with a short note that says so.
 - Aliases stay one list with phrases of all languages.
 - Old revisions stay valid. Their `text` is English and their `text_pl` is Polish.
@@ -97,7 +101,7 @@ A saved answer keeps the quotes in the language it was given in.
   stay English. The app cannot translate them in a supported way.
 - Browser tests must fix the language, and need a run in Polish.
 - Translations of legal procedures need a reader who knows the language. Without one,
-  that language stays unapproved and Polish is shown.
+  that language is left out and Polish is shown.
 - A build task adds the setting (a database column), message files, the procedure
   schema and the Polish texts.
 
