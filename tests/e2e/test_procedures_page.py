@@ -77,11 +77,16 @@ def _step_text(page: Any, text: str) -> Any:
 
 
 def _approve(page: Any, slug: str, revision: int, text: str) -> None:
-    _choose(page, "Review draft", f"{slug}, revision {revision}")
+    page.goto("/to-approve")
+    wait_idle(page, page.get_by_role("heading", name="To approve", exact=True))
+    row = page.get_by_test_id("stHorizontalBlock").filter(has_text=f"E2E {slug}")
+    row.get_by_role("button", name="Review", exact=True).click()
     draft = page.get_by_test_id("stCode").filter(has_text=f"slug: {slug}")
     expect(draft).to_contain_text(f"text: {text}", timeout=WAIT_MS)
     page.get_by_role("button", name="Approve draft", exact=True).click()
     expect(page.get_by_text(f"{slug}: revision {revision} approved")).to_be_visible(timeout=WAIT_MS)
+    page.goto("/procedures")
+    wait_idle(page, page.get_by_role("heading", name="Procedures", exact=True))
 
 
 def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[str, str]) -> None:

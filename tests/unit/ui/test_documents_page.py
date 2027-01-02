@@ -8,7 +8,7 @@ yet, so it runs by ``AppTest.from_file``.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -19,11 +19,9 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 from streamlit.testing.v1 import AppTest
 
-from core.content_hash import text_digest
 from core.document_links import LinkQueue, RelatedLaw, RelatedLaws
 from core.documents import DocumentPage, DocumentSummary
 from core.search.hybrid import FoundDocument
-from plugins.relational_db.postgres import StoreDocumentTextChangedError
 from ui.components.no_access import NO_ACCESS_MESSAGE
 
 PAGE = str(Path(__file__).resolve().parents[3] / "src" / "ui" / "views" / "documents.py")
@@ -430,7 +428,7 @@ def test_page_move_clears_selection_and_pending(env: Env) -> None:
     at.session_state["user"] = {"id": "u1", "role": "user", "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_selected"] = "id1"
-    at.session_state["documents_pending"] = {"action": "reject", "id": "id1"}
+    at.session_state["documents_pending"] = "id1"
     at.run()
     _button(at, "documents_next").click()
     at.run()
@@ -542,34 +540,19 @@ def test_over_limit_blocks_search_submit_rerun(env: Env) -> None:
     assert len(env.store.list_calls()) == calls_before
 
 
-def test_over_limit_blocks_approve_reject_confirm_cancel_reruns(renv: Env) -> None:
+def test_over_limit_blocks_delete_confirm_cancel_reruns(renv: Env) -> None:
     for key, pending in (
-        ("documents_approve", None),
-        ("documents_reject", None),
-        ("documents_confirm", {"action": "reject", "id": "id1"}),
-        ("documents_cancel", {"action": "reject", "id": "id1"}),
+        ("documents_delete", None),
+        ("documents_confirm", "id1"),
+        ("documents_cancel", "id1"),
     ):
         renv.throttle_allowed = True
-        at = _open("admin", pending)
+        at = _approved(renv, pending=pending)
         renv.throttle_allowed = False
         _button(at, key).click()
         at.run()
         assert [e.value for e in at.error] == [THROTTLED]
         assert _store_calls(renv) == []
-
-
-def test_within_limit_paging_and_review_actions_all_succeed(renv: Env) -> None:
-    at = _open("admin")
-    assert not at.exception
-    _button(at, "documents_approve").click()
-    at.run()
-    assert not at.exception
-    assert "Approve this document?" in _texts(at)
-    _button(at, "documents_confirm").click()
-    at.run()
-    assert not at.exception
-    assert [s.value for s in at.success] == ["Document approved."]
-    assert "approve" in _store_calls(renv)
 
 
 def test_redis_error_from_throttle_fails_closed(env: Env, caplog: pytest.LogCaptureFixture) -> None:
@@ -670,29 +653,11 @@ class ReviewStore(FakeStore):
         }
         self.order: list[str] = []
         self.write_error: Exception | None = None
-        self.recheck_none = False
-        self.before_write: Callable[[], None] | None = None
-        self.approved_hash: str | None = None
-        self.reads = 0
 
     def get_document(self, document_id: str, **kwargs: Any) -> dict[str, Any] | None:
         self.calls.append(("get", {"id": document_id, **kwargs}))
         self.order.append("get")
-        self.reads += 1
-        if self.recheck_none and self.reads > 2:
-            return None
         return self.doc
-
-    def approve(self, document_id: str, area: str | None = None, *, expected_hash: str) -> None:
-        self.order.append("approve")
-        self.area = area
-        if self.before_write is not None:
-            self.before_write()
-        if expected_hash != text_digest((self.doc or {})["content"]):
-            raise StoreDocumentTextChangedError(document_id)
-        self.approved_hash = expected_hash
-        if self.write_error is not None:
-            raise self.write_error
 
     def reject(self, document_id: str) -> None:
         self.order.append("reject")
@@ -730,7 +695,7 @@ def _rs_doc() -> dict[str, Any] | None:
     return store.doc
 
 
-def _open(role: str = "admin", pending: dict[str, str] | None = None) -> AppTest:
+def _open(role: str = "admin", pending: str | None = None) -> AppTest:
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u1", "role": role, "email": "u@x.com"}
     at.session_state["documents_user"] = "u1"
@@ -861,90 +826,42 @@ def test_shortened_exact_limit_has_no_note(renv: Env) -> None:
     assert "Text shortened. Open the source for the full text." not in _texts(at)
 
 
-def test_approve_user_sees_no_review_buttons(renv: Env) -> None:
-    at = _open("user")
-    keys = [b.key for b in at.button]
-    assert "documents_approve" not in keys
-    assert "documents_reject" not in keys
+def _approved(env: Env, role: str = "admin", pending: str | None = None) -> AppTest:
+    _rs(env).doc = {**(_rs(env).doc or {}), "status": "approved"}
+    return _open(role, pending)
 
 
-def test_approve_hidden_for_approved_row_reject_stays(renv: Env) -> None:
-    _rs(renv).doc = {**(_rs(renv).doc or {}), "status": "approved"}
+def test_user_sees_no_review_or_delete_buttons(renv: Env) -> None:
+    keys = [b.key for b in _open("user").button]
+    assert "documents_review" not in keys
+    assert "documents_delete" not in keys
+
+
+def test_a_waiting_document_is_reviewed_on_to_approve(renv: Env) -> None:
     at = _open("admin")
     keys = [b.key for b in at.button]
-    assert "documents_approve" not in keys
-    assert at.button(key="documents_reject").label == "Delete document"
+    assert "documents_delete" not in keys
+    assert at.button(key="documents_review").label == "Review in To approve"
+    with patch("streamlit.switch_page") as switch:
+        _click(at, "documents_review")
+    switch.assert_called_once_with("views/to_approve.py")
+    assert at.session_state["to_approve_open"] == ("document", "id1")
+    assert _store_calls(renv) == []
 
 
-def test_approved_document_is_deleted_not_rejected(renv: Env) -> None:
-    _rs(renv).doc = {**(_rs(renv).doc or {}), "status": "approved"}
-    at = _open("admin")
-    _click(at, "documents_reject")
+def test_an_approved_document_is_deleted_after_a_confirm(renv: Env) -> None:
+    at = _approved(renv)
+    assert at.button(key="documents_delete").label == "Delete document"
+    _click(at, "documents_delete")
     assert "Delete this document? Its address is not fetched again." in _texts(at)
+    assert _store_calls(renv) == []
     _click(at, "documents_confirm")
     assert _store_calls(renv) == ["reject"]
     assert [s.value for s in at.success] == ["Document deleted."]
-
-
-def test_unapproved_document_keeps_the_reject_label(renv: Env) -> None:
-    assert _open("admin").button(key="documents_reject").label == "Reject"
-
-
-def test_approve_click_asks_then_confirm_recheck_before_write(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-    assert "Approve this document?" in _texts(at)
-    assert _store_calls(renv) == []
-    renv.store.calls.clear()
-    _rs(renv).order.clear()
-    _click(at, "documents_confirm")
-    order = _rs(renv).order
-    assert order.index("approve") > 0
-    assert order[order.index("approve") - 1] == "get"
-    assert [s.value for s in at.success] == ["Document approved."]
-    assert at.session_state["documents_pending"] is None
+    assert at.session_state["documents_selected"] is None
+    assert "Title 1" not in [r["Title"] for r in at.dataframe[0].value.to_dict("records")]
     at.run()
     assert len(at.success) == 0
-
-
-def test_starting_an_approval_keeps_the_area_filter(renv: Env) -> None:
-    at = _open("admin")
-    at.selectbox[2].select("Taxes")
-    _apply(at)
-    at.selectbox(key="documents_pick").set_value("id1")
-    at.run()
-    _click(at, "documents_approve")
-    assert at.session_state["documents_area_filter"] == "taxes"
-    assert renv.store.list_calls()[-1]["area"] == "taxes"
-
-
-@pytest.mark.parametrize("area", [None, "taxes"])
-def test_approve_passes_the_chosen_area(renv: Env, area: str | None) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-    box = at.selectbox(key="documents_area")
-    assert box.options == ["Not set", "Family", "Child care", "Taxes", "Anti-discrimination"]
-    assert box.value is None
-    if area is not None:
-        box.set_value(area)
-    _click(at, "documents_confirm")
-    assert _store_calls(renv) == ["approve"]
-    assert _rs(renv).area == area
-
-
-def test_area_choice_is_not_kept_for_the_next_approve(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-    at.selectbox(key="documents_area").set_value("taxes")
-    _click(at, "documents_cancel")
-    _click(at, "documents_approve")
-    assert at.selectbox(key="documents_area").value is None
-
-
-def test_reject_does_not_ask_for_an_area(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_reject")
-    assert "documents_area" not in [box.key for box in at.selectbox]
 
 
 def test_detail_shows_document_type_and_area_when_set(renv: Env) -> None:
@@ -955,44 +872,41 @@ def test_detail_shows_document_type_and_area_when_set(renv: Env) -> None:
     assert "Area of law: Child care" in texts
 
 
-def test_reject_confirm_removes_row_and_flashes_once(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_reject")
-    assert "Reject this document? The document is deleted." in _texts(at)
-    _click(at, "documents_confirm")
-    assert _store_calls(renv) == ["reject"]
-    assert [s.value for s in at.success] == ["Document rejected."]
-    assert at.session_state["documents_selected"] is None
-    assert "Title 1" not in [r["Title"] for r in at.dataframe[0].value.to_dict("records")]
-    at.run()
-    assert len(at.success) == 0
-
-
 def test_cancel_clears_pending_and_calls_nothing(renv: Env) -> None:
-    at = _open("admin", {"action": "reject", "id": "id1"})
+    at = _approved(renv, pending="id1")
     _click(at, "documents_cancel")
     assert at.session_state["documents_pending"] is None
     assert _store_calls(renv) == []
 
 
 def test_confirm_pending_for_other_id_is_not_shown(renv: Env) -> None:
-    at = _open("admin", {"action": "reject", "id": "other"})
+    at = _approved(renv, pending="other")
     assert "documents_confirm" not in [b.key for b in at.button]
     assert _store_calls(renv) == []
 
 
-def test_confirm_recheck_none_shows_not_found_and_writes_nothing(renv: Env) -> None:
-    _rs(renv).recheck_none = True
-    at = _open("admin", {"action": "reject", "id": "id1"})
+@pytest.mark.parametrize("change", ["gone", "waits again"])
+def test_confirm_of_a_changed_row_writes_nothing(renv: Env, change: str) -> None:
+    at = _approved(renv, pending="id1")
     assert [e.value for e in at.error] == []
+    store = _rs(renv)
+    read = store.get_document
+    reads: list[str] = []
+
+    def get_document(document_id: str, **kwargs: Any) -> dict[str, Any] | None:
+        reads.append(document_id)
+        doc = read(document_id, **kwargs)
+        if len(reads) < 2:
+            return doc
+        return None if change == "gone" else {**(doc or {}), "status": "needs_review"}
+
+    store.get_document = get_document  # type: ignore[method-assign]
     _click(at, "documents_confirm")
     assert [e.value for e in at.error] == [NOT_FOUND]
     assert _store_calls(renv) == []
     assert at.session_state["documents_pending"] is None
-    assert at.session_state["documents_selected"] is None
 
 
-@pytest.mark.parametrize("action", ["approve", "reject"])
 @pytest.mark.parametrize(
     ("error", "text"),
     [
@@ -1002,7 +916,7 @@ def test_confirm_recheck_none_shows_not_found_and_writes_nothing(renv: Env) -> N
     ],
 )
 def test_confirm_error_map_shows_fixed_text(
-    renv: Env, action: str, error: str, text: str, caplog: pytest.LogCaptureFixture
+    renv: Env, error: str, text: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     from core.security import PrincipalRequiredError
     from plugins.relational_db.postgres import StoreDocumentNotFoundError
@@ -1013,8 +927,7 @@ def test_confirm_error_map_shows_fixed_text(
         "other": RuntimeError(SECRET),
     }
     _rs(renv).write_error = errors[error]
-    at = _open("admin")
-    _click(at, f"documents_{action}")
+    at = _approved(renv, pending="id1")
     with caplog.at_level(logging.DEBUG):
         _click(at, "documents_confirm")
     assert [e.value for e in at.error] == [text]
@@ -1023,187 +936,13 @@ def test_confirm_error_map_shows_fixed_text(
     assert len(at.success) == 0
 
 
-# --- the text changes while the admin reads ----------------------------------------------
-
-TEXT_CHANGED = "The text of this document changed. Read the new text before you approve it."
-APPROVE_SHORTENED = (
-    "The page shows only the first 100,000 characters. Your approval covers the full text. "
-    "Read the rest at the source first."
-)
-MOVED = "This document is no longer on this page of the list. Nothing was approved."
-
-
-def _fetch_new_text(env: Env, body: str = "new body") -> None:
-    _rs(env).doc = {**(_rs(env).doc or {}), "content": body}
-
-
-def _warnings(at: AppTest) -> list[str]:
-    return [w.value for w in at.warning]
-
-
-def _assert_stopped(at: AppTest) -> None:
-    assert _warnings(at) == [TEXT_CHANGED]
-    assert "new body" in _texts(at)
-    assert "body" not in _texts(at)
-    assert "documents_confirm" not in [b.key for b in at.button]
-    assert len(at.success) == 0
-
-
-def _approve_and_check(at: AppTest, env: Env) -> None:
-    """The message stays at the question, and the approval names the new text."""
-    _click(at, "documents_approve")
-    assert _warnings(at) == [TEXT_CHANGED]
-    _click(at, "documents_confirm")
-    assert _rs(env).approved_hash == text_digest("new body")
-    assert [s.value for s in at.success] == ["Document approved."]
-    assert _warnings(at) == []
-
-
-def test_text_changed_before_approve_ignores_the_click(renv: Env) -> None:
-    at = _open("admin")
-    assert _warnings(at) == []
-    _fetch_new_text(renv)
-    _click(at, "documents_approve")
-    _assert_stopped(at)
-    assert _store_calls(renv) == []
-    _approve_and_check(at, renv)
-
-
-@pytest.mark.parametrize("body", ["new body", "new body "])
-def test_text_changed_before_confirm_drops_the_approval(renv: Env, body: str) -> None:
-    _fetch_new_text(renv, "new body\n")
-    at = _open("admin")
-    _click(at, "documents_approve")
-    _fetch_new_text(renv, body)
-    _click(at, "documents_confirm")
-    assert _warnings(at) == [TEXT_CHANGED]
-    assert body.strip() in [t.strip() for t in _texts(at)]
-    assert _store_calls(renv) == []
-    assert at.session_state["documents_pending"] is None
-
-
-def test_text_changed_after_the_cut_drops_the_approval(renv: Env) -> None:
-    """The marker covers the full text, also the part that the page does not show."""
-    _fetch_new_text(renv, "a" * 100000 + "old end")
-    at = _open("admin")
-    _click(at, "documents_approve")
-    assert _warnings(at) == [APPROVE_SHORTENED]
-    _fetch_new_text(renv, "a" * 100000 + "new end")
-    _click(at, "documents_confirm")
-    assert _warnings(at) == [TEXT_CHANGED]
-    assert _store_calls(renv) == []
-
-
-def test_reject_of_a_shortened_text_has_no_approval_note(renv: Env) -> None:
-    _fetch_new_text(renv, "a" * 100001)
-    at = _open("admin")
-    _click(at, "documents_reject")
-    assert _warnings(at) == []
-
-
-def test_text_changed_during_the_write_shows_the_new_text(
-    renv: Env, caplog: pytest.LogCaptureFixture
-) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-    _rs(renv).before_write = lambda: _fetch_new_text(renv)
-    _click(at, "documents_confirm")
-    _rs(renv).before_write = None
-    _assert_stopped(at)
-    assert _rs(renv).approved_hash is None
-    assert "StoreDocumentTextChangedError" in caplog.text
-    _approve_and_check(at, renv)
-
-
-def test_recheck_read_does_not_replace_the_marker(renv: Env) -> None:
-    """The read inside Confirm sees a text that the page never showed."""
-    at = _open("admin")
-    _click(at, "documents_approve")
-    store = _rs(renv)
-    read = store.get_document
-    reads: list[str] = []
-
-    def get_document(document_id: str, **kwargs: Any) -> dict[str, Any] | None:
-        reads.append(document_id)
-        if len(reads) == 2:
-            _fetch_new_text(renv)
-        return read(document_id, **kwargs)
-
-    store.get_document = get_document  # type: ignore[method-assign]
-    _click(at, "documents_confirm")
-    _assert_stopped(at)
-    assert store.approved_hash is None
-
-
-def test_text_changed_during_a_visit_to_another_document(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-    first = _rs(renv).doc or {}
-    _rs(renv).doc = {**first, "id": "id2", "content": "other"}
-    at.selectbox(key="documents_pick").select("id2").run()
-    assert _warnings(at) == []
-    _rs(renv).doc = {**first, "content": "new body"}
-    at.selectbox(key="documents_pick").select("id1").run()
-    _assert_stopped(at)
-    _rs(renv).doc = {**first, "id": "id2", "content": "other"}
-    at.selectbox(key="documents_pick").select("id2").run()
-    assert _warnings(at) == []
-
-
-def test_document_that_left_the_page_during_an_approval(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-    _rs(renv).rows = (_doc(2),)
-    _click(at, "documents_confirm")
-    assert _warnings(at) == [MOVED]
-    assert _store_calls(renv) == []
-    at.run()
-    assert _warnings(at) == []
-
-
-def test_document_that_left_the_page_during_the_write(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_approve")
-
-    def fetch() -> None:
-        _fetch_new_text(renv)
-        _rs(renv).rows = (_doc(2),)
-
-    _rs(renv).before_write = fetch
-    _click(at, "documents_confirm")
-    assert _warnings(at) == [MOVED]
-    assert _rs(renv).approved_hash is None
-
-
-def test_document_that_left_the_page_without_an_approval_gives_no_message(renv: Env) -> None:
-    at = _open("admin")
-    _rs(renv).rows = (_doc(2),)
-    at.run()
-    assert _warnings(at) == []
-
-
-def test_text_changed_keeps_an_open_reject(renv: Env) -> None:
-    at = _open("admin")
-    _click(at, "documents_reject")
-    _fetch_new_text(renv)
-    _click(at, "documents_confirm")
-    assert _store_calls(renv) == ["reject"]
-
-
-def test_text_changed_gives_a_user_no_message(renv: Env) -> None:
-    at = _open("user")
-    _fetch_new_text(renv)
-    at.run()
-    assert _warnings(at) == []
-
-
 def test_other_user_does_not_see_previous_search_or_pending(renv: Env) -> None:
     at = AppTest.from_file(PAGE, default_timeout=_RUN_TIMEOUT)
     at.session_state["user"] = {"id": "u2", "role": "admin", "email": "b@x.com"}
     at.session_state["documents_user"] = "u1"
     at.session_state["documents_query"] = "private"
     at.session_state["documents_selected"] = "id1"
-    at.session_state["documents_pending"] = {"action": "reject", "id": "id1"}
+    at.session_state["documents_pending"] = "id1"
     at.run()
     assert not at.exception
     assert at.session_state["documents_query"] == ""
@@ -1223,7 +962,7 @@ def test_absent_user_key_resets_state(renv: Env) -> None:
 
 
 def test_non_admin_crafted_pending_does_not_write(renv: Env) -> None:
-    at = _open("user", {"action": "reject", "id": "id1"})
+    at = _open("user", "id1")
     assert "documents_confirm" not in [b.key for b in at.button]
     assert _store_calls(renv) == []
 
@@ -1233,9 +972,7 @@ def test_confirm_itself_refuses_a_non_admin() -> None:
     namespace: dict[str, Any] = {"__name__": "documents_under_test"}
     exec(compile(source, PAGE, "exec"), namespace)  # noqa: S102
     store = ReviewStore()
-    namespace["_confirm"](
-        store, {"id": "u1", "role": "user"}, {"action": "reject", "id": "id1"}, None
-    )
+    namespace["_confirm_delete"](store, {"id": "u1", "role": "user"}, "id1")
     assert store.order == []
 
 
