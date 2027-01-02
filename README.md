@@ -28,7 +28,7 @@ anti-xenophobic law.
   was on a chosen day. A question can be in Polish, English or Ukrainian.
 - **Search:** quotes from approved documents, with source links and confidence
   scores, and filters by area and by the date the text was updated.
-- **Ask:** a cited checklist for a bureaucracy task, from approved procedures.
+- **Ask:** one question box; the answer shows the steps of an approved procedure, the law articles of the date of the case and quotes of approved documents.
 - **Documents and Changes:** read documents, find similar ones, and see what
   changed between versions.
 - **Admin pages:** fetch or upload a document, review it, review uncertain law
