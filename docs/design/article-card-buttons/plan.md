@@ -6,7 +6,7 @@ The card is the one of "Law on a date".
 | Action | Kind | What it does |
 | --- | --- | --- |
 | Show history | Button | Opens the history window, as before |
-| Open official text (Sejm) | Button, opens the Sejm | The act that has this wording |
+| Open official text (Sejm) | Button, opens the Sejm | The act named in the caption under the card |
 | Open in new tab | Blue link | The article on the asked day, by its address |
 | Copy address | Blue link | Opens the window that shows that address with a copy icon |
 | Open PDF | Blue link | The PDF of the same act |
