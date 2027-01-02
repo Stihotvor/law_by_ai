@@ -108,20 +108,25 @@ _BEFORE_REWRITE = [
 _AFTER_REWRITE = [
     *_BEFORE_REWRITE[:2],
     "pkt 2: numer telefonu;",
-    "§ 2: Minister określi, w drodze rozporządzenia, wzór formularza.",
+    "§ 2: Minister określi, w drodze rozporządzenia, wzór formularza oraz sposób jego składania.",
 ]
 
 
 @pytest.mark.parametrize(
-    ("old", "new"),
-    [(_BEFORE_REWRITE, _AFTER_REWRITE), (_AFTER_REWRITE, _BEFORE_REWRITE)],
+    ("old", "new", "folded"),
+    [
+        (_BEFORE_REWRITE, _AFTER_REWRITE, "2 parts unchanged"),
+        (_AFTER_REWRITE, _BEFORE_REWRITE, "1 point unchanged"),
+    ],
     ids=["point-added", "point-removed"],
 )
-def test_a_point_after_a_rewritten_paragraph_still_counts(old: list[str], new: list[str]) -> None:
+def test_a_point_after_a_rewritten_paragraph_still_counts(
+    old: list[str], new: list[str], folded: str
+) -> None:
     for side in (False, True):
         html = comparison_html(
             [compare_lines(old, new)], labels=("a", "b"), fold=True, side_by_side=side
         )
 
         assert "§ 1 unchanged" not in html
-        assert "<summary>1 point unchanged</summary>" in html
+        assert f"<summary>{folded}</summary>" in html
