@@ -15,6 +15,7 @@ from core.law_versions.search import (
     rank_by_words,
     wording_places,
 )
+from core.polish_text import base_forms
 from core.search.errors import SearchSourceError
 
 LAW = "DU/2000/1"
@@ -294,3 +295,24 @@ def test_the_glossary_answers_when_the_vectors_are_down() -> None:
     assert _found(stores, "limitation period") == [(CIVIL, "118", None)]
     with pytest.raises(SearchSourceError):
         _search(stores).search("something else entirely", DAY)
+
+
+_LIMITATION = ("przedawniać", "przedawnić", "przedawnienie")
+
+
+@pytest.mark.parametrize("verb", ["przedawnia", "przedawniają", "przedawni", "przedawniło"])
+def test_the_verb_of_limitation_also_counts_as_its_noun(verb: str) -> None:
+    assert question_words(f"roszczenie {verb}")[1] == _LIMITATION
+
+
+@pytest.mark.parametrize(
+    "word", ["przedawnienie", "przedawnienia", "przedawniony", "odrzucić", "roszczenia"]
+)
+def test_other_words_keep_their_own_base_forms(word: str) -> None:
+    assert question_words(word) == [base_forms(word)]
+
+
+def test_the_verb_beside_its_noun_counts_once() -> None:
+    query = "roszczenie przedawnia przedawnienia"
+
+    assert question_words(query) == [base_forms("roszczenie"), _LIMITATION]

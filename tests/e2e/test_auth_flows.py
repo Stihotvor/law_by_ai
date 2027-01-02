@@ -67,6 +67,13 @@ def test_logout_deletes_cookie(page: Any, context: Any, make_user: MakeUser) -> 
     wait_cookie_absent(context, COOKIE)
 
 
+def test_login_form_is_empty_after_logout(page: Any, make_user: MakeUser) -> None:
+    login(page, *make_user("user"))
+    _logout(page)
+    assert page.get_by_label("Email").input_value() == ""
+    assert page.get_by_label("Password", exact=True).input_value() == ""
+
+
 def test_relogin_in_one_context(page: Any, context: Any, make_user: MakeUser) -> None:
     email, password = make_user("user")
     login(page, email, password)

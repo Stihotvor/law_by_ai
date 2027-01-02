@@ -737,3 +737,22 @@ def test_upload_checks_the_file_itself(
 
     assert text in _screen(at)
     slot["put"].assert_not_called()
+
+
+def test_upload_box_is_empty_after_a_queued_file(
+    send_task: MagicMock, pending: MagicMock, slot: dict[str, MagicMock]
+) -> None:
+    at = _upload(_page("admin"))
+
+    send_task.assert_called_once()
+    assert at.file_uploader[0].value is None
+
+
+def test_upload_box_keeps_the_file_when_nothing_is_queued(
+    send_task: MagicMock, slot: dict[str, MagicMock]
+) -> None:
+    slot["put"].return_value = False
+
+    at = _upload(_page("admin"))
+
+    assert at.file_uploader[0].value is not None

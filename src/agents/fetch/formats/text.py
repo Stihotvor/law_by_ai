@@ -8,11 +8,19 @@ The size cap counts characters before whitespace normalisation.
 import re
 from typing import ClassVar
 
+from agents.fetch.formats._acts import ActTextExtractor
 from agents.fetch.formats.base import FORMATS
-from agents.fetch.shared import TextExtractor, check_size, clean_text, decode, normalise
+from agents.fetch.shared import check_size, clean_text, decode, normalise
 
 _BLANKS_RE = re.compile(r"\n{3,}")
 _HSPACE_RE = re.compile(r"[^\S\n]+")
+
+
+def _read_page(text: str, *, hide_footnotes: bool) -> ActTextExtractor:
+    extractor = ActTextExtractor(hide_footnotes=hide_footnotes)
+    extractor.feed(text)
+    extractor.close()
+    return extractor
 
 
 def finish_ocr_text(text: str) -> str:
@@ -40,7 +48,8 @@ class HtmlParser:
     mime_types: ClassVar[tuple[str, ...]] = ("text/html", "application/xhtml+xml")
 
     def parse(self, data: bytes, *, charset: str | None = None) -> str:
-        extractor = TextExtractor()
-        extractor.feed(decode(data, charset, sniff_meta=True))
-        extractor.close()
+        text = decode(data, charset, sniff_meta=True)
+        extractor = _read_page(text, hide_footnotes=True)
+        if extractor.lost_text:
+            extractor = _read_page(text, hide_footnotes=False)
         return normalise("".join(extractor.pieces).replace("\r", "\n"))

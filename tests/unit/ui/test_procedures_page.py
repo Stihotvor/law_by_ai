@@ -160,6 +160,18 @@ def _upload(
     return at.run() if click else at
 
 
+def test_upload_box_is_empty_after_an_import(service: FakeService) -> None:
+    at = _upload(_page())
+    assert service.imported
+    assert at.file_uploader[0].value is None
+
+
+def test_upload_box_keeps_a_refused_file(service: FakeService) -> None:
+    service.import_error = ProcedureValidationError("pesel.yaml", None, "slug missing")
+    at = _upload(_page())
+    assert at.file_uploader[0].value is not None
+
+
 def _all_text(at: AppTest) -> str:
     elements = [*at.markdown, *at.text, *at.error, *at.success, *at.warning, *at.caption, *at.code]
     return " ".join(str(e.value) for e in elements)
@@ -378,7 +390,7 @@ def test_every_role_menu_has_procedures_page(role: str) -> None:
 DATA = Path(__file__).resolve().parents[3] / "data" / "procedures"
 TODAY = datetime(2026, 12, 1, tzinfo=UTC).date()
 NOTICE = (
-    "These procedures were drafted by an AI and wait for the owner review. "
+    "These procedures were drafted by an AI. A legal professional may not have checked them. "
     "Verify with the office before you act."
 )
 

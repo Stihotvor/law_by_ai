@@ -25,12 +25,14 @@ REBUILD_VECTORS = "rebuild_document_vectors"
 PACK_VERSIONS = "pack_document_versions"
 SAVE_UPLOAD = "save_upload"
 UPDATE_LAW_VERSIONS = "update_law_versions"
+FETCH_ACT_TITLES = "fetch_act_titles"
 
 app = Celery(
     "law_by_ai",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend_url,
     include=[
+        "tasks.act_titles",
         "tasks.fetch",
         "tasks.purge",
         "tasks.failures",
@@ -43,7 +45,7 @@ app = Celery(
     ],
 )
 
-# Daily entries, and the graph sync each minute; the worker runs beat
+# Daily entries, the graph sync each minute and the act titles every five; the worker runs beat
 # (``celery worker --beat``).
 app.conf.beat_schedule = {
     "purge-expired-answers": {
@@ -59,6 +61,11 @@ app.conf.beat_schedule = {
         "schedule": crontab(),
         # A run that waited longer than this is replaced by the next one.
         "options": {"expires": 50},
+    },
+    "fetch-act-titles": {
+        "task": FETCH_ACT_TITLES,
+        "schedule": crontab(minute="*/5"),
+        "options": {"expires": 240},
     },
     "purge-expired-progress": {
         "task": PURGE_EXPIRED_PROGRESS,

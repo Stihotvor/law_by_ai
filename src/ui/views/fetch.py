@@ -38,6 +38,8 @@ EXTERNAL_ID_KEY = "fetch_external_id"
 STARTED_KEY = "fetch_started_at"
 STOPPED_KEY = "fetch_poll_stopped"
 RETRY_KEY = "fetch_retry"
+# Number in the key of the upload box: a new key gives an empty box.
+UPLOAD_BOX_KEY = "fetch_upload_box"
 _OUTAGE_ERRORS = (OperationalError, RedisConnectionError, RedisTimeoutError)
 _STATUS_DOWN = "Task status is not available. Try again later."
 _QUEUE_DOWN = "Task queue is not available. Try again later."
@@ -132,13 +134,17 @@ def _queue_upload(name: str, data: bytes) -> bool:
 
 
 def _submit_upload() -> bool:
-    """Show the upload form and queue the file on submit. True only when queuing failed."""
+    """Show the upload form and queue the file on submit. True only when queuing failed.
+
+    A queued file reruns the page, so the box is empty again.
+    """
     with st.form("upload"):
         st.subheader("Upload a file")
         file = st.file_uploader(
             "PDF, Word (.docx), text or image file",
             type=[suffix.lstrip(".") for suffix in UPLOAD_SUFFIXES],
             max_upload_size=MAX_UPLOAD_MB,
+            key=f"fetch_upload_{st.session_state.get(UPLOAD_BOX_KEY, 0)}",
         )
         st.caption(_UPLOAD_NOTICE)
         submitted = st.form_submit_button("Upload")
@@ -154,7 +160,11 @@ def _submit_upload() -> bool:
     if file.size > MAX_UPLOAD_BYTES:
         st.error(result_text({"status": "upload_too_big"})[0])
         return True
-    return not _queue_upload(file.name, file.getvalue())
+    if not _queue_upload(file.name, file.getvalue()):
+        return True
+    st.session_state[UPLOAD_BOX_KEY] = st.session_state.get(UPLOAD_BOX_KEY, 0) + 1
+    st.rerun()
+    return False  # unreachable: st.rerun() raises
 
 
 def _retry_if_asked() -> bool:

@@ -10,9 +10,11 @@ import pytest
 from sqlalchemy.dialects import postgresql
 
 from core.document_links import (
+    ActTitle,
     DocumentLink,
     IncomingLink,
     LawDocument,
+    LinkQueue,
     RelatedLaw,
     RelatedLaws,
 )
@@ -195,8 +197,12 @@ def test_related_laws_are_read_as_the_tenant_of_the_context(session: FakeSession
         [(KEY, "A")],  # the opened document
         [(other, "CITES"), (other, "AMENDS"), (absent, "CITES")],
         [(other, "d-other", "Other")],  # copies of the targets
+        [(absent, "Dated")],  # titles of the article wordings
+        [ActTitle(absent, "From the Sejm", True, False)],
         [(own, "old", "REPEALS"), (own, "new", "CITES")],  # incoming links
         [(own, "new", "Own"), (own, "old", "Own, old")],  # the first copy wins
+        [("boom",)],  # queued for the opened law: the last try failed
+        [(None,)],  # queued for any law: not tried yet
     ]
     engine: Any = None
     with tenant_context("A"):
@@ -204,13 +210,36 @@ def test_related_laws_are_read_as_the_tenant_of_the_context(session: FakeSession
     assert found == RelatedLaws(
         (
             RelatedLaw(other, ("AMENDS", "CITES"), "d-other", "Other"),
-            RelatedLaw(absent, ("CITES",), None, None),
+            RelatedLaw(absent, ("CITES",), None, "Dated", text_html=True, dated=True),
         ),
         (RelatedLaw(own, ("CITES",), "new", "Own"),),
+        LinkQueue.FAILED,
+        LinkQueue.WAITING,
     )
-    assert session.tenants == ["A"] * 5
+    assert session.tenants == ["A"] * 9
     for sql in session.sql:
-        assert "legal_document.tenant_id" in sql
+        # Titles of the wordings and of the Sejm are public; the rest is of a tenant.
+        if "FROM law_version" not in sql and "FROM act_title" not in sql:
+            assert "legal_document.tenant_id" in sql
+
+
+def test_a_law_outside_documents_takes_the_sejm_title_or_none(session: FakeSession) -> None:
+    named, unknown = "DU/2024/3", "DU/2024/4"
+    session.replies = [
+        [(KEY, None)],
+        [(unknown, "CITES"), (named, "CITES")],
+        [],  # no copies
+        [],  # no article wordings
+        [ActTitle(named, "From the Sejm", True, True)],
+    ]
+    engine: Any = None
+    found = PostgresLawLinkReader(engine).related("d")
+    assert found is not None
+    assert found.outgoing == (
+        RelatedLaw(named, ("CITES",), None, "From the Sejm", text_html=True, text_pdf=True),
+        RelatedLaw(unknown, ("CITES",), None, None),
+    )
+    assert (found.outgoing_queue, found.incoming_queue) == (None, None)
 
 
 @pytest.mark.parametrize("opened", [[], [(None, None)]])
@@ -224,10 +253,10 @@ def test_a_document_that_is_not_a_readable_law_has_no_related_laws(
 
 
 def test_a_law_without_links_reads_no_copies(session: FakeSession) -> None:
-    session.replies = [[(KEY, None)], [], []]
+    session.replies = [[(KEY, None)], [], [], [], []]
     engine: Any = None
     assert PostgresLawLinkReader(engine).related("d") == RelatedLaws((), ())
-    assert len(session.sql) == 3
+    assert len(session.sql) == 5  # the law, both lists and both queue states
 
 
 def test_the_store_makes_a_related_laws_reader_on_its_engine(

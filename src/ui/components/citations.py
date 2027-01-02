@@ -18,7 +18,7 @@ from core.citations import Citation
 from core.source_url import UPLOAD_NOTE, is_upload_url
 
 PROCEDURE_DRAFT_NOTICE = (
-    "These procedures were drafted by an AI and wait for the owner review. "
+    "These procedures were drafted by an AI. A legal professional may not have checked them. "
     "Verify with the office before you act."
 )
 

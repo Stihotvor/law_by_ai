@@ -199,8 +199,37 @@ def test_admin_approves_one_row_and_rejects_another(
     _review(page, "Approve", "Document approved.")
     expect(page.get_by_text("Status: approved", exact=True)).to_be_visible(timeout=WAIT_MS)
 
+    _pick(page, "E2E approve me")
+    expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Delete document", exact=True)).to_be_visible(
+        timeout=WAIT_MS
+    )
+
     _pick(page, "E2E reject me")
     _review(page, "Reject", "Document rejected.")
     wait_idle(page, page.get_by_text("2 documents."))
     open_select(page, "Document")
     expect(page.get_by_role("option", name=re.compile("E2E reject me"))).to_have_count(0)
+
+
+def test_related_laws_have_a_title_and_open_in_law_on_a_date(
+    page: Any,
+    store: PostgreSQLStore,
+    make_user: Callable[[str], tuple[str, str]],
+    linked_law: tuple[str, str],
+) -> None:
+    document_id, target = linked_law
+    login(page, *make_user("user"))
+    page.goto(f"/documents?document={document_id}")
+    wait_idle(page, page.get_by_role("heading", name="This law refers to"))
+    expect(page.get_by_text("(cites), not in Documents")).to_be_visible(timeout=WAIT_MS)
+    official = page.get_by_role("link", name="Official source").last
+    expect(official).to_have_attribute(
+        "href", f"https://api.sejm.gov.pl/eli/acts/{target}/text.html"
+    )
+    page.get_by_role("button", name=f"Read in Law on a date: {target}").click()
+    wait_idle(page, page.get_by_role("heading", name="Law on a date"))
+    tab = page.get_by_role("tab", name="Read a law")
+    expect(tab).to_have_attribute("aria-selected", "true", timeout=WAIT_MS)
+    law = page.get_by_role("combobox", name="Law")
+    expect(law).to_have_value(target, timeout=WAIT_MS)
