@@ -24,7 +24,14 @@ from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only
 from ui.components.document_view import MAX_TEXT, area_label, show_document
 
-__all__ = ["LIST_KEYS", "OPEN_KEY", "STATE_KEYS", "USER_KEY", "open_in_to_approve", "review_document"]
+__all__ = [
+    "LIST_KEYS",
+    "OPEN_KEY",
+    "STATE_KEYS",
+    "USER_KEY",
+    "open_in_to_approve",
+    "review_document",
+]
 
 _log = logging.getLogger(__name__)
 
