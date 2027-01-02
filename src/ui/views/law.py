@@ -198,12 +198,6 @@ def _details(hit: LawHit | InForce) -> None:
         st.warning(_STATUS[hit.version.status])
 
 
-@st.dialog("Local version", width="large")
-def _local(hit: LawHit | InForce) -> None:
-    _details(hit)
-    st.text(hit.version.text or "")
-
-
 def _wording(
     before: ArticleVersion | None, version: ArticleVersion, after: ArticleVersion | None
 ) -> None:
@@ -275,11 +269,48 @@ def _history(law_key: str, article: str) -> None:
         _wording(before, version, after)
 
 
+def _address(law_key: str, article: str, on: date) -> str:
+    """The address that opens this article as it read on *on*; the question is not in it."""
+    query = urlencode(dict(zip(LINK_PARAMS, (law_key, article, on.isoformat()), strict=True)))
+    return f"{st.context.url or ''}?{query}"
+
+
 @st.dialog("Link to this article", width="large")
 def _link(law_key: str, article: str, on: date) -> None:
-    query = urlencode(dict(zip(LINK_PARAMS, (law_key, article, on.isoformat()), strict=True)))
     st.text("Copy this address to share or bookmark the article as it read on that day.")
-    st.code(f"{st.context.url or ''}?{query}", language=None, wrap_lines=True)
+    st.code(_address(law_key, article, on), language=None, wrap_lines=True)
+
+
+def _actions(hit: LawHit | InForce, on: date, act: str, prefix: str) -> None:
+    """Buttons for the frequent actions of a card, links for the rare ones."""
+    article = hit.version.article
+    key = f"{prefix}{hit.law_key}:{article}"
+    with st.container(horizontal=True):
+        if st.button("Show history", key=f"law_history:{key}", icon=":material/history:"):
+            _history(hit.law_key, article)
+        if act:
+            st.link_button(
+                "Open official text (Sejm)",
+                f"{ACTS}{act}/text.html",
+                icon=":material/account_balance:",
+            )
+        st.link_button(
+            "Open in new tab",
+            _address(hit.law_key, article, on),
+            type="tertiary",
+            icon=":material/open_in_new:",
+        )
+        if st.button(
+            "Copy address", key=f"law_link:{key}", type="tertiary", icon=":material/link:"
+        ):
+            _link(hit.law_key, article, on)
+        if act:
+            st.link_button(
+                "Open PDF",
+                f"{ACTS}{act}/text.pdf",
+                type="tertiary",
+                icon=":material/picture_as_pdf:",
+            )
 
 
 def _linked_article(known_until: date) -> tuple[str, str, date] | None:
@@ -321,20 +352,7 @@ def _show_hit(hit: LawHit | InForce, on: date, via: str = "", prefix: str = "") 
             st.text(via)
         st.text(hit.version.text or "")
         act, what = official(hit)
-        local, history, link, source, pdf = st.columns(5)
-        if local.button(
-            "Local version", key=f"law_local:{prefix}{hit.law_key}:{hit.version.article}"
-        ):
-            _local(hit)
-        if history.button(
-            "History", key=f"law_history:{prefix}{hit.law_key}:{hit.version.article}"
-        ):
-            _history(hit.law_key, hit.version.article)
-        if link.button("Link", key=f"law_link:{prefix}{hit.law_key}:{hit.version.article}"):
-            _link(hit.law_key, hit.version.article, on)
-        if act:
-            source.link_button("Official source", f"{ACTS}{act}/text.html")
-            pdf.link_button("PDF", f"{ACTS}{act}/text.pdf")
+        _actions(hit, on, act, prefix)
         st.caption(what)
 
 

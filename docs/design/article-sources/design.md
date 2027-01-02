@@ -1,5 +1,7 @@
 # Article details and sources on the page "Law on a date"
 
+The card buttons described here were replaced; see `article-card-buttons`.
+
 Status: approved.
 
 ## The problem
