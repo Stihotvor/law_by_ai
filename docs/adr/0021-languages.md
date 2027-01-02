@@ -30,7 +30,7 @@ hard to read. Rebuilding the pages needs one rule, so that each text moves once.
 ```mermaid
 flowchart TD
     A[Language saved on the account] -->|none saved| B[Language of the browser]
-    B -->|not offered| C[English]
+    B -->|not offered| C[Polish]
     A --> L[The person's language]
     B --> L
     C --> L
@@ -42,6 +42,8 @@ flowchart TD
 
 - The person picks the language on the Account page and in the menu. It is saved on
   their account. The login page uses the browser's language.
+- Polish is the default, because the main users are citizens of Poland and expats
+  there.
 - The language of a question changes only how the sources are found, never the
   language of the page or the answer.
 - The "Answer language" selector on Law on a date goes away.
@@ -65,18 +67,22 @@ may explain them in the person's language and cites the Polish text.
 - A test fails when a message has no translation in an offered language.
 - Logs, telemetry, admin files and documentation stay English.
 
-### 4. Procedure texts hold all languages in one revision
+### 4. A procedure has a Polish main version and translations in one file
 
-- Title, step text and "verify with the office" are given per language in the YAML
-  file. English is required, other languages are optional.
+- One YAML file holds all language versions of a procedure: title, step text and
+  "verify with the office".
+- Polish is the main version and is required. English and Ukrainian are
+  translations of it and are optional.
 - An admin approves the whole revision, so a translation never belongs to an older
-  English text.
-- A missing translation shows the English text with a short note that says so.
+  Polish text.
+- A missing translation shows the Polish text with a short note that says so.
 - Aliases stay one list with phrases of all languages.
-- Old revisions stay valid. Their `text_pl` is read as the Polish step text.
+- Old revisions stay valid. Their `text` is English and their `text_pl` is Polish.
+  A revision without Polish text shows English with a note until it is replaced.
 - The storage layout is decided when it is built.
 
-An AI may draft a translation. A person checks it before it is approved or merged.
+An AI may draft the Polish version or a translation. A person checks it before it
+is approved or merged.
 
 A saved answer keeps the quotes in the language it was given in.
 
@@ -84,12 +90,14 @@ A saved answer keeps the quotes in the language it was given in.
 
 - One rule for every page. The language guess in Ask is removed.
 - A person who asks in Ukrainian while the app is set to English gets English steps.
+- The current procedures are written in English first. Each needs a checked Polish
+  version before it follows this rule.
 - Every new text in a page needs a message entry and a translation.
 - Texts that are part of Streamlit itself (for example the upload box and input hints)
   stay English. The app cannot translate them in a supported way.
 - Browser tests must fix the language, and need a run in Polish.
 - Translations of legal procedures need a reader who knows the language. Without one,
-  that language stays unapproved and English is shown.
+  that language stays unapproved and Polish is shown.
 - A build task adds the setting (a database column), message files, the procedure
   schema and the Polish texts.
 
@@ -100,7 +108,9 @@ A saved answer keeps the quotes in the language it was given in.
 - **Machine translation of law text** - reads well and can be wrong in a way the
   person cannot see.
 - **Require every language before approval** - blocks an urgent correction of the
-  English text until all translations are ready.
+  Polish text until all translations are ready.
+- **English as the default and main version** - the main market is Polish.
+- **One file per language** - the versions of a procedure drift apart.
 - **Own YAML or JSON message files** - needs own code for plural forms and tools.
 
 ## Related
