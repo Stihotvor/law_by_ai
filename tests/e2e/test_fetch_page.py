@@ -15,7 +15,15 @@ from playwright.sync_api import expect
 
 from plugins.relational_db.postgres import PostgreSQLStore
 
-from .helpers import TWO_FRAMES_JS, WAIT_MS, login, open_select, search_button, wait_idle
+from .helpers import (
+    TWO_FRAMES_JS,
+    WAIT_MS,
+    login,
+    open_select,
+    review_in_to_approve,
+    search_button,
+    wait_idle,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -186,6 +194,7 @@ def test_fetch_page_upload_saves_a_document(
     expect(page.get_by_text("Source: uploaded file (no public link)")).to_be_visible(
         timeout=WAIT_MS
     )
+    review_in_to_approve(page)
     page.get_by_role("button", name="Approve", exact=True).click()
     page.get_by_role("button", name="Confirm", exact=True).click()
-    expect(page.get_by_text("Status: approved")).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text("Document approved.")).to_be_visible(timeout=WAIT_MS)

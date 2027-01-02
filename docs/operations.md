@@ -438,7 +438,7 @@ formulas) also needs one run. The run saves a new build of each law and embeds i
 that ends in `-3`, so until it ends the search of "Law on a date" uses the words only. Then delete
 the collection that ends in `-2`.
 
-Admins see the wordings that need review on the page "Wordings to review". A wording built by
+Admins see the wordings that need review on the page "To approve", under Law wordings. A wording built by
 an older release shows no reason there until the next run.
 
 The page "Law on a date" shows these articles for the date that the reader enters. By default it

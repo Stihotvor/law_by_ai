@@ -144,3 +144,10 @@ def fill_day(page: Any, label: str, day: date) -> None:
         popover.click(position={"x": 4, "y": 4})  # the popover covers the title
     else:
         page.get_by_role("heading", level=1).click()
+
+
+def review_in_to_approve(page: Any) -> None:
+    """From the detail of a waiting document on Documents, open it in To approve."""
+    page.get_by_role("button", name="Review in To approve", exact=True).click()
+    wait_idle(page, page.get_by_role("heading", name="To approve", exact=True))
+    wait_idle(page, page.get_by_role("button", name="Approve", exact=True))

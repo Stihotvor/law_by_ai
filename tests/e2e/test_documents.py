@@ -21,6 +21,7 @@ from .helpers import (
     login,
     open_filters,
     open_select,
+    review_in_to_approve,
     search_button,
     wait_idle,
 )
@@ -83,6 +84,11 @@ def _pick(page: Any, title: str) -> None:
     # The title is in the table too, so look at the details only.
     wait_idle(page, page.get_by_test_id("stText").filter(has_text=title))
     expect(page.get_by_text("Source: e2e-source")).to_be_visible(timeout=WAIT_MS)
+
+
+def _back_to_documents(page: Any) -> None:
+    page.goto("/documents")
+    wait_idle(page, page.get_by_role("heading", name="Documents", exact=True))
 
 
 def _review(page: Any, action: str, done: str) -> None:
@@ -204,6 +210,7 @@ def test_admin_must_read_a_text_that_changed_before_confirm(
 ) -> None:
     _open_documents(page, *admin_credentials)
     _pick(page, "E2E approve me")
+    review_in_to_approve(page)
     page.get_by_role("button", name="Approve", exact=True).click()
     confirm = page.get_by_role("button", name="Confirm", exact=True)
     wait_idle(page, confirm)
@@ -237,17 +244,21 @@ def test_admin_approves_one_row_and_rejects_another(
     _open_documents(page, *admin_credentials)
 
     _pick(page, "E2E approve me")
+    review_in_to_approve(page)
     _review(page, "Approve", "Document approved.")
-    expect(page.get_by_text("Status: approved", exact=True)).to_be_visible(timeout=WAIT_MS)
 
+    _back_to_documents(page)
     _pick(page, "E2E approve me")
-    expect(page.get_by_role("button", name="Reject", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Review in To approve", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Delete document", exact=True)).to_be_visible(
         timeout=WAIT_MS
     )
 
     _pick(page, "E2E reject me")
+    review_in_to_approve(page)
     _review(page, "Reject", "Document rejected.")
+
+    _back_to_documents(page)
     wait_idle(page, page.get_by_text("2 documents."))
     open_select(page, "Document")
     expect(page.get_by_role("option", name=re.compile("E2E reject me"))).to_have_count(0)

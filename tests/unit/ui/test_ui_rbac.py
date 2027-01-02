@@ -30,7 +30,7 @@ WHEN = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
 # Write widgets per view, by button key (form submit buttons use "FormSubmitter:<form>-<label>").
 WRITE_KEYS = {
     "fetch": {"FormSubmitter:fetch-Fetch document"},
-    "documents": {"documents_approve", "documents_reject"},
+    "documents": {"documents_review"},
     "failed_tasks": {"failed_rerun_00000000-0000-0000-0000-000000000001"},
     "procedures": {"FormSubmitter:upload_procedure-Import procedure"},
     "users": {"deactivate_u-2", "setrole_u-2_admin", "reset_password_u-2"},
