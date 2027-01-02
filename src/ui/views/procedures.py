@@ -32,6 +32,7 @@ from core.procedures import (
     ProcedureValidationError,
     RevisionInfo,
     revision_yaml,
+    shown,
     title_in,
 )
 from core.security import PrincipalRequiredError
@@ -328,6 +329,9 @@ def _show_table(summaries: list[ProcedureSummary]) -> None:
 
 
 def _show_steps(procedure: Procedure) -> None:
+    note = shown(procedure, "en").note  # the page is in English
+    if note is not None:
+        st.text(note)
     for step in procedure.steps:
         st.text(step.key)
         st.text(step.text)

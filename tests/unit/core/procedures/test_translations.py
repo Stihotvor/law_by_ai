@@ -96,7 +96,15 @@ def test_old_revision_keeps_english_main_and_polish_text_pl() -> None:
     assert shown(procedure, "en").steps[0].text == "First step."
     assert shown(procedure, "en").note is None
     assert shown(procedure, "pl").steps[0].text == "Pierwszy krok."
-    assert shown(procedure, "pl").note is None
+
+
+@pytest.mark.parametrize("language", ["pl", "uk"])
+def test_old_revision_says_that_some_of_it_is_english(language: str) -> None:
+    """The title and the office note of versions 1 and 2 are English only."""
+    note = shown(_parse(V2), language).note  # type: ignore[arg-type]
+
+    assert note is not None
+    assert "English" in note
 
 
 def test_old_revision_without_polish_shows_english_with_a_note() -> None:

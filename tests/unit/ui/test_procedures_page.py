@@ -1018,3 +1018,15 @@ def test_markdown_file_of_version_3_holds_the_translations() -> None:
     assert "1. Krok po polsku" in data
     assert "English: Step in English" in data
     assert "English office note: Ask there" in data
+
+
+def test_missing_translation_is_said_on_the_page_and_in_the_file(repo: SavingRepository) -> None:
+    content = _version_3().model_dump()
+    del content["steps"][0]["translations"]["en"]["text"]
+    procedure = Procedure.model_validate(content)
+    repo.items = {"demo": procedure}
+
+    assert any("not translated yet" in t for t in _step_texts(_page("user")))
+    data = procedure_markdown(procedure)
+    assert data.startswith("# Demo title\n")
+    assert "not translated yet" in data

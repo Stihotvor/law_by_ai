@@ -24,7 +24,7 @@ import streamlit as st
 
 from core.citations import Citation
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import Procedure, StepTranslation, TranslationLanguage
+from core.procedures import Procedure, StepTranslation, TranslationLanguage, shown
 from core.progress import Progress, ProgressStore, ProgressStoreError, StepTick
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
@@ -182,13 +182,20 @@ def _document(title: str, notice: str, header: list[str], steps: list[list[str]]
 
 
 def checklist_markdown(
-    title: str, steps: Iterable[StepView], *, question: str, asked_on: date, confidence: float
+    title: str,
+    steps: Iterable[StepView],
+    *,
+    question: str,
+    asked_on: date,
+    confidence: float,
+    note: str | None = None,
 ) -> str:
     """The download of a new checklist."""
     header = [
         f"Date: {asked_on.isoformat()}",
         f"Question: {plain(question)}",
         f"Confidence: {confidence:.2f}",
+        *([plain(note)] if note is not None else []),
     ]
     body = [
         [
@@ -245,6 +252,9 @@ def translation_lines(
 def procedure_markdown(procedure: Procedure) -> str:
     """The download of a procedure: its steps as the reader sees them. Aliases are left out."""
     header = [f"Procedure: {procedure.slug}, revision {procedure.revision}"]
+    view = shown(procedure, "en")  # the app is in English
+    if view.note is not None:
+        header.append(plain(view.note))
     body = [
         [
             plain(step.text),
@@ -256,7 +266,7 @@ def procedure_markdown(procedure: Procedure) -> str:
         ]
         for step in procedure.steps
     ]
-    return _document(procedure.title, NOT_LEGAL_ADVICE_NOTICE, header, body)
+    return _document(view.title, NOT_LEGAL_ADVICE_NOTICE, header, body)
 
 
 def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:

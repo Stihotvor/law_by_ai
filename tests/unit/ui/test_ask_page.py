@@ -1340,6 +1340,7 @@ def test_checklist_shows_the_note_about_a_missing_translation(env: Env) -> None:
     env.agent.result = replace(_checklist(), note="Part of this is Polish.")
 
     assert "Part of this is Polish." in _texts(_ask())
+    assert "Part of this is Polish\\." in env.downloads[-1]["data"]
 
 
 def test_saved_checklist_of_version_3_is_english_with_a_note(env: Env) -> None:

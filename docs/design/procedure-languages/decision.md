@@ -32,7 +32,7 @@ steps:
 | Revision | Polish reader | English reader |
 |---|---|---|
 | 3 | main text | translation; a missing field shows Polish with a note |
-| 1 and 2 | `text_pl`; a missing one shows English with a note | `text` |
+| 1 and 2 | `text_pl`, else English, always with a note: title and office note are English | `text` |
 
 Until the language setting exists, Ask keeps its guess from the question, and the other pages are
 English.
@@ -43,5 +43,6 @@ The revision content holds the file as JSON. The live tables get one new column 
 Downgrade stops while a version 3 procedure exists, because older code cannot read it.
 
 ## Not in this change
+- A saved answer keeps its quotes but not the note. History shows it without one.
 - The approval page does not yet list translations that a Polish change may have outdated.
 - The Polish texts of the shipped procedures. They need the owner's check before a merge.

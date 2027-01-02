@@ -563,9 +563,7 @@ def _version_3(slug: str) -> Procedure:
     )
 
 
-def test_version_3_translations_round_trip(
-    repo: PostgresProcedureRepository, slugs: Slugs
-) -> None:
+def test_version_3_translations_round_trip(repo: PostgresProcedureRepository, slugs: Slugs) -> None:
     procedure = _version_3(slugs.new())
     repo.save(procedure, ACTOR, approved=True)
 

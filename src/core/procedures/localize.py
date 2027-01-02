@@ -15,7 +15,7 @@ Language = Literal["pl", "en", "uk"]
 
 POLISH_SHOWN_NOTE = "Part of this procedure is not translated yet. The Polish text is shown for it."
 ENGLISH_SHOWN_NOTE = (
-    "Part of this procedure has no Polish text yet. The English text is shown for it."
+    "Part of this procedure is not translated yet. The English text is shown for it."
 )
 
 
@@ -64,10 +64,9 @@ def _polish_main(step: Step, language: Language) -> tuple[str, str, bool]:
 
 
 def _english_main(step: Step, language: Language) -> tuple[str, str, bool]:
-    """Versions 1 and 2: the office note exists in English only."""
-    if language != "pl":
-        return step.text, step.verify_with_office, False
-    return step.text_pl or step.text, step.verify_with_office, step.text_pl is None
+    """Versions 1 and 2: the title and the office note exist in English only."""
+    text = step.text_pl if language == "pl" and step.text_pl is not None else step.text
+    return text, step.verify_with_office, language != "en"
 
 
 def shown(procedure: Procedure, language: Language) -> ShownProcedure:
@@ -80,7 +79,6 @@ def shown(procedure: Procedure, language: Language) -> ShownProcedure:
         text, office, missing = pick(step, language)
         fell_back = fell_back or missing
         steps.append(ShownStep(step.key, text, step.source_url, step.last_checked, office))
-    # An old revision has no Ukrainian text at all, so its English is not noted as Polish.
     note = POLISH_SHOWN_NOTE if polish_main else ENGLISH_SHOWN_NOTE
     return ShownProcedure(
         title=title_in(procedure.title, procedure.translations, language),

@@ -140,6 +140,7 @@ def _show_checklist_download(result: Checklist, question: str, asked_on: date) -
         question=question,
         asked_on=asked_on,
         confidence=result.answer.confidence,
+        note=result.note,
     )
     show_download(data, result.slug, asked_on, key="download/current")
 
