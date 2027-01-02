@@ -55,7 +55,9 @@ def check_caps(procedure: Procedure, source: str) -> None:
             raise ProcedureValidationError(
                 source, step.key, f"step key is too long: over {MAX_STEP_KEY_CHARS} characters"
             )
-        for name, value in (("text", step.text), ("text_pl", step.text_pl or "")):
+        texts = [("text", step.text), ("text_pl", step.text_pl or "")]
+        texts += [(f"{lang} text", t.text or "") for lang, t in step.translations.items()]
+        for name, value in texts:
             if len(value) > MAX_STEP_TEXT_CHARS:
                 raise ProcedureValidationError(
                     source,

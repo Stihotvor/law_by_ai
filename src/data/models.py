@@ -445,6 +445,9 @@ class Procedure(Base):
         CheckConstraint("schema_version >= 1", name=conv("ck_procedure_schema_version_min")),
         CheckConstraint("cardinality(aliases) <= 50", name=conv("ck_procedure_aliases_max")),
         CheckConstraint(_ALIASES_NOT_BLANK, name=conv("ck_procedure_aliases_not_blank")),
+        CheckConstraint(
+            "jsonb_typeof(translations) = 'object'", name=conv("ck_procedure_translations")
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -456,6 +459,7 @@ class Procedure(Base):
     updated_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=text("now()")
     )
+    translations: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
 
 
 class ProcedureStep(Base):
@@ -473,6 +477,9 @@ class ProcedureStep(Base):
         ),
         CheckConstraint("source_url LIKE 'https://%'", name=conv("ck_procedure_step_source_url")),
         CheckConstraint("btrim(text_pl) <> ''", name=conv("ck_procedure_step_text_pl")),
+        CheckConstraint(
+            "jsonb_typeof(translations) = 'object'", name=conv("ck_procedure_step_translations")
+        ),
     )
 
     procedure_id: Mapped[int] = mapped_column(
@@ -486,6 +493,8 @@ class ProcedureStep(Base):
     last_checked: Mapped[date] = mapped_column(Date)
     verify_with_office: Mapped[str] = mapped_column(Text)
     text_pl: Mapped[str | None] = mapped_column(Text)
+    # A plain string: the ``text`` column above hides the ``text`` function in this class.
+    translations: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
 
 
 class ProcedureRevision(Base):

@@ -555,3 +555,7 @@ before the upgrade and start them on the new code. An old worker adds rows with 
 which the word search does not find, and an equal build is not saved again. A change of the
 rules of `core.polish_text` needs a new migration that fills the column again. Offline mode
 (`--sql`) adds the column only.
+
+## Procedure translations
+
+Revision `c3e9a1f7b504` follows `a4c9e2d7b513`. It adds `procedure.translations` and `procedure_step.translations`, both JSONB objects that are empty for the rows that exist. Downgrade stops while a procedure revision uses schema version 3, because older code cannot read it.

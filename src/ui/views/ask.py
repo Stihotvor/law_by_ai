@@ -48,7 +48,7 @@ from core.answers import (
 from core.citations import Answer, NoReliableAnswer
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import Procedure, ProcedureService
+from core.procedures import Procedure, ProcedureService, shown, title_in
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
@@ -147,6 +147,8 @@ def _show_checklist_download(result: Checklist, question: str, asked_on: date) -
 def _show_checklist(result: Checklist, ticks: Ticks | None) -> None:
     st.text(result.title)
     st.text(f"Confidence: {result.answer.confidence:.2f}")
+    if result.note is not None:
+        st.text(result.note)
     show_steps(result.slug, result.revision, result.steps, ticks)
 
 
@@ -160,7 +162,11 @@ def _show_covered() -> None:
     try:
         service = ProcedureService(get_store().procedure_repository())
         # Ask matches by alias only: a procedure without one is never answered.
-        titles = [p.title for p in service.list_procedures() if p.aliases]
+        titles = [
+            title_in(p.title, p.translations, "en")  # the page is in English
+            for p in service.list_procedures()
+            if p.aliases
+        ]
     except Exception as exc:  # never st.stop(): the refusal is saved after this
         _log.error("covered procedures unreadable: %s", type(exc).__name__)
         st.text(_COVERS_DOWN)
@@ -320,9 +326,12 @@ def _show_saved_checklist(user_id: str, procedure: Procedure, ticks: Ticks) -> N
     count = sum(step.key in done for step in procedure.steps)
     # The label holds the slug (kebab case) and no count: a new label closes the expander.
     with st.expander(f"Checklist {procedure.slug}"):
-        st.text(procedure.title)
+        view = shown(procedure, "en")  # the page is in English
+        st.text(view.title)
+        if view.note is not None:
+            st.text(view.note)
         st.text(f"{count} of {len(procedure.steps)} steps ticked")
-        show_steps(procedure.slug, procedure.revision, procedure.steps, ticks)
+        show_steps(procedure.slug, procedure.revision, view.steps, ticks)
         st.text(NOT_LEGAL_ADVICE_NOTICE)
         _show_delete_checklist(user_id, procedure.slug)
 

@@ -977,3 +977,44 @@ def test_markdown_file_without_polish_text() -> None:
 def test_markdown_file_link_cannot_be_closed_by_the_url() -> None:
     data = procedure_markdown(_polish(url="https://a.pl/)![x](https://evil/p.png"))
     assert "[Source](https://a.pl/%29![x]%28https://evil/p.png)" in data
+
+
+def _version_3() -> Procedure:
+    return Procedure.model_validate(
+        {
+            "schema_version": 3,
+            "slug": "demo",
+            "title": "Tytuł",
+            "translations": {"en": {"title": "Demo title"}},
+            "revision": 3,
+            "steps": [
+                {
+                    "key": "one",
+                    "text": "Krok po polsku",
+                    "verify_with_office": "Zapytaj w urzędzie",
+                    "source_url": "https://x.gov.pl/a",
+                    "last_checked": "2026-11-01",
+                    "translations": {
+                        "en": {"text": "Step in English", "verify_with_office": "Ask there"}
+                    },
+                }
+            ],
+        }
+    )
+
+
+def test_version_3_shows_polish_then_each_translation(repo: SavingRepository) -> None:
+    repo.items = {"demo": _version_3()}
+    at = _page("user")
+    texts = _step_texts(at)
+    assert texts.index("English:") == texts.index("Krok po polsku") + 1
+    assert texts[texts.index("English office note:") + 1] == "Ask there"
+    assert at.selectbox[0].options == ["Demo title (demo)"]
+
+
+def test_markdown_file_of_version_3_holds_the_translations() -> None:
+    data = procedure_markdown(_version_3())
+
+    assert "1. Krok po polsku" in data
+    assert "English: Step in English" in data
+    assert "English office note: Ask there" in data

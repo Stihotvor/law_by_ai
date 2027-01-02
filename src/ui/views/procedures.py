@@ -32,11 +32,12 @@ from core.procedures import (
     ProcedureValidationError,
     RevisionInfo,
     revision_yaml,
+    title_in,
 )
 from core.security import PrincipalRequiredError
 from core.security.rbac import is_admin
 from ui.components.auth import admin_only, get_current_user, get_store
-from ui.components.checklist import procedure_markdown
+from ui.components.checklist import procedure_markdown, translation_lines
 from ui.components.citations import PROCEDURE_DRAFT_NOTICE, show_source
 
 _log = logging.getLogger(__name__)
@@ -315,7 +316,7 @@ def _show_table(summaries: list[ProcedureSummary]) -> None:
     st.dataframe(
         [
             {
-                "Title": p.title,
+                "Title": title_in(p.title, p.translations, "en"),  # the page is in English
                 "Slug": p.slug,
                 "Revision": p.revision,
                 "Updated": p.updated_at,
@@ -333,6 +334,9 @@ def _show_steps(procedure: Procedure) -> None:
         if step.text_pl is not None:
             st.text("Polish:")
             st.text(step.text_pl)
+        for label, text in translation_lines(step.translations):
+            st.text(f"{label}:")
+            st.text(text)
         st.text(f"Office note: {step.verify_with_office}")
         st.text(f"Last checked: {step.last_checked.isoformat()}")
         show_source(step.source_url)
@@ -360,7 +364,7 @@ def _show_detail(service: ProcedureService, slug: str) -> None:
 
 
 def _select_slug(summaries: list[ProcedureSummary]) -> str:
-    titles = {p.slug: f"{p.title} ({p.slug})" for p in summaries}
+    titles = {p.slug: f"{title_in(p.title, p.translations, 'en')} ({p.slug})" for p in summaries}
     return str(
         st.selectbox("Procedure", list(titles), format_func=titles.__getitem__, key=_SLUG_KEY)
     )

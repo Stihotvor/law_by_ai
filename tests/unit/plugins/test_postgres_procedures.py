@@ -43,6 +43,8 @@ def _row(**overrides: Any) -> dict[str, Any]:
         "last_checked": date(2026, 11, 1),
         "verify_with_office": "Ask the office.",
         "text_pl": None,
+        "translations": {},
+        "step_translations": {},
     }
     return values | overrides
 
@@ -263,6 +265,7 @@ def test_approved_save_publishes_the_revision(monkeypatch: pytest.MonkeyPatch) -
             "last_checked": date(2026, 11, 1),
             "verify_with_office": "Ask the office.",
             "text_pl": None,
+            "translations": {},
         }
     ]
 
@@ -455,8 +458,12 @@ def test_list_returns_summaries_sorted_by_slug(monkeypatch: pytest.MonkeyPatch) 
     first = datetime(2026, 11, 1, tzinfo=UTC)
     later = datetime(2026, 11, 2, tzinfo=UTC)
     rows = [
-        SimpleNamespace(slug="a", title="A", aliases=["x"], revision=1, updated_at=first),
-        SimpleNamespace(slug="b", title="B", aliases=[], revision=2, updated_at=later),
+        SimpleNamespace(
+            slug="a", title="A", aliases=["x"], revision=1, updated_at=first, translations={}
+        ),
+        SimpleNamespace(
+            slug="b", title="B", aliases=[], revision=2, updated_at=later, translations={}
+        ),
     ]
     session = ScriptedSession([Result(rows)])
     summaries = _scripted_repo(monkeypatch, session).list()
@@ -473,7 +480,11 @@ def test_list_returns_summaries_sorted_by_slug(monkeypatch: pytest.MonkeyPatch) 
 
 def test_list_returns_revision_and_time(monkeypatch: pytest.MonkeyPatch) -> None:
     stamp = datetime(2026, 11, 1, 12, tzinfo=UTC)
-    rows = [SimpleNamespace(slug="a", title="A", aliases=["x"], revision=1, updated_at=stamp)]
+    rows = [
+        SimpleNamespace(
+            slug="a", title="A", aliases=["x"], revision=1, updated_at=stamp, translations={}
+        )
+    ]
     summary = _scripted_repo(monkeypatch, ScriptedSession([Result(rows)])).list()[0]
     assert (summary.revision, summary.updated_at) == (1, stamp)
 
@@ -482,8 +493,16 @@ def test_list_revision_grows(monkeypatch: pytest.MonkeyPatch) -> None:
     first = datetime(2026, 11, 1, tzinfo=UTC)
     second = datetime(2026, 11, 2, tzinfo=UTC)
     repo_rows = [
-        [SimpleNamespace(slug="a", title="A", aliases=["x"], revision=1, updated_at=first)],
-        [SimpleNamespace(slug="a", title="A", aliases=["x"], revision=2, updated_at=second)],
+        [
+            SimpleNamespace(
+                slug="a", title="A", aliases=["x"], revision=1, updated_at=first, translations={}
+            )
+        ],
+        [
+            SimpleNamespace(
+                slug="a", title="A", aliases=["x"], revision=2, updated_at=second, translations={}
+            )
+        ],
     ]
     session = ScriptedSession([Result(rows) for rows in repo_rows])
     repo = _scripted_repo(monkeypatch, session)
