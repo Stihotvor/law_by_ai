@@ -6,7 +6,7 @@ This page tells admins how to add, approve and update curated procedures. A proc
 
 Sign in and choose **Procedures** in the menu. Every signed-in user can read the approved procedures. Only admins see the upload form, the drafts and the history.
 
-A step with `text_pl` shows that text below the English text, after the label "Polish:". **Download as Markdown** saves the selected procedure as a file, with the English and Polish text of each step.
+A version 3 procedure shows the Polish text of each step, then each translation after a label such as "English:". An older procedure shows the English text, then `text_pl` after the label "Polish:". **Download as Markdown** saves the selected procedure as a file with the same texts.
 
 ## Prepare the YAML file
 
@@ -14,10 +14,11 @@ A procedure is one YAML file. The file has these keys:
 
 | Key | Meaning |
 |---|---|
-| `schema_version` | `2`, or `1` for a file without `aliases` and `text_pl`. |
+| `schema_version` | `3` for a Polish file. `1` and `2` are the older English files and stay valid. |
 | `slug` | The procedure ID. Use lowercase words joined by hyphens, such as `pesel`. |
-| `title` | The procedure name. It must not be blank. |
-| `aliases` | Optional, version 2 only. Up to 50 phrases, English and Polish. The assistant finds a procedure only by these phrases. Without them it never shows the procedure. |
+| `title` | The procedure name, Polish in version 3. It must not be blank. |
+| `translations` | Optional, version 3 only. The title in `en` or `uk`: `en: {title: ...}`. |
+| `aliases` | Optional, version 2 and 3. Up to 50 phrases of any language. The assistant finds a procedure only by these phrases. Without them it never shows the procedure. |
 | `steps` | A list with at least one step. |
 
 Each step has these keys:
@@ -25,13 +26,41 @@ Each step has these keys:
 | Key | Meaning |
 |---|---|
 | `key` | The step ID. Use the same style as `slug`. Each key must be unique in the file. |
-| `text` | The step text. It must not be blank. |
+| `text` | The step text, Polish in version 3. It must not be blank. |
 | `text_pl` | Optional, version 2 only. The reviewed Polish text. The Procedures page shows it below `text`, and a Polish question shows it. Without it the question shows `text`. |
 | `source_url` | The source page. It must be an `https` URL without credentials. |
 | `last_checked` | The date you checked the source. It must not be in the future. |
-| `verify_with_office` | A note that tells the reader to confirm with the office. It must not be blank. |
+| `verify_with_office` | A note that tells the reader to confirm with the office, Polish in version 3. It must not be blank. |
+| `translations` | Optional, version 3 only. `text` and `verify_with_office` in `en` or `uk`. |
 
 Other keys are not allowed. For working examples, see the seed files `data/procedures/pesel.yaml`, `data/procedures/residence-card.yaml` and `data/procedures/tax-id.yaml`.
+
+## Polish text and translations
+
+In version 3 the Polish text is the main version and is required. English and Ukrainian are optional translations of it. Leave out a translation that no person has checked.
+
+```yaml
+schema_version: 3
+slug: pesel
+title: "Numer PESEL dla cudzoziemca"
+translations:
+  en:
+    title: "PESEL number for a foreign national"
+steps:
+  - key: check-who-must-apply
+    text: "Polish step text."
+    verify_with_office: "Polish office note."
+    translations:
+      en:
+        text: "English step text."
+        verify_with_office: "English office note."
+    source_url: https://example.gov.pl/
+    last_checked: 2027-01-02
+```
+
+The Ask page answers an English question with the English translation, and a Polish question with the Polish text. Where a translation is missing, it shows the Polish text and says so. The other pages are in English and follow the same rule. An older file has no Polish office note, so a Polish question shows its English note.
+
+The approval page does not yet tell you that a Polish change may have outdated a translation. Check the translations when you change a Polish text.
 
 ## Choose aliases
 

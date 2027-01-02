@@ -53,3 +53,5 @@ class Checklist:
     answer: Answer
     revision: int | None
     runner_up: str | None = None
+    # Set when part of the text is not in `language`.
+    note: str | None = None

@@ -116,6 +116,7 @@ class InMemoryProcedureRepository(RepositoryStub):
                 revision=p.revision or 1,
                 updated_at=_NOW,
                 aliases=p.aliases,
+                translations=p.translations,
             )
             for _, p in sorted(self.items.items())
         ]

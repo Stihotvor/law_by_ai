@@ -277,3 +277,45 @@ def test_polish_question_gets_polish_text_with_english_fallback(
     assert [s.text for s in result.steps] == texts
     # The saved citation quotes what the user saw.
     assert [c.quote for c in result.answer.citations] == texts
+
+
+def _version_3() -> Procedure:
+    translated = _step("a").model_dump() | {
+        "text": "Krok A",
+        "translations": {"en": {"text": "Step A", "verify_with_office": "Office"}},
+    }
+    return Procedure.model_validate(
+        {
+            "schema_version": 3,
+            "slug": "pesel",
+            "title": "Numer PESEL",
+            "translations": {"en": {"title": "PESEL number"}},
+            "steps": [translated, _step("b").model_dump() | {"text": "Krok B"}],
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "title", "texts", "office", "noted"),
+    [
+        ("jak dostać PESEL", "Numer PESEL", ["Krok A", "Krok B"], "Urzad", False),
+        ("how do I get a PESEL", "PESEL number", ["Step A", "Krok B"], "Office", True),
+    ],
+)
+def test_version_3_answers_in_the_language_of_the_question(
+    question: str, title: str, texts: list[str], office: str, noted: bool
+) -> None:
+    procedure = _version_3()
+    retriever = FakeRetriever([Candidate("pesel", "Numer PESEL", 0.9)])
+    service = ProcedureService(InMemoryProcedureRepository({"pesel": procedure}))
+    agent = BureaucracyAssistantAgent(retriever, service, CountingChat(), 0.5)
+
+    result = agent.answer(question)
+
+    assert isinstance(result, Checklist)
+    assert result.title == title
+    assert [s.text for s in result.steps] == texts
+    assert result.steps[0].verify_with_office == office
+    assert [c.quote for c in result.answer.citations] == texts
+    assert result.answer.citations[0].verify_with_office == office
+    assert (result.note is not None) is noted
