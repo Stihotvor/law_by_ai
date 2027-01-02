@@ -8,7 +8,7 @@ from playwright.sync_api import expect
 
 from config.settings import Settings
 
-from .helpers import LAW, NEW, OLD, WAIT_MS, login, wait_idle
+from .helpers import LAW, WAIT_MS, login, wait_idle
 
 pytestmark = pytest.mark.e2e
 
@@ -33,8 +33,11 @@ def test_user_opens_a_change_and_sees_the_diff(
     open_buttons = page.get_by_test_id("stButton").get_by_role("button", name="Open", exact=True)
     open_buttons.first.click()
 
-    expect(page.get_by_text("-Old line.")).to_be_visible(timeout=WAIT_MS)
-    expect(page.get_by_text("+New line.")).to_be_visible()
+    marked = page.locator(".lbai-diff")
+    expect(marked.locator("del")).to_have_text("Old", timeout=WAIT_MS)
+    expect(marked.locator("ins")).to_have_text("New")
+    page.get_by_text("Side by side", exact=True).click()
+    expect(marked.locator(".head")).to_contain_text("Version 2", timeout=WAIT_MS)
     expect(page.get_by_text("Version 1 |")).to_be_visible()
 
     page.get_by_role("button", name="Go back to list", exact=True).click()
@@ -61,5 +64,6 @@ def test_user_compares_a_law_between_two_days(
     page.get_by_role("button", name="Art. 1", exact=True).click(timeout=WAIT_MS)
 
     window = page.get_by_role("dialog")
-    expect(window.get_by_text(f"-{OLD}")).to_be_visible(timeout=WAIT_MS)
-    expect(window.get_by_text(f"+{NEW}")).to_be_visible()
+    marked = window.locator(".lbai-diff")
+    expect(marked.locator("del").first).to_be_visible(timeout=WAIT_MS)
+    expect(marked.locator("ins").first).to_be_visible()

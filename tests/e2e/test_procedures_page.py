@@ -104,10 +104,10 @@ def test_admin_views_and_compares_revisions(page: Any, admin_credentials: tuple[
 
     _choose(page, "Compare revision", "1")
     _choose(page, "With revision", "2")
-    diff = code.filter(has_text="+++ revision 2")
-    expect(diff).to_have_count(1, timeout=WAIT_MS)
-    expect(diff).to_contain_text("-  text: First text.")
-    expect(diff).to_contain_text("+  text: Second text.")
+    marked = page.locator(".lbai-diff")
+    expect(marked).to_have_count(1, timeout=WAIT_MS)
+    expect(marked.locator("del").filter(has_text="First")).to_have_count(1)
+    expect(marked.locator("ins").filter(has_text="Second")).to_have_count(1)
 
 
 def test_polish_text_is_shown_and_downloaded(page: Any, admin_credentials: tuple[str, str]) -> None:

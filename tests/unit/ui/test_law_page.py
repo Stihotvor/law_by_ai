@@ -410,6 +410,7 @@ def test_history_reads_a_missing_article_as_no_next_wording(world: SimpleNamespa
         _wording(2019, 2021, "ten years"),
         _wording(2021, None, None, basis=StartBasis.UNKNOWN),
     )
+    at = _pick(at, 0)
 
     assert "The text of 2021-01-01 does not have this article. The real end date is not known." in (
         _texts(at)
@@ -436,6 +437,16 @@ def _wording(
     return ArticleVersion("1", 0, date(start, 1, 1), until, text, status, "DU/2000/1", basis)
 
 
+def _marked(at: AppTest) -> list[str]:
+    """The comparisons on the page, as HTML."""
+    return [e.proto.body for e in at.get("html") if "lbai-diff" in e.proto.body]
+
+
+def _pick(at: AppTest, wording: int) -> AppTest:
+    """Choose a wording in the history window; 0 is the oldest."""
+    return at.radio(key="law_wording:DU/1964/93:1").set_value(wording).run()
+
+
 def _headings(at: AppTest) -> list[str]:
     return [s.value for s in at.subheader]
 
@@ -448,12 +459,18 @@ def test_history_shows_the_dates_and_the_diff_of_neighbours(world: SimpleNamespa
     )
 
     assert not at.exception
-    assert _headings(at) == ["In force from 2019-01-01 to 2020-12-31", "In force from 2021-01-01"]
-    assert "-ten years\n+six years" in at.code[0].value
+    assert _headings(at) == ["In force from 2021-01-01"]
+    (marked,) = _marked(at)
+    assert "<del>ten</del><ins>six</ins> years" in marked
     assert "Not yet confirmed by a consolidated text." in [w.value for w in at.warning]
     texts = _texts(at)
     assert "Amendments included up to 2024-01-01" in texts
     assert any(t.startswith("The history starts at the first loaded text") for t in texts)
+    assert "<del>ten</del><ins>" not in _marked(at.toggle[0].set_value(True).run())[0]
+    older = _pick(at, 0)
+    assert _headings(older) == ["In force from 2019-01-01 to 2020-12-31"]
+    assert not _marked(older)
+    assert "ten years" in _texts(older)
     world.search.search.assert_called_once()
 
 
@@ -464,9 +481,11 @@ def test_history_claims_no_change_date_that_is_not_known(world: SimpleNamespace)
         _wording(2021, None, "six years", basis=StartBasis.UNKNOWN),
     )
 
-    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2021-01-01"]
-    assert any("found in the text of 2021-01-01" in t for t in _texts(at))
+    assert _headings(at) == ["In force already on 2021-01-01"]
     assert any(t.startswith("Difference between the recorded texts") for t in _texts(at))
+    older = _pick(at, 0)
+    assert _headings(older) == ["In force from 2019-01-01"]
+    assert any("found in the text of 2021-01-01" in t for t in _texts(older))
 
 
 def test_history_shows_a_gap_and_a_closed_end_without_a_diff(world: SimpleNamespace) -> None:
@@ -475,16 +494,17 @@ def test_history_shows_a_gap_and_a_closed_end_without_a_diff(world: SimpleNamesp
         _wording(2019, 2020, "first"),
         _wording(2022, 2023, "again", basis=StartBasis.UNKNOWN),
     )
+    unknown = "The text of {} does not have this article. The real end date is not known."
 
     texts = _texts(at)
     assert "No wording is recorded from 2020-01-01 to 2021-12-31." in texts
-    for day in ("2020-01-01", "2023-01-01"):
-        assert f"The text of {day} does not have this article. The real end date is not known." in (
-            texts
-        )
+    assert unknown.format("2023-01-01") in texts
     assert "again" in texts
-    assert not at.code
-    assert _headings(at) == ["In force from 2019-01-01", "In force already on 2022-01-01"]
+    assert not _marked(at)
+    assert _headings(at) == ["In force already on 2022-01-01"]
+    older = _pick(at, 0)
+    assert unknown.format("2020-01-01") in _texts(older)
+    assert _headings(older) == ["In force from 2019-01-01"]
 
 
 @pytest.mark.parametrize(
@@ -499,10 +519,11 @@ def test_history_says_a_wording_with_no_text_was_not_in_force(
 ) -> None:
     at = _history(world, _wording(2019, 2021, None, status), _wording(2021, None, "added"))
 
-    assert _headings(at)[0] == "No wording from 2019-01-01 to 2020-12-31"
-    assert said in _texts(at)
     assert "added" in _texts(at)
-    assert not at.code
+    at = _pick(at, 0)
+    assert _headings(at) == ["No wording from 2019-01-01 to 2020-12-31"]
+    assert said in _texts(at)
+    assert not _marked(at)
     doubt = any("changes can be missing" in w.value for w in at.warning)
     assert doubt is (status == Status.REVIEW)
 
@@ -511,7 +532,7 @@ def test_history_of_the_same_text_has_no_diff(world: SimpleNamespace) -> None:
     at = _history(world, _wording(2019, 2021, "same"), _wording(2021, None, "same"))
 
     assert "The text is the same as in the wording before." in _texts(at)
-    assert not at.code
+    assert not _marked(at)
 
 
 @pytest.mark.parametrize(

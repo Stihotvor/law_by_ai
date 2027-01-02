@@ -115,8 +115,16 @@ def test_the_date_picks_the_wording_and_its_references(
     expect(page.get_by_role("button", name="Local version")).to_have_count(0)
     page.get_by_role("button", name="Show history").first.click()
     window = page.get_by_role("dialog")
-    expect(window.get_by_text(f"-{OLD}")).to_be_visible(timeout=WAIT_MS)
-    expect(window.get_by_text(f"+{NEW}")).to_be_visible()
+    marked = window.locator(".lbai-diff")
+    expect(marked.locator("del").first).to_be_visible(timeout=WAIT_MS)
+    expect(marked.locator("ins").first).to_be_visible()
+    # The switch keeps the window open and puts the two wordings in columns.
+    window.get_by_text("Side by side", exact=True).click()
+    expect(marked.locator(".head")).to_contain_text("Before", timeout=WAIT_MS)
+    # The older wording is chosen from the list and has nothing to compare with.
+    window.get_by_test_id("stRadio").locator("label").last.click()
+    expect(marked).to_have_count(0, timeout=WAIT_MS)
+    expect(window.get_by_text(OLD, exact=True)).to_be_visible()
 
 
 def test_a_link_opens_the_article_after_sign_in(
@@ -162,7 +170,8 @@ def test_an_article_is_read_from_the_contents(
     expect(page.get_by_text(OLD, exact=True)).to_be_visible(timeout=WAIT_MS)
     expect(tab).to_have_attribute("aria-selected", "true")
     page.get_by_role("button", name="Show history", exact=True).click()
-    expect(page.get_by_role("dialog").get_by_text(f"+{NEW}")).to_be_visible(timeout=WAIT_MS)
+    added = page.get_by_role("dialog").locator(".lbai-diff ins")
+    expect(added.first).to_be_visible(timeout=WAIT_MS)
 
 
 def test_an_admin_sees_the_wordings_to_review(

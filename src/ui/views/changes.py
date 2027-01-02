@@ -9,7 +9,6 @@ the store reads it from the session context.
 
 from __future__ import annotations
 
-import difflib
 import logging
 from datetime import UTC, date, datetime
 from typing import Any
@@ -38,8 +37,10 @@ from core.law_versions.compare import (
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
 from core.security.tenant import get_current_tenant
+from core.textdiff import compare_lines, from_unified
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import get_current_user, get_redis, get_store
+from ui.components.comparison import show_comparison
 from ui.components.no_access import render_no_access
 
 _log = logging.getLogger(__name__)
@@ -239,8 +240,15 @@ def _show_diff(diff: DocumentDiff) -> None:
         return
     text = diff.text
     if len(text) > _MAX_DIFF_CHARS:
-        text = text[:_MAX_DIFF_CHARS].rpartition("\n")[0] or text[:_MAX_DIFF_CHARS]
-    st.code(text, language="diff", wrap_lines=True)
+        cut = text[:_MAX_DIFF_CHARS].rpartition("\n")[0]
+        # With one huge line, only the hunk header would be left: cut inside the line instead.
+        whole = any(line and not line.startswith("@@") for line in cut.split("\n"))
+        text = cut if whole else text[:_MAX_DIFF_CHARS]
+    show_comparison(
+        from_unified(text),
+        labels=(f"Version {diff.old.number}", f"Version {diff.new.number}"),
+        key="changes_side",
+    )
     if diff.truncated or len(text) < len(diff.text):
         st.text(_SHORTENED)
 
@@ -313,12 +321,13 @@ def _article(name: str, change: ArticleChange, start: date, end: date) -> None:
     _show_side(change.before, start)
     _show_side(change.after, end)
     before, after = _day_text(change.before), _day_text(change.after)
-    lines = difflib.unified_diff(
-        before.splitlines(), after.splitlines(), str(start), str(end), lineterm=""
-    )
-    diff = "\n".join(lines)
-    if diff:
-        st.code(diff, language="diff", wrap_lines=True)
+    if before.splitlines() != after.splitlines():
+        show_comparison(
+            [compare_lines(before.splitlines(), after.splitlines())],
+            labels=(f"On {start}", f"On {end}"),
+            key=f"changes_side:{change.article}",
+            fold=True,
+        )
     elif before:
         st.text(before)
     else:
