@@ -88,6 +88,10 @@ def _store_errors(operation: str) -> Iterator[None]:
         raise ProcedureStoreError(f"procedure store failed: {operation}") from exc
 
 
+def _title_translations(procedure: Procedure) -> dict[str, Any]:
+    return procedure.model_dump(mode="json", include={"translations"})["translations"]
+
+
 def _lock_row(session: Session, procedure: Procedure) -> int:
     """Step 1: upsert the procedure row by slug and lock it; return its ``id``.
 
@@ -98,6 +102,7 @@ def _lock_row(session: Session, procedure: Procedure) -> int:
         title=procedure.title,
         aliases=list(procedure.aliases),
         schema_version=procedure.schema_version,
+        translations=_title_translations(procedure),
     )
     stmt = stmt.on_conflict_do_update(
         index_elements=[ProcedureRow.slug], set_={"slug": stmt.excluded.slug}
@@ -128,7 +133,12 @@ def _publish(session: Session, procedure_id: int, procedure: Procedure, revision
     """Make *procedure* the content that readers see: its steps, then its row."""
     session.execute(delete(ProcedureStep).where(ProcedureStep.procedure_id == procedure_id))
     rows = [
-        {"procedure_id": procedure_id, "position": position, **step.model_dump()}
+        {
+            "procedure_id": procedure_id,
+            "position": position,
+            **step.model_dump(exclude={"translations"}),
+            "translations": step.model_dump(mode="json")["translations"],
+        }
         for position, step in enumerate(procedure.steps)
     ]
     session.execute(insert(ProcedureStep), rows)
@@ -139,6 +149,7 @@ def _publish(session: Session, procedure_id: int, procedure: Procedure, revision
             title=procedure.title,
             aliases=list(procedure.aliases),
             schema_version=procedure.schema_version,
+            translations=_title_translations(procedure),
             revision=revision,
             updated_at=func.now(),
         )
@@ -221,7 +232,13 @@ def _to_info(row: Row[*tuple[Any, ...]]) -> RevisionInfo:
 def _to_procedure(rows: Sequence[RowMapping]) -> Procedure:
     """Build the frozen procedure from the join rows (one row per step, by position)."""
     head = rows[0]
-    steps = [{field: row[field] for field in _STEP_FIELDS} for row in rows]
+    steps = [
+        {
+            **{field: row[field] for field in _STEP_FIELDS},
+            "translations": row["step_translations"],
+        }
+        for row in rows
+    ]
     return Procedure.model_validate(
         {
             "schema_version": head["schema_version"],
@@ -230,6 +247,7 @@ def _to_procedure(rows: Sequence[RowMapping]) -> Procedure:
             "aliases": head["aliases"],
             "steps": steps,
             "revision": head["revision"],
+            "translations": head["translations"],
         }
     )
 
@@ -329,7 +347,9 @@ class PostgresProcedureRepository:
                 ProcedureRow.aliases,
                 ProcedureRow.schema_version,
                 ProcedureRow.revision,
+                ProcedureRow.translations,
                 *(getattr(ProcedureStep, field) for field in _STEP_FIELDS),
+                ProcedureStep.translations.label("step_translations"),
             )
             .join(ProcedureStep, ProcedureStep.procedure_id == ProcedureRow.id)
             .where(ProcedureRow.slug == slug)
@@ -348,6 +368,7 @@ class PostgresProcedureRepository:
                 ProcedureRow.aliases,
                 ProcedureRow.revision,
                 ProcedureRow.updated_at,
+                ProcedureRow.translations,
             )
             .where(ProcedureRow.revision.is_not(None))
             .order_by(ProcedureRow.slug)
@@ -361,6 +382,7 @@ class PostgresProcedureRepository:
                 aliases=row.aliases,
                 revision=row.revision,
                 updated_at=row.updated_at,
+                translations=row.translations,
             )
             for row in rows
         ]

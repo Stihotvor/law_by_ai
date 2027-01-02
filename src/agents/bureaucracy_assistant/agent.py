@@ -19,8 +19,14 @@ from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
 from core.llm.errors import LLMConfigError, LLMError, LLMNotConfiguredError
 from core.llm.ports import ChatModel
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
-from core.procedures import Procedure, ProcedureService, ProcedureStoreError
-from core.procedures import Step as ProcedureStep
+from core.procedures import (
+    Language,
+    Procedure,
+    ProcedureService,
+    ProcedureStoreError,
+    ShownProcedure,
+    shown,
+)
 
 MAX_QUESTION_LENGTH = 4000
 CANDIDATE_LIMIT = 3
@@ -44,13 +50,6 @@ def _is_polish(question: str) -> bool:
     if any(c in _POLISH_LETTERS for c in question.lower()):
         return True
     return any(word in _POLISH_WORDS for word in _WORD.findall(fold(question)))
-
-
-def _shown_text(step: ProcedureStep, polish: bool) -> str:
-    """Return the reviewed Polish text for a Polish question, else the English text."""
-    if polish and step.text_pl is not None:
-        return step.text_pl
-    return step.text
 
 
 def _is_near_tie(top: Candidate, second: Candidate) -> bool:
@@ -154,46 +153,50 @@ class BureaucracyAssistantAgent:
     def _decide(
         self, procedure: Procedure, candidate: Candidate, question: str
     ) -> Checklist | NoReliableAnswer:
-        polish = _is_polish(question)
+        language: Language = "pl" if _is_polish(question) else "en"
+        view = shown(procedure, language)
         hits = [
             ScoredHit(
                 source_url=step.source_url,
-                quote=_shown_text(step, polish),
+                quote=step.text,
                 retrieval_score=candidate.score,
                 rerank_score=None,
                 document_id=step.key,
                 verify_with_office=step.verify_with_office,
                 last_checked=step.last_checked,
             )
-            for step in procedure.steps
+            for step in view.steps
         ]
         result = decide(hits, self._min_confidence)
         if isinstance(result, NoReliableAnswer):
             return result
         if len(result.citations) < len(procedure.steps):
             return NoReliableAnswer(result.citations[:_CLOSEST_LIMIT], NOT_LEGAL_ADVICE_NOTICE)
-        return self._checklist(procedure, result, polish)
+        return self._checklist(procedure, view, result, language)
 
     @staticmethod
-    def _checklist(procedure: Procedure, answer: Answer, polish: bool) -> Checklist:
+    def _checklist(
+        procedure: Procedure, view: ShownProcedure, answer: Answer, language: Language
+    ) -> Checklist:
         kept = {c.document_id for c in answer.citations}
         steps = tuple(
             Step(
                 key=s.key,
-                text=_shown_text(s, polish),
+                text=s.text,
                 source_url=s.source_url,
                 last_checked=s.last_checked,
                 verify_with_office=s.verify_with_office,
             )
-            for s in procedure.steps
+            for s in view.steps
             if s.key in kept
         )
         return Checklist(
             slug=procedure.slug,
-            title=procedure.title,
+            title=view.title,
             steps=steps,
-            language="pl" if polish else "en",
+            language=language,
             notice=NOT_LEGAL_ADVICE_NOTICE,
             answer=answer,
             revision=procedure.revision,
+            note=view.note,
         )

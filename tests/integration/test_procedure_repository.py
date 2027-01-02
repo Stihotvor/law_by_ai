@@ -545,3 +545,39 @@ def test_reads_are_fast(
     start = time.perf_counter()
     repo.list()
     assert time.perf_counter() - start < READ_BOUND_SECONDS
+
+
+# --- schema version 3 --------------------------------------------------------------
+
+
+def _version_3(slug: str) -> Procedure:
+    step = _procedure(slug).steps[0].model_dump()
+    return Procedure.model_validate(
+        {
+            "schema_version": 3,
+            "slug": slug,
+            "title": "Numer PESEL",
+            "translations": {"en": {"title": "PESEL number"}},
+            "steps": [step | {"translations": {"en": {"text": "One."}}}],
+        }
+    )
+
+
+def test_version_3_translations_round_trip(repo: PostgresProcedureRepository, slugs: Slugs) -> None:
+    procedure = _version_3(slugs.new())
+    repo.save(procedure, ACTOR, approved=True)
+
+    assert repo.get(procedure.slug) == _at(procedure, 1)
+    summary = next(s for s in repo.list() if s.slug == procedure.slug)
+    assert summary.translations == procedure.translations
+    assert repo.save(procedure, ACTOR, approved=True).changed is False
+
+
+def test_approved_version_3_draft_is_published(
+    repo: PostgresProcedureRepository, slugs: Slugs
+) -> None:
+    procedure = _version_3(slugs.new())
+    repo.save(procedure, ACTOR)
+    repo.approve(procedure.slug, 1, ACTOR)
+
+    assert repo.get(procedure.slug) == _at(procedure, 1)
