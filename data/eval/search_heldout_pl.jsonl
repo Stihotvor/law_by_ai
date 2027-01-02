@@ -1,0 +1,24 @@
+{"id": "pl2-separate-property", "lang": "pl", "query": "Czy możemy z mężem ustanowić rozdzielność majątkową u notariusza?", "expected": ["DU/1964/59"]}
+{"id": "pl2-deposit", "lang": "pl", "query": "Czym różni się zadatek od zaliczki przy kupnie mieszkania?", "expected": ["DU/1964/93"]}
+{"id": "pl2-payment-order", "lang": "pl", "query": "Dostałem z sądu nakaz zapłaty. Ile mam czasu na sprzeciw?", "expected": ["DU/1964/296"]}
+{"id": "pl2-foster", "lang": "pl", "query": "Jak zostać rodziną zastępczą?", "expected": ["DU/2011/887"]}
+{"id": "pl2-big-family", "lang": "pl", "query": "Od ilu dzieci przysługuje Karta Dużej Rodziny?", "expected": ["DU/2014/1863"]}
+{"id": "pl2-care-allowance", "lang": "pl", "query": "Komu należy się zasiłek pielęgnacyjny?", "expected": ["DU/2003/2255"]}
+{"id": "pl2-home-school", "lang": "pl", "query": "Czy dziecko może uczyć się w domu zamiast chodzić do szkoły?", "expected": ["DU/2017/59"]}
+{"id": "pl2-notice-period", "lang": "pl", "query": "Jaki mam okres wypowiedzenia po dwóch latach pracy w firmie?", "expected": ["DU/1974/141"]}
+{"id": "pl2-social-benefit", "lang": "pl", "query": "Straciłam dochód i nie mam za co żyć. Jaką pomoc da mi gmina?", "expected": ["DU/2004/593"]}
+{"id": "pl2-gift-tax", "lang": "pl", "query": "Rodzice dali mi pieniądze na samochód. Czy muszę to zgłosić do urzędu skarbowego?", "expected": ["DU/1983/207"]}
+{"id": "pl2-property-tax", "lang": "pl", "query": "Kto ustala stawki podatku od nieruchomości?", "expected": ["DU/1991/31"]}
+{"id": "pl2-polish-card", "lang": "pl", "query": "Kto może otrzymać Kartę Polaka?", "expected": ["DU/2007/1280"]}
+{"id": "pl2-driving-licence", "lang": "pl", "query": "Jak wymienić zagraniczne prawo jazdy na polskie?", "expected": [], "kind": "legal"}
+{"id": "pl2-neighbour-smoke", "lang": "pl", "query": "Jakie są normy emisji spalin dla pieca węglowego?", "expected": [], "kind": "legal"}
+{"id": "pl2-student-loan", "lang": "pl", "query": "Jak dostać kredyt studencki i kiedy trzeba go spłacić?", "expected": [], "kind": "legal"}
+{"id": "pl2-dog", "lang": "pl", "query": "Czy mój pies musi mieć szczepienie przeciw wściekliźnie?", "expected": [], "kind": "legal"}
+{"id": "pl2-lottery", "lang": "pl", "query": "Czy mogę zorganizować loterię w swoim sklepie?", "expected": [], "kind": "legal"}
+{"id": "pl2-association", "lang": "pl", "query": "Ilu członków potrzeba, żeby założyć stowarzyszenie?", "expected": [], "kind": "legal"}
+{"id": "pl2-pharmacy", "lang": "pl", "query": "Czy apteka może przyjąć zwrot kupionych leków?", "expected": [], "kind": "legal"}
+{"id": "pl2-flight", "lang": "pl", "query": "Lot był opóźniony o pięć godzin. Jakie mam prawa pasażera?", "expected": [], "kind": "legal"}
+{"id": "pl2-organ", "lang": "pl", "query": "Jak zgłosić sprzeciw wobec pobrania narządów po śmierci?", "expected": [], "kind": "legal"}
+{"id": "pl2-public-info", "lang": "pl", "query": "Urząd nie odpowiada na mój wniosek o informację publiczną. Co robić?", "expected": [], "kind": "legal"}
+{"id": "pl2-allotment", "lang": "pl", "query": "Czy na działce ROD można mieszkać cały rok?", "expected": [], "kind": "legal"}
+{"id": "pl2-election", "lang": "pl", "query": "Jak zagłosować korespondencyjnie w wyborach do Sejmu?", "expected": [], "kind": "legal"}

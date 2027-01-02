@@ -197,3 +197,47 @@ def test_an_english_question_is_scored_by_its_vector_match(similarity: float, sc
     result = _search(Reader([]), Vectors(("a", 0, similarity))).search("how much is it")
 
     assert [h.score for h in result.hits] == pytest.approx([score])
+
+
+def _weak(query: str, *matches: tuple[str, int, float], texts: Sequence[str] = ()) -> bool:
+    vectors = Vectors(*matches)
+    search = HybridSearch(
+        Reader(texts), vectors, vectors, 0.3, foreign_min_similarity=0.72, weak_similarity=0.75
+    )
+    return search.search(query).weak
+
+
+@pytest.mark.parametrize(("similarity", "weak"), [(0.74, True), (0.75, False)])
+def test_a_polish_question_with_no_close_match_is_weak(similarity: float, weak: bool) -> None:
+    assert _weak("Jak zdobyć uprawnienia myśliwskie?", ("a", 0, similarity)) is weak
+
+
+def test_one_close_document_is_enough() -> None:
+    assert not _weak("wniosek", ("a", 0, 0.6), ("b", 0, 0.8))
+
+
+def test_a_text_hit_with_no_near_vector_is_weak() -> None:
+    assert _weak("wniosek", texts=["a"])
+
+
+def test_a_close_document_that_the_reader_cannot_see_does_not_count() -> None:
+    assert _weak("wniosek", ("z", 0, 0.9), ("a", 0, 0.6))
+
+
+@pytest.mark.parametrize("query", ["How do I get a hunting licence?", "Як отримати паспорт?"])
+def test_a_foreign_question_is_not_marked(query: str) -> None:
+    assert not _weak(query, ("a", 0, 0.6))
+
+
+def test_no_hits_or_no_vector_search_is_not_weak() -> None:
+    assert not _weak("wniosek")
+    vectors = Vectors()
+    vectors.fail = True
+    search = HybridSearch(
+        Reader(["a"]), vectors, vectors, 0.3, foreign_min_similarity=0.72, weak_similarity=0.75
+    )
+    assert not search.search("wniosek").weak
+
+
+def test_the_mark_is_off_by_default() -> None:
+    assert not _search(Reader(), Vectors(("a", 0, 0.4))).search("wniosek").weak

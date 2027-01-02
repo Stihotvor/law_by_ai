@@ -19,6 +19,7 @@ from core.documents import DocumentFilters
 from core.observability.telemetry import set_attributes, span
 from core.polish_text import query_groups
 from core.search.errors import SearchSourceError, SearchUnavailableError
+from core.search.question_language import Language, language_of
 from core.search.ranking import fuse, score_of
 from core.security.tenant import get_current_tenant
 from data.models import DocumentStatus
@@ -70,10 +71,14 @@ class SearchHit:
 
 @dataclass(frozen=True)
 class SearchResult:
-    """Hits, best first, and the sources that failed (``text``, ``vector``)."""
+    """Hits, best first, and the sources that failed (``text``, ``vector``).
+
+    ``weak``: no hit is close to the question, so the hits may not answer it.
+    """
 
     hits: tuple[SearchHit, ...]
     unavailable: frozenset[str] = frozenset()
+    weak: bool = False
 
 
 class DocumentReader(Protocol):
@@ -145,17 +150,20 @@ class HybridSearch:
         min_similarity: float,
         *,
         foreign_min_similarity: float,
+        weak_similarity: float = 0.0,
     ) -> None:
         """*min_similarity* cuts weak vector matches: every query has a nearest vector.
 
         *foreign_min_similarity* is the similarity that scores 0.5 for a question that is not
-        Polish (``core.search.ranking.score_of``).
+        Polish (``core.search.ranking.score_of``). A Polish question with no hit at least
+        *weak_similarity* near gives a ``weak`` result; 0 turns the mark off.
         """
         self._reader = reader
         self._embedder = embedder
         self._vectors = vectors
         self._min_similarity = min_similarity
         self._foreign_min_similarity = foreign_min_similarity
+        self._weak_similarity = weak_similarity
 
     def search(
         self, query: str, *, filters: DocumentFilters | None = None, limit: int = 10
@@ -193,7 +201,20 @@ class HybridSearch:
         except SearchSourceError as exc:
             _log.error("search documents not readable: %s", type(exc).__name__)
             raise SearchUnavailableError("the documents cannot be read") from None
-        return SearchResult(hits, frozenset(down))
+        weak = VECTOR_SOURCE not in down and self._is_weak(query, hits, best)
+        return SearchResult(hits, frozenset(down), weak)
+
+    def _is_weak(
+        self, query: str, hits: tuple[SearchHit, ...], best: dict[str, VectorMatch]
+    ) -> bool:
+        """Only hits count: a vector of a document the reader cannot see says nothing.
+
+        A foreign question has its own limit (``core.search.ranking.score_of``).
+        """
+        if not hits or language_of(query) is Language.FOREIGN:
+            return False
+        near = (best.get(hit.document.document_id) for hit in hits)
+        return max((m.similarity for m in near if m), default=0.0) < self._weak_similarity
 
     def _text(self, query: str, filters: DocumentFilters, down: set[str]) -> list[str]:
         try:
