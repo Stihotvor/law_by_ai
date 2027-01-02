@@ -66,6 +66,7 @@ def test_get_answer_service_joins_the_shared_parts(monkeypatch: pytest.MonkeyPat
     assert search._reader is store.search_reader.return_value
     assert (search._embedder, search._vectors) == (embedder, vectors)
     assert search._min_similarity == get_settings().search_min_similarity
+    assert search._weak_similarity == get_settings().search_weak_match_similarity == 0.75
 
 
 @pytest.mark.parametrize(

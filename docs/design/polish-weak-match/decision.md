@@ -20,4 +20,8 @@ The owner chose to warn and keep the quotes, over refusing under 0.75 and over n
 
 ## Limits
 - The order of the quotes does not change.
+- The mark looks at all hits, also those under `MIN_CONFIDENCE` that are not quoted. One close
+  hit that is not quoted hides the warning. This is the rule that was measured.
+- A hit that the vector search did not return (a date filter, a document with no vectors yet)
+  counts as far, so the warning can show although a close text exists.
 - 0.75 belongs to the model file that was measured (8-bit EmbeddingGemma 2).

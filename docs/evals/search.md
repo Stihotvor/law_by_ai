@@ -108,6 +108,11 @@ Measured on 2027-01-02 on the same corpus and model, with a second held-out set
 (`data/eval/search_heldout_pl.jsonl`) and short questions. The warning shows when the best
 similarity of the hits is under 0.75.
 
+The legal, off-topic and long covered questions are the Polish ones of the four files in
+`data/eval/` (`queries`, `search_unanswerable`, `search_heldout`, `search_heldout_pl`). The short
+questions and keywords are not stored in the repository. `scripts/eval_search.py` does not
+measure this table.
+
 | Questions with quotes | Warned |
 |---|---|
 | uncovered legal questions (21 of 27 get quotes) | 16 of 21 |
