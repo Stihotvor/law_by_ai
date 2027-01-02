@@ -1,7 +1,7 @@
 """source_file: the index of the saved official source files
 
 Revision ID: b5e1c8a4f720
-Revises: a4c9e2d7b513
+Revises: c3e9a1f7b504
 Create Date: 2027-01-02 12:30:00.000000
 """
 
@@ -11,7 +11,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b5e1c8a4f720"
-down_revision: str | Sequence[str] | None = "a4c9e2d7b513"
+down_revision: str | Sequence[str] | None = "c3e9a1f7b504"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
