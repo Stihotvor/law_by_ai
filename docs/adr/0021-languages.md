@@ -76,7 +76,8 @@ may explain them in the person's language and cites the Polish text.
   translations of it and are optional.
 - An admin approves the whole revision, not one language at a time. A translation
   that nobody has checked is left out of the file.
-- When the Polish text of a step changes and a translation does not, the approval
+- When a Polish field (title, step text or "verify with the office") changes and its
+  translation does not, the approval
   page lists it. The admin keeps it (the change did not affect its meaning) or drops
   it. A dropped translation counts as missing, so an urgent correction never waits.
 - A missing translation shows the Polish text with a short note that says so.
