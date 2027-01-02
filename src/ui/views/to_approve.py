@@ -37,6 +37,7 @@ from ui.components.document_review import (
     GONE,
     OPEN_KEY,
     STATE_KEYS,
+    USER_KEY,
     open_in_to_approve,
     review_document,
 )
@@ -72,7 +73,6 @@ _KIND = "to_approve_kind"
 _KIND_BOX = "to_approve_kind_box"
 _PAGE = "to_approve_page"
 _FLASH = "to_approve_flash"
-_USER = "to_approve_user"
 
 
 @dataclass(frozen=True)
@@ -84,10 +84,10 @@ class _Row:
 
 def _init_state(user_id: str) -> None:
     # Unset on the first visit, which can come with an item opened from Documents.
-    if st.session_state.get(_USER) not in (None, user_id):
+    if st.session_state.get(USER_KEY) not in (None, user_id):
         for key in (*STATE_KEYS, _KIND, _KIND_BOX, _PAGE, _FLASH):
             st.session_state.pop(key, None)
-    st.session_state[_USER] = user_id
+    st.session_state[USER_KEY] = user_id
     st.session_state.setdefault(_KIND, "all")
     st.session_state.setdefault(_PAGE, 0)
 
@@ -195,7 +195,7 @@ def _show_rows(rows: list[_Row]) -> None:
             key = "to_approve_open " + " ".join(str(part) for part in row.item)
             if button.button("Review", key=key):
                 if row.item[0] == "document":
-                    open_in_to_approve(row.item[1])
+                    open_in_to_approve(row.item[1], st.session_state[USER_KEY])
                 else:
                     st.session_state[OPEN_KEY] = row.item
                 st.rerun()
@@ -216,6 +216,7 @@ def _show_list() -> None:
     offset = max(first - nd, 0)
     if offset >= MAX_OFFSET:
         offset, limit = 0, 0
+    limit = min(limit, MAX_OFFSET - offset)  # the count below stops there too
     documents = _documents(offset, limit) if tenant else None
 
     counts: dict[str, str] = {}
@@ -349,7 +350,13 @@ def _show_item(item: tuple[Any, ...]) -> None:
     elif not get_current_tenant():
         st.text(GONE)
     else:
-        review_document(get_store(), item[1], _done)
+        try:
+            store = get_store()
+        except Exception as exc:
+            _log.error("to approve store failed: %s", type(exc).__name__)
+            st.error(_DOCUMENTS_ERROR)
+            return
+        review_document(store, item[1], _done)
 
 
 def _page() -> None:

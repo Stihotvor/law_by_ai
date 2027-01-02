@@ -841,11 +841,16 @@ def test_a_waiting_document_is_reviewed_on_to_approve(renv: Env) -> None:
     at = _open("admin")
     keys = [b.key for b in at.button]
     assert "documents_delete" not in keys
+    # Another admin used To approve before in this browser session.
+    at.session_state["to_approve_user"] = "u2"
+    at.session_state["to_approve_shown"] = ("id1", "old")
     assert at.button(key="documents_review").label == "Review in To approve"
     with patch("streamlit.switch_page") as switch:
         _click(at, "documents_review")
     switch.assert_called_once_with("views/to_approve.py")
     assert at.session_state["to_approve_open"] == ("document", "id1")
+    assert at.session_state["to_approve_user"] == "u1"
+    assert "to_approve_shown" not in at.session_state
     assert _store_calls(renv) == []
 
 

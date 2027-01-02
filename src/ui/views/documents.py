@@ -583,7 +583,7 @@ def _admin_actions(store: Any, user: dict[str, Any], doc: dict[str, Any]) -> Non
     if doc["status"] != DocumentStatus.APPROVED.value:
         st.session_state[_PENDING] = None
         if st.button(_REVIEW_LABEL, key="documents_review"):
-            open_in_to_approve(doc_id)
+            open_in_to_approve(doc_id, str(user["id"]))
             st.switch_page("views/to_approve.py")
         return
     if st.session_state[_PENDING] != doc_id:

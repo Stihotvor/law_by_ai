@@ -438,6 +438,23 @@ def test_review_opens_the_item_and_back_returns(store: Store) -> None:
     assert len(_rows(at)) == 3
 
 
+def test_the_last_document_page_stops_at_the_offset_limit(store: Store) -> None:
+    store.repo.drafts = [_draft(f"d{n}", 1) for n in range(5)]
+    store.total = 20000
+    store.wordings = [_wording()]
+
+    _open(to_approve_page=500)
+
+    assert store.list_calls[-1]["offset"] + store.list_calls[-1]["limit"] <= 10000
+
+
+def test_a_store_failure_on_a_document_shows_a_fixed_text(store: Store) -> None:
+    with patch("ui.components.auth._store", side_effect=RuntimeError(SECRET)):
+        at = _open(item=("document", "id1"))
+
+    assert [e.value for e in at.error] == ["Documents cannot be read now."]
+
+
 # --- a procedure draft ---------------------------------------------------------------
 
 
