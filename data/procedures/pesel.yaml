@@ -22,7 +22,7 @@ steps:
     verify_with_office: "Przed działaniem potwierdź to w urzędzie."
     translations:
       en:
-        text: "Find out if you are a non-EU foreign national or an EU/EFTA citizen (or an eligible family member). The form and the way to file differ. These steps come from the Warsaw city office pages. Other municipalities may differ."
+        text: "Find out if you are a non-EU foreign national or an EU/EFTA citizen (or an eligible family member). The way to file differs. These steps come from the Warsaw city office pages. Other municipalities may differ."
         verify_with_office: "Verify with the office before you act."
     source_url: https://warszawa19115.pl/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-unii-europejskiej-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin
     last_checked: 2027-01-02
@@ -40,7 +40,7 @@ steps:
     verify_with_office: "Przed działaniem potwierdź to w urzędzie."
     translations:
       en:
-        text: "Non-EU foreign national: since 1 January 2026 you can file the application only in person. In Warsaw, book a visit at a branch of the Biuro Administracji i Spraw Obywatelskich. Bring a passport or other ID and documents that support the data in form items 3 to 5."
+        text: "Non-EU foreign national: since 1 January 2026 you can file the application only in person. In Warsaw, go to any branch of the Biuro Administracji i Spraw Obywatelskich; you can book a visit. Bring a passport or other ID and documents that support the data in form items 3 to 5."
         verify_with_office: "Verify with the office before you act."
     source_url: https://warszawa19115.pl/-/nadanie-numeru-pesel-na-wniosek-cudzoziemca-ktory-nie-jest-obywatelem-krajow-unii-europejskiej-ue-efta-wielkiej-brytanii-lub-czlonkiem-ich-rodzin
     last_checked: 2027-01-02
