@@ -10,8 +10,9 @@ fixed text. The log holds class names (and the store operation) only, never the 
 Each question counts against a quota per user in Redis before the agent runs. Over the quota,
 or when Redis is down (fail closed), the run stops with no agent and no answer store call.
 
-A history entry from an older procedure revision than the approved one says so, on the page
-and in its download. The check runs on each view; the stored steps stay unchanged.
+Each history entry shows its question. One from an older procedure revision than the
+approved one says so, on the page and in its download. The check runs on each view; the
+stored steps stay unchanged.
 
 The last checklist stays in the session, so a tick (which reruns the page) does not remove
 it. Ticks are stored per user and step. After a new login they show under "Saved checklists".
@@ -416,11 +417,13 @@ def _show_entry(
 ) -> None:
     result = entry.result
     kind = "No reliable answer" if isinstance(result, NoReliableAnswer) else "Answer"
+    # The question and the warning show without opening the entry. The question is never
+    # in the expander label, which reads Markdown.
+    st.text(entry.question)
+    if warning is not None:
+        st.warning(warning)
     with st.expander(f"{entry.created_at:%Y-%m-%d %H:%M} {kind}"):
-        st.text(entry.question)
         st.text(kind)
-        if warning is not None:
-            st.warning(warning)
         if isinstance(result, NoReliableAnswer):
             st.text(_REFUSAL_HINT)
         else:
@@ -447,7 +450,8 @@ def _show_history(answers: AnswerStore, user_id: str) -> None:
         st.text(_NO_HISTORY)
     approved = _approved_revisions(entries)
     for entry in entries:
-        _show_entry(answers, user_id, entry, _version_warning(entry, approved))
+        with st.container(border=True):
+            _show_entry(answers, user_id, entry, _version_warning(entry, approved))
 
 
 def _show_erase(user_id: str) -> None:
@@ -460,7 +464,10 @@ def _show_erase(user_id: str) -> None:
 def _form() -> tuple[bool, str]:
     with st.form("ask_form"):
         question: Any = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
+        blank = st.empty()
         submitted = st.form_submit_button("Ask", type="primary")
+    if submitted and not str(question).strip():
+        blank.error(_BLANK)
     return bool(submitted), str(question)
 
 
@@ -481,8 +488,6 @@ def _page() -> None:
     submitted, question = _form()
     user_id = str(user["id"])
     asked = submitted and bool(question.strip())
-    if submitted and not asked:
-        st.error(_BLANK)
     if asked:
         _check_quota(user_id)
     answers = _store_or_stop()

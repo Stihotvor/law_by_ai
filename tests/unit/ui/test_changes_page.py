@@ -503,3 +503,16 @@ def test_a_document_that_went_back_to_review_shows_no_title(env: Env) -> None:
     assert not at.exception
     assert "Waiting act" not in [t.value for t in at.text]
     assert at.error
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "field"),
+    [(None, date(2023, 1, 1), "From date"), (date(2023, 1, 1), None, "To date")],
+)
+def test_law_names_the_missing_day_at_its_box(
+    env: Env, start: date | None, end: date | None, field: str
+) -> None:
+    at = _compare_law(env, start, end)
+
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in at.main]
+    assert order[order.index("Enter the two dates.") - 1] == field

@@ -44,6 +44,19 @@ def open_select(page: Any, name: str) -> None:
     page.get_by_role("option").first.wait_for(state="visible", timeout=WAIT_MS)
 
 
+def open_filters(page: Any) -> None:
+    """Open the Filters popover of Search or Documents, unless it is open already."""
+    body = page.get_by_test_id("stPopoverBody")
+    if not body.is_visible():
+        page.get_by_role("button", name="Filters", exact=True).click()
+    body.wait_for(state="visible", timeout=WAIT_MS)
+
+
+def search_button(page: Any) -> Any:
+    """The Search button of a form: a table has its own "Search" button in its toolbar."""
+    return page.get_by_test_id("stForm").get_by_role("button", name="Search", exact=True)
+
+
 def submit_login(page: Any, email: str, password: str) -> None:
     """Fill the login form once it is ready and submit it. The caller waits for the result."""
     button = page.get_by_role("button", name="Log in", exact=True)
@@ -126,4 +139,8 @@ def fill_day(page: Any, label: str, day: date) -> None:
     page.get_by_role("spinbutton", name=f"year, {label}").click()
     page.keyboard.type(day.strftime("%Y%m%d"))
     # The value is set when the focus leaves the widget; this also closes the calendar.
-    page.get_by_role("heading", level=1).click()
+    popover = page.get_by_test_id("stPopoverBody")
+    if popover.is_visible():
+        popover.click(position={"x": 4, "y": 4})  # the popover covers the title
+    else:
+        page.get_by_role("heading", level=1).click()

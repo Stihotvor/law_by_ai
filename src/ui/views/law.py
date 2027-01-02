@@ -509,9 +509,11 @@ def _ask_tab(
         st.caption(_SENT)
     with st.form("law_form"):
         question = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
+        at_question = st.empty()
         on = st.date_input(
             "Date of the case", value=None, min_value=FIRST_DAY, max_value=known_until
         )
+        at_date = st.empty()
         language = "pl"
         if written:
             language = st.selectbox(
@@ -525,7 +527,7 @@ def _ask_tab(
         st.session_state.pop(_LAST, None)
         st.session_state.pop(_MORE, None)
         if not str(question).strip() or not isinstance(on, date):
-            st.error(_BLANK)
+            (at_question if not str(question).strip() else at_date).error(_BLANK)
             return
         # Read first: a failure here must not cost a question or a model call.
         try:

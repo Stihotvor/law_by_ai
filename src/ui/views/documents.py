@@ -42,6 +42,7 @@ from ui.components import updated_dates
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_official, show_source
+from ui.components.filters import filters_button, show_active_filters
 from ui.components.law_source import ACTS, READ_TAB
 from ui.components.no_access import render_no_access
 from ui.search_service import find_similar_documents
@@ -50,7 +51,6 @@ _log = logging.getLogger(__name__)
 
 _PAGE_SIZE = 20
 _TITLE = "Documents"
-_CAPTION = "Filters: source, status, area of law and date updated here."
 _UNREADABLE = "Documents cannot be read now."
 _BAD_QUERY = "Search text is not valid."
 _NO_ROWS = "No documents match."
@@ -76,6 +76,8 @@ _SHOWN = "documents_shown"
 # Id of the document whose text changed while the admin had it open.
 _CHANGED = "documents_changed"
 _PICK = "documents_pick"
+# Number in the key of the Filters popover: a new key draws it closed, over the results.
+_FILTERS_DRAWN = "documents_filters_drawn"
 # Query parameter with the id of one document to show, as "Local version" of Search sets it.
 _OPEN = "document"
 # (id, quote) of the search result that was opened, as "Local version" of Search sets it.
@@ -231,6 +233,15 @@ def _day(label: str, applied: date | None, key: str) -> date | None:
     )
 
 
+def _close_filters() -> None:
+    """After a submit, show the results. Wrong dates keep the popover open at their error."""
+    try:
+        updated_range(st.session_state.get(_FROM_BOX), st.session_state.get(_TO_BOX))
+    except ValueError:
+        return
+    st.session_state[_FILTERS_DRAWN] = st.session_state.get(_FILTERS_DRAWN, 0) + 1
+
+
 def _filter_form(sources: list[str], *, admin: bool) -> None:
     source_options: list[str | None] = [None, *sources]
     if st.session_state[_SOURCE] not in sources:
@@ -242,38 +253,45 @@ def _filter_form(sources: list[str], *, admin: bool) -> None:
         query: Any = st.text_input(
             "Search", value=st.session_state[_QUERY], max_chars=200, key=_QUERY_BOX
         )
-        source: Any = st.selectbox(
-            "Source",
-            source_options,
-            index=source_index,
-            format_func=_source_label,
-            key=_SOURCE_BOX,
-        )
-        status: Any = _ALL  # a reader sees approved documents only, so there is no choice
-        if admin:
-            status = st.selectbox(
-                "Status",
-                status_options,
-                index=status_options.index(_status_label()),
-                key=_STATUS_BOX,
+        with filters_button(f"documents_filters_{st.session_state.get(_FILTERS_DRAWN, 0)}"):
+            source: Any = st.selectbox(
+                "Source",
+                source_options,
+                index=source_index,
+                format_func=_source_label,
+                key=_SOURCE_BOX,
             )
-        area_options: list[str | None] = [None, *AREA_LABELS]
-        area: Any = st.selectbox(
-            "Area of law",
-            area_options,
-            index=area_options.index(st.session_state[_AREA_FILTER]),
-            format_func=_area_filter_label,
-            key=_AREA_FILTER_BOX,
-        )
-        first = _day(updated_dates.FROM_LABEL, st.session_state[_FROM], _FROM_BOX)
-        last = _day(updated_dates.TO_LABEL, st.session_state[_TO], _TO_BOX)
-        st.caption(updated_dates.CAPTION)
-        applied = st.form_submit_button("Apply filters")
-    if applied:
+            status: Any = _ALL  # a reader sees approved documents only, so there is no choice
+            if admin:
+                status = st.selectbox(
+                    "Status",
+                    status_options,
+                    index=status_options.index(_status_label()),
+                    key=_STATUS_BOX,
+                )
+            area_options: list[str | None] = [None, *AREA_LABELS]
+            area: Any = st.selectbox(
+                "Area of law",
+                area_options,
+                index=area_options.index(st.session_state[_AREA_FILTER]),
+                format_func=_area_filter_label,
+                key=_AREA_FILTER_BOX,
+            )
+            first = _day(updated_dates.FROM_LABEL, st.session_state[_FROM], _FROM_BOX)
+            last = _day(updated_dates.TO_LABEL, st.session_state[_TO], _TO_BOX)
+            dates_error = st.empty()
+            st.caption(updated_dates.CAPTION)
+            # The first submit button: Enter in the search box presses it.
+            applied = st.form_submit_button("Apply filters", on_click=_close_filters)
+        searched = st.form_submit_button("Search", on_click=_close_filters)
+        # The dates can sit in a closed popover, so the reason also shows here.
+        not_searched = st.empty()
+    if applied or searched:
         try:
             updated_range(first, last)
         except ValueError:
-            st.error(updated_dates.BAD_ORDER)
+            dates_error.error(updated_dates.BAD_ORDER)
+            not_searched.error(updated_dates.BAD_ORDER)
             return
         st.session_state[_FROM] = first
         st.session_state[_TO] = last
@@ -283,6 +301,37 @@ def _filter_form(sources: list[str], *, admin: bool) -> None:
         st.session_state[_AREA_FILTER] = None if area is None else str(area)
         st.session_state[_PAGE] = 0
         _reset_selection()
+
+
+def _active_filters(*, admin: bool) -> list[str]:
+    active: list[str] = []
+    if (source := st.session_state[_SOURCE]) is not None:
+        active.append(_source_label(source))
+    if admin and st.session_state[_STATUS] is not None:
+        active.append(f"Status: {_status_label()}")
+    if (area := st.session_state[_AREA_FILTER]) is not None:
+        active.append(f"Area of law: {AREA_LABELS[area]}")
+    if (first := st.session_state[_FROM]) is not None:
+        active.append(f"{updated_dates.FROM_LABEL} {first.isoformat()}")
+    if (last := st.session_state[_TO]) is not None:
+        active.append(f"{updated_dates.TO_LABEL} {last.isoformat()}")
+    return active
+
+
+def _clear_filters() -> None:
+    """Drop every filter; the search text stays."""
+    for key in (_SOURCE, _STATUS, _AREA_FILTER, _FROM, _TO):
+        st.session_state[key] = None
+    for key, value in (
+        (_SOURCE_BOX, None),
+        (_STATUS_BOX, _ALL),
+        (_AREA_FILTER_BOX, None),
+        (_FROM_BOX, None),
+        (_TO_BOX, None),
+    ):
+        st.session_state[key] = value
+    st.session_state[_PAGE] = 0
+    _reset_selection()
 
 
 def _effective_source(sources: list[str]) -> str | None:
@@ -771,7 +820,6 @@ def _page() -> None:
         st.stop()
     _init_state(user)
     st.title(_TITLE)
-    st.caption(_CAPTION)
     flash = st.session_state.pop(_FLASH, None)
     if flash:
         st.success(flash)
@@ -784,6 +832,7 @@ def _page() -> None:
         return
     sources = _load_sources(store, approved_only=not admin)
     _filter_form(sources, admin=admin)
+    show_active_filters(_active_filters(admin=admin), _clear_filters, key="documents_clear")
     result = _fetch(store, sources, admin=admin)
     _clamp_page(result.total)
     _show_list(result)

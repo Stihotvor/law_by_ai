@@ -24,24 +24,30 @@ from .ports import (
     UserRepository,
 )
 from .rules import (
+    EMAIL_RULE,
     MAX_EMAIL_CHARS,
     MAX_NAME_CHARS,
     MAX_USER_OFFSET,
     MAX_USER_PAGE_SIZE,
     MAX_USER_SEARCH_CHARS,
+    NAME_RULE,
     PASSWORD_RULE,
+    ROLE_RULE,
     create_input_problems,
     password_problems,
 )
 from .service import UserService, change_own_password, erase_own_data
 
 __all__ = [
+    "EMAIL_RULE",
     "MAX_EMAIL_CHARS",
     "MAX_NAME_CHARS",
     "MAX_USER_OFFSET",
     "MAX_USER_PAGE_SIZE",
     "MAX_USER_SEARCH_CHARS",
+    "NAME_RULE",
     "PASSWORD_RULE",
+    "ROLE_RULE",
     "CreateRateLimiter",
     "LastAdminError",
     "ResetRateLimiter",

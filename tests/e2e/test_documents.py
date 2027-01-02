@@ -14,7 +14,16 @@ from core.content_hash import text_digest
 from core.security import ADMIN, RequestPrincipal, principal_context
 from plugins.relational_db.postgres import PostgreSQLStore
 
-from .helpers import TWO_FRAMES_JS, WAIT_MS, fill_day, login, open_select, wait_idle
+from .helpers import (
+    TWO_FRAMES_JS,
+    WAIT_MS,
+    fill_day,
+    login,
+    open_filters,
+    open_select,
+    search_button,
+    wait_idle,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -24,7 +33,7 @@ def _open_documents(page: Any, email: str, password: str) -> None:
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
     page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
-    page.get_by_role("button", name="Apply filters", exact=True).click()
+    search_button(page).click()
     wait_idle(page, page.get_by_text("3 documents."))
 
 
@@ -110,7 +119,7 @@ def test_user_does_not_see_documents_that_wait_for_review(
     page.goto("/documents")
     wait_idle(page, page.get_by_role("heading", name="Documents"))
     page.get_by_role("textbox", name="Search", exact=True).fill("E2E")
-    page.get_by_role("button", name="Apply filters", exact=True).click()
+    search_button(page).click()
     wait_idle(page, page.get_by_text("1 documents."))
     expect(page.get_by_test_id("stSelectbox").filter(has_text="Status")).to_have_count(0)
 
@@ -128,7 +137,7 @@ def test_each_of_several_filters_counts(
     _approve_seeded(store, seeded_documents)
     _open_documents(page, *make_user("user"))
     box = page.get_by_role("textbox", name="Search", exact=True)
-    apply = page.get_by_role("button", name="Apply filters", exact=True)
+    apply = search_button(page)
 
     for text, total in (("E2E link", 1), ("E2E", 3), ("E2E reject", 1)):
         box.fill(text)
@@ -144,15 +153,47 @@ def test_date_filter_combines_with_the_status(
     apply = page.get_by_role("button", name="Apply filters", exact=True)
     today = datetime.now(UTC).date()
 
+    open_filters(page)
     fill_day(page, "Updated here from", today + timedelta(days=1))
+    open_filters(page)
     apply.click()
     expect(page.get_by_text("0 documents.")).to_be_visible(timeout=WAIT_MS)
+    open_filters(page)
     fill_day(page, "Updated here from", today - timedelta(days=1))
+    open_filters(page)
     status = page.get_by_test_id("stSelectbox").filter(has_text="Status")
-    status.get_by_role("combobox").click()
-    page.get_by_role("option", name="Needs review", exact=True).click()
+    _choose(page, status.get_by_role("combobox"), page.get_by_role("option", name="Needs review"))
+    open_filters(page)
     apply.click()
     expect(page.get_by_text("3 documents.")).to_be_visible(timeout=WAIT_MS)
+    # Apply closes the filters, so the results are not covered.
+    expect(page.get_by_test_id("stPopoverBody")).to_be_hidden(timeout=WAIT_MS)
+    expect(page.get_by_text("Active filters: Status: Needs review")).to_be_visible()
+
+    page.get_by_role("button", name="Clear filters", exact=True).click()
+    expect(page.get_by_text("Active filters:")).to_have_count(0, timeout=WAIT_MS)
+    expect(page.get_by_role("textbox", name="Search", exact=True)).to_have_value("E2E")
+    open_filters(page)
+    expect(status.get_by_role("combobox")).to_have_value("All")
+    expect(page.get_by_role("spinbutton", name="year, Updated here from")).to_have_text("yyyy")
+
+
+def test_wrong_dates_are_said_while_the_filters_are_closed(
+    page: Any, admin_credentials: tuple[str, str], seeded_documents: tuple[str, ...]
+) -> None:
+    _open_documents(page, *admin_credentials)
+    today = datetime.now(UTC).date()
+    open_filters(page)
+    fill_day(page, "Updated here from", today)
+    open_filters(page)
+    fill_day(page, "Updated here to", today - timedelta(days=1))
+    page.mouse.click(5, 5)  # outside the popover: it closes
+    expect(page.get_by_test_id("stPopoverBody")).to_be_hidden(timeout=WAIT_MS)
+
+    search_button(page).click()
+
+    message = page.get_by_text("The first date must not be after the last date.")
+    expect(message.filter(visible=True)).to_have_count(1, timeout=WAIT_MS)
 
 
 def test_admin_must_read_a_text_that_changed_before_confirm(

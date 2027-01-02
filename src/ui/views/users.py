@@ -27,9 +27,12 @@ from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.emails import normalise_email
 from core.users import (
+    EMAIL_RULE,
     MAX_USER_OFFSET,
     MAX_USER_SEARCH_CHARS,
+    NAME_RULE,
     PASSWORD_RULE,
+    ROLE_RULE,
     LastAdminError,
     SelfDeactivationError,
     SelfPasswordResetError,
@@ -70,6 +73,8 @@ CREATE_KEY_PREFIX = "user:create:"
 RESET_KEY_PREFIX = "user:reset:"
 RESET_CRED_KEY = "users_reset_cred"
 CLEAR_PANEL_CRED_KEY = "users_clear_panel_cred"
+# (field key -> reasons) of the last submit that the page refused, shown below the fields.
+FIELD_ERRORS_KEY = "users_field_errors"
 # Own password of the acting admin: one field in the create form, one in the confirm panel.
 CREATE_OWN_CRED_KEY = "users_create_own_cred"
 PANEL_OWN_CRED_KEY = "users_panel_own_cred"
@@ -171,9 +176,15 @@ def _run(
     try:
         action()
     except Exception as exc:
-        st.session_state[FLASH_KEY] = ("error", _message(exc, label, messages))
-        if pending is not None and isinstance(exc, StepUpFailedError):
-            st.session_state[PENDING_KEY] = pending
+        text = _message(exc, label, messages)
+        if isinstance(exc, StepUpFailedError):
+            # The wrong value was the own password: say it below that field.
+            field = CREATE_OWN_CRED_KEY if pending is None else PANEL_OWN_CRED_KEY
+            st.session_state[FIELD_ERRORS_KEY] = {field: [text]}
+            if pending is not None:
+                st.session_state[PENDING_KEY] = pending
+        else:
+            st.session_state[FLASH_KEY] = ("error", text)
     else:
         st.session_state[FLASH_KEY] = ("success", success)
         if clears_form:
@@ -204,11 +215,20 @@ def _reset_form_state() -> None:
         st.session_state[PANEL_OWN_CRED_KEY] = ""
 
 
-def _reject(problems: list[str], label: str) -> None:
-    """Show every failed rule on the next run; the service is not called."""
-    _log.info("user %s refused by page check: %d problems", label, len(problems))
-    st.session_state[FLASH_KEY] = ("error", "\n".join(f"- {p}" for p in problems))
+def _reject(problems: dict[str, list[str]], label: str) -> None:
+    """Show each failed rule at its field on the next run; the service is not called."""
+    count = sum(map(len, problems.values()))
+    _log.info("user %s refused by page check: %d problems", label, count)
+    st.session_state[FIELD_ERRORS_KEY] = {
+        field: [f"- {reason}" for reason in reasons] for field, reasons in problems.items()
+    }
     st.rerun()
+
+
+def _field_error(errors: Mapping[str, list[str]], key: str) -> None:
+    """Below the field with widget key *key*."""
+    if reasons := errors.get(key):
+        st.error("\n".join(reasons))
 
 
 def _own_password(key: str) -> str:
@@ -222,28 +242,47 @@ def _own_password(key: str) -> str:
     )
 
 
-def _own_password_problems(own: str) -> list[str]:
-    return [] if own else [_OWN_REQUIRED]
+def _own_password_problems(key: str, own: str) -> dict[str, list[str]]:
+    return {} if own else {key: [_OWN_REQUIRED]}
+
+
+def _create_problems(email: str, password: str, role: str, name: str) -> dict[str, list[str]]:
+    """The reasons of ``create_input_problems``, by the field that each one is about."""
+    fields = {EMAIL_RULE: EMAIL_KEY, NAME_RULE: NAME_KEY, ROLE_RULE: ROLE_KEY}
+    problems: dict[str, list[str]] = {}
+    for reason in create_input_problems(email, password, role, name):
+        problems.setdefault(fields.get(reason, INITIAL_CRED_KEY), []).append(reason)
+    return problems
 
 
 def _create_form() -> None:
     """Show the create form; on submit check it, create the user and reset the form."""
     _reset_form_state()
+    # A panel with the own password shows its errors itself.
+    errors: dict[str, list[str]] = {}
+    if _pending() is None:
+        errors = st.session_state.pop(FIELD_ERRORS_KEY, {})
     with st.form("create_user"):
         email = st.text_input("Email", key=EMAIL_KEY)
+        _field_error(errors, EMAIL_KEY)
         name = st.text_input("Name", key=NAME_KEY)
+        _field_error(errors, NAME_KEY)
         role = str(st.selectbox("Role", ROLES, key=ROLE_KEY))
+        _field_error(errors, ROLE_KEY)
         password = st.text_input(
             "Password", type="password", key=INITIAL_CRED_KEY, help=_PASSWORD_HELP
         )
+        _field_error(errors, INITIAL_CRED_KEY)
         own = _own_password(CREATE_OWN_CRED_KEY)
+        _field_error(errors, CREATE_OWN_CRED_KEY)
         submitted = st.form_submit_button("Create user", type="primary")
     if not submitted:
         return
     st.session_state.pop(PENDING_KEY, None)
     st.session_state[CLEAR_CRED_KEY] = True
     email = normalise_email(email)
-    problems = create_input_problems(email, password, role, name) + _own_password_problems(own)
+    problems = _create_problems(email, password, role, name)
+    problems |= _own_password_problems(CREATE_OWN_CRED_KEY, own)
     if problems:
         _reject(problems, "create")
         return
@@ -284,12 +323,15 @@ def _confirm_panel(user: Mapping[str, Any], pending: tuple[str, str, str]) -> No
     action, user_id, new_role = pending
     st.text(_panel_text(action, str(user["email"]), new_role))
     new_value = ""
+    errors = st.session_state.pop(FIELD_ERRORS_KEY, {})
     with st.form(f"{action}_form_{user_id}", clear_on_submit=True):
         if action == "reset_password":
             new_value = st.text_input(
                 "New password", type="password", key=RESET_CRED_KEY, help=_PASSWORD_HELP
             )
+            _field_error(errors, RESET_CRED_KEY)
         own = _own_password(PANEL_OWN_CRED_KEY)
+        _field_error(errors, PANEL_OWN_CRED_KEY)
         confirmed = st.form_submit_button("Confirm", key=f"confirm_{action}_{user_id}")
         cancelled = st.form_submit_button("Cancel", key=f"cancel_{action}_{user_id}")
     if not (confirmed or cancelled):
@@ -306,7 +348,9 @@ def _confirm(action: str, password: str, own: str) -> None:
     """Check the fields, then run the action with the values held in the pending key."""
     is_reset = action == "reset_password"
     label = "reset" if is_reset else action
-    problems = (password_problems(password) if is_reset else []) + _own_password_problems(own)
+    problems = _own_password_problems(PANEL_OWN_CRED_KEY, own)
+    if is_reset and (reasons := password_problems(password)):
+        problems[RESET_CRED_KEY] = reasons
     if problems:
         _reject(problems, label)
         return
@@ -324,6 +368,7 @@ def _confirm(action: str, password: str, own: str) -> None:
 
 
 def _ask(action: str, user_id: str, new_role: str) -> None:
+    st.session_state.pop(FIELD_ERRORS_KEY, None)
     st.session_state[PENDING_KEY] = (action, user_id, new_role)
     st.rerun()
 

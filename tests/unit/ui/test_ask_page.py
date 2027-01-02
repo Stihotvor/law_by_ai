@@ -636,6 +636,14 @@ def test_history_answer_entry_shows_time_kind_confidence_and_citations(env: Env)
     assert HINT not in texts
 
 
+def test_history_entry_shows_its_question_without_opening(env: Env) -> None:
+    env.answers.entries = [_stored("Asked A", _answer(0.9))]
+    at = _page()
+    inside = [t.value for t in at.expander[0].text]
+    assert "Asked A" in _texts(at)
+    assert "Asked A" not in inside
+
+
 def test_history_answer_entry_with_procedure_shows_slug_and_revision(env: Env) -> None:
     env.answers.entries = [_stored("Asked A", _answer(0.9), ProcedureRef("pesel", 3))]
     at = _page()
