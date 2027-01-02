@@ -634,8 +634,8 @@ def _page() -> None:
         other_day = show_law(kept.law, kept.on, _MORE_KEY, problem)
         if other_day is not None:
             _search_other_day(kept, other_day)
-        show_documents(kept.documents)
-        if asked and (result := _to_save(kept)) is not None:
+        checked = show_documents(kept.documents)
+        if asked and (result := _to_save(replace(kept, documents=checked))) is not None:
             _save(answers, user_id, question, result)
     checklist = _kept_checklist(user_id)
     if ticks is not None:

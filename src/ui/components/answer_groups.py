@@ -8,14 +8,14 @@ Markdown. The log holds class names only, never the question.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Protocol
 
 import streamlit as st
 
 from agents.law_versions.answer import DatedAnswer, answer_on_date
-from core.citations import Answer, Citation
+from core.citations import Answer, Citation, NoReliableAnswer
 from core.documents import DocumentFilters
 from core.law_names import short_name
 from core.law_versions.search import InForce, LawHit
@@ -155,7 +155,8 @@ def show_law(part: LawPart, case_date: date, more_key: str, problem: str = "") -
         return None
     if part.note:
         st.text(part.note)
-        return None
+        # Offers of an earlier run stay; a first question has none here.
+        return _offer_buttons(part.offers, part.on)
     if part.short:
         st.text(_PAST.format(case_date))
         for key, title, until in part.short:
@@ -206,12 +207,24 @@ def _readable(citations: list[Citation], found: dict[str, FoundDocument]) -> lis
     ]
 
 
-def show_documents(part: DocumentsPart) -> None:
+def _checked(cited: CitedAnswer, citations: list[Citation]) -> DocumentsPart:
+    """The part with only *citations*; a refusal when an answer lost all of them."""
+    result = cited.result
+    if isinstance(result, Answer):
+        if citations:
+            result = replace(result, citations=tuple(citations), confidence=citations[0].confidence)
+        else:
+            result = NoReliableAnswer((), result.notice)
+    return DocumentsPart(replace(cited, result=result))
+
+
+def show_documents(part: DocumentsPart) -> DocumentsPart:
+    """Show the group; return what passed the check, so that only that can be saved."""
     st.subheader(DOCUMENTS_TITLE, anchor=False)
     cited = part.answer
     if cited is None:
         st.error(_DOCS_DOWN)
-        return
+        return part
     if cited.found.unavailable:
         st.warning(_PARTIAL)
     documents = {hit.document.document_id: hit.document for hit in cited.found.hits}
@@ -222,14 +235,16 @@ def show_documents(part: DocumentsPart) -> None:
         except Exception as exc:
             _log.error("document check failed: %s", type(exc).__name__)
             st.error(_DOCS_DOWN)
-            return
+            return DocumentsPart()
+    checked = _checked(cited, citations)
     if not citations:
         st.text(_NO_DOCUMENT)
         st.text(_APPROVED_ONLY)
-        return
+        return checked
     if cited.found.weak:
         st.warning(WEAK_MATCH_NOTICE)
     for number, citation in enumerate(citations):
         document = documents[citation.document_id or ""]
         with st.expander(plain(f"{document.title} · {document.source}")):
             show_document_hit(citation, document, key=f"ask_local:{number}")
+    return checked

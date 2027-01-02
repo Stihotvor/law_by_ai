@@ -1681,3 +1681,39 @@ def test_a_failed_offer_keeps_the_offers_and_says_so(env: Env) -> None:
     assert "The law texts cannot be searched now. Try again later." in _errors(at)
     assert f"Show the law on {UNTIL}" in [b.label for b in at.button]
     assert SECRET not in _screen(at)
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_a_quote_that_fails_the_check_is_never_saved(env: Env, failure: bool) -> None:
+    env.agent.result = _refusal()
+    _with_documents(env)
+    if failure:
+        env.store.reader.documents.side_effect = OSError(SECRET)
+    else:
+        env.store.reader.documents.return_value = {}
+    _ask()
+    saved = [result for _, _, result in env.answers.saved]
+    # A rejected quote leaves a refusal; a check that failed saves nothing at all.
+    assert saved == ([] if failure else [NoReliableAnswer((), NOT_LEGAL_ADVICE_NOTICE)])
+
+
+def test_only_the_quotes_that_pass_the_check_are_saved(env: Env) -> None:
+    env.agent.result = _refusal()
+    good = Citation("https://gov.pl/x", "Kept", 0.6, document_id="d1")
+    gone = Citation("https://gov.pl/y", "Gone", 0.9, document_id="d2")
+    other = FoundDocument("d2", "Other", "gov.pl", "https://gov.pl/y", UPDATED)
+    hits = (SearchHit(_found_document(), "Kept", 0.6), SearchHit(other, "Gone", 0.9))
+    answer = Answer((gone, good), 0.9, NOT_LEGAL_ADVICE_NOTICE)
+    env.documents.evaluate.return_value = CitedAnswer(answer, SearchResult(hits))
+    env.store.reader.documents.return_value = {"d1": _found_document()}
+    _ask()
+    assert env.answers.saved == [(USER_ID, QUESTION, Answer((good,), 0.6, NOT_LEGAL_ADVICE_NOTICE))]
+
+
+def test_offers_stay_when_the_offered_day_has_no_wording(env: Env) -> None:
+    env.store.laws.loaded.return_value = LOADED
+    env.store.laws.laws.return_value = []
+    at = _ask()
+    _button(at, f"Show the law on {UNTIL}").click().run()
+    # No law has a wording on any day here, and the other offer stays.
+    assert f"Show the law on {OLDEST}" in [b.label for b in at.button]
