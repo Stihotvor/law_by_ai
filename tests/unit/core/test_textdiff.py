@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from core.textdiff import ADDED, REMOVED, SAME, Row, compare_lines, from_unified
@@ -90,3 +92,32 @@ def test_unified_diff_gives_one_group_per_hunk_and_skips_the_file_header() -> No
 
 def test_no_hunks_gives_no_groups() -> None:
     assert from_unified("") == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (["a b " * 700] * 9, ["a c " * 700] * 9),
+        (["0,00 " * 300], ["0,00 1,00 " * 150]),
+        ([" ".join(f"w{n % 700}" for n in range(1400))] * 40, ["w1 w2 " * 700] * 40),
+    ],
+    ids=["repeated-words", "table-row", "many-long-lines"],
+)
+def test_repetitive_text_is_compared_quickly(old: list[str], new: list[str]) -> None:
+    started = time.perf_counter()
+
+    rows = compare_lines(old, new)
+
+    # Seconds to hours without a work limit; the margin is for a loaded machine.
+    assert time.perf_counter() - started < 5
+    assert "".join(t for r in rows for k, t in r.ops if k != ADDED) == "".join(old)
+    assert "".join(t for r in rows for k, t in r.ops if k != REMOVED) == "".join(new)
+
+
+def test_a_long_paragraph_still_has_word_marks() -> None:
+    old = " ".join(f"word{n}," if n % 12 == 0 else f"word{n}" for n in range(400))
+
+    (row,) = compare_lines([old], [old.replace("word200", "other")])
+
+    assert (REMOVED, "word200") in row.ops
+    assert (ADDED, "other") in row.ops

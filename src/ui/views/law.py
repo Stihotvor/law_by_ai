@@ -91,6 +91,7 @@ _STARTS = "The history starts at the first loaded text. Earlier wordings are not
 _DOUBT = "A wording needs a check, so changes can be missing here and dates can be wrong."
 _NO_HISTORY = "No wording of this article is stored."
 _LOADED = "From a loaded text"
+_ABSENT_CAPTION = "No wording"
 _UNCHANGED = "The text is the same as in the wording before."
 _RECORDED = "Difference between the recorded texts. It does not show one amendment or its date."
 _NO_TEXT = "No text is recorded."
@@ -245,6 +246,13 @@ def _changes(before: ArticleVersion | None, version: ArticleVersion) -> None:
         st.text(text)
 
 
+def _caption(version: ArticleVersion) -> str:
+    """Where a wording of the list comes from."""
+    if version.text is None:
+        return _ABSENT_CAPTION
+    return set_by(version) or _LOADED
+
+
 @st.dialog("History", width="large")
 def _history(law_key: str, article: str) -> None:
     try:
@@ -277,7 +285,7 @@ def _history(law_key: str, article: str) -> None:
             "Wordings",
             range(len(versions) - 1, -1, -1),
             format_func=lambda i: _since(versions[i]).capitalize(),
-            captions=[set_by(v) or _LOADED for v in reversed(versions)],
+            captions=[_caption(v) for v in reversed(versions)],
             key=f"law_wording:{law_key}:{article}",
         )
     with chosen:

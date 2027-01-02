@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -12,8 +13,11 @@ __all__ = ["ADDED", "REMOVED", "SAME", "Row", "compare_lines", "from_unified"]
 SAME, REMOVED, ADDED = "same", "removed", "added"
 
 _TOKENS = re.compile(r"\w+|\s+|[^\w\s]")
-# The word comparison grows with the square of the length, so a longer line is not compared.
-_MAX_TOKENS = 3000
+# The word comparison can grow with more than the square of the equal words, which a table row
+# or a fetched page can hold. Its cost is the number of equal token pairs: a line pair above the
+# first limit, or after the second one is used up, is shown as removed and added.
+_PAIR_COST = 20_000
+_TOTAL_COST = 200_000
 # A changed line looks this far for its partner, so a large rewrite stays fast.
 _LOOK_AHEAD = 20
 # Share of equal words from which two lines count as one line that changed.
@@ -31,13 +35,33 @@ class Row:
         return any(kind != SAME for kind, _ in self.ops)
 
 
+def _matcher(old: list[str], new: list[str]) -> difflib.SequenceMatcher[str]:
+    # Spaces are no anchors: they are the most frequent token and would carry most of the cost.
+    return difflib.SequenceMatcher(str.isspace, old, new, autojunk=False)
+
+
+class _Budget:
+    """The work that one call may still spend on word comparisons."""
+
+    def __init__(self) -> None:
+        self.left = _TOTAL_COST
+
+    def spend(self, old: list[str], new: list[str]) -> bool:
+        counts = Counter(new)
+        cost = sum(n * counts[t] for t, n in Counter(old).items() if not t.isspace())
+        if cost > min(_PAIR_COST, self.left):
+            return False
+        self.left -= cost
+        return True
+
+
 def _words(old: list[str], new: list[str]) -> Row:
     """The word comparison of two alike lines.
 
     A space or a sign that stays between two changes goes with them, so that a changed
     phrase reads as one removal and one addition.
     """
-    codes = difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+    codes = _matcher(old, new).get_opcodes()
     ops: list[tuple[str, str]] = []
     removed, added = "", ""
 
@@ -57,33 +81,28 @@ def _words(old: list[str], new: list[str]) -> Row:
     return Row(tuple(ops))
 
 
-def _alike(old: list[str], new: list[str]) -> bool:
-    matcher = difflib.SequenceMatcher(
-        None,
-        [t for t in old if not t.isspace()],
-        [t for t in new if not t.isspace()],
-        autojunk=False,
-    )
-    return matcher.quick_ratio() >= _ALIKE and matcher.ratio() >= _ALIKE
+def _alike(old: list[str], new: list[str], budget: _Budget) -> bool:
+    matcher = _matcher(old, new)
+    if matcher.quick_ratio() < _ALIKE or not budget.spend(old, new):
+        return False
+    return matcher.ratio() >= _ALIKE
 
 
-def _pair(old: Sequence[str], new: Sequence[str]) -> list[Row]:
+def _pair(old: Sequence[str], new: Sequence[str], budget: _Budget) -> list[Row]:
     """Rows of one replaced block; the order of both sides is kept."""
     rows: list[Row] = []
     new_tokens = [_TOKENS.findall(line) for line in new]
     at = 0
     for line in old:
         tokens = _TOKENS.findall(line)
-        partner = None
-        if len(tokens) <= _MAX_TOKENS:
-            partner = next(
-                (
-                    k
-                    for k in range(at, min(at + _LOOK_AHEAD, len(new)))
-                    if len(new_tokens[k]) <= _MAX_TOKENS and _alike(tokens, new_tokens[k])
-                ),
-                None,
-            )
+        partner = next(
+            (
+                k
+                for k in range(at, min(at + _LOOK_AHEAD, len(new)))
+                if _alike(tokens, new_tokens[k], budget)
+            ),
+            None,
+        )
         if partner is None:
             rows.append(Row(((REMOVED, line),)))
             continue
@@ -97,12 +116,13 @@ def _pair(old: Sequence[str], new: Sequence[str]) -> list[Row]:
 def compare_lines(old: Sequence[str], new: Sequence[str]) -> list[Row]:
     """All lines of both texts, in order."""
     rows: list[Row] = []
+    budget = _Budget()
     matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             rows += [Row(((SAME, line),)) for line in old[i1:i2]]
         else:
-            rows += _pair(old[i1:i2], new[j1:j2])
+            rows += _pair(old[i1:i2], new[j1:j2], budget)
     return rows
 
 
@@ -111,10 +131,11 @@ def from_unified(diff: str) -> list[list[Row]]:
     groups: list[list[Row]] = []
     removed: list[str] = []
     added: list[str] = []
+    budget = _Budget()
 
     def flush() -> None:
         if removed or added:
-            groups[-1].extend(_pair(removed, added))
+            groups[-1].extend(_pair(removed, added, budget))
             removed.clear()
             added.clear()
 

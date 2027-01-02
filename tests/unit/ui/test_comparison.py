@@ -84,3 +84,15 @@ def test_text_and_labels_are_never_markup() -> None:
         assert "<img" not in html
         assert "<i>" not in html
         assert html.count("</style>") == 1
+
+
+def test_a_paragraph_with_a_changed_point_is_not_called_unchanged() -> None:
+    # The lead-in does not end with a colon.
+    old = ["§ 1: The taxpayer files a return in which", "pkt 1: a", "pkt 2: b"]
+    html = comparison_html(
+        [compare_lines(old, old[:2])], labels=("a", "b"), fold=True, side_by_side=False
+    )
+
+    assert "§ 1 unchanged" not in html
+    assert "<summary>1 point unchanged</summary>" in html
+    assert "<b>§ 1:</b> The taxpayer" in html.split("<details>")[0]

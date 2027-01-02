@@ -75,16 +75,19 @@ def _lead_ins(run: Sequence[Row], following: Row) -> set[int]:
     kept: set[int] = set()
     for at in range(len(run) - 1, -1, -1):
         line = _line(run[at])
-        if level > 1 and 0 < _level(line) < level and line.endswith(":"):
+        # Also without a colon: a higher unit before a changed point is its parent.
+        if level > 1 and 0 < _level(line) < level:
             kept.add(at)
             level = _level(line)
     return kept
 
 
-def _folded_label(run: Sequence[Row]) -> str:
+def _folded_label(run: Sequence[Row], following: Row | None) -> str:
     lines = [_line(row) for row in run]
     levels = [_level(line) for line in lines]
-    if levels[0] == 1 and all(level > 1 for level in levels[1:]):
+    # A whole paragraph only when the next line is not a part of it.
+    ends = following is None or _level(_line(following)) == 1
+    if ends and levels[0] == 1 and all(level > 1 for level in levels[1:]):
         return f"{lines[0].partition(':')[0]} unchanged"
     noun = "point" if all(level == 2 for level in levels) else "part"
     return f"{len(run)} {noun}{'' if len(run) == 1 else 's'} unchanged"
@@ -94,7 +97,7 @@ def _folded(rows: Sequence[Row], side_by_side: bool) -> str:
     out: list[str] = []
     run: list[Row] = []
 
-    def close(kept: set[int]) -> None:
+    def close(kept: set[int], following: Row | None) -> None:
         part: list[Row] = []
         for at, row in enumerate([*run, None]):
             if row is not None and at not in kept:
@@ -102,7 +105,7 @@ def _folded(rows: Sequence[Row], side_by_side: bool) -> str:
                 continue
             if part:
                 body = "".join(_row(r, side_by_side) for r in part)
-                label = escape(_folded_label(part))
+                label = escape(_folded_label(part, following if row is None else row))
                 out.append(f"<details><summary>{label}</summary>{body}</details>")
                 part = []
             if row is not None:
@@ -113,9 +116,9 @@ def _folded(rows: Sequence[Row], side_by_side: bool) -> str:
         if not row.changed:
             run.append(row)
             continue
-        close(_lead_ins(run, row))
+        close(_lead_ins(run, row), row)
         out.append(_row(row, side_by_side))
-    close(set())
+    close(set(), None)
     return "".join(out)
 
 
