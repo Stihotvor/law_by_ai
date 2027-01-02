@@ -35,6 +35,7 @@ from data.models import DocumentStatus
 from ui.components.auth import get_current_user, get_store, require_admin
 from ui.components.document_review import (
     GONE,
+    LIST_KEYS,
     OPEN_KEY,
     STATE_KEYS,
     USER_KEY,
@@ -69,10 +70,7 @@ _DRAFT_CAP = 100
 _STORE_ERRORS = (ProcedureStoreError, ValueError, SQLAlchemyError)
 
 # The chosen kind and page, kept apart from the widgets: the item view draws none of them.
-_KIND = "to_approve_kind"
-_KIND_BOX = "to_approve_kind_box"
-_PAGE = "to_approve_page"
-_FLASH = "to_approve_flash"
+_KIND, _KIND_BOX, _PAGE, _FLASH = LIST_KEYS
 
 
 @dataclass(frozen=True)
@@ -85,7 +83,7 @@ class _Row:
 def _init_state(user_id: str) -> None:
     # Unset on the first visit, which can come with an item opened from Documents.
     if st.session_state.get(USER_KEY) not in (None, user_id):
-        for key in (*STATE_KEYS, _KIND, _KIND_BOX, _PAGE, _FLASH):
+        for key in (*STATE_KEYS, *LIST_KEYS):
             st.session_state.pop(key, None)
     st.session_state[USER_KEY] = user_id
     st.session_state.setdefault(_KIND, "all")

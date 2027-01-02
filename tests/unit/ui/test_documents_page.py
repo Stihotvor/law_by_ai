@@ -844,6 +844,7 @@ def test_a_waiting_document_is_reviewed_on_to_approve(renv: Env) -> None:
     # Another admin used To approve before in this browser session.
     at.session_state["to_approve_user"] = "u2"
     at.session_state["to_approve_shown"] = ("id1", "old")
+    at.session_state["to_approve_kind"] = "wordings"
     assert at.button(key="documents_review").label == "Review in To approve"
     with patch("streamlit.switch_page") as switch:
         _click(at, "documents_review")
@@ -851,6 +852,7 @@ def test_a_waiting_document_is_reviewed_on_to_approve(renv: Env) -> None:
     assert at.session_state["to_approve_open"] == ("document", "id1")
     assert at.session_state["to_approve_user"] == "u1"
     assert "to_approve_shown" not in at.session_state
+    assert "to_approve_kind" not in at.session_state
     assert _store_calls(renv) == []
 
 

@@ -24,7 +24,7 @@ from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only
 from ui.components.document_view import MAX_TEXT, area_label, show_document
 
-__all__ = ["OPEN_KEY", "STATE_KEYS", "USER_KEY", "open_in_to_approve", "review_document"]
+__all__ = ["LIST_KEYS", "OPEN_KEY", "STATE_KEYS", "USER_KEY", "open_in_to_approve", "review_document"]
 
 _log = logging.getLogger(__name__)
 
@@ -36,6 +36,8 @@ _SHOWN = "to_approve_shown"
 # Id of the document whose text changed while the admin had it open.
 _CHANGED = "to_approve_changed"
 _AREA = "to_approve_area"
+# The list filter, its widget, the page and the message of To approve.
+LIST_KEYS = ("to_approve_kind", "to_approve_kind_box", "to_approve_page", "to_approve_flash")
 # Whose state these keys hold: another user starts empty.
 USER_KEY = "to_approve_user"
 STATE_KEYS = (OPEN_KEY, _PENDING, _SHOWN, _CHANGED, _AREA)
@@ -61,9 +63,10 @@ _DONE = {_APPROVE: "Document approved.", _REJECT: "Document rejected."}
 
 def open_in_to_approve(doc_id: str, user_id: str) -> None:
     """Make To approve show the document *doc_id* to *user_id*, with no older action."""
-    for key in (_PENDING, _SHOWN, _CHANGED, _AREA):
-        if st.session_state.get(USER_KEY) != user_id or key == _PENDING:
+    if st.session_state.get(USER_KEY) != user_id:
+        for key in (_SHOWN, _CHANGED, _AREA, *LIST_KEYS):
             st.session_state.pop(key, None)
+    st.session_state.pop(_PENDING, None)
     st.session_state[USER_KEY] = user_id
     st.session_state[OPEN_KEY] = ("document", doc_id)
 
