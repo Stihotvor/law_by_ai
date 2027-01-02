@@ -77,6 +77,7 @@ def get_answer_service() -> CitedAnswerService:
         _vectors(),
         settings.search_min_similarity,
         foreign_min_similarity=settings.search_foreign_min_similarity,
+        weak_similarity=settings.search_weak_match_similarity,
     )
 
     def text(document_id: str) -> str | None:

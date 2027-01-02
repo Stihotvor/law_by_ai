@@ -12,7 +12,7 @@ import pytest
 from core.answers import MAX_LABEL_LENGTH, validate_answer
 from core.citations import Answer, NoReliableAnswer
 from core.documents import DocumentFilters
-from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.notices import NOT_LEGAL_ADVICE_NOTICE, WEAK_MATCH_NOTICE
 from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import MAX_LIMIT, FoundDocument, SearchHit, SearchResult
@@ -114,3 +114,18 @@ def test_a_citation_without_an_article_has_no_label(text: str | None) -> None:
     result = service.evaluate("pytanie").result
     assert isinstance(result, Answer)
     assert result.citations[0].article is None
+
+
+def test_a_weak_answer_keeps_the_quotes_and_says_so_in_its_notice() -> None:
+    service, search, _ = _service()
+    search.search.return_value = SearchResult((_hit("a", 0.9),), weak=True)
+    answer = service.evaluate("pytanie")
+    assert isinstance(answer.result, Answer)
+    assert [c.quote for c in answer.result.citations] == ["quote a"]
+    assert answer.result.notice == f"{WEAK_MATCH_NOTICE} {NOT_LEGAL_ADVICE_NOTICE}"
+
+
+def test_a_weak_refusal_keeps_the_usual_notice() -> None:
+    service, search, _ = _service()
+    search.search.return_value = SearchResult((_hit("a", 0.4),), weak=True)
+    assert service.evaluate("pytanie").result.notice == NOT_LEGAL_ADVICE_NOTICE

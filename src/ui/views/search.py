@@ -21,6 +21,7 @@ from redis.exceptions import RedisError
 from config.settings import get_settings
 from core.citations import Citation, NoReliableAnswer
 from core.documents import DocumentFilters, FacetCount, updated_range
+from core.notices import NOT_LEGAL_ADVICE_NOTICE, WEAK_MATCH_NOTICE
 from core.search.cited_answers import CitedAnswer, CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import FoundDocument
@@ -252,9 +253,12 @@ def _show_answer(answer: CitedAnswer) -> None:
         st.text(_REFUSAL_HINT)
         _show_guidance()
     else:
+        if answer.found.weak:
+            st.warning(WEAK_MATCH_NOTICE)
         for number, citation in enumerate(answer.result.citations):
             _show_hit(number, citation, documents)
-    st.info(answer.result.notice)
+    # The weak-match sentence of the stored notice is already above the quotes.
+    st.info(NOT_LEGAL_ADVICE_NOTICE)
 
 
 def _save(service: CitedAnswerService, user_id: str, query: str, answer: CitedAnswer) -> None:
