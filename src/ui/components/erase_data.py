@@ -47,7 +47,7 @@ def show_erase_panel(user_id: str, erase: Callable[[], object]) -> bool:
     """
     st.subheader("Your data")
     if st.session_state.get(PENDING_KEY) != user_id:
-        if st.button("Erase my data", key="erase_own_data"):
+        if st.button("Erase my data", key="erase_own_data", type="tertiary"):
             st.session_state[PENDING_KEY] = user_id
             st.rerun()
         return False

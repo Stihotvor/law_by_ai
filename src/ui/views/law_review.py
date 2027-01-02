@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 import streamlit as st
 
+from core.law_names import short_name
 from core.law_versions.build import StartBasis
 from core.law_versions.search import InForce
 from ui.components.auth import get_store, require_admin
@@ -50,7 +51,7 @@ def _row(item: InForce) -> dict[str, str | None]:
         dict(zip(LINK_PARAMS, (item.law_key, version.article, version.valid_from), strict=True))
     )
     return {
-        "Law": f"{version.law_title} ({item.law_key})" if version.law_title else item.law_key,
+        "Law": short_name(item.law_key, version.law_title),
         "Article": version.article,
         "Start": start,
         "End": _end(item),

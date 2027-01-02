@@ -156,7 +156,7 @@ def _upload(
     at: AppTest, data: bytes = b"slug: pesel\n", name: str = "pesel.yaml", *, click: bool = True
 ) -> AppTest:
     at.file_uploader[0].set_value((name, data, "application/x-yaml"))
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     return at.run() if click else at
 
 
@@ -195,7 +195,7 @@ def test_admin_sees_form_and_service_gets_the_repository(
     at = _page()
     assert not at.exception
     assert len(at.file_uploader) == 1
-    assert any(b.label == "Import" for b in at.button)
+    assert any(b.label == "Import procedure" for b in at.button)
     assert service.imported == []
 
 
@@ -247,7 +247,7 @@ def test_empty_history_shows_a_note(service: FakeService) -> None:
 
 def test_no_upload_selected_asks_for_a_file(service: FakeService) -> None:
     at = _page()
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     at.run()
     assert service.imported == []
     assert [w.value for w in at.warning] == ["Choose a YAML file first."]
@@ -518,7 +518,7 @@ def test_user_reads(repo: SavingRepository) -> None:
 @pytest.mark.parametrize("role", ["user", "admin"])
 def test_notice_is_shown(repo: SavingRepository, role: str) -> None:
     at = _page(role)
-    assert [i.value for i in at.info] == [NOTICE]
+    assert NOTICE in [c.value for c in at.caption]
 
 
 def test_steps_shown(repo: SavingRepository) -> None:
@@ -553,7 +553,7 @@ def test_upload_raises_revision(repo: SavingRepository) -> None:
     changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
     at = _page("admin")
     at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     at.run()
     assert repo.revisions[slug] == 2
     assert any("pesel: revision 2" in str(s.value) for s in at.success)
@@ -562,7 +562,7 @@ def test_upload_raises_revision(repo: SavingRepository) -> None:
 def test_empty_list(repo: SavingRepository) -> None:
     repo.items.clear()
     user_page = _page("user")
-    assert [c.value for c in user_page.caption] == ["No procedures yet."]
+    assert [c.value for c in user_page.caption] == [NOTICE, "No procedures yet."]
     assert len(user_page.file_uploader) == 0
     admin_page = _page("admin")
     assert "No procedures yet." in [c.value for c in admin_page.caption]
@@ -621,7 +621,7 @@ def test_upload_keeps_the_approved_title_in_the_table(repo: SavingRepository) ->
     changed = (DATA / "pesel.yaml").read_text("utf-8").replace("PESEL number", "PESEL numbers", 1)
     at = _page("admin")
     at.file_uploader[0].set_value(("pesel.yaml", changed.encode(), "application/x-yaml"))
-    next(b for b in at.button if b.label == "Import").click()
+    next(b for b in at.button if b.label == "Import procedure").click()
     at.run()
     assert any("pesel: revision" in str(s.value) for s in at.success)
     assert repo.newest["pesel"].title.startswith("PESEL numbers")

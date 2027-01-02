@@ -32,7 +32,28 @@ def _ask(page: Any, on: str) -> None:
     page.get_by_role("spinbutton", name="year, Date of the case").click()
     page.keyboard.type(on)
     page.keyboard.press("Tab")
-    page.get_by_role("button", name="Find the law", exact=True).click()
+    page.get_by_role("button", name="Find law", exact=True).click()
+
+
+def test_buttons_are_44px_high_and_rare_ones_are_blue_links(
+    page: Any, make_user: Callable[[str], tuple[str, str]], dated_law: None
+) -> None:
+    page.emulate_media(color_scheme="light")
+    login(page, *make_user("user"))
+    page.goto("/law")
+    wait_idle(page, page.get_by_role("heading", name="Law on a date", exact=True))
+    _ask(page, "20220601")
+    download = page.get_by_role("button", name="Download as Markdown", exact=True)
+    expect(download).to_be_visible(timeout=WAIT_MS)
+    expect(download).to_have_css("color", "rgb(11, 92, 173)")
+    download.hover()
+    expect(download).to_have_css("color", "rgb(11, 92, 173)")
+    main_button = page.get_by_role("button", name="Find law", exact=True)
+    expect(main_button).to_have_css("background-color", "rgb(11, 92, 173)")
+    for button in (download, main_button):
+        box = button.bounding_box()
+        assert box is not None
+        assert box["height"] >= 44
 
 
 def test_the_date_picks_the_wording_and_its_references(

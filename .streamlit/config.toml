@@ -4,3 +4,12 @@ maxUploadSize = 3  # MB, the request; each uploader has its own lower limit
 [client]
 toolbarMode = "viewer"
 showErrorDetails = "none"
+
+# Blue for the main button and links. Streamlit follows the system setting for light or dark.
+[theme.light]
+primaryColor = "#0b5cad"
+linkColor = "#0b5cad"
+
+[theme.dark]
+primaryColor = "#1f6fd0"
+linkColor = "#7ab8ff"

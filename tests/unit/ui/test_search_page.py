@@ -235,13 +235,13 @@ def test_a_chosen_facet_stays_when_its_count_is_gone(env: Env) -> None:
 
 
 def _notices(at: AppTest) -> list[str]:
-    return [i.value for i in at.info]
+    return [c.value for c in at.caption if "legal advice" in c.value]
 
 
 @pytest.mark.parametrize("hits", [[_hit("a")], [_hit("a", score=0.2)], []])
 def test_every_answer_and_refusal_shows_the_notice(env: Env, hits: list[SearchHit]) -> None:
     env.hits = hits
-    assert _notices(_page()) == []
+    assert _notices(_page()) == [NOT_LEGAL_ADVICE_NOTICE]  # under the title, before a question
     assert _notices(_search(_page(), "wniosek")) == [NOT_LEGAL_ADVICE_NOTICE]
 
 
@@ -410,7 +410,7 @@ def test_no_answer_lists_the_loaded_laws_and_links_law_on_a_date(
     at = _search(_page(), "wniosek")
     texts = _texts(at)
     assert "Search looks only in approved documents." in texts
-    assert "**Civil Code** (DU/1964/93): amendments included up to 2026-01-01" in texts
+    assert "Kodeks cywilny: amendments included up to 2026-01-01" in texts
     assert _NOT_COVERED in texts
     assert env.links == _LINK
     assert not at.markdown
@@ -441,8 +441,8 @@ def test_an_unreadable_law_list_keeps_the_link(env: Env, caplog: pytest.LogCaptu
 
 
 def test_a_law_without_a_title_shows_its_key(env: Env) -> None:
-    env.hits, env.laws = [], [("DU/1964/93", "", date(2026, 1, 1))]
-    assert "DU/1964/93: amendments included up to 2026-01-01" in _texts(_search(_page(), "wniosek"))
+    env.hits, env.laws = [], [("DU/2000/1", "", date(2026, 1, 1))]
+    assert "DU/2000/1: amendments included up to 2026-01-01" in _texts(_search(_page(), "wniosek"))
 
 
 def test_a_weak_match_warns_above_the_quotes_that_stay(env: Env) -> None:
@@ -450,7 +450,7 @@ def test_a_weak_match_warns_above_the_quotes_that_stay(env: Env) -> None:
     at = _search(_page(), "wniosek")
     assert [w.value for w in at.warning] == [WEAK_MATCH_NOTICE]
     assert any("quote a" in t.value for t in (*at.text, *at.markdown))
-    assert [i.value for i in at.info] == [NOT_LEGAL_ADVICE_NOTICE]
+    assert _notices(at) == [NOT_LEGAL_ADVICE_NOTICE]
     assert env.saved[0][2].notice.startswith(WEAK_MATCH_NOTICE)
 
 

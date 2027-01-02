@@ -278,4 +278,5 @@ def show_download(data: str, slug: str | None, day: date, *, key: str) -> None:
         mime="text/markdown",
         key=key,
         on_click="ignore",
+        type="tertiary",
     )

@@ -361,7 +361,7 @@ def _compare_law(
 def test_law_lists_a_changed_article_and_opens_its_diff(env: Env) -> None:
     at = _compare_law(env, date(2021, 1, 1), date(2023, 1, 1))
 
-    assert "Civil Code (DU/1964/93)" in _texts(at)
+    assert "Kodeks cywilny" in _texts(at)
     assert [e.label for e in at.expander] == ["Changed (1)"]
     at = _click(at, "changes_article_1")
     (diff,) = [c.value for c in at.code]

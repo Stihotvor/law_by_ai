@@ -57,11 +57,8 @@ def _run() -> AppTest:
 def test_lists_the_laws_and_counts_approved_documents(store: MagicMock) -> None:
     texts = _texts(_run())
 
-    assert (
-        "Kodeks cywilny (DU/1964/93): amendments included up to 2024-01-01; ready to search"
-        in texts
-    )
-    assert "DU/1974/141: amendments included up to 2023-06-30; ready to search" in texts
+    assert "Kodeks cywilny: amendments included up to 2024-01-01; ready to search" in texts
+    assert "Kodeks pracy: amendments included up to 2023-06-30; ready to search" in texts
     assert "Approved documents: 7" in texts
     assert "A law that is not listed here is not covered by Law on a date." in texts
     store.list_documents.assert_called_once_with(status="approved", limit=1)
@@ -112,7 +109,7 @@ def test_a_failed_check_keeps_the_list_and_stops_asking(
     at.run()
 
     texts = _texts(at)
-    assert "Kodeks cywilny (DU/1964/93): amendments included up to 2024-01-01" in texts
-    assert "DU/1974/141: amendments included up to 2023-06-30" in texts
+    assert "Kodeks cywilny: amendments included up to 2024-01-01" in texts
+    assert "Kodeks pracy: amendments included up to 2023-06-30" in texts
     assert _DOWN in texts
     assert call.call_count == 1  # one law asked, and the failure is kept

@@ -147,7 +147,7 @@ def _submit_upload() -> bool:
             key=f"fetch_upload_{st.session_state.get(UPLOAD_BOX_KEY, 0)}",
         )
         st.caption(_UPLOAD_NOTICE)
-        submitted = st.form_submit_button("Upload")
+        submitted = st.form_submit_button("Upload file")
     if not submitted:
         return False
     if file is None:
@@ -185,7 +185,7 @@ def _submit_form() -> bool:
         )
         entered = st.text_input("Document id or URL (for example DU/2024/1)").strip()
         st.caption("For a web page, enter its https address.")
-        submitted = st.form_submit_button("Fetch")
+        submitted = st.form_submit_button("Fetch document", type="primary")
     if not submitted:
         return False
     if not entered:

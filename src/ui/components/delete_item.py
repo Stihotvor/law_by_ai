@@ -55,7 +55,7 @@ def show_delete(
     """
     pending = (user_id, f"{kind}/{item}")
     if st.session_state.get(PENDING_KEY) != pending:
-        if st.button(label, key=f"delete/{kind}/{item}"):
+        if st.button(label, key=f"delete/{kind}/{item}", type="tertiary"):
             st.session_state[PENDING_KEY] = pending
             st.rerun()
         return False

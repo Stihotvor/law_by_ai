@@ -22,19 +22,19 @@ def test_admin_reaches_fetch_form(login_env: LoginEnv) -> None:
     at = submit_login(_app(), "admin@x.com")
     at.switch_page("views/fetch.py").run()
     assert not at.exception
-    assert any(b.label == "Fetch" for b in at.button)
+    assert any(b.label == "Fetch document" for b in at.button)
 
 
 def test_user_has_no_fetch_page(login_env: LoginEnv) -> None:
     at = submit_login(_app(), "user@x.com")
     assert not at.exception
     assert [t.value for t in at.title] == ["Law by AI"]
-    assert not any(b.label == "Fetch" for b in at.button)
+    assert not any(b.label == "Fetch document" for b in at.button)
     at._page_hash = calc_hash("fetch")
     at.run()
     assert not at.exception
     assert [w.value for w in at.warning] == ["You do not have access to this page."]
-    assert not any(b.label == "Fetch" for b in at.button)
+    assert not any(b.label == "Fetch document" for b in at.button)
 
 
 def test_app_shows_login_form_without_session(login_env: LoginEnv) -> None:

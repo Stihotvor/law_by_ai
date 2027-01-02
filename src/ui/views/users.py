@@ -237,7 +237,7 @@ def _create_form() -> None:
             "Password", type="password", key=INITIAL_CRED_KEY, help=_PASSWORD_HELP
         )
         own = _own_password(CREATE_OWN_CRED_KEY)
-        submitted = st.form_submit_button("Create user")
+        submitted = st.form_submit_button("Create user", type="primary")
     if not submitted:
         return
     st.session_state.pop(PENDING_KEY, None)
@@ -346,7 +346,7 @@ def _row(user: Mapping[str, Any], own_id: str) -> None:
         _ask("activate", user_id, "")
     if cells[6].button("Reset password", key=f"reset_password_{user_id}", width="stretch"):
         _ask("reset_password", user_id, "")
-    if cells[6].button("Erase data", key=f"erase_data_{user_id}", width="stretch"):
+    if cells[6].button("Erase data", key=f"erase_data_{user_id}", type="tertiary", width="stretch"):
         _ask("erase_data", user_id, "")
     pending = _pending()
     if pending is not None and pending[1] == user_id:
