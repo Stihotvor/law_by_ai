@@ -197,6 +197,18 @@ def test_finds_articles_of_the_day_by_their_words(store: PostgresLawVersionStore
     assert found(date(2021, 6, 1)) == []  # the newest build only
 
 
+def test_a_verb_of_limitation_finds_an_article_that_holds_only_the_noun(
+    store: PostgresLawVersionStore,
+) -> None:
+    text = "Termin przedawnienia roszczeń wynosi sześć lat."
+    store.save(LAW, [replace(OLD, valid_to=None, text=text)], UNTIL)
+    words = question_words("Po ilu latach przedawnia się roszczenie?")
+
+    held = [held for (law, _), held in store.word_matches(words, UNTIL).rows if law == LAW]
+
+    assert held == [frozenset(range(len(words)))]
+
+
 @pytest.mark.parametrize(
     ("following", "expected"),
     [

@@ -59,6 +59,20 @@ _STOP_WORDS = frozenset(
 )
 
 
+# Morfeusz gives the verb "to become time-barred" another base form than the noun that the
+# statutes use, so a question with the verb also counts as the noun. One way only: with the
+# noun matching the verb too, the English question ranked art. 118 lower
+# (docs/design/law-verb-forms/plan.md).
+_LIMITATION_FORMS = ("przedawniać", "przedawnić", "przedawnienie")
+
+
+def _is_limitation_verb(forms: tuple[str, ...]) -> bool:
+    if "przedawniać" in forms:
+        return True
+    # The noun and the participle also have the perfective verb among their base forms.
+    return "przedawnić" in forms and {"przedawnienie", "przedawniony"}.isdisjoint(forms)
+
+
 def content_hash(text: str) -> str:
     """The identity of a wording inside its article."""
     return hashlib.sha256(text.encode()).hexdigest()
@@ -143,6 +157,13 @@ def question_words(query: str) -> list[tuple[str, ...]]:
     """The base forms of each word of *query* that can tell one article from another."""
     # "mienie" (property) is also a form of "mieć", which is a stop word.
     groups = [f for f in query_groups(query) if "mienie" in f or _STOP_WORDS.isdisjoint(f)]
+    # Beside the noun, the verb says nothing more: one concept must not count twice.
+    noun = any("przedawnienie" in forms for forms in groups)
+    groups = [
+        _LIMITATION_FORMS if _is_limitation_verb(forms) else forms
+        for forms in groups
+        if not (noun and _is_limitation_verb(forms))
+    ]
     return list(dict.fromkeys(groups))  # two forms of one word are one word
 
 
