@@ -484,11 +484,16 @@ $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "
 $COMPOSE start s3 celery-worker
 ```
 
-Delete an older backup only after you see `backup complete`. Restore the three files of one directory together. To put `s3data.tar` back into an empty `s3data` volume, with the directory in `B`:
+Delete an older backup only after you see `backup complete`. Restore the three files of one directory together. Keep the worker and the file store stopped until all three are back. To put `s3data.tar` into an empty `s3data` volume, with the directory in `B`:
 
 ```bash
 $COMPOSE stop celery-worker s3
 $COMPOSE run --rm --no-deps -T --entrypoint tar s3 -C /data -xf - < "$B/s3data.tar"
+```
+
+When the database and the document versions are restored too, start both:
+
+```bash
 $COMPOSE start s3 celery-worker
 ```
 
