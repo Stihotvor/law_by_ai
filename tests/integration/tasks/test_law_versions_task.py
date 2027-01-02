@@ -7,6 +7,7 @@ from datetime import date
 
 import httpx
 import pytest
+from minio import Minio
 from qdrant_client import QdrantClient
 from sqlalchemy import create_engine, text
 
@@ -23,18 +24,25 @@ from tasks.celery_app import UPDATE_LAW_VERSIONS, app
 pytestmark = pytest.mark.integration
 
 LAW, FIRST = "ZZ/2000/2", "ZZ/2022/2"
+CHANGED = "2026-01-01T00:00:00"
 HTML = (
     '<div class="unit unit_arti" data-id="arti_1"><h3>1.</h3>'
-    '<div class="unit-inner"><div data-template="xText">Treść.</div></div></div>'
+    '<div class="unit-inner"><div data-template="xText">Treść.</div></div></div></html>'
 )
+
+
+ASKED: list[str] = []
 
 
 def _sejm(request: httpx.Request) -> httpx.Response:
     path = request.url.path.removeprefix("/eli/acts/")
+    ASKED.append(path)
     if path == f"{FIRST}/text.html":
         return httpx.Response(200, text=HTML)
     if path == FIRST:
-        return httpx.Response(200, json={"legalStatusDate": "2022-01-01", "textHTML": True})
+        return httpx.Response(
+            200, json={"legalStatusDate": "2022-01-01", "textHTML": True, "changeDate": CHANGED}
+        )
     if path == LAW:
         return httpx.Response(200, json={"title": "Ustawa z dnia 1 marca 2000 r. - Test."})
     return httpx.Response(404)
@@ -52,6 +60,16 @@ def _embedder() -> EmbeddingClient:
     return EmbeddingClient(transport=httpx.MockTransport(answer))
 
 
+def _files() -> Minio:
+    cfg = get_settings()
+    return Minio(
+        cfg.minio_endpoint,
+        access_key=cfg.minio_access_key,
+        secret_key=cfg.minio_secret_key,
+        secure=cfg.minio_secure,
+    )
+
+
 @pytest.fixture
 def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("LAW_VERSIONS", f"ZZ/2000/404:{FIRST},{LAW}:{FIRST}")
@@ -61,15 +79,22 @@ def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("QDRANT_VECTOR_SIZE", str(SIZE))
     monkeypatch.setenv("EMBEDDING_BASE_URL", "http://127.0.0.1:1/v1")
     monkeypatch.setenv("EMBEDDING_MODEL", "fake")
+    bucket = f"law-task-{uuid.uuid4().hex}"
+    monkeypatch.setenv("MINIO_BUCKET", bucket)
     get_settings.cache_clear()
+    files = _files()
+    files.make_bucket(bucket)
     monkeypatch.setattr(task, "EmbeddingClient", _embedder)
     # Each law closes its source, and the client with it.
     monkeypatch.setattr(
         task,
         "SejmActSource",
-        lambda: SejmActSource(httpx.Client(transport=httpx.MockTransport(_sejm))),
+        lambda archive: SejmActSource(httpx.Client(transport=httpx.MockTransport(_sejm)), archive),
     )
     yield
+    for saved in files.list_objects(bucket, recursive=True):
+        files.remove_object(bucket, str(saved.object_name))
+    files.remove_bucket(bucket)
     cfg = get_settings()
     qdrant = QdrantClient(url=cfg.qdrant_url, api_key=cfg.qdrant_api_key or None)
     for found in qdrant.get_collections().collections:
@@ -79,6 +104,7 @@ def rows(owner_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     engine = create_engine(owner_url)
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM law_version WHERE law_key = :law"), {"law": LAW})
+        connection.execute(text("DELETE FROM source_file WHERE address LIKE '%/ZZ/%'"))
     engine.dispose()
     get_settings.cache_clear()
 
@@ -95,6 +121,18 @@ def test_saves_indexes_and_finds_each_law(postgres_url: str) -> None:
         assert search.search("treść", date(2021, 12, 31)) == []
     engine.dispose()
     assert [(hit.law_key, hit.version.article) for hit in hits] == [(LAW, "1")]
+
+
+@pytest.mark.usefixtures("rows", "eager_celery")
+def test_the_next_run_reads_the_saved_text(postgres_url: str) -> None:
+    app.tasks[UPDATE_LAW_VERSIONS].delay().get()
+    ASKED.clear()
+
+    counts = app.tasks[UPDATE_LAW_VERSIONS].delay().get()
+
+    assert counts == {"saved": 0, "unchanged": 1, "failed": 1, "unindexed": 0, "busy": 0}
+    assert f"{FIRST}/text.html" not in ASKED
+    assert {LAW, FIRST} <= set(ASKED)  # the records are read each time
 
 
 @pytest.mark.usefixtures("rows", "eager_celery")

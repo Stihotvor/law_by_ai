@@ -485,7 +485,7 @@ services:
     environment:
       # Same database and broker settings as the app services (shell overrides
       # included). Empty URLs fall back to the POSTGRES_* and REDIS_* values.
-      <<: *app-env
+      <<: [*app-env, *s3-env]
       QDRANT_URL: http://qdrant:6333
       POSTGRES_URL: ""
       POSTGRES_OWNER_URL: ""
@@ -510,6 +510,9 @@ services:
       qdrant:
         condition: service_healthy
       memgraph:
+        condition: service_healthy
+      # The law update keeps the files it receives (tests/integration/tasks).
+      s3:
         condition: service_healthy
     networks: [backend]
     # initialize() no longer migrates: migrate as lawbyai_owner before pytest.
