@@ -7,12 +7,13 @@ text here. The confidence is the provisional score of the search (``core.search.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from core.answers import MAX_LABEL_LENGTH, AnswerStore, StoredAnswer
 from core.citations import Answer, NoReliableAnswer, ScoredHit, decide
 from core.documents import DocumentFilters
+from core.notices import WEAK_MATCH_NOTICE
 from core.search.article_label import article_label
 from core.search.hybrid import SearchHit, SearchResult
 
@@ -75,12 +76,16 @@ class CitedAnswerService:
     ) -> CitedAnswer:
         """Search and decide; save nothing.
 
+        A ``weak`` answer says so in its notice, so the saved history says it too.
         Raises ``ValueError`` for a bad question or limit and ``SearchUnavailableError`` when
         every source is down. When one source is down, ``found.unavailable`` names it.
         """
         found = self._search.search(question, filters=filters, limit=limit)
         scored = [_scored(hit, self._article(hit)) for hit in found.hits]
-        return CitedAnswer(decide(scored, self._min_confidence), found)
+        result = decide(scored, self._min_confidence)
+        if found.weak and isinstance(result, Answer):
+            result = replace(result, notice=f"{WEAK_MATCH_NOTICE} {result.notice}")
+        return CitedAnswer(result, found)
 
     def _article(self, hit: SearchHit) -> str | None:
         text = self._texts(hit.document.document_id) if self._texts else None

@@ -148,6 +148,12 @@ cut too. The value belongs to the model. For another model, measure it again wit
 `scripts/eval_search.py run` (`evals/search.md`). Too low a value answers questions that the
 documents do not cover.
 
+**Warning for weak matches in Search.** Many Polish questions that the documents do not cover
+still get quotes. When no hit of such a question reaches `SEARCH_WEAK_MATCH_SIMILARITY` (default
+`0.75`, `0` turns it off) in vector similarity, the page keeps the quotes and warns that they may
+not answer it. Some short questions that are covered get the warning too. The value belongs to
+the model; `evals/search.md` has the numbers.
+
 **Do not run the model with float16.** Its model card warns that float16 can give vectors that
 are not numbers (NaN) or are bad.
 

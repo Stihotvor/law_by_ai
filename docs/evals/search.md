@@ -101,3 +101,20 @@ wrong.
 - The model was `onnx-community/embeddinggemma-2-ONNX`, 8-bit, served locally on CPU under the
   default model name.
 - The database held only the 53 acts, without other documents or tenants.
+
+## Warning for weak matches (Polish)
+
+Measured on 2027-01-02 on the same corpus and model, with a second held-out set
+(`data/eval/search_heldout_pl.jsonl`) and short questions. The warning shows when the best
+similarity of the hits is under 0.75.
+
+| Questions with quotes | Warned |
+|---|---|
+| uncovered legal questions (21 of 27 get quotes) | 16 of 21 |
+| off-topic questions (2 of 7 get quotes) | 2 of 2 |
+| long covered questions whose expected act is cited (36) | 0 |
+| short covered questions whose expected act is cited (19) | 5 |
+| keyword searches whose expected act is cited (23) | 3 |
+
+A refusal at the same limit would lose those covered answers, so the quotes stay. No rule on
+shared words and similarity separated the two groups better.

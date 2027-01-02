@@ -19,7 +19,7 @@ from streamlit.testing.v1 import AppTest
 from core.answers import AnswerStoreError
 from core.citations import Answer, NoReliableAnswer
 from core.documents import DocumentFilters, FacetCount
-from core.notices import NOT_LEGAL_ADVICE_NOTICE
+from core.notices import NOT_LEGAL_ADVICE_NOTICE, WEAK_MATCH_NOTICE
 from core.search.cited_answers import CitedAnswerService
 from core.search.errors import SearchUnavailableError
 from core.search.hybrid import FoundDocument, SearchHit, SearchResult
@@ -47,6 +47,7 @@ class Env:
 
     hits: list[SearchHit] = field(default_factory=lambda: [_hit("a"), _hit("b", "taxes")])
     unavailable: frozenset[str] = frozenset()
+    weak: bool = False
     error: Exception | None = None
     counts: list[FacetCount] = field(default_factory=lambda: list(COUNTS))
     counts_error: Exception | None = None
@@ -91,7 +92,7 @@ class Env:
         if self.error is not None:
             raise self.error
         hits = [h for h in self.hits if filters.area in (None, h.document.area)]
-        return SearchResult(tuple(hits), self.unavailable)
+        return SearchResult(tuple(hits), self.unavailable, self.weak)
 
     def facet_counts(self, *, filters: DocumentFilters) -> list[FacetCount]:
         self.count_filters.append(filters)
@@ -442,3 +443,19 @@ def test_an_unreadable_law_list_keeps_the_link(env: Env, caplog: pytest.LogCaptu
 def test_a_law_without_a_title_shows_its_key(env: Env) -> None:
     env.hits, env.laws = [], [("DU/1964/93", "", date(2026, 1, 1))]
     assert "DU/1964/93: amendments included up to 2026-01-01" in _texts(_search(_page(), "wniosek"))
+
+
+def test_a_weak_match_warns_above_the_quotes_that_stay(env: Env) -> None:
+    env.weak = True
+    at = _search(_page(), "wniosek")
+    assert [w.value for w in at.warning] == [WEAK_MATCH_NOTICE]
+    assert any("quote a" in t.value for t in (*at.text, *at.markdown))
+    assert [i.value for i in at.info] == [NOT_LEGAL_ADVICE_NOTICE]
+    assert env.saved[0][2].notice.startswith(WEAK_MATCH_NOTICE)
+
+
+def test_a_weak_refusal_shows_no_second_warning(env: Env) -> None:
+    env.weak = True
+    env.hits = [_hit("a", score=0.2)]
+    at = _search(_page(), "wniosek")
+    assert not at.warning
