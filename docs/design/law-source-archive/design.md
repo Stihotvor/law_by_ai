@@ -122,7 +122,8 @@ Each step is one pull request.
 
 1. The source archive, used by the article versions. The first run downloads and saves. The
    record of each act is still read on each run, and a text is downloaded again only when the
-   record has a new change date.
+   record has a new change date. So a text that the Sejm corrects without a new change date
+   leaves the article versions as they were until the full check of step 2.
 2. The weekly update asks for changes only. The full check. A rebuild without the Sejm.
 3. An admin's fetch of an official act uses the archive too, so the original file is kept.
    Each build of article versions records the checksums of the files it read.
