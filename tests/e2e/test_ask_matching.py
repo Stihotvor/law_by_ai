@@ -17,6 +17,7 @@ COOKIE = Settings().auth_cookie_name
 UNAVAILABLE = "The assistant is not available. Try again later."
 PESEL_TITLE = "PESEL number for a foreign national"
 CARD_TITLE = "Temporary residence permit and residence card"
+CARD_TITLE_PL = "Zezwolenie na pobyt czasowy i karta pobytu"
 
 
 def _ask(page: Any, question: str) -> None:
@@ -42,7 +43,7 @@ def test_live_findings(page: Any, make_user: Callable[[str], tuple[str, str]]) -
     expect(page.get_by_text(PESEL_TITLE, exact=True)).to_be_visible(timeout=WAIT_MS)
 
     _ask(page, "Jak złożyć wniosek o zezwolenie na pobyt czasowy?")
-    expect(page.get_by_text(CARD_TITLE, exact=True)).to_be_visible(timeout=WAIT_MS)
+    expect(page.get_by_text(CARD_TITLE_PL, exact=True)).to_be_visible(timeout=WAIT_MS)
 
     _ask(page, "How to apply for a PESEL number?")
     expect(page.get_by_text(PESEL_TITLE, exact=True)).to_be_visible(timeout=WAIT_MS)
