@@ -20,7 +20,7 @@ from redis.exceptions import RedisError
 from agents.document_processor import OVERLAP_CHARS
 from config.settings import get_settings
 from core.content_hash import text_digest
-from core.document_links import RelatedLaw
+from core.document_links import LinkQueue, RelatedLaw
 from core.documents import (
     MAX_OFFSET,
     DocumentPage,
@@ -41,6 +41,7 @@ from ui.components import updated_dates
 from ui.components.area_labels import AREA_LABELS
 from ui.components.auth import admin_only, get_current_user, get_redis, get_store
 from ui.components.citations import show_official, show_source
+from ui.components.law_source import ACTS, READ_TAB
 from ui.components.no_access import render_no_access
 from ui.search_service import find_similar_documents
 
@@ -384,10 +385,19 @@ _QUESTIONS = {
     _APPROVE: "Approve this document?",
     _REJECT: "Reject this document? The document is deleted.",
 }
+# An approved document is deleted, not rejected; the store call is the same.
+_DELETE_LABEL = "Delete document"
+_DELETE_QUESTION = "Delete this document? Its address is not fetched again."
+_DELETED = "Document deleted."
 _NO_AREA = "Not set"
 _RELATED_UNREADABLE = "Related laws cannot be read now."
-_NOT_LOADED = "not loaded"
+_NOT_HERE = "not in Documents"
 _NO_LINKS = "No links found."
+_QUEUE_NOTES = {
+    LinkQueue.WAITING: "Links are still being prepared. Open the page again in a few minutes.",
+    LinkQueue.FAILED: "Links could not be prepared yet.",
+}
+_PUBLICATIONS = {"DU": "Journal of Laws", "MP": "Monitor Polski"}
 _RELATIONS = {"CITES": "cites", "AMENDS": "amends", "REPEALS": "repeals"}
 # Entries in one list of related laws: each one is a button, so this protects the browser.
 _MAX_RELATED = 100
@@ -509,14 +519,41 @@ def _show_detail(doc: dict[str, Any], *, opened: bool = False) -> None:
         st.text(_SHORTENED)
 
 
-def _related_list(heading: str, direction: str, laws: tuple[RelatedLaw, ...]) -> None:
+def _law_name(law: RelatedLaw) -> str:
+    """The title, or where the act is published when no title is known yet."""
+    if law.title:
+        return law.title
+    publisher, year, number = law.law_key.split("/")
+    publication = _PUBLICATIONS.get(publisher)
+    return f"{publication} {year}, item {number}" if publication else law.law_key
+
+
+def _outside_law(direction: str, law: RelatedLaw, how: str) -> None:
+    """A law that is not in Documents: its name and where its text can be read."""
+    st.text(f"{_law_name(law)} ({how}), {_NOT_HERE}")
+    official, pdf, _ = st.columns(3)
+    if law.text_html:
+        official.link_button("Official source", f"{ACTS}{law.law_key}/text.html")
+    if law.text_pdf:
+        pdf.link_button("PDF", f"{ACTS}{law.law_key}/text.pdf")
+    key = f"documents_dated_{direction}_{law.law_key}"
+    if law.dated and st.button(f"Read in Law on a date: {law.law_key}", key=key):
+        # The widgets of that page take their values from the session.
+        st.session_state["law_read_law"] = law.law_key
+        st.session_state["law_tabs"] = READ_TAB
+        st.switch_page("views/law.py")
+
+
+def _related_list(
+    heading: str, direction: str, laws: tuple[RelatedLaw, ...], queue: LinkQueue | None
+) -> None:
     st.subheader(heading)
     if not laws:
-        st.text(_NO_LINKS)
+        st.text(_NO_LINKS if queue is None else _QUEUE_NOTES[queue])
     for law in laws[:_MAX_RELATED]:
         how = ", ".join(_RELATIONS.get(kind, kind) for kind in law.relationships)
         if law.document_id is None:
-            st.text(f"{law.law_key} ({how}), {_NOT_LOADED}")
+            _outside_law(direction, law, how)
             continue
         st.text(f"{law.title} ({how})")
         # A law can be in both lists, so the key holds the list too.
@@ -538,8 +575,8 @@ def _show_related(store: Any, doc_id: str) -> None:
         return
     if related is None:
         return
-    _related_list("This law refers to", "out", related.outgoing)
-    _related_list("Laws that refer to this law", "in", related.incoming)
+    _related_list("This law refers to", "out", related.outgoing, related.outgoing_queue)
+    _related_list("Laws that refer to this law", "in", related.incoming, related.incoming_queue)
 
 
 def _show_similar(doc_id: str) -> None:
@@ -596,7 +633,8 @@ def _review_buttons(doc: dict[str, Any], marker: str, *, was_shown: bool) -> Non
         clicked = st.button("Approve", key="documents_approve")
         if clicked and was_shown:  # else the click was on an older text
             _start(_APPROVE, doc_id, marker)
-    if st.button("Reject", key="documents_reject"):
+    label = _DELETE_LABEL if doc["status"] == DocumentStatus.APPROVED.value else "Reject"
+    if st.button(label, key="documents_reject"):
         _start(_REJECT, doc_id, marker)
 
 
@@ -631,15 +669,17 @@ def _write(store: Any, pending: dict[str, Any], area: str | None) -> bool:
 def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: str | None) -> None:
     if not is_admin(user["role"]):
         return
-    # Only checks that the row exists. The marker stays the one of the text on the page.
-    if _read_document(store, str(pending["id"]), admin=True) is None:
+    # Checks that the row exists. The marker stays the one of the text on the page.
+    doc = _read_document(store, str(pending["id"]), admin=True)
+    if doc is None:
         st.error(_NOT_FOUND)
         _reset_selection()
         return
     if not _write(store, pending, area):
         return
     action = str(pending["action"])
-    st.session_state[_FLASH] = _DONE[action]
+    deleted = action == _REJECT and doc["status"] == DocumentStatus.APPROVED.value
+    st.session_state[_FLASH] = _DELETED if deleted else _DONE[action]
     st.session_state[_PENDING] = None
     st.session_state[_CHANGED] = None
     if action == _REJECT:
@@ -648,10 +688,12 @@ def _confirm(store: Any, user: dict[str, Any], pending: dict[str, Any], area: st
 
 
 def _confirmation(
-    store: Any, user: dict[str, Any], pending: dict[str, Any], *, shortened: bool
+    store: Any, user: dict[str, Any], pending: dict[str, Any], doc: dict[str, Any]
 ) -> None:
     action = str(pending["action"])
-    st.text(_QUESTIONS[action])
+    approved = doc["status"] == DocumentStatus.APPROVED.value
+    st.text(_DELETE_QUESTION if action == _REJECT and approved else _QUESTIONS[action])
+    shortened = len(str(doc["content"])) > _MAX_TEXT
     area = None
     if action == _APPROVE:
         if shortened:
@@ -670,7 +712,7 @@ def _review(
     pending = st.session_state[_PENDING]
     valid = isinstance(pending, dict) and pending.get("action") in _QUESTIONS
     if valid and pending["id"] == doc["id"]:
-        _confirmation(store, user, pending, shortened=len(str(doc["content"])) > _MAX_TEXT)
+        _confirmation(store, user, pending, doc)
     else:
         _review_buttons(doc, marker, was_shown=was_shown)
 

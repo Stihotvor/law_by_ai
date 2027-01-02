@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -15,16 +16,22 @@ from factories.scratch_db import scratch_database
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import ProgrammingError
 
+import tasks.act_titles  # noqa: F401  (registers the task)
+from agents.fetch.strategies.rest_api import RestApiStrategy
 from agents.knowledge_graph import extract_links
 from config.settings import get_settings
 from core.content_hash import text_digest
-from core.document_links import DocumentLink
+from core.document_links import ActTitle, DocumentLink, LinkQueue, RelatedLaw
+from core.law_versions.build import ArticleVersion, Status
 from core.security import ADMIN, RequestPrincipal, principal_context, tenant_context
+from plugins.relational_db.act_titles import PostgresActTitleStore
 from plugins.relational_db.document_links import (
     PostgresDocumentLinkStore,
     PostgresLawLinkReader,
 )
+from plugins.relational_db.graph_sync import PostgresGraphSyncQueue, QueueItem
 from plugins.relational_db.postgres import PostgreSQLStore, apply_tenant_rls
+from tasks.celery_app import FETCH_ACT_TITLES, app
 
 pytestmark = pytest.mark.integration
 
@@ -266,3 +273,113 @@ def test_migration_goes_down_and_up() -> None:
             assert inspect(engine).has_table("document_link")
         finally:
             engine.dispose()
+
+
+def test_related_laws_outside_documents_get_titles_and_queue_states(
+    documents: PostgreSQLStore, links: PostgresDocumentLinkStore, postgres_url: str
+) -> None:
+    # New keys each run: a saved act cannot be deleted by the app role.
+    run = uuid.uuid4().int % 90_000
+    law, absent, gone, private = (f"DU/1001/{run * 10 + n}" for n in range(4))
+    engine = create_engine(postgres_url)
+    apply_tenant_rls(engine)
+    reader, titles = PostgresLawLinkReader(engine), PostgresActTitleStore(engine)
+    shared, own = _save(documents, eli=law), _save(documents, eli=law, tenant="A")
+    try:
+        for document_id, targets in ((shared, (absent, gone)), (own, (private,))):
+            found = links.read_law(document_id)
+            assert found is not None
+            assert links.replace_links(found, _cite(law, *targets))
+        # Only what shared documents cite is looked up, also when a tenant context is set.
+        with tenant_context("A"):
+            keys = titles.missing(1000)
+        assert {absent, gone} <= set(keys)
+        assert private not in keys
+
+        titles.save(ActTitle(absent, None))
+        titles.save(ActTitle(gone, None))
+        assert not {absent, gone} & set(titles.missing(1000))  # tried again after a day
+        titles.save(ActTitle(absent, "An act", text_pdf=True))
+        with tenant_context("B"):
+            related = reader.related(shared)
+        assert related is not None
+        assert related.outgoing == (
+            RelatedLaw(absent, ("CITES",), None, "An act", text_pdf=True),
+            RelatedLaw(gone, ("CITES",), None, None),
+        )
+        # The title of the article wordings comes first, from the newest build only.
+        for build, title in enumerate(("Zzz, the old title", "Aaa, the new title")):
+            wording = ArticleVersion(
+                "1",
+                0,
+                date(2019, 1, 1),
+                None,
+                f"Text {build}.",
+                Status.VERIFIED,
+                law_title=title,
+            )
+            documents.law_version_store().save(gone, [wording], date(2025, 1, 1))
+        with tenant_context("B"):
+            dated = reader.related(shared)
+        assert dated is not None
+        assert RelatedLaw(gone, ("CITES",), None, "Aaa, the new title", dated=True) in (
+            dated.outgoing
+        )
+
+        # Nothing has run the graph sync for these documents.
+        assert related.outgoing_queue is LinkQueue.WAITING
+
+        queue = PostgresGraphSyncQueue(engine)
+        queue.failed(QueueItem(shared, 1), "GraphStoreError")
+        with tenant_context("B"):
+            related = reader.related(shared)
+        assert related is not None
+        assert related.outgoing_queue is LinkQueue.FAILED
+    finally:
+        engine.dispose()
+        documents.delete_document(shared)
+        documents.delete_document(own, "A")
+
+
+def test_the_act_title_job_saves_what_the_sejm_answers(
+    documents: PostgreSQLStore,
+    links: PostgresDocumentLinkStore,
+    postgres_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    law, target = "DU/2024/38860", f"DU/1000/{uuid.uuid4().int % 900_000}"
+    document_id = _save(documents, eli=law)
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        key = request.url.path.removeprefix("/eli/acts/")
+        asked.append(key)
+        if key != target:
+            return httpx.Response(404)
+        body = {"ELI": key, "title": "Ustawa", "type": "Ustawa", "textHTML": True}
+        return httpx.Response(200, json=body)
+
+    # The network edge only: the source, its strategy and the store are the real ones.
+    monkeypatch.setattr(
+        RestApiStrategy,
+        "_new_client",
+        lambda self: httpx.Client(
+            base_url=self._base, transport=httpx.MockTransport(answer), trust_env=False
+        ),
+    )
+    try:
+        found = links.read_law(document_id)
+        assert found is not None
+        assert links.replace_links(found, _cite(law, target))
+        assert app.tasks[FETCH_ACT_TITLES].apply().get() >= 1
+        assert target in asked
+        engine = create_engine(postgres_url)
+        with engine.connect() as connection:
+            row = connection.execute(
+                text("SELECT title, text_html, text_pdf FROM act_title WHERE law_key = :key"),
+                {"key": target},
+            ).one()
+        engine.dispose()
+        assert tuple(row) == ("Ustawa", True, False)
+    finally:
+        documents.delete_document(document_id)

@@ -64,7 +64,7 @@ def test_change_renews_the_session(change: Any) -> None:
         ({"current": ""}, "Enter your current password."),
         ({"again": "another-password-3"}, "The two new passwords differ."),
         ({"new": CURRENT, "again": CURRENT}, "The new password must differ from the current one."),
-        ({"new": "short", "again": "short"}, "password needs"),
+        ({"new": "short", "again": "short"}, "Password needs 12 to 72 characters"),
     ],
 )
 def test_form_problems_do_not_reach_the_service(
@@ -91,6 +91,35 @@ def test_failures_show_a_fixed_message(change: Any, error: Exception, message: s
     assert at.error[0].value.startswith(message)
     assert "secret detail" not in at.error[0].value
     assert "username" not in at.session_state
+
+
+def _values(at: AppTest) -> list[str]:
+    return [str(field.value) for field in at.text_input]
+
+
+def test_each_problem_has_its_own_message(change: Any) -> None:
+    at = _submit(current="", new="short", again="other")
+    messages = [e.value for e in at.error]
+    assert messages == [
+        "Enter your current password.",
+        "Password needs 12 to 72 characters (fewer fit with letters such as ą or ї).",
+        "The two new passwords differ.",
+    ]
+    assert not any(".;" in m or "bytes" in m for m in messages)
+
+
+def test_typed_passwords_stay_after_an_error(change: Any) -> None:
+    at = _submit(again="another-password-3")
+    assert _values(at) == [CURRENT, NEW, "another-password-3"]
+    change.side_effect = StepUpFailedError()
+    at = _submit()
+    assert _values(at) == [CURRENT, NEW, NEW]
+
+
+def test_fields_are_empty_after_a_change(change: Any) -> None:
+    at = _submit()
+    at.run()
+    assert _values(at) == ["", "", ""]
 
 
 def test_banner_is_not_shown_to_another_user(change: Any) -> None:

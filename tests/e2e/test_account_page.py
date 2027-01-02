@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from playwright.sync_api import expect
 
 from .helpers import COOKIE, WAIT_MS, login, submit_login, wait_idle
 
@@ -45,9 +46,12 @@ def test_change_password(
 
         _change(page, "not-the-password-0")
         wait_idle(page, page.get_by_text("Your current password is wrong."))
+        # The typed text stays after an error.
+        expect(page.get_by_label("New password", exact=True)).to_have_value(NEW)
         old_cookie = _cookie(context)
         _change(page, password)
         wait_idle(page, page.get_by_text(DONE))
+        expect(page.get_by_label("Current password", exact=True)).to_have_value("")
         page.wait_for_function(
             "([name, old]) => !document.cookie.includes(name + '=' + old)",
             arg=[COOKIE, old_cookie],
