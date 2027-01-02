@@ -209,6 +209,18 @@ def test_a_verb_of_limitation_finds_an_article_that_holds_only_the_noun(
     assert held == [frozenset(range(len(words)))]
 
 
+def test_a_question_with_verb_and_noun_finds_an_article_that_holds_only_the_verb(
+    store: PostgresLawVersionStore,
+) -> None:
+    text = "Roszczenie przedawnia się."
+    store.save(LAW, [replace(OLD, valid_to=None, text=text)], UNTIL)
+    words = question_words("Czy roszczenie się przedawnia? Termin przedawnienia?")
+
+    held = [held for (law, _), held in store.word_matches(words, UNTIL).rows if law == LAW]
+
+    assert [len(found) for found in held] == [2]
+
+
 @pytest.mark.parametrize(
     ("following", "expected"),
     [

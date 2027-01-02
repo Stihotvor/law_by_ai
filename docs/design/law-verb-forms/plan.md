@@ -14,7 +14,7 @@ also counts as its noun.
 | --- | --- |
 | the verb (`przedawnia`, `przedawniają`, `przedawni`) | `przedawniać`, `przedawnić`, `przedawnienie` |
 | the noun (`przedawnienie`) and the participle (`przedawniony`) | unchanged |
-| the verb beside the noun | the verb is left out, so one concept counts once |
+| the verb beside the noun | both become the three forms, so one concept counts once |
 
 The noun already carries `przedawnić`; only `przedawniać` is withheld from it. One direction only. With the noun also matching the verb, art. 118 fell from 18th to 20th for
 the English question, whose glossary words hold the noun.
@@ -27,7 +27,8 @@ Only this verb, because it is the only measured gap. No change to stored data, n
 
 ## Tests first
 - Unit: each verb form gives the noun; the noun, the participle and other words are unchanged;
-  verb beside noun counts once.
+  verb beside noun counts once and still
+  finds a verb-only article.
 - Integration (PostgreSQL): a verb question finds an article that holds only the noun.
 
 ## Gate before merge

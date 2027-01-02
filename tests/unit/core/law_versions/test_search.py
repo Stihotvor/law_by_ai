@@ -313,6 +313,6 @@ def test_other_words_keep_their_own_base_forms(word: str) -> None:
 
 
 def test_the_verb_beside_its_noun_counts_once() -> None:
-    query = "Czy roszczenie się przedawnia? Jaki jest termin przedawnienia?"
+    query = "roszczenie przedawnia przedawnienia"
 
-    assert question_words(query) == question_words("roszczenie termin przedawnienia")
+    assert question_words(query) == [base_forms("roszczenie"), _LIMITATION]
