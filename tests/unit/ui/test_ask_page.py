@@ -1670,3 +1670,14 @@ def test_an_old_answer_never_stands_under_a_new_question(env: Env, second: str) 
     at.button[0].click().run()
     at.run()
     assert STEPS not in _headings(at)
+
+
+def test_a_failed_offer_keeps_the_offers_and_says_so(env: Env) -> None:
+    env.store.laws.loaded.return_value = LOADED[:1]
+    env.store.laws.laws.return_value = []
+    at = _ask()
+    env.store.laws.laws.side_effect = OSError(SECRET)
+    _button(at, f"Show the law on {UNTIL}").click().run()
+    assert "The law texts cannot be searched now. Try again later." in _errors(at)
+    assert f"Show the law on {UNTIL}" in [b.label for b in at.button]
+    assert SECRET not in _screen(at)

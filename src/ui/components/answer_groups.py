@@ -40,7 +40,7 @@ _log = logging.getLogger(__name__)
 LAW_TITLE = "What the law says"
 DOCUMENTS_TITLE = "Documents"
 _HITS = 10  # quotes of documents, as on the Search page
-_LAW_DOWN = "The law texts cannot be searched now. Try again later."
+LAW_DOWN = "The law texts cannot be searched now. Try again later."
 _NO_VERSIONS = "No law texts with dates are stored yet."
 _BEFORE = "No loaded law has a wording for this date."
 _NOTHING = "No article close to the question was found for that date."
@@ -147,11 +147,11 @@ def _offer_buttons(offers: tuple[tuple[str, date], ...], shown: date) -> date | 
     return chosen
 
 
-def show_law(part: LawPart, case_date: date, more_key: str) -> date | None:
+def show_law(part: LawPart, case_date: date, more_key: str, problem: str = "") -> date | None:
     """Show the law group; return the day of a clicked offer."""
     st.subheader(LAW_TITLE, anchor=False)
     if part.failed:
-        st.error(_LAW_DOWN)
+        st.error(LAW_DOWN)
         return None
     if part.note:
         st.text(part.note)
@@ -163,6 +163,8 @@ def show_law(part: LawPart, case_date: date, more_key: str) -> date | None:
     if part.on != case_date:
         st.warning(_OTHER_DAY.format(case_date, part.on))
     chosen = _offer_buttons(part.offers, part.on)
+    if problem:  # of the last offer: beside the buttons, not below the articles
+        st.error(problem)
     answer = part.answer
     if answer is None:
         return chosen

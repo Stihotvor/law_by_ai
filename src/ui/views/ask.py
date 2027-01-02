@@ -65,6 +65,7 @@ from core.security.actor_throttle import ActorThrottle
 from core.security.tenant import get_current_tenant
 from core.users import erase_own_data
 from ui.components.answer_groups import (
+    LAW_DOWN,
     DocumentsPart,
     LawPart,
     search_documents,
@@ -135,6 +136,7 @@ _ANSWER_KEY = "ask_answer"
 _ALL_STEPS_KEY = "ask_all_steps"
 _MORE_KEY = "ask_more_articles"
 _FLASH_KEY = "ask_flash"
+_OFFER_KEY = "ask_offer_problem"
 
 
 @dataclass(frozen=True)
@@ -582,16 +584,21 @@ def _show_steps_group(kept: _Kept, ticks: Ticks | None) -> None:
 def _search_other_day(kept: _Kept, on: date) -> None:
     """Search the law of the stored question on *on*; nothing is saved.
 
-    The case date stays. A refusal shows here, under the law group.
+    The case date stays. A refusal or a failed search keeps what is on the page and says why
+    beside the offers.
     """
-    if refusal := _quota_refusal(kept.user_id):
-        st.error(refusal)
-        return
-    st.session_state.pop(_MORE_KEY, None)
-    with st.spinner(_SEARCHING):
-        law = search_law(kept.question, on)
-    law = replace(law, short=kept.law.short, offers=kept.law.offers)
-    st.session_state[_ANSWER_KEY] = replace(kept, law=law)
+    problem = _quota_refusal(kept.user_id)
+    if problem is None:
+        with st.spinner(_SEARCHING):
+            law = search_law(kept.question, on)
+        if law.failed:
+            problem = LAW_DOWN
+        else:
+            st.session_state.pop(_MORE_KEY, None)
+            law = replace(law, short=kept.law.short, offers=kept.law.offers)
+            st.session_state[_ANSWER_KEY] = replace(kept, law=law)
+    if problem is not None:
+        st.session_state[_OFFER_KEY] = problem
     st.rerun()
 
 
@@ -623,7 +630,8 @@ def _page() -> None:
     if kept is not None:
         st.text(f"Question: {kept.question}")
         _show_steps_group(kept, ticks)
-        other_day = show_law(kept.law, kept.on, _MORE_KEY)
+        problem = st.session_state.pop(_OFFER_KEY, "")
+        other_day = show_law(kept.law, kept.on, _MORE_KEY, problem)
         if other_day is not None:
             _search_other_day(kept, other_day)
         show_documents(kept.documents)
