@@ -257,8 +257,9 @@ def test_clear_filters_searches_again_without_them(env: Env) -> None:
 
 
 def test_a_blank_query_is_said_below_the_box(env: Env) -> None:
-    order = [getattr(n, "label", getattr(n, "value", None)) for n in _search(_page(), " ").main]
-    assert order[order.index("Enter search words.") - 1] == "Search"
+    nodes = list(_search(_page(), " ").main)
+    at_error = next(i for i, node in enumerate(nodes) if node.type == "error")
+    assert nodes[at_error - 1].type == "text_input"  # the button is labelled "Search" too
 
 
 def _notices(at: AppTest) -> list[str]:
