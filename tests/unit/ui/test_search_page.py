@@ -181,7 +181,7 @@ def test_hits_show_as_plain_text_with_a_link(env: Env) -> None:
 
 def test_facets_show_counts_of_approved_documents(env: Env) -> None:
     at = _page()
-    boxes = {b.label: b.options for b in at.sidebar.selectbox}
+    boxes = {b.label: b.options for b in at.selectbox}
     assert boxes == {
         "Area of law": ["All", "Family (3)", "Taxes (1)"],
         "Document type": ["All", "Ustawa (4)"],
@@ -192,7 +192,7 @@ def test_facets_show_counts_of_approved_documents(env: Env) -> None:
 def test_a_facet_choice_changes_the_results_without_a_new_submit(env: Env) -> None:
     at = _search(_page(), "wniosek")
     assert {"**a**", "**b**"} <= set(_texts(at))
-    at.sidebar.selectbox[0].select("taxes")
+    at.selectbox[0].select("taxes")
     _run(at)
     assert "**a**" not in _texts(at)
     assert "**b**" in _texts(at)
@@ -202,7 +202,7 @@ def test_a_facet_choice_changes_the_results_without_a_new_submit(env: Env) -> No
 
 def test_dates_narrow_the_search_together_with_a_facet(env: Env) -> None:
     at = _search(_page(), "wniosek")
-    at.sidebar.selectbox[0].select("taxes")
+    at.selectbox[0].select("taxes")
     at.date_input[0].set_value(date(2026, 1, 2))
     at.date_input[1].set_value(date(2026, 1, 3))
     _run(at)
@@ -211,7 +211,7 @@ def test_dates_narrow_the_search_together_with_a_facet(env: Env) -> None:
     assert filters.updated_from == datetime(2026, 1, 2, tzinfo=UTC)
     assert filters.updated_before == datetime(2026, 1, 4, tzinfo=UTC)
     assert len(env.saved) == 1
-    assert "Not the date of the law." in [c.value for c in at.sidebar.caption][-1]
+    assert "Not the date of the law." in [c.value for c in at.caption][-1]
 
 
 def test_dates_in_the_wrong_order_run_no_search(env: Env) -> None:
@@ -226,12 +226,39 @@ def test_dates_in_the_wrong_order_run_no_search(env: Env) -> None:
 
 def test_a_chosen_facet_stays_when_its_count_is_gone(env: Env) -> None:
     at = _page()
-    at.sidebar.selectbox[0].select("taxes")
+    at.selectbox[0].select("taxes")
     env.counts = [FacetCount("area", "family", 3)]
     _search(at, "wniosek")
-    assert at.sidebar.selectbox[0].value == "taxes"
-    assert "Taxes (0)" in at.sidebar.selectbox[0].options
+    assert at.selectbox[0].value == "taxes"
+    assert "Taxes (0)" in at.selectbox[0].options
     assert env.searches[-1][1].area == "taxes"
+
+
+def test_filters_are_behind_one_button_beside_the_results(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    popover = next(node for node in at.main if node.type == "popover")
+    assert [box.label for box in popover.selectbox] == ["Area of law", "Document type"]
+    assert not at.sidebar.selectbox
+    assert "Clear filters" not in [b.label for b in at.button]
+
+
+def test_clear_filters_searches_again_without_them(env: Env) -> None:
+    at = _search(_page(), "wniosek")
+    at.selectbox[0].select("taxes")
+    at.date_input[0].set_value(date(2026, 1, 2))
+    _run(at)
+    assert "Active filters: Area of law: Taxes · Updated here from 2026-01-02" in _texts(at)
+    at.button(key="search_clear").click()
+    _run(at)
+    assert env.searches[-1] == ("wniosek", DocumentFilters())
+    assert at.selectbox[0].value is None
+    assert at.date_input[0].value is None
+    assert not any(t.startswith("Active filters:") for t in _texts(at))
+
+
+def test_a_blank_query_is_said_below_the_box(env: Env) -> None:
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in _search(_page(), " ").main]
+    assert order[order.index("Enter search words.") - 1] == "Search"
 
 
 def _notices(at: AppTest) -> list[str]:
@@ -263,7 +290,7 @@ def test_a_link_that_is_not_https_shows_as_text(env: Env) -> None:
 
 def test_only_a_submit_saves_the_history(env: Env) -> None:
     at = _search(_page(), "wniosek")
-    at.sidebar.selectbox[0].select("taxes")
+    at.selectbox[0].select("taxes")
     _run(at)
     assert len(env.searches) == 2
     ((user_id, question, result),) = env.saved
@@ -334,7 +361,7 @@ def test_a_failed_search_shows_a_fixed_text(
 def test_failed_counts_do_not_stop_the_search(env: Env) -> None:
     env.counts_error = RuntimeError("secret")
     at = _search(_page(), "wniosek")
-    assert [e.value for e in at.sidebar.error] == ["Filters cannot be read now."]
+    assert [e.value for e in at.error] == ["Filters cannot be read now."]
     assert "**a**" in _texts(at)
 
 
@@ -360,13 +387,13 @@ def test_redis_down_stops_the_search(env: Env) -> None:
 
 def test_another_user_does_not_see_the_last_search(env: Env) -> None:
     at = _search(_page(), "wniosek")
-    at.sidebar.selectbox[0].select("taxes")
+    at.selectbox[0].select("taxes")
     _run(at)
     env.searches.clear()
     at.session_state["user"] = {"id": "u2", "role": "user", "email": "v@x.com"}
     _run(at)
     assert env.searches == []
-    assert at.sidebar.selectbox[0].value is None
+    assert at.selectbox[0].value is None
 
 
 def test_another_user_does_not_get_the_dates(env: Env) -> None:

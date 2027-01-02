@@ -758,3 +758,12 @@ def test_upload_box_keeps_the_file_when_nothing_is_queued(
     at = _upload(_page("admin"))
 
     assert at.file_uploader[0].value is not None
+
+
+def test_a_missing_id_is_said_below_its_field(send_task: MagicMock) -> None:
+    at = _submit(_page("admin"), "  ")
+
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in at.main]
+    field = order[order.index("Enter a document id.") - 1]
+    assert field == "Document id or URL (for example DU/2024/1)"
+    send_task.assert_not_called()

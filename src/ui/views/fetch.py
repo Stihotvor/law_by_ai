@@ -146,19 +146,20 @@ def _submit_upload() -> bool:
             max_upload_size=MAX_UPLOAD_MB,
             key=f"fetch_upload_{st.session_state.get(UPLOAD_BOX_KEY, 0)}",
         )
+        at_file = st.empty()
         st.caption(_UPLOAD_NOTICE)
         submitted = st.form_submit_button("Upload file")
     if not submitted:
         return False
     if file is None:
-        st.error("Choose a file first.")
+        at_file.error("Choose a file first.")
         return True
     # The widget limits are not a control: check before the bytes are read.
     if PurePosixPath(file.name).suffix.lower() not in UPLOAD_SUFFIXES:
-        st.error(result_text({"status": "upload_format"})[0])
+        at_file.error(result_text({"status": "upload_format"})[0])
         return True
     if file.size > MAX_UPLOAD_BYTES:
-        st.error(result_text({"status": "upload_too_big"})[0])
+        at_file.error(result_text({"status": "upload_too_big"})[0])
         return True
     if not _queue_upload(file.name, file.getvalue()):
         return True
@@ -184,23 +185,24 @@ def _submit_form() -> bool:
             format_func=lambda name: "Web page" if name == WEB_PAGE else name,
         )
         entered = st.text_input("Document id or URL (for example DU/2024/1)").strip()
+        at_id = st.empty()
         st.caption("For a web page, enter its https address.")
         submitted = st.form_submit_button("Fetch document", type="primary")
     if not submitted:
         return False
     if not entered:
-        st.error("Enter a document id.")
+        at_id.error("Enter a document id.")
         return False
     if source == WEB_PAGE:
         address = canonical_web_url(entered)
         if address is None:
-            st.error(result_text({"status": "invalid_url"})[0])
+            at_id.error(result_text({"status": "invalid_url"})[0])
             return False
         return not _queue(source, address)
     try:
         external_id = SOURCES.get(source).to_external_id(entered)
     except InvalidReferenceError:
-        st.error(result_text({"status": "invalid"})[0])
+        at_id.error(result_text({"status": "invalid"})[0])
         return False
     return not _queue(source, external_id)
 

@@ -832,3 +832,15 @@ def test_a_refused_question_keeps_the_read_tab(
 
     assert at.error
     assert at.selectbox(key="law_read_law")
+
+
+@pytest.mark.parametrize(
+    ("question", "on", "field"),
+    [("  ", date(2023, 5, 1), "Question"), ("Q?", None, "Date of the case")],
+)
+def test_the_missing_field_says_so(
+    world: SimpleNamespace, question: str, on: date, field: str
+) -> None:
+    order = [getattr(n, "label", getattr(n, "value", None)) for n in _ask(question, on).main]
+
+    assert order[order.index("Enter a question and the date of the case.") - 1] == field

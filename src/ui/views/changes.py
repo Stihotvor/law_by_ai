@@ -384,11 +384,12 @@ def _law_changes() -> None:
         first, last = st.columns(2)
         start = first.date_input("From date", value=None, min_value=_FIRST_DAY)
         end = last.date_input("To date", value=None, min_value=_FIRST_DAY)
+        at_start, at_end = first.empty(), last.empty()
         submitted = st.form_submit_button("Compare", type="primary")
     if submitted:
         st.session_state.pop(_COMPARED, None)
         if not isinstance(start, date) or not isinstance(end, date):
-            st.error(_TWO_DAYS)
+            (at_start if not isinstance(start, date) else at_end).error(_TWO_DAYS)
             return
         _compare_law(store, law_key, laws[law_key], start, end)
     if compared := st.session_state.get(_COMPARED):

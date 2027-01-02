@@ -279,15 +279,16 @@ def _upload_form() -> None:
             max_upload_size=1,
             key=f"procedures_file_{st.session_state.get(_BOX_KEY, 0)}",
         )
+        at_file = st.empty()
         submitted = st.form_submit_button("Import procedure", type="primary")
     if not submitted:
         return
     if file is None:
-        st.warning("Choose a YAML file first.")
+        at_file.warning("Choose a YAML file first.")
         return
     # The type filter is not a control: check the size before the bytes are read.
     if file.size > MAX_YAML_BYTES:
-        st.error(_TOO_LARGE)
+        at_file.error(_TOO_LARGE)
         return
     service = _service()
     if service is None:
@@ -295,7 +296,8 @@ def _upload_form() -> None:
     try:
         result = service.import_procedure_bytes(file.getvalue(), source=file.name)
     except (ProcedureValidationError, PrincipalRequiredError, *_STORE_ERRORS) as exc:
-        _show_error(exc)
+        with at_file.container():
+            _show_error(exc)
         return
     # Rerun so the table and the detail show the new revision; the result is shown once.
     st.session_state[_FLASH_KEY] = result
