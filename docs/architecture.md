@@ -698,7 +698,7 @@ Records. See the [ADR index](adr/index.md) for full records.
 | [ADR-0013](adr/0013-streamlit-authenticator.md) | streamlit-authenticator for the core app (JWT replaced) | Accepted |
 | [ADR-0014](adr/0014-hardcoded-postgresql.md) | Hardcoded PostgreSQL; plugin system deprecated | Accepted |
 | [ADR-0019](adr/0019-memgraph-graph-database.md) | Self-hosted Memgraph Community as the graph database | Accepted |
-| [ADR-0021](adr/0021-languages.md) | Interface language, answer language and translated texts | Proposed |
+| [ADR-0021](adr/0021-languages.md) | Interface language, answer language and translated texts | Accepted |
 
 ---
 
