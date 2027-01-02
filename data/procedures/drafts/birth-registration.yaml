@@ -1,7 +1,7 @@
 # Draft. The Polish text was written by an AI and needs your check.
 # Steps with an old last_checked date were translated from the English text; their Polish source was not re-read.
-# mos.cudzoziemcy.gov.pl and pacjent.gov.pl are not reachable from here; www.gov.pl resets the connection.
-# Still to check: the mother's paternity deadline and the residence steps.
+# www.gov.pl resets the connection from here.
+# Still to check: the mother's paternity deadline.
 schema_version: 3
 slug: birth-registration
 title: "Zgłoszenie urodzenia dziecka w Polsce"
@@ -134,7 +134,7 @@ steps:
         text: "Add the child to health insurance within 7 days of the child getting a PESEL number. An employed parent does this through the employer, a self-employed parent through ZUS (form ZUS ZCNA), and a registered unemployed parent through the labour office. If neither parent is insured, a grandparent can register the child."
         verify_with_office: "Verify with the office before you act."
     source_url: https://pacjent.gov.pl/print/pdf/node/2560
-    last_checked: 2026-12-31
+    last_checked: 2027-01-02
   - key: child-benefit
     text: "Aby otrzymać świadczenie wychowawcze (800+) od dnia urodzenia, złóż wniosek do ZUS w ciągu 3 miesięcy od urodzenia. Cudzoziemcy muszą spełnić dodatkowe warunki, więc sprawdź je najpierw."
     verify_with_office: "Przed działaniem potwierdź to w urzędzie."
@@ -152,7 +152,7 @@ steps:
         text: "If the child is an EU, EEA or Swiss citizen: a stay of over 3 months is registered with the voivode. The application is filed no later than the day after 3 months from the date of entry into Poland. Ask the voivodship office early how this date is counted for a child born in Poland. A child can register as a family member with the birth certificate, proof of the family tie and a copy of the parent's registration certificate. Foreign documents need a sworn translation. If the child has another citizenship, ask the voivodship office which procedure applies."
         verify_with_office: "Verify with the office before you act."
     source_url: https://mos.cudzoziemcy.gov.pl/kategorie-informacji/mozliwosci-legalizacji/posiadam-obywatelstwo-ue-no-li-is-ch-i-cz-onkow-ich-rodzin/pobyt-tymczasowy-90-dni/rejestracja-pobytu-obywatela-ue/
-    last_checked: 2027-01-01
+    last_checked: 2027-01-02
   - key: residence-non-eu
     text: "Obywatele spoza UE: zgłoszenie urodzenia nie daje dziecku zezwolenia na pobyt. Jeśli rodzic przebywa na wizie krajowej lub zezwoleniu na pobyt czasowy i dziecko urodziło się w czasie ich ważności, rodzic może wystąpić o zezwolenie na pobyt czasowy dla dziecka. W dniu wydania decyzji rodzic musi nadal przebywać na tej wizie lub zezwoleniu. Zezwolenie dziecka trwa tylko do końca ważności dokumentu rodzica i udziela się go raz. Złóż wniosek wkrótce po urodzeniu, a jeśli dziecko ma prawo pobytu, nie później niż w ostatnim dniu tego pobytu. Dziecko potrzebuje paszportu lub, gdy nie da się go uzyskać, innego dokumentu tożsamości z dowodem starań, zdjęcia, ubezpieczenia zdrowotnego, wystarczających środków i miejsca zamieszkania; opłata wynosi 340 zł. Dla innych statusów rodziców, w tym ochrony czasowej dla obywateli Ukrainy, obowiązują inne zasady, których tu nie opisano: zapytaj urząd wojewódzki."
     verify_with_office: "Przed działaniem potwierdź to w urzędzie."
@@ -161,4 +161,4 @@ steps:
         text: "Non-EU citizens: the registration of the birth does not give the child a residence permit. If a parent stays on a national visa or temporary residence permit and the child was born while it was valid, the parent can apply for a temporary residence permit for the child. The parent must still be staying on that visa or permit when the decision is made. The child's permit lasts only until the parent's document expires and is granted once. Apply soon after the birth; if the child has a right to stay, no later than its last day. The child needs a travel document (passport), or, if one cannot be obtained, another identity document with proof that you tried, a photo, health insurance, enough means and a place to live, and the fee is 340 PLN. Other parents' statuses, including temporary protection for Ukrainians, have other rules that are not covered here: ask the voivodship office."
         verify_with_office: "Verify with the office before you act."
     source_url: https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/mozliwosci-legalizacji/spoza-ue-kontynuacja-pobytu/zezwolenie-czasowy/pobyt-z-rodzina/dziecko-cudzoziemca-urodzone-w-pl/
-    last_checked: 2026-12-31
+    last_checked: 2027-01-02

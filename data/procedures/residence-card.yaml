@@ -1,6 +1,12 @@
-schema_version: 2
+# Draft. The Polish text was written by an AI and needs your check.
+# zielonalinia.gov.pl and migrant.poznan.uw.gov.pl refuse automated visitors: steps with an old last_checked date were translated from the English text.
+# The MOS information site confirms the account, signing and sending in MOS; it does not state the dates or file limits.
+schema_version: 3
 slug: residence-card
-title: "Temporary residence permit and residence card"
+title: "Zezwolenie na pobyt czasowy i karta pobytu"
+translations:
+  en:
+    title: "Temporary residence permit and residence card"
 aliases:
   - "residence card"
   - "residence permit"
@@ -35,27 +41,47 @@ aliases:
   - "заявою на тимчасове проживання"
 steps:
   - key: create-mos-account
-    text: "Create an account in the MOS online system and log in with a trusted profile (profil zaufany). A parent or guardian does this for a minor. The old portal closed on 17 April 2026, so an old account does not work."
+    text: "Załóż konto w systemie MOS i zaloguj się profilem zaufanym. Za osobę małoletnią robi to rodzic lub opiekun. Stary portal zamknięto 17 kwietnia 2026 r., więc stare konto nie działa."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Create an account in the MOS online system and log in with a trusted profile (profil zaufany). A parent or guardian does this for a minor. The old portal closed on 17 April 2026, so an old account does not work."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/
     last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
   - key: fill-in-and-attach
-    text: "Fill in the temporary residence permit application online, in Polish. Attach scans, including all passport pages. The limits are 2.5 MB per photo, 10 MB per other file and 50 MB in total."
+    text: "Wypełnij w MOS wniosek o zezwolenie na pobyt czasowy, po polsku. Dołącz skany, w tym wszystkie strony paszportu. Limity to 2,5 MB na zdjęcie, 10 MB na każdy inny plik i 50 MB łącznie."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Fill in the temporary residence permit application online, in Polish. Attach scans, including all passport pages. The limits are 2.5 MB per photo, 10 MB per other file and 50 MB in total."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/
     last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
   - key: sign-and-submit
-    text: "Sign the application electronically and submit it in MOS. Submitting in MOS counts as filing. Electronic filing is mandatory since 27 April 2026."
+    text: "Podpisz wniosek elektronicznie i wyślij go w MOS. Wysłanie w MOS oznacza złożenie wniosku. Od 27 kwietnia 2026 r. wniosek elektroniczny jest obowiązkowy."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "Sign the application electronically and submit it in MOS. Submitting in MOS counts as filing. Electronic filing is mandatory since 27 April 2026."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://zielonalinia.gov.pl/mos-czyli-elektroniczne-skladanie-niektorych-wnioskow-pobytowych/
     last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
   - key: card-is-issued-after-the-permit
-    text: "The first residence card is usually issued automatically by the voivode who granted the permit, so you generally do not file a separate application. The Poznan voivode office lists a fee of 100 PLN. Exceptions apply, for example a permit applied for from abroad, or a lost or damaged card. This comes from one voivode office, so check the office for your place of residence."
+    text: "Pierwsza karta pobytu jest zwykle wydawana z urzędu przez wojewodę, który udzielił zezwolenia, więc co do zasady nie składasz osobnego wniosku. Wielkopolski Urząd Wojewódzki w Poznaniu podaje opłatę 100 zł. Są wyjątki, np. zezwolenie udzielone na wniosek złożony z zagranicy albo karta utracona lub zniszczona. To informacja z jednego urzędu, więc sprawdź urząd właściwy dla miejsca pobytu."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "The first residence card is usually issued automatically by the voivode who granted the permit, so you generally do not file a separate application. The Poznan voivode office lists a fee of 100 PLN. Exceptions apply, for example a permit applied for from abroad, or a lost or damaged card. This comes from one voivode office, so check the office for your place of residence."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://migrant.poznan.uw.gov.pl/pl/procedury/wydanie-karty-pobytu
     last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
   - key: official-mos-card-page
-    text: "The MOS information site also says a separate application for the card is generally not needed and that the card is issued automatically after the permit."
+    text: "Serwis informacyjny MOS także podaje, że osobny wniosek o kartę nie jest co do zasady potrzebny i że karta jest wydawana z urzędu po udzieleniu zezwolenia."
+    verify_with_office: "Przed działaniem potwierdź to w urzędzie."
+    translations:
+      en:
+        text: "The MOS information site also says a separate application for the card is generally not needed and that the card is issued automatically after the permit."
+        verify_with_office: "Verify with the office before you act."
     source_url: https://www.mos.cudzoziemcy.gov.pl/kategorie-informacji/dokumenty/dokumenty-op3/karta-pobytu/
-    last_checked: 2026-11-27
-    verify_with_office: "Verify with the office before you act."
+    last_checked: 2027-01-02
