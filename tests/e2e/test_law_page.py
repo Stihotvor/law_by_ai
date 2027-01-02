@@ -181,7 +181,7 @@ def test_an_admin_sees_the_wordings_to_review(
     login(page, *make_user("admin"))
     page.goto("/to-approve")
     wait_idle(page, page.get_by_role("heading", name="To approve", exact=True))
-    page.get_by_role("button", name=re.compile(r"^Law wordings")).click()
+    page.get_by_role("radio", name=re.compile(r"^Law wordings")).click()
     expect(page.get_by_text("These wordings are not certain", exact=False)).to_be_visible(
         timeout=WAIT_MS
     )
