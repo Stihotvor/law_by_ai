@@ -13,6 +13,7 @@ from itertools import batched
 
 import streamlit as st
 
+from core.law_names import short_name
 from core.law_versions.search import wording_places
 from ui.components.auth import get_store
 from ui.components.law_update import render_law_update
@@ -64,8 +65,7 @@ def _laws() -> None:
         st.text(_NO_LAWS)
     lines = []
     for key, title, known_until in laws:
-        name = f"{title} ({key})" if title else key
-        text = f"{name}: amendments included up to {known_until}"
+        text = f"{short_name(key, title)}: amendments included up to {known_until}"
         line = st.empty()
         line.text(text)
         lines.append((line, text, key, known_until))

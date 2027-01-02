@@ -30,6 +30,7 @@ from agents.law_versions.answer import (
 from config.settings import get_settings
 from core.answers import MAX_QUESTION_LENGTH
 from core.law_keys import article_key
+from core.law_names import short_name
 from core.law_versions.build import ArticleVersion, StartBasis, Status, next_start
 from core.law_versions.search import InForce, LawHit
 from core.llm.client import LLMClient
@@ -141,10 +142,6 @@ def _answer(question: str, on: date, language: str) -> DatedAnswer | None:
         return None
 
 
-def _name(law_key: str, title: str) -> str:
-    return title or law_key
-
-
 def _since(version: ArticleVersion) -> str:
     if version.start_basis == StartBasis.UNKNOWN:
         return f"already on {version.valid_from}"
@@ -181,8 +178,10 @@ def _detail_lines(hit: LawHit | InForce) -> list[str]:
     """The law, the article and its place, and the dates of this wording."""
     version = hit.version
     note = _end_note(version, hit.next_start)
+    name = short_name(hit.law_key, version.law_title)
     lines = [
-        _name(hit.law_key, version.law_title),
+        name,
+        version.law_title if version.law_title != name else "",
         f"Art. {version.article}, {hit.law_key}",
         version.location,
         f"In force {_since(version)}{'' if note else _until(version)}",
@@ -261,7 +260,10 @@ def _history(law_key: str, article: str) -> None:
         st.text(_NO_HISTORY)
         return
     versions = [item.version for item in history]
-    st.text(_name(law_key, versions[-1].law_title))
+    title = versions[-1].law_title
+    st.text(short_name(law_key, title))
+    if title and title != short_name(law_key, title):
+        st.text(title)
     st.text(f"Art. {article}, {law_key}")
     st.text(f"Amendments included up to {history[0].known_until}")
     st.text(_STARTS)
@@ -308,7 +310,7 @@ def _show_article(law_key: str, article: str, on: date, prefix: str = "") -> Non
         st.text(f"Art. {article}, {law_key}")
         st.text(_NO_TEXT if version.status == Status.REVIEW else _ABSENT)
         return
-    st.info(_TRANSITIONAL)
+    st.caption(_TRANSITIONAL)
     _show_hit(found[0], on, prefix=prefix)
 
 
@@ -338,7 +340,7 @@ def _show_hit(hit: LawHit | InForce, on: date, via: str = "", prefix: str = "") 
 
 def _scope_lines(on: date, laws: list[tuple[str, str]], left_out: list[str]) -> list[str]:
     """The day asked about and what was searched for it."""
-    names = "; ".join(_name(key, title) for key, title in laws)
+    names = "; ".join(short_name(key, title) for key, title in laws)
     lines = [f"The law as it read on {on}.", f"Searched only: {names}. Other laws may apply."]
     if left_out:
         lines.append(f"Not searched for this date: {'; '.join(left_out)}.")
@@ -408,7 +410,7 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
             st.text(f"[{number}] Art. {hit.version.article}, {hit.law_key}")
     elif result.unwritten is not None and result.unwritten in _UNWRITTEN:
         st.warning(_UNWRITTEN[result.unwritten])
-    st.info(_TRANSITIONAL)
+    st.caption(_TRANSITIONAL)
     st.download_button(
         "Download as Markdown",
         data=_markdown(result, on, laws, left_out, bool(st.session_state.get(_MORE))),
@@ -416,6 +418,7 @@ def _show(result: DatedAnswer, on: date, laws: list[tuple[str, str]], left_out: 
         mime="text/markdown",
         key="law_download",
         on_click="ignore",
+        type="tertiary",
     )
     for hit in result.hits:
         _show_hit(hit, on)
@@ -443,7 +446,7 @@ def _read_tab(known_until: date, loaded: list[tuple[str, str, date]]) -> None:
         "Law",
         list(laws),
         index=None,
-        format_func=lambda key: f"{laws[key][0]} ({key})" if laws[key][0] else key,
+        format_func=lambda key: short_name(key, laws[key][0]),
         key="law_read_law",
         on_change=st.query_params.clear,
     )
@@ -497,7 +500,9 @@ def _ask_tab(
                 "Answer language", list(LANGUAGES), format_func=lambda code: LANGUAGES[code]
             )
         # The address then no longer names what is on the screen, so it is cleared.
-        submitted = st.form_submit_button("Find the law", on_click=st.query_params.clear)
+        submitted = st.form_submit_button(
+            "Find law", type="primary", on_click=st.query_params.clear
+        )
     if submitted:
         st.session_state.pop(_LAST, None)
         st.session_state.pop(_MORE, None)
@@ -519,7 +524,7 @@ def _ask_tab(
         if result is None:
             return
         searched = {key for key, _ in laws}
-        left_out = [_name(key, title) for key, title, _ in loaded if key not in searched]
+        left_out = [short_name(key, title) for key, title, _ in loaded if key not in searched]
         st.session_state[_LAST] = (user_id, result, on, laws, left_out)
     last = None if linked else st.session_state.get(_LAST)
     if last is not None and last[0] == user_id:
@@ -532,7 +537,7 @@ def _page() -> None:
         st.stop()
         return
     st.title("Law on a date")
-    st.info(NOT_LEGAL_ADVICE_NOTICE)
+    st.caption(NOT_LEGAL_ADVICE_NOTICE)
     try:
         known_until = get_store().law_version_store().known_until()
         loaded = get_store().law_version_store().loaded()
@@ -546,8 +551,7 @@ def _page() -> None:
     st.text(_ONLY_LOADED)
     st.text(_PARTLY)
     for key, title, until in loaded:
-        name = f"{title} ({key})" if title else key
-        st.text(f"{name}: amendments included up to {until}")
+        st.text(f"{short_name(key, title)}: amendments included up to {until}")
     st.caption(f"Dates up to {known_until} can be asked.")
     linked = _linked_article(known_until)
     if linked:

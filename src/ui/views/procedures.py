@@ -277,7 +277,7 @@ def _upload_form() -> None:
             max_upload_size=1,
             key=f"procedures_file_{st.session_state.get(_BOX_KEY, 0)}",
         )
-        submitted = st.form_submit_button("Import")
+        submitted = st.form_submit_button("Import procedure", type="primary")
     if not submitted:
         return
     if file is None:
@@ -356,6 +356,7 @@ def _show_detail(service: ProcedureService, slug: str) -> None:
         mime="text/markdown",
         key=f"download {procedure.slug} {procedure.revision}",
         on_click="ignore",
+        type="tertiary",
     )
 
 
@@ -402,5 +403,5 @@ user = get_current_user()
 if user is None:
     st.stop()
 st.title("Procedures")
-st.info(PROCEDURE_DRAFT_NOTICE)
+st.caption(PROCEDURE_DRAFT_NOTICE)
 _reader(is_admin(user["role"]))

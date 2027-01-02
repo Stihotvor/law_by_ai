@@ -172,13 +172,19 @@ def _show_covered() -> None:
     st.page_link("views/law.py", label="Law on a date")
 
 
+def _show_notice(notice: str) -> None:
+    """A notice of the answer that the line under the title does not already give."""
+    if notice != NOT_LEGAL_ADVICE_NOTICE:
+        st.caption(notice)
+
+
 def _show_result(result: Checklist | NoReliableAnswer, ticks: Ticks | None) -> None:
     if isinstance(result, Checklist):
         _show_checklist(result, ticks)
-        st.info(result.notice)
+        _show_notice(result.notice)
     else:
         _show_refusal()
-        st.info(result.notice)
+        _show_notice(result.notice)
         _show_covered()
 
 
@@ -444,7 +450,7 @@ def _show_erase(user_id: str) -> None:
 def _form() -> tuple[bool, str]:
     with st.form("ask_form"):
         question: Any = st.text_area("Question", max_chars=MAX_QUESTION_LENGTH)
-        submitted = st.form_submit_button("Ask")
+        submitted = st.form_submit_button("Ask", type="primary")
     return bool(submitted), str(question)
 
 
@@ -459,9 +465,9 @@ def _page() -> None:
     st.title("Ask")
     show_erase_outcome()
     show_delete_outcome()
-    st.info(PROCEDURE_DRAFT_NOTICE)
+    st.caption(PROCEDURE_DRAFT_NOTICE)
     # Also before the first answer: a reader must know this before the first question.
-    st.info(NOT_LEGAL_ADVICE_NOTICE)
+    st.caption(NOT_LEGAL_ADVICE_NOTICE)
     submitted, question = _form()
     user_id = str(user["id"])
     asked = submitted and bool(question.strip())

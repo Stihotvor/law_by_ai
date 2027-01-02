@@ -59,7 +59,7 @@ def test_a_row_names_the_article_the_dates_the_reason_and_the_links(store: Magic
 
     assert _table(at) == [
         {
-            "Law": "Kodeks cywilny (DU/1964/93)",
+            "Law": "Kodeks cywilny",
             "Article": "22^1",
             "Start": "2020-01-01",
             "End": "2020-12-31",

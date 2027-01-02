@@ -629,7 +629,7 @@ def test_web_page_address_that_is_not_https_queues_nothing(send_task: MagicMock)
 
 def _upload(at: AppTest, name: str = "pismo.txt", data: bytes = b"tekst") -> AppTest:
     at.file_uploader[0].set_value((name, data, "text/plain"))
-    next(b for b in at.button if b.label == "Upload").click()
+    next(b for b in at.button if b.label == "Upload file").click()
     return at.run()
 
 
@@ -690,7 +690,7 @@ def test_upload_reports_a_redis_outage(send_task: MagicMock, slot: dict[str, Mag
 
 def test_upload_needs_a_file(send_task: MagicMock) -> None:
     at = _page("admin")
-    next(b for b in at.button if b.label == "Upload").click()
+    next(b for b in at.button if b.label == "Upload file").click()
 
     assert "Choose a file first." in _screen(at.run())
     send_task.assert_not_called()
@@ -729,7 +729,9 @@ def test_upload_checks_the_file_itself(
     # The widget has limits of its own, but they are not a control.
     with (
         patch("streamlit.file_uploader") as uploader,
-        patch("streamlit.form_submit_button", side_effect=lambda label: label == "Upload"),
+        patch(
+            "streamlit.form_submit_button", side_effect=lambda label, **_: label == "Upload file"
+        ),
     ):
         uploader.return_value = MagicMock(size=size)
         uploader.return_value.name = name

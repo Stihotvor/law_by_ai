@@ -26,6 +26,7 @@ from core.document_versions import (
     VersionNotFoundError,
 )
 from core.documents import MAX_OFFSET
+from core.law_names import short_name
 from core.law_versions.build import ArticleVersion, Status
 from core.law_versions.compare import (
     ArticleChange,
@@ -269,7 +270,7 @@ def _close() -> None:
 
 
 def _show_document(store: Any, selected: dict[str, str], *, approved_only: bool) -> None:
-    st.button("Back to the list", key="changes_back", on_click=_close)
+    st.button("Go back to list", key="changes_back", type="tertiary", on_click=_close)
     try:
         versions = store.list_versions(selected["id"], approved_only=approved_only)
         if not versions:
@@ -308,7 +309,7 @@ def _article(name: str, change: ArticleChange, start: date, end: date) -> None:
     st.text(f"Art. {change.article}")
     if change.kind is ChangeKind.UNCERTAIN:
         st.warning(_NOT_SURE)
-    st.info(_TRANSITIONAL)
+    st.caption(_TRANSITIONAL)
     _show_side(change.before, start)
     _show_side(change.after, end)
     before, after = _day_text(change.before), _day_text(change.after)
@@ -374,7 +375,7 @@ def _compare_law(store: Any, law_key: str, name: str, start: date, end: date) ->
 def _law_changes() -> None:
     st.caption(_LAW_CAPTION)
     store = get_store().law_version_store()
-    laws = {key: f"{title} ({key})" if title else key for key, title, _ in store.loaded()}
+    laws = {key: short_name(key, title) for key, title, _ in store.loaded()}
     if not laws:
         st.caption(_NO_LAWS)
         return
@@ -383,7 +384,7 @@ def _law_changes() -> None:
         first, last = st.columns(2)
         start = first.date_input("From date", value=None, min_value=_FIRST_DAY)
         end = last.date_input("To date", value=None, min_value=_FIRST_DAY)
-        submitted = st.form_submit_button("Compare")
+        submitted = st.form_submit_button("Compare", type="primary")
     if submitted:
         st.session_state.pop(_COMPARED, None)
         if not isinstance(start, date) or not isinstance(end, date):

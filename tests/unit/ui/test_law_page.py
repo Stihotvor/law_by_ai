@@ -226,7 +226,7 @@ def test_nothing_found_still_says_what_was_searched(world: SimpleNamespace) -> N
 
     at = _ask()
 
-    assert "Searched only: DU/1964/93. Other laws may apply." in _texts(at)
+    assert "Searched only: Kodeks cywilny. Other laws may apply." in _texts(at)
 
 
 def test_another_user_sees_no_earlier_result(world: SimpleNamespace) -> None:
@@ -298,7 +298,7 @@ def test_says_which_laws_are_loaded_before_a_question(world: SimpleNamespace) ->
     at = AppTest.from_file(PAGE, default_timeout=30).run()
 
     texts = _texts(at)
-    assert "Kodeks cywilny (DU/1964/93): amendments included up to 2024-01-01" in texts
+    assert "Kodeks cywilny: amendments included up to 2024-01-01" in texts
     assert "DU/1997/553: amendments included up to 2022-01-01" in texts
     assert any("cannot tell which law your question needs" in t for t in texts)
 
@@ -669,7 +669,7 @@ def test_a_new_question_drops_the_link(world: SimpleNamespace) -> None:
     at = _linked(world)
     at.text_area[0].input("Who inherits?")
     at.date_input[0].set_value(date(2023, 5, 1))
-    next(b for b in at.button if b.label == "Find the law").click().run()
+    next(b for b in at.button if b.label == "Find law").click().run()
 
     assert not at.exception
     assert not at.query_params
@@ -734,7 +734,7 @@ def test_read_opens_an_article_without_a_search_or_a_model(world: SimpleNamespac
     assert not at.exception
     assert "The law as it read on 2023-05-01." in _texts(at)
     assert "text 1" in _texts(at)
-    assert [i.value for i in at.info][-1].startswith("Transitional")
+    assert any(c.value.startswith("Transitional") for c in at.caption)
     world.search.search.assert_not_called()
     world.llm.chat.assert_not_called()
 
@@ -743,7 +743,7 @@ def test_read_and_a_question_can_show_the_same_article(world: SimpleNamespace) -
     at = _open(_read(world))
     at.text_area[0].input("Who inherits?")
     at.date_input[0].set_value(date(2023, 5, 1))
-    at = next(b for b in at.button if b.label == "Find the law").click().run()
+    at = next(b for b in at.button if b.label == "Find law").click().run()
 
     assert not at.exception
     assert _texts(at).count("text 1") == 2
@@ -798,7 +798,7 @@ def test_a_refused_question_keeps_the_read_tab(
     monkeypatch.setenv("ASK_QUESTIONS_MAX", "1")
     at = _ask()
     at.text_area[0].input(question)
-    at = next(b for b in at.button if b.label == "Find the law").click().run()
+    at = next(b for b in at.button if b.label == "Find law").click().run()
 
     assert at.error
     assert at.selectbox(key="law_read_law")

@@ -27,6 +27,7 @@ from core.documents import (
     DocumentSummary,
     updated_range,
 )
+from core.law_names import short_name
 from core.security import PrincipalRequiredError
 from core.security.actor_throttle import ActorThrottle
 from core.security.rbac import is_admin
@@ -267,7 +268,7 @@ def _filter_form(sources: list[str], *, admin: bool) -> None:
         first = _day(updated_dates.FROM_LABEL, st.session_state[_FROM], _FROM_BOX)
         last = _day(updated_dates.TO_LABEL, st.session_state[_TO], _TO_BOX)
         st.caption(updated_dates.CAPTION)
-        applied = st.form_submit_button("Apply")
+        applied = st.form_submit_button("Apply filters")
     if applied:
         try:
             updated_range(first, last)
@@ -520,9 +521,10 @@ def _show_detail(doc: dict[str, Any], *, opened: bool = False) -> None:
 
 
 def _law_name(law: RelatedLaw) -> str:
-    """The title, or where the act is published when no title is known yet."""
-    if law.title:
-        return law.title
+    """The short name, the title, or where the act is published when neither is known."""
+    name = short_name(law.law_key, law.title or "")
+    if name != law.law_key:
+        return name
     publisher, year, number = law.law_key.split("/")
     publication = _PUBLICATIONS.get(publisher)
     return f"{publication} {year}, item {number}" if publication else law.law_key
@@ -537,7 +539,7 @@ def _outside_law(direction: str, law: RelatedLaw, how: str) -> None:
     if law.text_pdf:
         pdf.link_button("PDF", f"{ACTS}{law.law_key}/text.pdf")
     key = f"documents_dated_{direction}_{law.law_key}"
-    if law.dated and st.button(f"Read in Law on a date: {law.law_key}", key=key):
+    if law.dated and st.button(f"Read in Law on a date: {short_name(law.law_key)}", key=key):
         # The widgets of that page take their values from the session.
         st.session_state["law_read_law"] = law.law_key
         st.session_state["law_tabs"] = READ_TAB
@@ -630,11 +632,11 @@ def _start(action: str, doc_id: str, marker: str) -> None:
 def _review_buttons(doc: dict[str, Any], marker: str, *, was_shown: bool) -> None:
     doc_id = str(doc["id"])
     if doc["status"] == "needs_review":
-        clicked = st.button("Approve", key="documents_approve")
+        clicked = st.button("Approve", key="documents_approve", type="primary")
         if clicked and was_shown:  # else the click was on an older text
             _start(_APPROVE, doc_id, marker)
     label = _DELETE_LABEL if doc["status"] == DocumentStatus.APPROVED.value else "Reject"
-    if st.button(label, key="documents_reject"):
+    if st.button(label, key="documents_reject", type="tertiary"):
         _start(_REJECT, doc_id, marker)
 
 
@@ -746,7 +748,7 @@ def _detail_and_review(store: Any, rows: tuple[DocumentSummary, ...], user: dict
 
 def _show_opened(store: Any, doc_id: str, *, admin: bool) -> None:
     """Show one document read-only, with a way back to the list."""
-    if st.button("All documents", key="documents_all"):
+    if st.button("Show all documents", key="documents_all", type="tertiary"):
         st.query_params.clear()
         st.session_state.pop(_FOUND, None)
         st.rerun()

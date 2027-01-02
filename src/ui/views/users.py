@@ -237,7 +237,7 @@ def _create_form() -> None:
             "Password", type="password", key=INITIAL_CRED_KEY, help=_PASSWORD_HELP
         )
         own = _own_password(CREATE_OWN_CRED_KEY)
-        submitted = st.form_submit_button("Create user")
+        submitted = st.form_submit_button("Create user", type="primary")
     if not submitted:
         return
     st.session_state.pop(PENDING_KEY, None)
