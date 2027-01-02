@@ -682,14 +682,18 @@ def test_admin_views_the_content_of_an_old_revision(repo: SavingRepository) -> N
     assert repo.content_calls == [("pesel", 1)]
 
 
+def _marked(at: AppTest) -> list[str]:
+    """The comparisons on the page, as HTML."""
+    return [e.proto.body for e in at.get("html") if "lbai-diff" in e.proto.body]
+
+
 def test_admin_compares_two_revisions(repo: SavingRepository) -> None:
     """Scenario: an admin compares two revisions."""
     repo.listed = 3
     at = _choose(_choose(_page("admin"), "Compare revision", 1), "With revision", 3)
-    assert [c.language for c in at.code] == ["diff"]
-    diff = at.code[0].value
-    assert "-title: Title 1 <b>" in diff
-    assert "+title: Title 2 <b>" in diff
+    (marked,) = _marked(at)
+    assert "title: Title <del>1</del><ins>2</ins> &lt;b&gt;" in marked
+    assert len(at.code) == 0
     assert not any("Title 1" in str(m.value) for m in at.markdown)
 
 
@@ -784,9 +788,10 @@ def test_user_sees_no_drafts(drafts: SavingRepository) -> None:
 
 def test_review_shows_content_and_changes(drafts: SavingRepository) -> None:
     at = _review(_page("admin"), "pesel, revision 2")
-    assert [c.language for c in at.code] == ["yaml", "diff"]
+    assert [c.language for c in at.code] == ["yaml"]
     assert "title: Title 2 <b>" in at.code[0].value
-    assert "+title: Title 2 <b>" in at.code[1].value
+    (marked,) = _marked(at)
+    assert "<ins>2</ins> &lt;b&gt;" in marked
 
 
 def test_review_of_a_new_procedure_has_no_diff(drafts: SavingRepository) -> None:

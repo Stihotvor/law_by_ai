@@ -160,6 +160,11 @@ def _errors(at: AppTest) -> list[str]:
     return [e.value for e in at.error]
 
 
+def _marked(at: AppTest) -> list[str]:
+    """The comparisons on the page, as HTML."""
+    return [e.proto.body for e in at.get("html") if "lbai-diff" in e.proto.body]
+
+
 def _keys(at: AppTest) -> set[str]:
     return {str(b.key) for b in at.button}
 
@@ -212,7 +217,11 @@ def test_open_shows_timeline_and_diff_then_back(env: Env) -> None:
     at = _click(_page(), "changes_open_id1_2")
     assert env.diffs() == [("id1", 1, 2)]
     assert _texts(at) == ["Act"] + [f"Version {n} | 2026-01-02 03:04 UTC" for n in (3, 2, 1)]
-    assert (at.code[0].value, at.code[0].language) == (env.text, "diff")
+    (marked,) = _marked(at)
+    assert "<del>old</del>" in marked
+    assert "<ins>new</ins>" in marked
+    (side,) = _marked(at.toggle(key="changes_side").set_value(True).run())
+    assert "<div>Version 1</div><div>Version 2</div>" in side
     at = _click(at, "changes_back")
     assert "changes_open_id1_2" in _keys(at)
 
@@ -224,7 +233,7 @@ def test_select_two_versions(env: Env) -> None:
     assert env.diffs()[-1] == ("id1", 1, 5)
     at.selectbox(key="changes_old").select(5).run()
     assert "Select two different versions." in _texts(at)
-    assert len(at.code) == 0
+    assert not _marked(at)
 
 
 def test_first_version_has_no_diff(env: Env) -> None:
@@ -251,15 +260,17 @@ def test_same_text(env: Env) -> None:
 @pytest.mark.parametrize(
     ("text", "shown", "note"),
     [
-        ("+" + "a" * 99_998 + "\n+tail", "+" + "a" * 99_998, True),
-        ("+" + "a" * 100_010, "+" + "a" * 99_999, True),
-        ("+" + "a" * 99_999, "+" + "a" * 99_999, False),
+        ("@@\n+" + "a" * 99_995 + "\n+tail", "+" + "a" * 99_995, True),
+        ("@@\n+" + "a" * 100_010, "+" + "a" * 99_996, True),
+        ("@@\n+" + "a" * 99_996, "+" + "a" * 99_996, False),
     ],
 )
 def test_long_diff_is_cut_at_a_line(env: Env, text: str, shown: str, note: bool) -> None:
     env.text = text
     at = _click(_page(), "changes_open_id1_2")
-    assert at.code[0].value == shown
+    (marked,) = _marked(at)
+    added = marked.partition("<ins>")[2].partition("</ins>")[0]
+    assert added == shown[1:]
     assert (SHORTENED in _texts(at)) is note
 
 
@@ -364,9 +375,10 @@ def test_law_lists_a_changed_article_and_opens_its_diff(env: Env) -> None:
     assert "Kodeks cywilny" in _texts(at)
     assert [e.label for e in at.expander] == ["Changed (1)"]
     at = _click(at, "changes_article_1")
-    (diff,) = [c.value for c in at.code]
-    assert f"-{MARKUP}" in diff
-    assert "+new wording" in diff
+    (marked,) = _marked(at)
+    assert MARKUP not in marked
+    assert "<del>**bold** &lt;script&gt;</del>" in marked
+    assert "<ins>new wording</ins>" in marked
 
 
 @pytest.mark.parametrize(

@@ -11,7 +11,6 @@ The log holds class names only, never the question.
 
 from __future__ import annotations
 
-import difflib
 import logging
 import re
 from datetime import date, timedelta
@@ -36,8 +35,10 @@ from core.law_versions.search import InForce, LawHit
 from core.llm.client import LLMClient
 from core.notices import NOT_LEGAL_ADVICE_NOTICE
 from core.security.actor_throttle import ActorThrottle
+from core.textdiff import compare_lines
 from ui.components.auth import get_current_user, get_redis, get_store
 from ui.components.checklist import plain
+from ui.components.comparison import show_comparison
 from ui.components.law_source import (
     ACTS,
     FIRST_DAY,
@@ -89,6 +90,8 @@ _UNWRITTEN = {
 _STARTS = "The history starts at the first loaded text. Earlier wordings are not shown."
 _DOUBT = "A wording needs a check, so changes can be missing here and dates can be wrong."
 _NO_HISTORY = "No wording of this article is stored."
+_LOADED = "From a loaded text"
+_ABSENT_CAPTION = "No wording"
 _UNCHANGED = "The text is the same as in the wording before."
 _RECORDED = "Difference between the recorded texts. It does not show one amendment or its date."
 _NO_TEXT = "No text is recorded."
@@ -223,23 +226,31 @@ def _wording(
 
 
 def _changes(before: ArticleVersion | None, version: ArticleVersion) -> None:
-    """The diff against the neighbour before, else the full text."""
+    """The changes since the neighbour before inside the text, else the full text."""
     text = version.text or ""
     if before is None or before.text is None:
         st.text(text)
         return
-    lines = difflib.unified_diff(
-        before.text.splitlines(), text.splitlines(), "before", "after", lineterm=""
-    )
-    diff = "\n".join(lines)
-    if not diff:
+    if before.text.splitlines() == text.splitlines():
         st.text(_UNCHANGED)
     else:
         if version.start_basis == StartBasis.UNKNOWN:
             st.text(_RECORDED)
-        st.code(diff, language="diff", wrap_lines=True)
+        show_comparison(
+            [compare_lines(before.text.splitlines(), text.splitlines())],
+            labels=("Before", _since(version).capitalize()),
+            key=f"law_side:{version.article}:{version.valid_from}",
+            fold=True,
+        )
     with st.expander("Full text"):
         st.text(text)
+
+
+def _caption(version: ArticleVersion) -> str:
+    """Where a wording of the list comes from."""
+    if version.text is None:
+        return _ABSENT_CAPTION
+    return set_by(version) or _LOADED
 
 
 @st.dialog("History", width="large")
@@ -263,10 +274,22 @@ def _history(law_key: str, article: str) -> None:
     st.text(_STARTS)
     if any(v.status == Status.REVIEW for v in versions):
         st.warning(_DOUBT)
-    for before, version, after in zip(
-        [None, *versions], versions, [*versions[1:], None], strict=False
-    ):
-        _wording(before, version, after)
+    neighbours = list(zip([None, *versions], versions, [*versions[1:], None], strict=False))
+    if len(neighbours) == 1:
+        _wording(*neighbours[0])
+        return
+    wordings, chosen = st.columns([1, 3])
+    with wordings:
+        # Newest first, and the newest is shown when the window opens.
+        at = st.radio(
+            "Wordings",
+            range(len(versions) - 1, -1, -1),
+            format_func=lambda i: _since(versions[i]).capitalize(),
+            captions=[_caption(v) for v in reversed(versions)],
+            key=f"law_wording:{law_key}:{article}",
+        )
+    with chosen:
+        _wording(*neighbours[at])
 
 
 def _address(law_key: str, article: str, on: date) -> str:
@@ -287,6 +310,8 @@ def _actions(hit: LawHit | InForce, on: date, act: str, prefix: str) -> None:
     key = f"{prefix}{hit.law_key}:{article}"
     with st.container(horizontal=True):
         if st.button("Show history", key=f"law_history:{key}", icon=":material/history:"):
+            # A window that opens again starts at the newest wording.
+            st.session_state.pop(f"law_wording:{hit.law_key}:{article}", None)
             _history(hit.law_key, article)
         if act:
             st.link_button(
